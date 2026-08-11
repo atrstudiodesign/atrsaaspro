@@ -1,0 +1,100 @@
+@import url('https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700;800&family=IBM+Plex+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap');
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+    :root {
+        --background: 0 0% 98%;
+        --foreground: 222 47% 11%;
+        --card: 0 0% 100%;
+        --card-foreground: 222 47% 11%;
+        --popover: 0 0% 100%;
+        --popover-foreground: 222 47% 11%;
+        --primary: 221 100% 50%;
+        --primary-foreground: 0 0% 100%;
+        --secondary: 220 14% 96%;
+        --secondary-foreground: 222 47% 11%;
+        --muted: 220 14% 96%;
+        --muted-foreground: 215 16% 47%;
+        --accent: 221 100% 96%;
+        --accent-foreground: 221 100% 40%;
+        --destructive: 0 72% 51%;
+        --destructive-foreground: 0 0% 100%;
+        --border: 220 13% 91%;
+        --input: 220 13% 91%;
+        --ring: 221 100% 50%;
+        --chart-1: 221 100% 50%;
+        --chart-2: 160 84% 39%;
+        --chart-3: 43 96% 56%;
+        --chart-4: 0 72% 51%;
+        --chart-5: 262 83% 58%;
+        --radius: 0.5rem;
+    }
+    .dark {
+        --background: 240 6% 4%;
+        --foreground: 0 0% 98%;
+        --card: 240 4% 7%;
+        --card-foreground: 0 0% 98%;
+        --popover: 240 4% 7%;
+        --popover-foreground: 0 0% 98%;
+        --primary: 221 100% 58%;
+        --primary-foreground: 0 0% 100%;
+        --secondary: 240 4% 12%;
+        --secondary-foreground: 0 0% 98%;
+        --muted: 240 4% 12%;
+        --muted-foreground: 240 5% 65%;
+        --accent: 221 60% 16%;
+        --accent-foreground: 221 100% 80%;
+        --destructive: 0 62% 45%;
+        --destructive-foreground: 0 0% 98%;
+        --border: 240 4% 16%;
+        --input: 240 4% 16%;
+        --ring: 221 100% 58%;
+    }
+}
+
+@layer base {
+    * {
+        @apply border-border;
+    }
+    body {
+        @apply bg-background text-foreground;
+        margin: 0;
+        font-family: 'IBM Plex Sans', sans-serif;
+        -webkit-font-smoothing: antialiased;
+    }
+    h1, h2, h3, h4, .font-display {
+        font-family: 'Outfit', sans-serif;
+    }
+    .font-mono, code {
+        font-family: 'JetBrains Mono', monospace;
+    }
+    ::selection {
+        background: hsl(221 100% 50% / 0.2);
+    }
+}
+
+@layer utilities {
+    .grid-bg {
+        background-image: linear-gradient(hsl(var(--border) / 0.6) 1px, transparent 1px),
+            linear-gradient(90deg, hsl(var(--border) / 0.6) 1px, transparent 1px);
+        background-size: 56px 56px;
+    }
+    .glass {
+        backdrop-filter: blur(16px);
+        background: hsl(var(--background) / 0.72);
+    }
+    .rise {
+        animation: rise 0.6s cubic-bezier(0.16, 1, 0.3, 1) both;
+    }
+}
+
+@keyframes rise {
+    from { opacity: 0; transform: translateY(14px); }
+    to { opacity: 1; transform: none; }
+}
+
+@layer base {
+    [data-debug-wrapper="true"] { display: contents !important; }
+}

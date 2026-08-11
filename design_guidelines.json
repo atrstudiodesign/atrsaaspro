@@ -1,0 +1,121 @@
+{
+  "project_name": "ATR SAAS",
+  "theme": "Claro + Dark Mode",
+  "language": "pt-BR",
+  "currency": "R$",
+  "typography": {
+    "headings": "Outfit",
+    "body": "IBM Plex Sans",
+    "technical_data": "JetBrains Mono",
+    "rules": [
+      "Use Outfit for impactful, modern landing page headings (tracking-tight) to give a high-end enterprise SaaS feel.",
+      "Use IBM Plex Sans for dense SaaS dashboards to ensure maximum legibility of complex data.",
+      "Never center-align body text in the app.",
+      "Headlines (Size > 32px) MUST use tracking-tight."
+    ]
+  },
+  "colors": {
+    "primary": {
+      "DEFAULT": "#0052FF",
+      "hover": "#0040CC",
+      "foreground": "#FFFFFF"
+    },
+    "light": {
+      "background": "#FAFAFA",
+      "surface": "#FFFFFF",
+      "border": "#E5E7EB",
+      "text": "#0F172A",
+      "text_muted": "#64748B"
+    },
+    "dark": {
+      "background": "#09090B",
+      "surface": "#121214",
+      "border": "#27272A",
+      "text": "#FAFAFA",
+      "text_muted": "#A1A1AA"
+    },
+    "rules": [
+      "Follow 'The Performance Pro' / 'Swiss Brutalist' mix: Azul Tecnológico with extremely clean surfaces.",
+      "Primary color (#0052FF) is used strictly for CTAs, active states, and critical data accents.",
+      "No full-screen gradients. Color exists only to guide action."
+    ]
+  },
+  "visual_enhancers": {
+    "marketing_landing": [
+      "Crystal Glassmorphism for sticky navigation (backdrop-blur-xl, bg-white/70 or bg-black/60, 1px inner border).",
+      "Generous padding (p-12 to p-24) to let content breathe and establish luxury SaaS feel.",
+      "Bento grids for feature presentation."
+    ],
+    "saas_dashboard": [
+      "Quiet chrome: Rely on typography and spacing for hierarchy instead of heavy borders or cards.",
+      "Cards: Flat background, subtle 1px border (border-border/50), NO heavy shadows.",
+      "Micro-interactions: Hover states on cards should have a subtle lift (-translate-y-0.5) and a soft ambient shadow."
+    ]
+  },
+  "grids_and_layouts": {
+    "landing_page": {
+      "pattern": "Mode A: The Tetris Grid",
+      "description": "Asymmetrical layout for the LEAD -> LUCRO workflow visualization to create visual tension.",
+      "gap": "gap-8 md:gap-12"
+    },
+    "dashboard_app": {
+      "pattern": "Mode B: High Density Grid",
+      "description": "Dense layout for 10 KPIs. grid-cols-1 md:grid-cols-3 lg:grid-cols-4. Strict sidebar navigation.",
+      "gap": "gap-4 md:gap-6"
+    }
+  },
+  "components_strategy": {
+    "marketing": "Custom pure HTML + Tailwind for structural asymmetry. Avoid standard Shadcn Card/Sections for the Hero.",
+    "saas": "Shadcn UI heavily customized. Go flat, rectangular, dense styles for cards. Use Shadcn charts/Recharts for 'gráficos sofisticados'.",
+    "sidebar": "Professional multi-tenant sidebar with collapsible nested menus for the 10 areas.",
+    "kanban": "Use horizontal scrolling custom flex/grid layout for CRM pipeline and Projects."
+  },
+  "media": {
+    "image_urls": {
+      "hero_abstract": {
+        "url": "https://images.unsplash.com/photo-1709626011485-6fe000ea2dbc?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA1NTJ8MHwxfHNlYXJjaHwyfHxhYnN0cmFjdCUyMG1pbmltYWxpc3QlMjBnZW9tZXRyaWMlMjBibHVlfGVufDB8fHx8MTc4NjQ4MzQ3NXww&ixlib=rb-4.1.0&q=85",
+        "description": "Black and blue abstract background for hero section or marketing backgrounds."
+      },
+      "team_office": {
+        "url": "https://images.unsplash.com/photo-1758518729463-0bb73ed899ac?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjAzMjh8MHwxfHNlYXJjaHwzfHxwcm9mZXNzaW9uYWwlMjBtb2Rlcm4lMjB0ZWFtJTIwb2ZmaWNlfGVufDB8fHx8MTc4NjQ4MzQ3NXww&ixlib=rb-4.1.0&q=85",
+        "description": "Business professionals in modern office for testimonials/segments."
+      },
+      "dashboard_workflow": {
+        "url": "https://images.unsplash.com/photo-1551288049-bebda4e38f71?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA2MDV8MHwxfHNlYXJjaHwxfHxidXNpbmVzcyUyMHdvcmtmbG93JTIwZGFzaGJvYXJkJTIwdGVjaHxlbnwwfHx8fDE3ODY0ODM0NzV8MA&ixlib=rb-4.1.0&q=85",
+        "description": "Performance analytics on a laptop to illustrate 'Gestão Completa'."
+      }
+    },
+    "icons": "lucide-react for both marketing and dashboard."
+  },
+  "motion": {
+    "marketing": "Framer Motion for scroll-triggered entrance animations (staggered lists). Smooth scrolling with Lenis.",
+    "saas": "Minimalist micro-animations (e.g., transition-colors on hover, scale-98 on active). Disable universal transitions."
+  },
+  "accessibility": {
+    "rules": [
+      "Ensure text contrast ratios (4.5:1 normal, 3:1 large).",
+      "Always set hover text colors explicitly (e.g., hover:bg-slate-900 hover:text-white).",
+      "Add data-testid to ALL interactive elements."
+    ]
+  },
+  "instructions_to_main_agent": [
+    "You are building a hybrid_fullstack application. Build the marketing landing page AND the SaaS dashboard.",
+    "Brand: ATR SAAS. Tagline: 'Sua empresa trabalha em um único fluxo...'",
+    "The 10 areas of the dashboard MUST be present in the Sidebar.",
+    "The UI must have 'superfícies extremamente limpas' (extremely clean surfaces) - rely on 1px borders and whitespace, avoiding muddy shadows.",
+    "Implement a Kanban board for CRM (Lead -> Contato -> Oportunidade -> Proposta -> Venda).",
+    "Use Javascript (.jsx/.js), DO NOT use TypeScript (.tsx).",
+    "Provide a Dark/Light mode toggle.",
+    "DO NOT use a transparent background for headers/navbars; use backdrop-blur + solid opacity.",
+    "DO NOT use generic centered layouts in the SaaS app."
+  ],
+  "UNIVERSAL_GUIDELINES_FOR_MAIN_AGENT": [
+    "Create depth through layered design elements with z-index hierarchy.",
+    "You MUST NOT apply universal transition (transition: all).",
+    "You MUST NOT center align the app container (.App { text-align: center; }).",
+    "Always use modern button styles (sharp or subtle round, not default Bootstrap-style).",
+    "NEVER use AI assistant Emoji characters.",
+    "Every interaction needs micro-animations.",
+    "Use sonner for toast notifications."
+  ]
+}
