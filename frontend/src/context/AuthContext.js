@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useState } from "react";
+import { setApiAccessToken } from "@/lib/api";
 
 const AuthContext = createContext(null);
 const AUTH_BASE = "https://yieztrbgvkzfcghaqfcs.supabase.co/functions/v1";
@@ -62,6 +63,7 @@ export function AuthProvider({ children }) {
     const restore = async () => {
       const stored = readStoredSession();
       if (!stored) {
+        setApiAccessToken("");
         if (active) setUser(false);
         return;
       }
@@ -72,10 +74,12 @@ export function AuthProvider({ children }) {
         const profile = await loadProfile(validSession.access_token);
         if (!active) return;
         storeSession(validSession);
+        setApiAccessToken(validSession.access_token);
         setSession(validSession);
         setUser(profile);
       } catch (_) {
         storeSession(null);
+        setApiAccessToken("");
         if (active) {
           setSession(null);
           setUser(false);
@@ -93,6 +97,7 @@ export function AuthProvider({ children }) {
     const nextSession = await postAuth("auth-login", { email, password });
     const profile = await loadProfile(nextSession.access_token);
     storeSession(nextSession);
+    setApiAccessToken(nextSession.access_token);
     setSession(nextSession);
     setUser(profile);
     return profile;
@@ -105,6 +110,7 @@ export function AuthProvider({ children }) {
 
   const logout = async () => {
     storeSession(null);
+    setApiAccessToken("");
     setSession(null);
     setUser(false);
   };
