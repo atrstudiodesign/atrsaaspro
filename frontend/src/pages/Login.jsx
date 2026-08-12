@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link, Navigate, useNavigate } from "react-router-dom";
 import { useAuth } from "@/context/AuthContext";
 import { AtrLogo } from "@/components/Brand";
-import { apiError } from "@/lib/api";
+import { requestError } from "@/lib/api";
 
 export default function Login() {
   const { user, login } = useAuth();
@@ -16,13 +16,20 @@ export default function Login() {
 
   const submit = async (e) => {
     e.preventDefault();
+
+    const normalizedEmail = email.trim().toLowerCase();
+    if (!normalizedEmail || !password) {
+      setError("Preencha e-mail e senha para entrar.");
+      return;
+    }
+
     setLoading(true);
     setError("");
     try {
-      await login(email, password);
-      navigate("/app");
+      await login(normalizedEmail, password);
+      navigate("/app", { replace: true });
     } catch (err) {
-      setError(apiError(err.response?.data?.detail, err.message));
+      setError(requestError(err, "Não foi possível validar suas credenciais."));
     } finally {
       setLoading(false);
     }
@@ -41,19 +48,23 @@ export default function Login() {
         <h1 className="mt-8 font-display text-3xl font-bold tracking-tight">Entrar</h1>
         <p className="mt-2 text-sm text-muted-foreground">Acesse a operação completa da sua empresa.</p>
 
-        <label className="mt-7 block text-xs font-medium text-muted-foreground">E-mail</label>
+        <label htmlFor="login-email" className="mt-7 block text-xs font-medium text-muted-foreground">E-mail</label>
         <input
+          id="login-email"
           data-testid="login-email-input"
           type="email"
+          autoComplete="email"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
           required
           className="mt-1.5 w-full rounded-md border border-input bg-background px-3 py-2.5 text-sm outline-none transition-colors focus:border-primary"
         />
-        <label className="mt-4 block text-xs font-medium text-muted-foreground">Senha</label>
+        <label htmlFor="login-password" className="mt-4 block text-xs font-medium text-muted-foreground">Senha</label>
         <input
+          id="login-password"
           data-testid="login-password-input"
           type="password"
+          autoComplete="current-password"
           value={password}
           onChange={(e) => setPassword(e.target.value)}
           required
@@ -61,17 +72,18 @@ export default function Login() {
         />
 
         {error && (
-          <p data-testid="login-error" className="mt-4 rounded-md bg-destructive/10 px-3 py-2 text-xs text-destructive">
+          <p data-testid="login-error" role="alert" className="mt-4 rounded-md bg-destructive/10 px-3 py-2 text-xs text-destructive">
             {error}
           </p>
         )}
 
         <button
+          type="submit"
           data-testid="login-submit-button"
           disabled={loading}
-          className="mt-6 w-full rounded-md bg-primary py-2.5 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90 disabled:opacity-60"
+          className="mt-6 w-full rounded-md bg-primary py-2.5 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
         >
-          {loading ? "Entrando…" : "Entrar na plataforma"}
+          {loading ? "Validando acesso…" : "Entrar na plataforma"}
         </button>
         <p className="mt-5 text-center text-xs text-muted-foreground">
           Não tem conta?{" "}
