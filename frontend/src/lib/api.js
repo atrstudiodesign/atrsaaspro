@@ -1,19 +1,35 @@
 import axios from "axios";
 
 const configuredBackend = (process.env.REACT_APP_BACKEND_URL || "").replace(/\/$/, "");
+const DASHBOARD_URL = "https://yieztrbgvkzfcghaqfcs.supabase.co/functions/v1/dashboard-summary";
+let currentAccessToken = "";
 
-// Em produção, toda chamada passa pelo mesmo domínio do frontend (/api).
-// O Vercel faz o proxy para o backend, eliminando CORS e problemas de cookie
-// entre domínios. Em desenvolvimento local, mantemos a URL configurável.
 export const API = process.env.NODE_ENV === "production"
   ? "/api"
   : `${configuredBackend || "http://localhost:8000"}/api`;
+
+export function setApiAccessToken(token = "") {
+  currentAccessToken = token;
+}
 
 export const http = axios.create({
   baseURL: API,
   withCredentials: true,
   timeout: 15000,
   headers: { "Content-Type": "application/json" },
+});
+
+http.interceptors.request.use((config) => {
+  if (config.url === "/dashboard") {
+    config.baseURL = "";
+    config.url = DASHBOARD_URL;
+    config.withCredentials = false;
+    if (currentAccessToken) {
+      config.headers = config.headers || {};
+      config.headers.Authorization = `Bearer ${currentAccessToken}`;
+    }
+  }
+  return config;
 });
 
 export function apiError(detail, fallback = "Algo deu errado. Tente novamente.") {
@@ -32,7 +48,7 @@ export function requestError(error, fallback = "Não foi possível concluir a so
     return "Não foi possível conectar ao servidor. Verifique sua conexão e tente novamente.";
   }
 
-  return apiError(error.response?.data?.detail, fallback);
+  return apiError(error.response?.data?.detail || error.response?.data?.error, fallback);
 }
 
 export const brl = (n) =>
