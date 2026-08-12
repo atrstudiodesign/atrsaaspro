@@ -2,6 +2,7 @@ import axios from "axios";
 
 const configuredBackend = (process.env.REACT_APP_BACKEND_URL || "").replace(/\/$/, "");
 const DASHBOARD_URL = "https://yieztrbgvkzfcghaqfcs.supabase.co/functions/v1/dashboard-summary";
+const CRM_URL = "https://yieztrbgvkzfcghaqfcs.supabase.co/functions/v1/crm-api";
 let currentAccessToken = "";
 
 export const API = process.env.NODE_ENV === "production"
@@ -20,15 +21,23 @@ export const http = axios.create({
 });
 
 http.interceptors.request.use((config) => {
-  if (config.url === "/dashboard") {
+  const originalUrl = config.url || "";
+
+  if (originalUrl === "/dashboard") {
     config.baseURL = "";
     config.url = DASHBOARD_URL;
     config.withCredentials = false;
-    if (currentAccessToken) {
-      config.headers = config.headers || {};
-      config.headers.Authorization = `Bearer ${currentAccessToken}`;
-    }
+  } else if (/^\/(leads|opportunities)(\/|$)/.test(originalUrl)) {
+    config.baseURL = "";
+    config.url = `${CRM_URL}?path=${encodeURIComponent(originalUrl)}`;
+    config.withCredentials = false;
   }
+
+  if (!config.withCredentials && currentAccessToken) {
+    config.headers = config.headers || {};
+    config.headers.Authorization = `Bearer ${currentAccessToken}`;
+  }
+
   return config;
 });
 
