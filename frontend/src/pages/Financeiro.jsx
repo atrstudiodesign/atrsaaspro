@@ -1,30 +1,76 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
-import { Plus, Trash2 } from "lucide-react";
+import { Plus, Trash2, Search, WalletCards, CircleDollarSign, AlertTriangle, TrendingUp } from "lucide-react";
 import { http, brlFull, apiError } from "@/lib/api";
 import { Modal, Field, inputCls, PageHeader, useForm } from "@/components/ui-kit";
 
 const STATUS = ["pendente", "pago", "atrasado"];
+const STATUS_LABEL = { pendente: "Pendente", pago: "Pago", atrasado: "Atrasado" };
+
+function Kpi({ icon: Icon, label, value, detail, tone = "" }) {
+  return (
+    <div className="rounded-xl border border-border bg-card p-4">
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <p className="text-xs font-medium text-muted-foreground">{label}</p>
+          <p className={`mt-2 font-display text-xl font-bold tracking-tight ${tone}`}>{value}</p>
+          <p className="mt-1 text-[11px] text-muted-foreground">{detail}</p>
+        </div>
+        <div className="flex h-9 w-9 items-center justify-center rounded-lg border border-primary/15 bg-primary/5 text-primary">
+          <Icon size={16} />
+        </div>
+      </div>
+    </div>
+  );
+}
 
 export default function Financeiro() {
   const [tab, setTab] = useState("receber");
   const [items, setItems] = useState([]);
   const [projects, setProjects] = useState([]);
   const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState("");
   const f = useForm({ description: "", kind: "receber", amount: "", due_date: "", status: "pendente", category: "Geral", project_id: "", client: "" });
 
-  const load = () => {
-    http.get("/finance").then(({ data }) => setItems(data));
-    http.get("/projects").then(({ data }) => setProjects(data));
+  const load = async () => {
+    try {
+      const [financeRes, projectsRes] = await Promise.all([http.get("/finance"), http.get("/projects")]);
+      setItems(Array.isArray(financeRes.data) ? financeRes.data : []);
+      setProjects(Array.isArray(projectsRes.data) ? projectsRes.data : []);
+    } catch (err) {
+      toast.error(apiError(err.response?.data?.detail || err.response?.data?.error, "Não foi possível carregar o financeiro."));
+    }
   };
-  useEffect(load, []);
+
+  useEffect(() => {
+    load();
+  }, []);
 
   const today = new Date().toISOString().slice(0, 10);
-  const list = items.filter((i) => i.kind === tab);
-  const total = list.reduce((a, b) => a + (b.amount || 0), 0);
-  const pago = list.filter((i) => i.status === "pago").reduce((a, b) => a + b.amount, 0);
-  const aberto = total - pago;
-  const atrasado = list.filter((i) => i.status !== "pago" && i.due_date < today).reduce((a, b) => a + b.amount, 0);
+  const projectName = (id) => projects.find((p) => p.id === id)?.name || "—";
+
+  const filtered = useMemo(() => {
+    const term = query.trim().toLowerCase();
+    return items.filter((i) => {
+      if (i.kind !== tab) return false;
+      if (!term) return true;
+      return `${i.description} ${i.category || ""} ${i.client || ""} ${projectName(i.project_id)}`.toLowerCase().includes(term);
+    });
+  }, [items, projects, query, tab]);
+
+  const stats = useMemo(() => {
+    const list = items.filter((i) => i.kind === tab);
+    const total = list.reduce((sum, item) => sum + Number(item.amount || 0), 0);
+    const paid = list.filter((i) => i.status === "pago").reduce((sum, item) => sum + Number(item.amount || 0), 0);
+    const overdue = list.filter((i) => i.status !== "pago" && i.due_date && i.due_date < today).reduce((sum, item) => sum + Number(item.amount || 0), 0);
+    return { total, paid, open: total - paid, overdue };
+  }, [items, tab, today]);
+
+  const netPosition = useMemo(() => {
+    const receivable = items.filter((i) => i.kind === "receber" && i.status !== "pago").reduce((sum, i) => sum + Number(i.amount || 0), 0);
+    const payable = items.filter((i) => i.kind === "pagar" && i.status !== "pago").reduce((sum, i) => sum + Number(i.amount || 0), 0);
+    return receivable - payable;
+  }, [items]);
 
   const create = async (e) => {
     e.preventDefault();
@@ -32,99 +78,111 @@ export default function Financeiro() {
       await http.post("/finance", { ...f.form, kind: tab, amount: Number(f.form.amount) || 0, project_id: f.form.project_id || null });
       setOpen(false);
       f.reset();
-      load();
+      await load();
       toast.success("Lançamento criado");
     } catch (err) {
-      toast.error(apiError(err.response?.data?.detail));
+      toast.error(apiError(err.response?.data?.detail || err.response?.data?.error, "Não foi possível criar o lançamento."));
     }
   };
 
   const update = async (id, patch) => {
-    await http.put(`/finance/${id}`, patch);
-    load();
+    try {
+      await http.put(`/finance/${id}`, patch);
+      setItems((current) => current.map((item) => item.id === id ? { ...item, ...patch } : item));
+    } catch (err) {
+      toast.error(apiError(err.response?.data?.detail || err.response?.data?.error, "Não foi possível atualizar o lançamento."));
+    }
   };
 
   const remove = async (id) => {
-    await http.delete(`/finance/${id}`);
-    load();
-    toast.success("Removido");
+    try {
+      await http.delete(`/finance/${id}`);
+      setItems((current) => current.filter((item) => item.id !== id));
+      toast.success("Lançamento removido");
+    } catch (err) {
+      toast.error(apiError(err.response?.data?.detail || err.response?.data?.error, "Não foi possível remover o lançamento."));
+    }
   };
 
-  const projName = (id) => projects.find((p) => p.id === id)?.name || "—";
-
   return (
-    <div data-testid="financeiro-page" className="rise space-y-7">
+    <div data-testid="financeiro-page" className="rise space-y-6">
       <PageHeader
         title="Financeiro"
-        subtitle="Contas a receber e a pagar conectadas aos projetos."
+        subtitle="Recebimentos, pagamentos e posição de caixa conectados diretamente aos projetos."
         action={
           <button onClick={() => setOpen(true)} data-testid="new-finance-button"
-            className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90">
+            className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:opacity-90">
             <Plus size={15} /> Novo lançamento
           </button>
         }
       />
 
-      <div className="flex gap-1 border-b border-border">
-        {[["receber", "Contas a receber"], ["pagar", "Contas a pagar"]].map(([id, label]) => (
-          <button key={id} onClick={() => setTab(id)} data-testid={`finance-tab-${id}`}
-            className={`-mb-px border-b-2 px-4 py-2.5 text-sm transition-colors ${
-              tab === id ? "border-primary font-medium text-foreground" : "border-transparent text-muted-foreground hover:text-foreground"
-            }`}>
-            {label}
-          </button>
-        ))}
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <Kpi icon={CircleDollarSign} label={tab === "receber" ? "Total a receber" : "Total a pagar"} value={brlFull(stats.total)} detail={`${filtered.length} lançamentos visíveis`} />
+        <Kpi icon={WalletCards} label="Liquidado" value={brlFull(stats.paid)} detail="Lançamentos marcados como pagos" tone="text-emerald-600 dark:text-emerald-400" />
+        <Kpi icon={AlertTriangle} label="Vencido" value={brlFull(stats.overdue)} detail="Valores em atraso" tone={stats.overdue > 0 ? "text-destructive" : ""} />
+        <Kpi icon={TrendingUp} label="Posição líquida" value={brlFull(netPosition)} detail="A receber em aberto menos a pagar" tone={netPosition < 0 ? "text-destructive" : ""} />
       </div>
 
-      <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
-        {[["Total", total, ""], ["Liquidado", pago, "text-emerald-600 dark:text-emerald-400"], ["Em aberto", aberto, ""], ["Vencido", atrasado, "text-destructive"]].map(([l, v, tone]) => (
-          <div key={l} className="rounded-lg border border-border bg-card p-4" data-testid={`finance-kpi-${l.toLowerCase()}`}>
-            <p className="text-xs text-muted-foreground">{l}</p>
-            <p className={`mt-2 font-display text-lg font-bold tracking-tight ${tone}`}>{brlFull(v)}</p>
-          </div>
-        ))}
+      <div className="flex flex-col gap-3 rounded-xl border border-border bg-card p-3 md:flex-row md:items-center md:justify-between">
+        <div className="flex gap-1 rounded-md border border-border bg-background p-0.5">
+          {[["receber", "Contas a receber"], ["pagar", "Contas a pagar"]].map(([id, label]) => (
+            <button key={id} onClick={() => setTab(id)} data-testid={`finance-tab-${id}`}
+              className={`rounded px-3 py-2 text-xs font-semibold ${tab === id ? "bg-secondary text-foreground" : "text-muted-foreground hover:text-foreground"}`}>
+              {label}
+            </button>
+          ))}
+        </div>
+        <div className="relative w-full md:max-w-sm">
+          <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+          <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Buscar lançamento, projeto ou categoria..."
+            data-testid="finance-search" className="h-9 w-full rounded-md border border-input bg-background pl-9 pr-3 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/10" />
+        </div>
       </div>
 
-      <div className="overflow-x-auto rounded-lg border border-border bg-card">
-        <table className="w-full text-sm" data-testid="finance-table">
+      <div className="overflow-x-auto rounded-xl border border-border bg-card">
+        <table className="w-full min-w-[920px] text-sm" data-testid="finance-table">
           <thead>
-            <tr className="border-b border-border text-left text-xs text-muted-foreground">
-              <th className="px-5 py-3 font-medium">Descrição</th>
-              <th className="px-5 py-3 font-medium">Projeto</th>
-              <th className="px-5 py-3 font-medium">Categoria</th>
-              <th className="px-5 py-3 font-medium">Vencimento</th>
-              <th className="px-5 py-3 text-right font-medium">Valor</th>
-              <th className="px-5 py-3 font-medium">Status</th>
+            <tr className="border-b border-border bg-secondary/30 text-left text-[11px] uppercase tracking-[0.06em] text-muted-foreground">
+              <th className="px-5 py-3 font-semibold">Descrição</th>
+              <th className="px-5 py-3 font-semibold">Projeto</th>
+              <th className="px-5 py-3 font-semibold">Categoria</th>
+              <th className="px-5 py-3 font-semibold">Vencimento</th>
+              <th className="px-5 py-3 text-right font-semibold">Valor</th>
+              <th className="px-5 py-3 font-semibold">Status</th>
               <th className="px-5 py-3" />
             </tr>
           </thead>
           <tbody>
-            {list.map((i) => {
-              const late = i.status !== "pago" && i.due_date < today;
+            {filtered.map((i) => {
+              const late = i.status !== "pago" && i.due_date && i.due_date < today;
+              const displayStatus = late && i.status !== "pago" ? "atrasado" : i.status;
               return (
-                <tr key={i.id} className="border-b border-border/60 last:border-0 hover:bg-secondary/50">
-                  <td className="px-5 py-3 font-medium">{i.description}</td>
-                  <td className="px-5 py-3 text-muted-foreground">{i.project_id ? projName(i.project_id) : "—"}</td>
-                  <td className="px-5 py-3 text-muted-foreground">{i.category}</td>
-                  <td className={`px-5 py-3 font-mono text-xs ${late ? "font-semibold text-destructive" : "text-muted-foreground"}`}>{i.due_date}</td>
-                  <td className="px-5 py-3 text-right font-mono text-xs">{brlFull(i.amount)}</td>
-                  <td className="px-5 py-3">
+                <tr key={i.id} className="border-b border-border/60 last:border-0 hover:bg-secondary/30">
+                  <td className="px-5 py-3.5">
+                    <p className="font-medium">{i.description}</p>
+                    {i.client && <p className="mt-0.5 text-xs text-muted-foreground">{i.client}</p>}
+                  </td>
+                  <td className="px-5 py-3.5 text-muted-foreground">{i.project_id ? projectName(i.project_id) : "—"}</td>
+                  <td className="px-5 py-3.5 text-muted-foreground">{i.category || "Geral"}</td>
+                  <td className={`px-5 py-3.5 font-mono text-xs ${late ? "font-semibold text-destructive" : "text-muted-foreground"}`}>{i.due_date ? new Date(`${i.due_date}T12:00:00`).toLocaleDateString("pt-BR") : "—"}</td>
+                  <td className="px-5 py-3.5 text-right font-mono text-xs font-semibold">{brlFull(i.amount)}</td>
+                  <td className="px-5 py-3.5">
                     <select value={i.status} onChange={(e) => update(i.id, { status: e.target.value })} data-testid={`finance-status-${i.id}`}
-                      className="rounded border border-input bg-background px-2 py-1 text-xs">
-                      {STATUS.map((s) => <option key={s} value={s}>{s}</option>)}
+                      className={`h-8 rounded-md border px-2 text-xs outline-none ${displayStatus === "pago" ? "border-emerald-500/30 bg-emerald-500/5 text-emerald-600 dark:text-emerald-400" : displayStatus === "atrasado" ? "border-destructive/30 bg-destructive/5 text-destructive" : "border-input bg-background"}`}>
+                      {STATUS.map((s) => <option key={s} value={s}>{STATUS_LABEL[s]}</option>)}
                     </select>
                   </td>
-                  <td className="px-5 py-3 text-right">
-                    <button onClick={() => remove(i.id)} data-testid={`finance-delete-${i.id}`}
-                      className="text-muted-foreground transition-colors hover:text-destructive">
+                  <td className="px-5 py-3.5 text-right">
+                    <button onClick={() => remove(i.id)} data-testid={`finance-delete-${i.id}`} aria-label={`Excluir ${i.description}`} className="text-muted-foreground hover:text-destructive">
                       <Trash2 size={15} />
                     </button>
                   </td>
                 </tr>
               );
             })}
-            {list.length === 0 && (
-              <tr><td colSpan={7} className="px-5 py-10 text-center text-xs text-muted-foreground">Nenhum lançamento</td></tr>
+            {filtered.length === 0 && (
+              <tr><td colSpan={7} className="px-5 py-12 text-center text-sm text-muted-foreground">Nenhum lançamento encontrado.</td></tr>
             )}
           </tbody>
         </table>
@@ -132,12 +190,12 @@ export default function Financeiro() {
 
       <Modal open={open} onClose={() => setOpen(false)} title={tab === "receber" ? "Nova conta a receber" : "Nova conta a pagar"} onSubmit={create} testId="finance-modal">
         <Field label="Descrição" span><input required value={f.form.description} onChange={f.set("description")} className={inputCls} data-testid="finance-description-input" /></Field>
-        <Field label="Valor (R$)"><input required type="number" step="0.01" value={f.form.amount} onChange={f.set("amount")} className={inputCls} data-testid="finance-amount-input" /></Field>
+        <Field label="Valor (R$)"><input required type="number" min="0" step="0.01" value={f.form.amount} onChange={f.set("amount")} className={inputCls} data-testid="finance-amount-input" /></Field>
         <Field label="Vencimento"><input required type="date" value={f.form.due_date} onChange={f.set("due_date")} className={inputCls} data-testid="finance-due-input" /></Field>
         <Field label="Categoria"><input value={f.form.category} onChange={f.set("category")} className={inputCls} data-testid="finance-category-input" /></Field>
         <Field label="Status">
           <select value={f.form.status} onChange={f.set("status")} className={inputCls} data-testid="finance-status-select">
-            {STATUS.map((s) => <option key={s} value={s}>{s}</option>)}
+            {STATUS.map((s) => <option key={s} value={s}>{STATUS_LABEL[s]}</option>)}
           </select>
         </Field>
         <Field label="Projeto" span>
