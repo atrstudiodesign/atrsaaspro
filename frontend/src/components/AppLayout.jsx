@@ -56,7 +56,7 @@ export default function AppLayout() {
   useEffect(() => { if (isClient && location.pathname !== "/app/portal-cliente") navigate("/app/portal-cliente", { replace:true }); }, [isClient,location.pathname,navigate]);
 
   const allowed = useMemo(() => new Set(NICHE_MODULES[user?.tenant?.niche_code] || NICHE_MODULES.servicos), [user?.tenant?.niche_code]);
-  const effectivePermissions = user?.effective_permissions || {};
+  const effectivePermissions = useMemo(() => user?.effective_permissions || {}, [user?.effective_permissions]);
   const groups = useMemo(() => {
     if (isClient) return [{ label:"Portal", items:[{to:"/app/portal-cliente",label:"Área do cliente",icon:PanelTop,id:"portal"}] }];
     return GROUPS.map((group) => ({
