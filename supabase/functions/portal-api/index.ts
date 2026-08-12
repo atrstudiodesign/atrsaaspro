@@ -1,30 +1,25 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-
-const cors={"Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"authorization, content-type","Access-Control-Allow-Methods":"GET,OPTIONS"};
+const cors={"Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"authorization, content-type","Access-Control-Allow-Methods":"GET,POST,OPTIONS"};
 const json=(body:unknown,status=200)=>new Response(JSON.stringify(body),{status,headers:{...cors,"Content-Type":"application/json"}});
-
-Deno.serve(async(req)=>{
- if(req.method==="OPTIONS") return new Response("ok",{headers:cors});
- if(req.method!=="GET") return json({error:"Método não permitido."},405);
- try{
-  const auth=req.headers.get("Authorization")||""; const token=auth.startsWith("Bearer ")?auth.slice(7):"";
-  if(!token) return json({error:"Sessão não encontrada."},401);
-  const url=Deno.env.get("SUPABASE_URL")||""; const service=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")||"";
-  const admin=createClient(url,service,{auth:{persistSession:false,autoRefreshToken:false}});
-  const {data:ud,error:ue}=await admin.auth.getUser(token); if(ue||!ud.user) return json({error:"Sessão expirada."},401);
-  const {data:links,error:le}=await admin.from("client_user_links").select("tenant_id,client_id,clients(id,name,legal_name,email,phone,whatsapp,tax_id)").eq("user_id",ud.user.id).eq("is_active",true);
-  if(le) throw le;
-  if(!links?.length) return json({client:null,projects:[],tickets:[],finance:[],proposals:[],service_orders:[],message:"Seu usuário ainda não foi vinculado a um cadastro de cliente."});
-  const selected=links[0]; const tenantId=selected.tenant_id; const clientId=selected.client_id;
-  const [projects,tickets,finance,proposals,orders]=await Promise.all([
-    admin.from("projects").select("id,name,status,budget,start_date,end_date,created_at").eq("tenant_id",tenantId).eq("client_id",clientId).order("created_at",{ascending:false}),
-    admin.from("tickets").select("id,subject,status,priority,technician,created_at").eq("tenant_id",tenantId).eq("client_id",clientId).order("created_at",{ascending:false}),
-    admin.from("finance").select("id,description,kind,amount,due_date,status,created_at").eq("tenant_id",tenantId).eq("client_id",clientId).order("created_at",{ascending:false}),
-    admin.from("proposals").select("id,number,title,status,valid_until,total,created_at").eq("tenant_id",tenantId).eq("client_id",clientId).order("created_at",{ascending:false}),
-    admin.from("service_orders").select("id,number,title,status,technician,scheduled_at,created_at").eq("tenant_id",tenantId).eq("client_id",clientId).order("created_at",{ascending:false})
-  ]);
-  for(const result of [projects,tickets,finance,proposals,orders]) if(result.error) throw result.error;
-  return json({client:selected.clients,projects:projects.data||[],tickets:tickets.data||[],finance:finance.data||[],proposals:proposals.data||[],service_orders:orders.data||[]});
- }catch(e){return json({error:(e as Error).message||"Erro interno."},500);}
-});
+const base=Deno.env.get("SUPABASE_URL")||"",service=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")||"";
+const admin=()=>createClient(base,service,{auth:{persistSession:false,autoRefreshToken:false}});
+const pathOf=(req:Request)=>{const u=new URL(req.url);return u.searchParams.get("path")||u.pathname.replace(/^\/portal-api/,"")||"/summary"};
+async function authUser(req:Request){const token=(req.headers.get("Authorization")||"").replace(/^Bearer /,"");if(!token)return null;const {data,error}=await admin().auth.getUser(token);return error?null:data.user;}
+async function linksFor(userId:string){const {data,error}=await admin().from("client_user_links").select("tenant_id,client_id,clients(id,name,legal_name,email,phone,whatsapp,tax_id)").eq("user_id",userId).eq("is_active",true);if(error)throw error;return data||[];}
+function selectLink(links:any[],tenantId?:string|null){if(!links.length)return null;return tenantId?links.find((x)=>x.tenant_id===tenantId)||null:links[0];}
+async function summary(link:any,allLinks:any[]){const a=admin(),tenantId=link.tenant_id,clientId=link.client_id;const [projects,tickets,finance,proposals,orders,measurements]=await Promise.all([
+ a.from("projects").select("id,name,status,budget,start_date,end_date,created_at").eq("tenant_id",tenantId).eq("client_id",clientId).order("created_at",{ascending:false}),
+ a.from("tickets").select("id,subject,status,priority,technician,created_at").eq("tenant_id",tenantId).eq("client_id",clientId).order("created_at",{ascending:false}),
+ a.from("finance").select("id,description,kind,amount,due_date,status,category,project_id,created_at").eq("tenant_id",tenantId).eq("client_id",clientId).order("created_at",{ascending:false}),
+ a.from("proposals").select("id,number,title,status,valid_until,subtotal,discount,total,notes,terms,approved_at,created_at").eq("tenant_id",tenantId).eq("client_id",clientId).order("created_at",{ascending:false}),
+ a.from("service_orders").select("id,number,title,status,technician,scheduled_at,problem_reported,diagnosis,solution,notes,signature,created_at").eq("tenant_id",tenantId).eq("client_id",clientId).order("created_at",{ascending:false}),
+ a.from("project_measurements").select("id,number,project_id,status,reference_start,reference_end,amount,notes,approved_at,finance_id,created_at").eq("tenant_id",tenantId).eq("client_id",clientId).order("created_at",{ascending:false})
+ ]);for(const r of [projects,tickets,finance,proposals,orders,measurements])if(r.error)throw r.error;return{client:link.clients,tenant_id:tenantId,accounts:allLinks.map((x)=>({tenant_id:x.tenant_id,client_id:x.client_id,client_name:x.clients?.name||"Cliente"})),projects:projects.data||[],tickets:tickets.data||[],finance:finance.data||[],proposals:proposals.data||[],service_orders:orders.data||[],measurements:measurements.data||[]};}
+Deno.serve(async(req)=>{if(req.method==="OPTIONS")return new Response("ok",{headers:cors});try{const user=await authUser(req);if(!user)return json({error:"Sessão expirada."},401);const path=pathOf(req),url=new URL(req.url),links=await linksFor(user.id);if(!links.length)return json({client:null,accounts:[],projects:[],tickets:[],finance:[],proposals:[],service_orders:[],measurements:[],message:"Seu usuário ainda não foi vinculado a um cadastro de cliente."});const requested=url.searchParams.get("tenant_id");const link=selectLink(links,requested);if(!link)return json({error:"Este usuário não possui vínculo com a empresa solicitada."},403);const a=admin();
+ if((path==="/"||path==="/summary")&&req.method==="GET")return json(await summary(link,links));
+ const approve=path.match(/^\/proposals\/([0-9a-f-]+)\/approve$/i);if(approve&&req.method==="POST"){const {data:proposal}=await a.from("proposals").select("id,tenant_id,client_id,status,opportunity_id").eq("id",approve[1]).eq("tenant_id",link.tenant_id).eq("client_id",link.client_id).maybeSingle();if(!proposal)return json({error:"Proposta não encontrada para este cliente."},404);if(proposal.status!=="approved"){const {error}=await a.from("proposals").update({status:"approved",approved_at:new Date().toISOString()}).eq("id",proposal.id).eq("tenant_id",link.tenant_id).eq("client_id",link.client_id);if(error)throw error;}await a.from("audit_logs").insert({tenant_id:link.tenant_id,actor_id:user.id,action:"portal.proposal.approve",entity_type:"proposal",entity_id:proposal.id,metadata:{client_id:link.client_id}});return json({ok:true,proposal_id:proposal.id,status:"approved"});}
+ if(path==="/tickets"&&req.method==="POST"){const b=await req.json();const subject=String(b.subject||"").trim(),description=String(b.description||"").trim(),priority=["baixa","media","alta","critica"].includes(String(b.priority))?String(b.priority):"media";if(!subject)return json({error:"Informe o assunto do chamado."},400);const {data,error}=await a.from("tickets").insert({tenant_id:link.tenant_id,client_id:link.client_id,client:link.clients?.name||"Cliente",subject,description,priority,status:"aberto",sla_hours:24,technician:""}).select("id,subject,status,priority,created_at").single();if(error)throw error;await a.from("audit_logs").insert({tenant_id:link.tenant_id,actor_id:user.id,action:"portal.ticket.create",entity_type:"ticket",entity_id:data.id,metadata:{client_id:link.client_id}});return json(data,201);}
+ const acceptOrder=path.match(/^\/service-orders\/([0-9a-f-]+)\/accept$/i);if(acceptOrder&&req.method==="POST"){const b=await req.json();const signer=String(b.signer_name||link.clients?.name||"").trim();if(!signer)return json({error:"Informe o nome de quem está aceitando a OS."},400);const {data:order}=await a.from("service_orders").select("id,status").eq("id",acceptOrder[1]).eq("tenant_id",link.tenant_id).eq("client_id",link.client_id).maybeSingle();if(!order)return json({error:"OS não encontrada para este cliente."},404);const signature={signed_by:signer,signed_at:new Date().toISOString(),user_id:user.id,source:"client_portal"};const {error}=await a.from("service_orders").update({signature,status:order.status==="open"?"completed":order.status}).eq("id",order.id);if(error)throw error;await a.from("audit_logs").insert({tenant_id:link.tenant_id,actor_id:user.id,action:"portal.service_order.accept",entity_type:"service_order",entity_id:order.id,metadata:{client_id:link.client_id,signer}});return json({ok:true,signature});}
+ return json({error:"Rota não encontrada."},404);
+}catch(e){return json({error:(e as Error).message||"Erro interno."},500);}});
