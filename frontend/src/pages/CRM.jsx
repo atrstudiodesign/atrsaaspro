@@ -1,6 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
-import { Plus, Trash2, Zap } from "lucide-react";
+import { Plus, Trash2, Zap, Search, Target, Users, CircleDollarSign, TrendingUp } from "lucide-react";
 import { http, brl, apiError } from "@/lib/api";
 import { Modal, Field, inputCls, PageHeader, useForm } from "@/components/ui-kit";
 
@@ -14,20 +14,53 @@ const STAGES = [
 
 const LEAD_STATUS = ["novo", "contato", "qualificado", "descartado"];
 
+function Stat({ icon: Icon, label, value, hint }) {
+  return (
+    <div className="rounded-xl border border-border bg-card p-4">
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <p className="text-xs font-medium text-muted-foreground">{label}</p>
+          <p className="mt-2 font-display text-2xl font-semibold tracking-tight">{value}</p>
+          {hint && <p className="mt-1 text-[11px] text-muted-foreground">{hint}</p>}
+        </div>
+        <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-primary/10 text-primary">
+          <Icon size={17} />
+        </div>
+      </div>
+    </div>
+  );
+}
+
 export default function CRM() {
   const [tab, setTab] = useState("pipeline");
   const [opps, setOpps] = useState([]);
   const [leads, setLeads] = useState([]);
+  const [query, setQuery] = useState("");
   const [openOpp, setOpenOpp] = useState(false);
   const [openLead, setOpenLead] = useState(false);
   const opp = useForm({ title: "", client: "", value: "", stage: "oportunidade", expected_close: "" });
   const lead = useForm({ name: "", company: "", phone: "", source: "Site", status: "novo" });
 
   const load = () => {
-    http.get("/opportunities").then(({ data }) => setOpps(data));
-    http.get("/leads").then(({ data }) => setLeads(data));
+    http.get("/opportunities").then(({ data }) => setOpps(data)).catch(() => toast.error("Não foi possível carregar as oportunidades"));
+    http.get("/leads").then(({ data }) => setLeads(data)).catch(() => toast.error("Não foi possível carregar os leads"));
   };
   useEffect(load, []);
+
+  const normalizedQuery = query.trim().toLowerCase();
+  const filteredOpps = useMemo(
+    () => opps.filter((o) => !normalizedQuery || `${o.title} ${o.client}`.toLowerCase().includes(normalizedQuery)),
+    [opps, normalizedQuery]
+  );
+  const filteredLeads = useMemo(
+    () => leads.filter((l) => !normalizedQuery || `${l.name} ${l.company || ""} ${l.phone || ""}`.toLowerCase().includes(normalizedQuery)),
+    [leads, normalizedQuery]
+  );
+
+  const pipelineValue = opps.filter((o) => !["venda", "perdido"].includes(o.stage)).reduce((sum, o) => sum + (Number(o.value) || 0), 0);
+  const salesValue = opps.filter((o) => o.stage === "venda").reduce((sum, o) => sum + (Number(o.value) || 0), 0);
+  const proposals = opps.filter((o) => o.stage === "proposta").length;
+  const qualifiedLeads = leads.filter((l) => l.status === "qualificado").length;
 
   const createOpp = async (e) => {
     e.preventDefault();
@@ -38,7 +71,7 @@ export default function CRM() {
       load();
       toast.success("Oportunidade criada");
     } catch (err) {
-      toast.error(apiError(err.response?.data?.detail));
+      toast.error(apiError(err.response?.data?.detail || err.response?.data?.error));
     }
   };
 
@@ -51,13 +84,17 @@ export default function CRM() {
       load();
       toast.success("Lead criado");
     } catch (err) {
-      toast.error(apiError(err.response?.data?.detail));
+      toast.error(apiError(err.response?.data?.detail || err.response?.data?.error));
     }
   };
 
   const moveStage = async (o, stage) => {
-    await http.put(`/opportunities/${o.id}`, { stage });
-    load();
+    try {
+      await http.put(`/opportunities/${o.id}`, { stage });
+      load();
+    } catch (err) {
+      toast.error(apiError(err.response?.data?.error));
+    }
   };
 
   const convert = async (o) => {
@@ -66,127 +103,161 @@ export default function CRM() {
       toast.success(`Projeto criado com ${data.tasks_created} tarefas e cobrança gerada`);
       load();
     } catch (err) {
-      toast.error(apiError(err.response?.data?.detail));
+      toast.error(apiError(err.response?.data?.detail || err.response?.data?.error));
     }
   };
 
   const remove = async (path, id) => {
-    await http.delete(`/${path}/${id}`);
-    load();
-    toast.success("Removido");
+    try {
+      await http.delete(`/${path}/${id}`);
+      load();
+      toast.success("Removido");
+    } catch (err) {
+      toast.error(apiError(err.response?.data?.error));
+    }
   };
 
   return (
-    <div data-testid="crm-page" className="rise space-y-7">
+    <div data-testid="crm-page" className="rise space-y-6">
       <PageHeader
         title="CRM"
-        subtitle="Lead → contato → oportunidade → proposta → venda."
+        subtitle="Do primeiro contato à venda, sem perder contexto entre etapas."
         action={
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <button onClick={() => setOpenLead(true)} data-testid="new-lead-button"
-              className="inline-flex items-center gap-2 rounded-md border border-border px-4 py-2 text-sm font-medium transition-colors hover:bg-secondary">
-              <Plus size={15} /> Lead
+              className="inline-flex h-10 items-center gap-2 rounded-md border border-border bg-card px-4 text-sm font-semibold transition-colors hover:bg-secondary">
+              <Plus size={15} /> Novo lead
             </button>
             <button onClick={() => setOpenOpp(true)} data-testid="new-opportunity-button"
-              className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90">
-              <Plus size={15} /> Oportunidade
+              className="inline-flex h-10 items-center gap-2 rounded-md bg-primary px-4 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90">
+              <Plus size={15} /> Nova oportunidade
             </button>
           </div>
         }
       />
 
-      <div className="flex gap-1 border-b border-border">
-        {[["pipeline", "Pipeline"], ["leads", `Leads (${leads.length})`]].map(([id, label]) => (
-          <button key={id} onClick={() => setTab(id)} data-testid={`crm-tab-${id}`}
-            className={`-mb-px border-b-2 px-4 py-2.5 text-sm transition-colors ${
-              tab === id ? "border-primary font-medium text-foreground" : "border-transparent text-muted-foreground hover:text-foreground"
-            }`}>
-            {label}
-          </button>
-        ))}
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <Stat icon={CircleDollarSign} label="Pipeline aberto" value={brl(pipelineValue)} hint={`${opps.filter((o) => !["venda", "perdido"].includes(o.stage)).length} oportunidades ativas`} />
+        <Stat icon={TrendingUp} label="Vendas" value={brl(salesValue)} hint={`${opps.filter((o) => o.stage === "venda").length} negócios fechados`} />
+        <Stat icon={Target} label="Propostas" value={proposals} hint="Em negociação" />
+        <Stat icon={Users} label="Leads qualificados" value={qualifiedLeads} hint={`${leads.length} leads no total`} />
+      </div>
+
+      <div className="flex flex-col gap-3 rounded-xl border border-border bg-card p-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex gap-1 rounded-md bg-secondary p-1">
+          {[["pipeline", "Pipeline"], ["leads", `Leads (${leads.length})`]].map(([id, label]) => (
+            <button key={id} onClick={() => setTab(id)} data-testid={`crm-tab-${id}`}
+              className={`rounded px-3 py-1.5 text-sm font-medium transition-colors ${
+                tab === id ? "bg-card text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground"
+              }`}>
+              {label}
+            </button>
+          ))}
+        </div>
+        <label className="relative block w-full sm:max-w-xs">
+          <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+          <input
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Buscar cliente, negócio ou lead"
+            data-testid="crm-search"
+            className="h-9 w-full rounded-md border border-input bg-background pl-9 pr-3 text-sm outline-none placeholder:text-muted-foreground focus:ring-2 focus:ring-ring/20"
+          />
+        </label>
       </div>
 
       {tab === "pipeline" && (
-        <div className="flex gap-4 overflow-x-auto pb-4" data-testid="crm-pipeline">
+        <div className="flex gap-3 overflow-x-auto pb-3" data-testid="crm-pipeline">
           {STAGES.map((s) => {
-            const items = opps.filter((o) => o.stage === s.id);
-            const total = items.reduce((a, b) => a + (b.value || 0), 0);
+            const items = filteredOpps.filter((o) => o.stage === s.id);
+            const total = items.reduce((a, b) => a + (Number(b.value) || 0), 0);
             return (
-              <div key={s.id} className="min-w-[270px] flex-1 rounded-lg border border-border bg-card/60" data-testid={`stage-${s.id}`}>
-                <div className="flex items-center justify-between border-b border-border px-4 py-3">
-                  <p className="text-xs font-semibold uppercase tracking-wide">{s.label}</p>
-                  <span className="font-mono text-[11px] text-muted-foreground">{brl(total)}</span>
+              <section key={s.id} className="min-w-[286px] flex-1 rounded-xl border border-border bg-secondary/35" data-testid={`stage-${s.id}`}>
+                <div className="border-b border-border px-4 py-3">
+                  <div className="flex items-center justify-between gap-3">
+                    <p className="text-xs font-semibold uppercase tracking-[0.08em]">{s.label}</p>
+                    <span className="rounded-full bg-card px-2 py-0.5 font-mono text-[10px] text-muted-foreground">{items.length}</span>
+                  </div>
+                  <p className="mt-1 font-mono text-[11px] text-muted-foreground">{brl(total)}</p>
                 </div>
-                <div className="space-y-2 p-3">
+                <div className="space-y-2 p-2.5">
                   {items.map((o) => (
-                    <div key={o.id} data-testid={`opp-card-${o.id}`}
-                      className="rounded-md border border-border bg-card p-3 transition-transform hover:-translate-y-0.5">
-                      <p className="text-sm font-medium leading-snug">{o.title}</p>
-                      <p className="mt-1 text-xs text-muted-foreground">{o.client}</p>
-                      <p className="mt-2 font-mono text-xs font-semibold text-primary">{brl(o.value)}</p>
-                      <div className="mt-3 flex items-center gap-2">
+                    <article key={o.id} data-testid={`opp-card-${o.id}`}
+                      className="rounded-lg border border-border bg-card p-3.5 transition-transform duration-150 hover:-translate-y-0.5 hover:shadow-sm">
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="min-w-0">
+                          <p className="truncate text-sm font-semibold">{o.title}</p>
+                          <p className="mt-0.5 truncate text-xs text-muted-foreground">{o.client}</p>
+                        </div>
+                        <p className="shrink-0 font-mono text-xs font-semibold text-primary">{brl(o.value)}</p>
+                      </div>
+                      {o.expected_close && <p className="mt-3 text-[11px] text-muted-foreground">Previsão: {o.expected_close}</p>}
+                      <div className="mt-3 flex items-center gap-2 border-t border-border pt-3">
                         <select value={o.stage} onChange={(e) => moveStage(o, e.target.value)} data-testid={`opp-stage-${o.id}`}
-                          className="flex-1 rounded border border-input bg-background px-2 py-1 text-[11px]">
+                          className="min-w-0 flex-1 rounded-md border border-input bg-background px-2 py-1.5 text-[11px]">
                           {STAGES.map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}
                           <option value="perdido">Perdido</option>
                         </select>
                         {!o.project_id && (
-                          <button onClick={() => convert(o)} title="Aprovar e gerar projeto" data-testid={`opp-convert-${o.id}`}
-                            className="rounded border border-primary/40 p-1.5 text-primary transition-colors hover:bg-accent">
+                          <button onClick={() => convert(o)} title="Aprovar e gerar projeto" aria-label="Aprovar e gerar projeto" data-testid={`opp-convert-${o.id}`}
+                            className="flex h-8 w-8 items-center justify-center rounded-md border border-primary/30 bg-primary/5 text-primary transition-colors hover:bg-primary/10">
                             <Zap size={13} />
                           </button>
                         )}
-                        <button onClick={() => remove("opportunities", o.id)} data-testid={`opp-delete-${o.id}`}
-                          className="rounded border border-border p-1.5 text-muted-foreground transition-colors hover:text-destructive">
+                        <button onClick={() => remove("opportunities", o.id)} aria-label="Remover oportunidade" data-testid={`opp-delete-${o.id}`}
+                          className="flex h-8 w-8 items-center justify-center rounded-md border border-border text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive">
                           <Trash2 size={13} />
                         </button>
                       </div>
-                      {o.project_id && <p className="mt-2 text-[10px] font-medium text-emerald-600 dark:text-emerald-400">Projeto gerado</p>}
-                    </div>
+                      {o.project_id && <p className="mt-2 text-[10px] font-semibold text-emerald-600 dark:text-emerald-400">Projeto e cobrança gerados</p>}
+                    </article>
                   ))}
-                  {items.length === 0 && <p className="py-6 text-center text-xs text-muted-foreground">Vazio</p>}
+                  {items.length === 0 && <p className="py-8 text-center text-xs text-muted-foreground">Nenhuma oportunidade</p>}
                 </div>
-              </div>
+              </section>
             );
           })}
         </div>
       )}
 
       {tab === "leads" && (
-        <div className="overflow-x-auto rounded-lg border border-border bg-card">
-          <table className="w-full text-sm" data-testid="leads-table">
-            <thead>
-              <tr className="border-b border-border text-left text-xs text-muted-foreground">
-                <th className="px-5 py-3 font-medium">Nome</th>
-                <th className="px-5 py-3 font-medium">Empresa</th>
-                <th className="px-5 py-3 font-medium">Telefone</th>
-                <th className="px-5 py-3 font-medium">Origem</th>
-                <th className="px-5 py-3 font-medium">Status</th>
+        <div className="overflow-x-auto rounded-xl border border-border bg-card">
+          <table className="w-full min-w-[760px] text-sm" data-testid="leads-table">
+            <thead className="bg-secondary/45">
+              <tr className="border-b border-border text-left text-[11px] uppercase tracking-[0.06em] text-muted-foreground">
+                <th className="px-5 py-3 font-semibold">Lead</th>
+                <th className="px-5 py-3 font-semibold">Empresa</th>
+                <th className="px-5 py-3 font-semibold">Telefone</th>
+                <th className="px-5 py-3 font-semibold">Origem</th>
+                <th className="px-5 py-3 font-semibold">Status</th>
                 <th className="px-5 py-3" />
               </tr>
             </thead>
             <tbody>
-              {leads.map((l) => (
-                <tr key={l.id} className="border-b border-border/60 last:border-0 hover:bg-secondary/50">
-                  <td className="px-5 py-3 font-medium">{l.name}</td>
-                  <td className="px-5 py-3 text-muted-foreground">{l.company}</td>
-                  <td className="px-5 py-3 font-mono text-xs text-muted-foreground">{l.phone}</td>
-                  <td className="px-5 py-3 text-muted-foreground">{l.source}</td>
-                  <td className="px-5 py-3">
+              {filteredLeads.map((l) => (
+                <tr key={l.id} className="border-b border-border/70 last:border-0 hover:bg-secondary/30">
+                  <td className="px-5 py-3.5 font-semibold">{l.name}</td>
+                  <td className="px-5 py-3.5 text-muted-foreground">{l.company || "—"}</td>
+                  <td className="px-5 py-3.5 font-mono text-xs text-muted-foreground">{l.phone || "—"}</td>
+                  <td className="px-5 py-3.5 text-muted-foreground">{l.source || "—"}</td>
+                  <td className="px-5 py-3.5">
                     <select value={l.status} data-testid={`lead-status-${l.id}`}
-                      onChange={async (e) => { await http.put(`/leads/${l.id}`, { status: e.target.value }); load(); }}
-                      className="rounded border border-input bg-background px-2 py-1 text-xs">
+                      onChange={async (e) => { try { await http.put(`/leads/${l.id}`, { status: e.target.value }); load(); } catch (err) { toast.error(apiError(err.response?.data?.error)); } }}
+                      className="rounded-md border border-input bg-background px-2.5 py-1.5 text-xs">
                       {LEAD_STATUS.map((s) => <option key={s} value={s}>{s}</option>)}
                     </select>
                   </td>
-                  <td className="px-5 py-3 text-right">
-                    <button onClick={() => remove("leads", l.id)} data-testid={`lead-delete-${l.id}`}
-                      className="text-muted-foreground transition-colors hover:text-destructive">
+                  <td className="px-5 py-3.5 text-right">
+                    <button onClick={() => remove("leads", l.id)} aria-label="Remover lead" data-testid={`lead-delete-${l.id}`}
+                      className="inline-flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive">
                       <Trash2 size={15} />
                     </button>
                   </td>
                 </tr>
               ))}
+              {filteredLeads.length === 0 && (
+                <tr><td colSpan={6} className="px-5 py-12 text-center text-sm text-muted-foreground">Nenhum lead encontrado</td></tr>
+              )}
             </tbody>
           </table>
         </div>
