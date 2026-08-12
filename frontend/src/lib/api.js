@@ -1,6 +1,6 @@
 import axios from "axios";
+import { FUNCTIONS_BASE } from "@/lib/runtimeConfig";
 
-const FUNCTIONS_BASE = "https://yieztrbgvkzfcghaqfcs.supabase.co/functions/v1";
 const DASHBOARD_URL = `${FUNCTIONS_BASE}/dashboard-summary`;
 const CRM_URL = `${FUNCTIONS_BASE}/crm-api`;
 const OPERATIONS_URL = `${FUNCTIONS_BASE}/operational-api`;
