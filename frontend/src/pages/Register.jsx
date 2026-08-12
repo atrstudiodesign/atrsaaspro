@@ -2,7 +2,6 @@ import { useState } from "react";
 import { Link, Navigate, useNavigate } from "react-router-dom";
 import { useAuth } from "@/context/AuthContext";
 import { AtrLogo } from "@/components/Brand";
-import { requestError } from "@/lib/api";
 
 const field =
   "mt-1.5 w-full rounded-md border border-input bg-background px-3 py-2.5 text-sm outline-none transition-colors focus:border-primary";
@@ -43,7 +42,7 @@ export default function Register() {
       await register(payload);
       navigate("/app", { replace: true });
     } catch (err) {
-      setError(requestError(err, "Não foi possível criar sua empresa."));
+      setError(err?.message || "Não foi possível criar sua empresa.");
     } finally {
       setLoading(false);
     }
