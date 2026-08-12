@@ -18,6 +18,8 @@ const NICHE_MODULES = {
 
 const NAV_PERMISSIONS = {
   crm:"crm.read",
+  clientes:"clients.read",
+  servicos:"services.read",
   projetos:"projects.read",
   tarefas:"tasks.read",
   financeiro:"finance.read",
@@ -25,7 +27,9 @@ const NAV_PERMISSIONS = {
   atendimento:"support.read",
   compras:"purchases.read",
   locacao:"rentals.read",
+  whatsapp:"whatsapp.read",
   automacao:"automation.read",
+  planos:"billing.read",
 };
 
 const GROUPS = [
@@ -53,13 +57,18 @@ export default function AppLayout() {
 
   const allowed = useMemo(() => new Set(NICHE_MODULES[user?.tenant?.niche_code] || NICHE_MODULES.servicos), [user?.tenant?.niche_code]);
   const effectivePermissions = user?.effective_permissions || {};
-  const canSee = (id) => {
-    const permission = NAV_PERMISSIONS[id];
-    return !permission || user?.is_super_admin || effectivePermissions[permission] !== false;
-  };
-  const groups = useMemo(() => isClient
-    ? [{ label:"Portal", items:[{to:"/app/portal-cliente",label:"Área do cliente",icon:PanelTop,id:"portal"}] }]
-    : GROUPS.map((group) => ({ ...group, items:group.items.filter((item) => (["dashboard","portal","planos","configuracoes"].includes(item.id) || allowed.has(item.id)) && canSee(item.id)) })).filter((group) => group.items.length), [allowed,effectivePermissions,isClient,user?.is_super_admin]);
+  const groups = useMemo(() => {
+    if (isClient) return [{ label:"Portal", items:[{to:"/app/portal-cliente",label:"Área do cliente",icon:PanelTop,id:"portal"}] }];
+    return GROUPS.map((group) => ({
+      ...group,
+      items:group.items.filter((item) => {
+        const nicheAllows = ["dashboard","portal","planos","configuracoes"].includes(item.id) || allowed.has(item.id);
+        const permission = NAV_PERMISSIONS[item.id];
+        const permissionAllows = !permission || user?.is_super_admin || effectivePermissions[permission] === true;
+        return nicheAllows && permissionAllows;
+      }),
+    })).filter((group) => group.items.length);
+  }, [allowed,effectivePermissions,isClient,user?.is_super_admin]);
 
   const switchableMemberships = useMemo(() => (user?.memberships || []).filter((membership) => membership?.is_active !== false && membership?.role !== "client" && membership?.tenants?.id), [user?.memberships]);
   const currentLabel = labels[location.pathname] || "ATR SAAS";
