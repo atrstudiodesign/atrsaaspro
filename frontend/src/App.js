@@ -4,6 +4,7 @@ import { Toaster } from "sonner";
 import { AuthProvider, useAuth } from "@/context/AuthContext";
 import { ThemeProvider } from "@/context/ThemeContext";
 import AppLayout from "@/components/AppLayout";
+import AppErrorBoundary from "@/components/AppErrorBoundary";
 import Landing from "@/pages/Landing";
 import Login from "@/pages/Login";
 import Register from "@/pages/Register";
@@ -41,36 +42,38 @@ function App() {
   return (
     <ThemeProvider>
       <AuthProvider>
-        <div className="App">
-          <BrowserRouter>
-            <Routes>
-              <Route path="/" element={<Landing />} />
-              <Route path="/login" element={<Login />} />
-              <Route path="/registrar" element={<Register />} />
-              <Route path="/app" element={<Protected><AppLayout /></Protected>}>
-                <Route index element={<Dashboard />} />
-                <Route path="crm" element={<CRM />} />
-                <Route path="clientes" element={<Clientes />} />
-                <Route path="servicos" element={<Servicos />} />
-                <Route path="projetos" element={<Projetos />} />
-                <Route path="tarefas" element={<Tarefas />} />
-                <Route path="financeiro" element={<Financeiro />} />
-                <Route path="estoque" element={<Estoque />} />
-                <Route path="atendimento" element={<Atendimento />} />
-                <Route path="compras" element={<Compras />} />
-                <Route path="locacao" element={<Locacao />} />
-                <Route path="whatsapp" element={<WhatsApp />} />
-                <Route path="automacao" element={<Automacao />} />
-                <Route path="planos" element={<Planos />} />
-                <Route path="portal-cliente" element={<PortalCliente />} />
-                <Route path="configuracoes" element={<Configuracoes />} />
-                <Route path="super-admin" element={<SuperAdminOnly><SuperAdmin /></SuperAdminOnly>} />
-              </Route>
-              <Route path="*" element={<Navigate to="/" replace />} />
-            </Routes>
-          </BrowserRouter>
-          <Toaster position="top-right" richColors />
-        </div>
+        <AppErrorBoundary>
+          <div className="App">
+            <BrowserRouter>
+              <Routes>
+                <Route path="/" element={<Landing />} />
+                <Route path="/login" element={<Login />} />
+                <Route path="/registrar" element={<Register />} />
+                <Route path="/app" element={<Protected><AppLayout /></Protected>}>
+                  <Route index element={<Dashboard />} />
+                  <Route path="crm" element={<CRM />} />
+                  <Route path="clientes" element={<Clientes />} />
+                  <Route path="servicos" element={<Servicos />} />
+                  <Route path="projetos" element={<Projetos />} />
+                  <Route path="tarefas" element={<Tarefas />} />
+                  <Route path="financeiro" element={<Financeiro />} />
+                  <Route path="estoque" element={<Estoque />} />
+                  <Route path="atendimento" element={<Atendimento />} />
+                  <Route path="compras" element={<Compras />} />
+                  <Route path="locacao" element={<Locacao />} />
+                  <Route path="whatsapp" element={<WhatsApp />} />
+                  <Route path="automacao" element={<Automacao />} />
+                  <Route path="planos" element={<Planos />} />
+                  <Route path="portal-cliente" element={<PortalCliente />} />
+                  <Route path="configuracoes" element={<Configuracoes />} />
+                  <Route path="super-admin" element={<SuperAdminOnly><SuperAdmin /></SuperAdminOnly>} />
+                </Route>
+                <Route path="*" element={<Navigate to="/" replace />} />
+              </Routes>
+            </BrowserRouter>
+            <Toaster position="top-right" richColors />
+          </div>
+        </AppErrorBoundary>
       </AuthProvider>
     </ThemeProvider>
   );
