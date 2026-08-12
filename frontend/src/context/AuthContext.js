@@ -25,6 +25,26 @@ async function postAuth(endpoint, payload, token = "") {
   return data;
 }
 
+async function postPlatform(path, payload, token) {
+  let response;
+  try {
+    response = await fetch(`${FUNCTIONS_BASE}/platform-api?path=${encodeURIComponent(path)}`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify(payload || {}),
+    });
+  } catch (_) {
+    throw new Error("Não foi possível conectar ao serviço da empresa.");
+  }
+
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(data?.error || "Não foi possível trocar de empresa.");
+  return data;
+}
+
 function readStoredSession() {
   try {
     const raw = localStorage.getItem(SESSION_KEY);
@@ -108,6 +128,15 @@ export function AuthProvider({ children }) {
     return login(payload.email, payload.password);
   };
 
+  const switchTenant = async (tenantId) => {
+    if (!session?.access_token) throw new Error("Sessão expirada.");
+    if (!tenantId || tenantId === user?.tenant_id) return user;
+    await postPlatform("/tenant-profile/switch", { tenant_id: tenantId }, session.access_token);
+    const profile = await loadProfile(session.access_token);
+    setUser(profile);
+    return profile;
+  };
+
   const logout = async () => {
     storeSession(null);
     setApiAccessToken("");
@@ -117,7 +146,7 @@ export function AuthProvider({ children }) {
 
   return (
     <AuthContext.Provider
-      value={{ user, session, accessToken: session?.access_token || "", login, register, logout, setUser }}
+      value={{ user, session, accessToken: session?.access_token || "", login, register, switchTenant, logout, setUser }}
     >
       {children}
     </AuthContext.Provider>
