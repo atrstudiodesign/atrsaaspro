@@ -28,7 +28,7 @@ export default function Register() {
     e.preventDefault();
     const payload = { name: form.name.trim(), company: form.company.trim(), niche_code: form.niche_code, email: form.email.trim().toLowerCase(), password: form.password };
     if (!payload.name || !payload.company || !payload.email || !payload.password) return setError("Preencha todos os campos para criar a empresa.");
-    if (payload.password.length < 6) return setError("A senha deve ter pelo menos 6 caracteres.");
+    if (payload.password.length < 8) return setError("A senha deve ter pelo menos 8 caracteres.");
     setLoading(true); setError("");
     try { await register(payload); navigate("/app", { replace: true }); }
     catch (err) { setError(err?.message || "Não foi possível criar sua empresa."); }
@@ -43,7 +43,7 @@ export default function Register() {
     <label className="mt-4 block text-xs font-medium text-muted-foreground">Nome da empresa</label><input autoComplete="organization" data-testid="register-company-input" value={form.company} onChange={set("company")} required className={field}/>
     <label className="mt-4 block text-xs font-medium text-muted-foreground">Nicho principal</label><select value={form.niche_code} onChange={set("niche_code")} className={field} data-testid="register-niche-select">{NICHES.map(([id,label])=><option key={id} value={id}>{label}</option>)}</select>
     <label className="mt-4 block text-xs font-medium text-muted-foreground">E-mail</label><input autoComplete="email" data-testid="register-email-input" type="email" value={form.email} onChange={set("email")} required className={field}/>
-    <label className="mt-4 block text-xs font-medium text-muted-foreground">Senha (mín. 6 caracteres)</label><input autoComplete="new-password" data-testid="register-password-input" type="password" value={form.password} onChange={set("password")} required minLength={6} className={field}/>
+    <label className="mt-4 block text-xs font-medium text-muted-foreground">Senha (mín. 8 caracteres)</label><input autoComplete="new-password" data-testid="register-password-input" type="password" value={form.password} onChange={set("password")} required minLength={8} className={field}/>
     {error&&<p data-testid="register-error" role="alert" className="mt-4 rounded-md bg-destructive/10 px-3 py-2 text-xs text-destructive">{error}</p>}
     <button type="submit" data-testid="register-submit-button" disabled={loading} className="mt-6 w-full rounded-md bg-primary py-2.5 text-sm font-semibold text-primary-foreground hover:opacity-90 disabled:opacity-60">{loading?"Criando empresa…":"Começar agora"}</button>
     <p className="mt-5 text-center text-xs text-muted-foreground">Já tem conta? <Link to="/login" className="font-medium text-primary">Entrar</Link></p>
