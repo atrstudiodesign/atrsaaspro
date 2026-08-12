@@ -2,10 +2,11 @@ import { useState } from "react";
 import { NavLink, Outlet, useNavigate } from "react-router-dom";
 import {
   LayoutDashboard, Users, FolderKanban, CheckSquare, Wallet, Boxes, Headphones,
-  ShoppingCart, Truck, Workflow, Settings, Menu, X, Moon, Sun, LogOut, Layers,
+  ShoppingCart, Truck, Workflow, Settings, Menu, X, Moon, Sun, LogOut,
 } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { useTheme } from "@/context/ThemeContext";
+import { AtrLogo } from "@/components/Brand";
 
 const NAV = [
   { to: "/app", label: "Dashboard", icon: LayoutDashboard, end: true, id: "dashboard" },
@@ -41,13 +42,7 @@ export default function AppLayout() {
         }`}
       >
         <div className="flex h-16 items-center gap-2 border-b border-border px-5">
-          <div className="flex h-8 w-8 items-center justify-center rounded bg-primary text-primary-foreground">
-            <Layers size={17} />
-          </div>
-          <div className="leading-tight">
-            <p className="font-display text-sm font-bold tracking-tight">ATR SAAS</p>
-            <p className="text-[11px] text-muted-foreground">{user?.tenant_name}</p>
-          </div>
+          <AtrLogo subtitle={user?.tenant_name} />
           <button className="ml-auto lg:hidden" onClick={() => setOpen(false)} data-testid="sidebar-close">
             <X size={18} />
           </button>

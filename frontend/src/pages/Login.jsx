@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link, Navigate, useNavigate } from "react-router-dom";
-import { Layers } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
+import { AtrLogo } from "@/components/Brand";
 import { apiError } from "@/lib/api";
 
 export default function Login() {
@@ -35,11 +35,8 @@ export default function Login() {
         data-testid="login-form"
         className="rise w-full max-w-md rounded-xl border border-border bg-card p-8"
       >
-        <Link to="/" className="flex items-center gap-2" data-testid="login-logo-link">
-          <div className="flex h-8 w-8 items-center justify-center rounded bg-primary text-primary-foreground">
-            <Layers size={17} />
-          </div>
-          <span className="font-display text-sm font-bold tracking-tight">ATR SAAS</span>
+        <Link to="/" className="inline-block" data-testid="login-logo-link">
+          <AtrLogo />
         </Link>
         <h1 className="mt-8 font-display text-3xl font-bold tracking-tight">Entrar</h1>
         <p className="mt-2 text-sm text-muted-foreground">Acesse a operação completa da sua empresa.</p>

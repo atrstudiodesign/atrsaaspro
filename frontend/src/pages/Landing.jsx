@@ -1,10 +1,11 @@
 import { Link } from "react-router-dom";
 import { motion } from "framer-motion";
 import {
-  Layers, ArrowRight, Users, FolderKanban, CheckSquare, Wallet, Boxes, Headphones,
+  ArrowRight, Users, FolderKanban, CheckSquare, Wallet, Boxes, Headphones,
   ShoppingCart, Truck, Workflow, LayoutDashboard, Check,
 } from "lucide-react";
 import { useTheme } from "@/context/ThemeContext";
+import { AtrLogo } from "@/components/Brand";
 import { Moon, Sun } from "lucide-react";
 
 const FLOW = ["LEAD", "PROPOSTA", "VENDA", "PROJETO", "TAREFAS", "MATERIAIS", "EXECUÇÃO", "FATURAMENTO", "LUCRO"];
@@ -39,10 +40,7 @@ export default function Landing() {
     <div className="min-h-screen bg-background">
       <header className="sticky top-0 z-30 border-b border-border glass">
         <div className="mx-auto flex h-16 max-w-6xl items-center gap-3 px-5">
-          <div className="flex h-8 w-8 items-center justify-center rounded bg-primary text-primary-foreground">
-            <Layers size={17} />
-          </div>
-          <span className="font-display text-sm font-bold tracking-tight">ATR SAAS</span>
+          <AtrLogo />
           <nav className="ml-8 hidden gap-6 text-sm text-muted-foreground md:flex">
             <a href="#fluxo" className="transition-colors hover:text-foreground" data-testid="nav-link-fluxo">Fluxo</a>
             <a href="#modulos" className="transition-colors hover:text-foreground" data-testid="nav-link-modulos">Módulos</a>
@@ -191,7 +189,8 @@ export default function Landing() {
 
       <footer className="border-t border-border py-8">
         <div className="mx-auto max-w-6xl px-5 text-xs text-muted-foreground">
-          © {new Date().getFullYear()} ATR SAAS — Plataforma de Operações Empresariais.
+          © {new Date().getFullYear()} ATR SAAS — Plataforma de Operações Empresariais. Uma marca{" "}
+          <span className="font-semibold text-foreground">atrstudio</span> — ideias que viram presença.
         </div>
       </footer>
     </div>

@@ -1,8 +1,9 @@
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { Plus, Trash2, LayoutGrid, List } from "lucide-react";
+import { Plus, Trash2, LayoutGrid, List, GanttChartSquare } from "lucide-react";
 import { http, brl, apiError } from "@/lib/api";
 import { Modal, Field, inputCls, PageHeader, useForm } from "@/components/ui-kit";
+import GanttView from "@/components/GanttView";
 
 const COLS = [
   { id: "planejamento", label: "Planejamento" },
@@ -70,6 +71,10 @@ export default function Projetos() {
                 className={`rounded px-2.5 py-1.5 transition-colors ${view === "lista" ? "bg-secondary text-foreground" : "text-muted-foreground"}`}>
                 <List size={15} />
               </button>
+              <button onClick={() => setView("gantt")} data-testid="view-gantt"
+                className={`rounded px-2.5 py-1.5 transition-colors ${view === "gantt" ? "bg-secondary text-foreground" : "text-muted-foreground"}`}>
+                <GanttChartSquare size={15} />
+              </button>
             </div>
             <button onClick={() => setOpen(true)} data-testid="new-project-button"
               className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90">
@@ -79,7 +84,9 @@ export default function Projetos() {
         }
       />
 
-      {view === "kanban" ? (
+      {view === "gantt" ? (
+        <GanttView />
+      ) : view === "kanban" ? (
         <div className="flex gap-4 overflow-x-auto pb-4" data-testid="projects-kanban">
           {COLS.map((c) => {
             const list = items.filter((p) => p.status === c.id);

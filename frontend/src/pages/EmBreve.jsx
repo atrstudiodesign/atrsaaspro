@@ -10,7 +10,7 @@ export default function EmBreve({ titulo }) {
       </p>
       <div className="mt-6 flex items-center gap-3 rounded-lg border border-border bg-card p-4 text-sm text-muted-foreground">
         <Construction size={18} className="text-primary" />
-        Em desenvolvimento
+        Em desenvolvimento pela atrstudio
       </div>
     </div>
   );

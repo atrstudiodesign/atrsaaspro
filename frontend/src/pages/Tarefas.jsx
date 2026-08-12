@@ -137,6 +137,7 @@ export default function Tarefas() {
             {COLS.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
           </select>
         </Field>
+        <Field label="Início"><input type="date" value={f.form.start_date} onChange={f.set("start_date")} className={inputCls} data-testid="task-start-input" /></Field>
         <Field label="Prazo"><input type="date" value={f.form.due_date} onChange={f.set("due_date")} className={inputCls} data-testid="task-due-input" /></Field>
         <Field label="Horas estimadas"><input type="number" value={f.form.hours} onChange={f.set("hours")} className={inputCls} data-testid="task-hours-input" /></Field>
       </Modal>

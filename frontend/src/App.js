@@ -12,7 +12,12 @@ import CRM from "@/pages/CRM";
 import Projetos from "@/pages/Projetos";
 import Tarefas from "@/pages/Tarefas";
 import Financeiro from "@/pages/Financeiro";
-import EmBreve from "@/pages/EmBreve";
+import Estoque from "@/pages/Estoque";
+import Automacao from "@/pages/Automacao";
+import Atendimento from "@/pages/Atendimento";
+import Compras from "@/pages/Compras";
+import Locacao from "@/pages/Locacao";
+import Configuracoes from "@/pages/Configuracoes";
 
 function Protected({ children }) {
   const { user } = useAuth();
@@ -47,12 +52,12 @@ function App() {
                 <Route path="projetos" element={<Projetos />} />
                 <Route path="tarefas" element={<Tarefas />} />
                 <Route path="financeiro" element={<Financeiro />} />
-                <Route path="estoque" element={<EmBreve titulo="Estoque" />} />
-                <Route path="atendimento" element={<EmBreve titulo="Atendimento / Help Desk" />} />
-                <Route path="compras" element={<EmBreve titulo="Compras" />} />
-                <Route path="locacao" element={<EmBreve titulo="Locação" />} />
-                <Route path="automacao" element={<EmBreve titulo="Automação" />} />
-                <Route path="configuracoes" element={<EmBreve titulo="Configurações" />} />
+                <Route path="estoque" element={<Estoque />} />
+                <Route path="atendimento" element={<Atendimento />} />
+                <Route path="compras" element={<Compras />} />
+                <Route path="locacao" element={<Locacao />} />
+                <Route path="automacao" element={<Automacao />} />
+                <Route path="configuracoes" element={<Configuracoes />} />
               </Route>
               <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>

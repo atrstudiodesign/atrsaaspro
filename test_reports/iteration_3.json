@@ -1,0 +1,36 @@
+{
+  "summary": "Iteration 3 full regression + new modules (Atendimento, Compras, Locação, Configurações). Backend: 37/37 pytest passing (14 iter1 + 13 iter2 + 10 iter3 new). Frontend UI: login OK, all 11 sidebar entries navigate to real pages (no more 'Em breve'), Atendimento kanban with seeded tickets and new-ticket-modal working, purchase-receive button visible on 'pedido' items, Locação tabs equipamentos/contratos both work with 1 rental-return button, Configurações: company-save updates sidebar tenant name live, wrong current password shows toast 'Senha atual incorreta'.",
+  "backend_issues": { "critical": [], "minor": [] },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Dashboard/other pages", "issues": ["Recharts warnings 'width(-1) and height(-1) of chart should be greater than 0' fire on initial mount / navigation. Cosmetic only – chart renders correctly after layout settles. Consider wrapping ResponsiveContainer with a min-width/min-height parent to silence warnings."]}
+    ]
+  },
+  "test_report_links": [
+    "/app/backend/tests/backend_test.py",
+    "/app/backend/tests/test_new_features.py",
+    "/app/backend/tests/test_iter3_modules.py",
+    "/app/test_reports/pytest/iter3_full.xml"
+  ],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "server.py has grown to 745 lines – nearing the 700 threshold. Consider splitting into modules: auth.py, crud.py, models.py, seed.py, dashboard.py.",
+    "Creating a rental does NOT auto-mark linked equipment as 'locado' on the backend. The frontend must explicitly PUT equipment status when creating a rental (or backend should do it atomically inside POST /rentals). Currently OK because seed manually sets Betoneira to 'locado', but new UI rentals will leave equipment 'disponivel'. Not a hard failure – flagged for consistency.",
+    "return_rental computes days = max(1, (end - start).days). If end == start (single-day rental) this is 1 (fine). If start_date/end_date fields are malformed, ISO parse will 500 – add try/except with 400.",
+    "receive_purchase creates the AP bill BEFORE marking the purchase 'recebido'. If the final update fails after bill insert, orphan finance record may persist. Wrap in a transaction OR mark status first.",
+    "settings/password does not invalidate/rotate existing access/refresh cookies. After password change, old JWTs remain valid until natural expiry.",
+    "PUT endpoints on all crud() paths still accept arbitrary dict (no per-model validation on updates). Same finding as iter1 – deferred."
+  ],
+  "updated_files": [
+    "/app/backend/tests/test_iter3_modules.py"
+  ],
+  "success_rate": { "backend": "100% (37/37 sequential)", "frontend": "100% of tested flows" },
+  "test_credentials": "admin@atrsaas.com / admin123 (restored – UI test only used wrong password against settings/password so admin123 remains unchanged; also verified via backend test that changes password then reverts back to admin123).",
+  "seed_data_creation": "Startup seeds tickets (4), equipments (4), 1 rental, 2 purchases in admin tenant when empty. Tests create TEST_-prefixed records and clean up. One fresh tenant registered for isolation checks.",
+  "retest_needed": false,
+  "should_main_agent_self_test": false,
+  "context_for_next_testing_agent": "Backend regression suite = /app/backend/tests/ (3 files, 37 tests). Run with '-o addopts=' to disable xdist parallel (some tests share mutable global admin state – password change + login-attempts – so parallel LoadScope can cause transient failures; sequential is 100%). UI data-testids for new modules are stable. purchase-receive-<id> only appears on purchases with status=='pedido'; rental-return-<id> only appears on rentals with status=='retirado'. Only 1 of each is in seed data.",
+  "rca of the issue": "No issues to RCA – all functionality works. Only noted parallel-test interference caveat above."
+}

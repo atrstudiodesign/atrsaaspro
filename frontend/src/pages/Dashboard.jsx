@@ -56,16 +56,16 @@ export default function Dashboard() {
               <AreaChart data={d.cashflow}>
                 <defs>
                   <linearGradient id="gR" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="hsl(221 100% 50%)" stopOpacity={0.35} />
-                    <stop offset="100%" stopColor="hsl(221 100% 50%)" stopOpacity={0} />
+                    <stop offset="0%" stopColor="hsl(var(--primary))" stopOpacity={0.35} />
+                    <stop offset="100%" stopColor="hsl(var(--primary))" stopOpacity={0} />
                   </linearGradient>
                 </defs>
                 <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" vertical={false} />
                 <XAxis dataKey="mes" tick={{ fontSize: 11 }} stroke="hsl(var(--muted-foreground))" />
                 <YAxis tick={{ fontSize: 11 }} stroke="hsl(var(--muted-foreground))" tickFormatter={(v) => `${v / 1000}k`} />
                 <Tooltip formatter={(v) => brl(v)} contentStyle={{ background: "hsl(var(--card))", border: "1px solid hsl(var(--border))", borderRadius: 8, fontSize: 12 }} />
-                <Area type="monotone" dataKey="receita" stroke="hsl(221 100% 50%)" fill="url(#gR)" strokeWidth={2} name="Receita" />
-                <Area type="monotone" dataKey="despesa" stroke="hsl(0 72% 51%)" fill="transparent" strokeWidth={2} name="Despesa" />
+                <Area type="monotone" dataKey="receita" stroke="hsl(var(--primary))" fill="url(#gR)" strokeWidth={2} name="Receita" />
+                <Area type="monotone" dataKey="despesa" stroke="hsl(var(--destructive))" fill="transparent" strokeWidth={2} name="Despesa" />
               </AreaChart>
             </ResponsiveContainer>
           </div>
@@ -82,7 +82,7 @@ export default function Dashboard() {
                 <Tooltip formatter={(v) => brl(v)} contentStyle={{ background: "hsl(var(--card))", border: "1px solid hsl(var(--border))", borderRadius: 8, fontSize: 12 }} />
                 <Bar dataKey="total" radius={[4, 4, 0, 0]} name="Valor">
                   {d.pipeline.map((_, i) => (
-                    <Cell key={i} fill={i === d.pipeline.length - 1 ? "hsl(160 84% 39%)" : "hsl(221 100% 50%)"} />
+                    <Cell key={i} fill={i === d.pipeline.length - 1 ? "hsl(var(--foreground))" : "hsl(var(--primary))"} />
                   ))}
                 </Bar>
               </BarChart>

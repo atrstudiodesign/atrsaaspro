@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link, Navigate, useNavigate } from "react-router-dom";
-import { Layers } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
+import { AtrLogo } from "@/components/Brand";
 import { apiError } from "@/lib/api";
 
 const field =
@@ -39,11 +39,8 @@ export default function Register() {
         data-testid="register-form"
         className="rise w-full max-w-md rounded-xl border border-border bg-card p-8"
       >
-        <Link to="/" className="flex items-center gap-2" data-testid="register-logo-link">
-          <div className="flex h-8 w-8 items-center justify-center rounded bg-primary text-primary-foreground">
-            <Layers size={17} />
-          </div>
-          <span className="font-display text-sm font-bold tracking-tight">ATR SAAS</span>
+        <Link to="/" className="inline-block" data-testid="register-logo-link">
+          <AtrLogo />
         </Link>
         <h1 className="mt-8 font-display text-3xl font-bold tracking-tight">Criar empresa</h1>
         <p className="mt-2 text-sm text-muted-foreground">Cada empresa tem seu próprio ambiente isolado.</p>
