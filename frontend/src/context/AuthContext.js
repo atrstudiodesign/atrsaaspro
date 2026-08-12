@@ -1,14 +1,14 @@
 import { createContext, useContext, useEffect, useState } from "react";
 import { setApiAccessToken } from "@/lib/api";
+import { FUNCTIONS_BASE } from "@/lib/runtimeConfig";
 
 const AuthContext = createContext(null);
-const AUTH_BASE = "https://yieztrbgvkzfcghaqfcs.supabase.co/functions/v1";
 const SESSION_KEY = "atr_saas_session";
 
 async function postAuth(endpoint, payload, token = "") {
   let response;
   try {
-    response = await fetch(`${AUTH_BASE}/${endpoint}`, {
+    response = await fetch(`${FUNCTIONS_BASE}/${endpoint}`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
