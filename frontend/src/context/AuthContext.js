@@ -1,16 +1,19 @@
-import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, useContext, useEffect, useMemo, useState } from "react";
 
 const AuthContext = createContext(null);
 const AUTH_BASE = "https://yieztrbgvkzfcghaqfcs.supabase.co/functions/v1";
-const USER_KEY = "atr_saas_user";
+const SESSION_KEY = "atr_saas_session";
 
-async function postAuth(endpoint, payload) {
+async function postAuth(endpoint, payload, token = "") {
   let response;
   try {
     response = await fetch(`${AUTH_BASE}/${endpoint}`, {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(payload),
+      headers: {
+        "Content-Type": "application/json",
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+      body: JSON.stringify(payload || {}),
     });
   } catch (_) {
     throw new Error("Não foi possível conectar ao serviço de autenticação.");
@@ -21,67 +24,97 @@ async function postAuth(endpoint, payload) {
   return data;
 }
 
-function readStoredUser() {
+function readStoredSession() {
   try {
-    const raw = localStorage.getItem(USER_KEY);
+    const raw = localStorage.getItem(SESSION_KEY);
     return raw ? JSON.parse(raw) : null;
   } catch (_) {
     return null;
   }
 }
 
-function storeUser(user) {
-  if (user) localStorage.setItem(USER_KEY, JSON.stringify(user));
-  else localStorage.removeItem(USER_KEY);
+function storeSession(session) {
+  if (session) localStorage.setItem(SESSION_KEY, JSON.stringify(session));
+  else localStorage.removeItem(SESSION_KEY);
+}
+
+async function loadProfile(accessToken) {
+  return postAuth("auth-profile", {}, accessToken);
+}
+
+async function ensureSession(session) {
+  if (!session?.access_token) return null;
+
+  const now = Math.floor(Date.now() / 1000);
+  if (session.expires_at && Number(session.expires_at) > now + 30) return session;
+  if (!session.refresh_token) return null;
+
+  return postAuth("auth-refresh", { refresh_token: session.refresh_token });
 }
 
 export function AuthProvider({ children }) {
   const [user, setUser] = useState(null);
+  const [session, setSession] = useState(null);
 
   useEffect(() => {
-    const stored = readStoredUser();
-    setUser(stored || false);
+    let active = true;
+
+    const restore = async () => {
+      const stored = readStoredSession();
+      if (!stored) {
+        if (active) setUser(false);
+        return;
+      }
+
+      try {
+        const validSession = await ensureSession(stored);
+        if (!validSession) throw new Error("Sessão expirada.");
+        const profile = await loadProfile(validSession.access_token);
+        if (!active) return;
+        storeSession(validSession);
+        setSession(validSession);
+        setUser(profile);
+      } catch (_) {
+        storeSession(null);
+        if (active) {
+          setSession(null);
+          setUser(false);
+        }
+      }
+    };
+
+    restore();
+    return () => {
+      active = false;
+    };
   }, []);
 
   const login = async (email, password) => {
-    const data = await postAuth("auth-login", { email, password });
-    const previous = readStoredUser();
-    const sameEmail = previous?.email?.toLowerCase() === email.toLowerCase();
-    const nextUser = {
-      id: data?.user?.id,
-      email: data?.user?.email || email,
-      name: sameEmail ? previous.name : email.split("@")[0],
-      tenant_name: sameEmail ? previous.tenant_name : "Minha empresa",
-      role: "admin",
-    };
-    storeUser(nextUser);
-    setUser(nextUser);
-    return nextUser;
+    const nextSession = await postAuth("auth-login", { email, password });
+    const profile = await loadProfile(nextSession.access_token);
+    storeSession(nextSession);
+    setSession(nextSession);
+    setUser(profile);
+    return profile;
   };
 
   const register = async (payload) => {
     await postAuth("auth-register", payload);
-    const data = await postAuth("auth-login", { email: payload.email, password: payload.password });
-    const nextUser = {
-      id: data?.user?.id,
-      email: data?.user?.email || payload.email,
-      name: payload.name,
-      tenant_name: payload.company,
-      role: "admin",
-    };
-    storeUser(nextUser);
-    setUser(nextUser);
-    return nextUser;
+    return login(payload.email, payload.password);
   };
 
   const logout = async () => {
-    storeUser(null);
+    storeSession(null);
+    setSession(null);
     setUser(false);
   };
 
-  return (
-    <AuthContext.Provider value={{ user, login, register, logout, setUser }}>{children}</AuthContext.Provider>
+  const value = useMemo(
+    () => ({ user, session, accessToken: session?.access_token || "", login, register, logout, setUser }),
+    [user, session]
   );
+
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 
 export const useAuth = () => useContext(AuthContext);
