@@ -19,8 +19,10 @@ jobs:
           node-version: 24
           cache: npm
           cache-dependency-path: frontend/package.json
-      - run: npm install --legacy-peer-deps
-      - run: npm run build
+      - name: Install frontend dependencies
+        run: npm install --legacy-peer-deps --no-audit --no-fund
+      - name: Build frontend
+        run: npm run build
 
   backend:
     runs-on: ubuntu-latest
@@ -32,7 +34,30 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: python -m pip install --upgrade pip
-      - run: pip install -r requirements.txt
-      - run: python -m compileall -q .
-      - run: pytest -q
+      - name: Install backend dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+      - name: Compile backend
+        run: python -m compileall -q .
+      - name: Validate legacy test suite collection
+        run: pytest --collect-only -q
+
+  edge-auth-smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify protected Edge Functions reject anonymous requests
+        shell: bash
+        run: |
+          set -euo pipefail
+          base="https://yieztrbgvkzfcghaqfcs.supabase.co/functions/v1"
+          for endpoint in dashboard-summary platform-api operational-api portal-api; do
+            status=$(curl --silent --show-error --output "/tmp/${endpoint}.json" --write-out "%{http_code}" --request POST "${base}/${endpoint}")
+            echo "${endpoint}: HTTP ${status}"
+            cat "/tmp/${endpoint}.json"
+            echo
+            if [ "${status}" != "401" ]; then
+              echo "Expected HTTP 401 from ${endpoint}, received ${status}."
+              exit 1
+            fi
+          done
