@@ -1,0 +1,14 @@
+import { useEffect, useState } from "react";
+import { CheckCircle2, CreditCard, ShieldCheck } from "lucide-react";
+import { toast } from "sonner";
+import { http, brlFull, apiError } from "@/lib/api";
+import { PageHeader } from "@/components/ui-kit";
+
+export default function Planos(){
+ const [plans,setPlans]=useState([]),[subscription,setSubscription]=useState(null);
+ useEffect(()=>{(async()=>{try{const [p,s]=await Promise.all([http.get("/plans"),http.get("/subscriptions")]);setPlans(p.data||[]);setSubscription(Array.isArray(s.data)?s.data[0]:s.data);}catch(err){toast.error(apiError(err.response?.data?.error,"Não foi possível carregar planos e cobrança."));}})();},[]);
+ return <div className="rise space-y-6" data-testid="planos-page"><PageHeader title="Planos e cobrança" subtitle="Assinatura do ATR SAAS, recursos contratados, limites e situação financeira da conta."/>
+ <div className="rounded-xl border border-border bg-card p-5"><div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between"><div><p className="text-xs font-semibold uppercase tracking-[.08em] text-muted-foreground">Plano atual</p><h2 className="mt-2 font-display text-xl font-bold">{subscription?.subscription_plans?.name||"Sem assinatura ativa"}</h2><p className="mt-1 text-sm text-muted-foreground">Status: <span className="font-semibold capitalize text-foreground">{subscription?.status||"não contratado"}</span></p></div><div className="flex h-11 w-11 items-center justify-center rounded-lg bg-primary/10 text-primary"><CreditCard size={19}/></div></div></div>
+ <div className="grid gap-4 lg:grid-cols-3">{plans.map(plan=><article key={plan.id} className="rounded-xl border border-border bg-card p-6"><div className="flex items-start justify-between"><div><p className="text-xs font-semibold uppercase tracking-[.08em] text-primary">{plan.code}</p><h3 className="mt-2 font-display text-xl font-bold">{plan.name}</h3></div><ShieldCheck size={18} className="text-muted-foreground"/></div><p className="mt-4 font-mono text-2xl font-bold">{brlFull(plan.price_monthly)}<span className="text-xs font-normal text-muted-foreground">/mês</span></p><div className="mt-5 space-y-2 text-sm">{Object.entries(plan.features||{}).map(([k,v])=>v&&<div key={k} className="flex items-center gap-2"><CheckCircle2 size={14} className="text-primary"/><span>{k.replaceAll("_"," ")}</span></div>)}</div><div className="mt-5 rounded-md bg-secondary/40 p-3 text-xs text-muted-foreground">Usuários: {plan.limits?.users??"—"} · Empresas: {plan.limits?.companies??"—"} · Armazenamento: {plan.limits?.storage_gb??"—"} GB</div></article>)}</div>
+ <div className="rounded-xl border border-dashed border-border p-5 text-sm text-muted-foreground">A camada de cobrança está preparada para integração com gateway. A ativação automática de pagamento depende das credenciais e do provedor comercial escolhido para o ATR SAAS.</div></div>;
+}
