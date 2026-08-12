@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import {
   ResponsiveContainer,
   AreaChart,
@@ -20,28 +21,44 @@ import {
   FolderKanban,
   CheckSquare,
   Percent,
-  ArrowUpRight,
-  ArrowDownRight,
   CircleDollarSign,
   Activity,
+  Plus,
+  ChevronRight,
+  RefreshCw,
+  Target,
+  ReceiptText,
 } from "lucide-react";
-import { http, brl } from "@/lib/api";
+import { http, brl, requestError } from "@/lib/api";
+import { useAuth } from "@/context/AuthContext";
 
 const KPI = ({ label, value, icon: Icon, tone = "", helper }) => (
   <div
     data-testid={`kpi-${label.toLowerCase().replace(/[^a-z]/g, "-")}`}
-    className="group rounded-xl border border-border/80 bg-card p-4 transition-[transform,box-shadow,border-color] duration-200 hover:-translate-y-0.5 hover:border-primary/20 hover:shadow-sm"
+    className="group min-w-0 rounded-xl border border-border/70 bg-card p-4 transition-[transform,box-shadow,border-color] duration-200 hover:-translate-y-0.5 hover:border-primary/25 hover:shadow-sm"
   >
     <div className="flex items-start justify-between gap-3">
       <div className="min-w-0">
-        <p className="truncate text-[11px] font-medium uppercase tracking-[0.08em] text-muted-foreground">{label}</p>
-        <p className={`mt-2 font-display text-xl font-bold tracking-tight ${tone || "text-foreground"}`}>{value}</p>
+        <p className="truncate text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">{label}</p>
+        <p className={`mt-2 truncate font-display text-2xl font-bold tracking-tight ${tone || "text-foreground"}`}>{value}</p>
       </div>
-      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-border bg-background text-muted-foreground transition-colors group-hover:border-primary/20 group-hover:text-primary">
+      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-border/80 bg-background text-muted-foreground transition-colors group-hover:border-primary/25 group-hover:text-primary">
         <Icon size={15} />
       </span>
     </div>
-    {helper && <p className="mt-2 text-[11px] text-muted-foreground">{helper}</p>}
+    {helper && <p className="mt-2 truncate text-[11px] text-muted-foreground">{helper}</p>}
+  </div>
+);
+
+const MiniKPI = ({ label, value, icon: Icon, tone = "" }) => (
+  <div className="flex min-w-0 items-center gap-3 rounded-lg border border-border/60 bg-card px-3.5 py-3">
+    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-secondary text-muted-foreground">
+      <Icon size={14} />
+    </span>
+    <div className="min-w-0">
+      <p className="truncate text-[10px] font-medium uppercase tracking-[0.08em] text-muted-foreground">{label}</p>
+      <p className={`mt-0.5 truncate font-display text-sm font-semibold ${tone || "text-foreground"}`}>{value}</p>
+    </div>
   </div>
 );
 
@@ -71,11 +88,53 @@ const ChartTooltip = ({ active, payload, label }) => {
   );
 };
 
+const statusLabel = {
+  planejamento: "Planejamento",
+  execucao: "Em execução",
+  vistoria: "Vistoria",
+  concluido: "Concluído",
+};
+
+function projectProgress(project) {
+  if (project.status === "concluido") return 100;
+
+  const statusFloor = {
+    planejamento: 15,
+    execucao: 45,
+    vistoria: 85,
+  }[project.status] || 10;
+
+  if (!project.start_date || !project.end_date) return statusFloor;
+
+  const start = new Date(`${project.start_date}T00:00:00`);
+  const end = new Date(`${project.end_date}T23:59:59`);
+  const now = new Date();
+  const total = end.getTime() - start.getTime();
+  if (!Number.isFinite(total) || total <= 0) return statusFloor;
+
+  const elapsed = ((now.getTime() - start.getTime()) / total) * 100;
+  return Math.round(Math.min(95, Math.max(statusFloor, elapsed)));
+}
+
 export default function Dashboard() {
   const [d, setD] = useState(null);
+  const [error, setError] = useState("");
+  const [quickOpen, setQuickOpen] = useState(false);
+  const { user } = useAuth();
+  const navigate = useNavigate();
+
+  const load = async () => {
+    setError("");
+    try {
+      const { data } = await http.get("/dashboard");
+      setD(data);
+    } catch (err) {
+      setError(requestError(err, "Não foi possível carregar o Dashboard."));
+    }
+  };
 
   useEffect(() => {
-    http.get("/dashboard").then(({ data }) => setD(data));
+    load();
   }, []);
 
   const margin = useMemo(() => {
@@ -83,56 +142,124 @@ export default function Dashboard() {
     return ((d.kpis.lucro / d.kpis.faturamento) * 100).toFixed(1);
   }, [d]);
 
+  const firstName = user?.name?.trim()?.split(" ")?.[0] || "time";
+
+  if (error && !d) {
+    return (
+      <div className="mx-auto flex min-h-[55vh] max-w-[1500px] items-center justify-center" data-testid="dashboard-error">
+        <div className="w-full max-w-md rounded-xl border border-border bg-card p-6 text-left">
+          <span className="flex h-10 w-10 items-center justify-center rounded-lg bg-destructive/10 text-destructive">
+            <AlertTriangle size={18} />
+          </span>
+          <h1 className="mt-5 font-display text-xl font-semibold tracking-tight">Dashboard indisponível</h1>
+          <p className="mt-2 text-sm leading-6 text-muted-foreground">{error}</p>
+          <button
+            type="button"
+            onClick={load}
+            data-testid="dashboard-retry"
+            className="mt-5 inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90 active:scale-[0.98]"
+          >
+            <RefreshCw size={14} /> Tentar novamente
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   if (!d) {
     return (
-      <div className="space-y-5" data-testid="dashboard-loading">
-        <div className="h-8 w-48 animate-pulse rounded-md bg-secondary" />
-        <div className="h-4 w-80 animate-pulse rounded-md bg-secondary" />
+      <div className="mx-auto max-w-[1500px] space-y-6" data-testid="dashboard-loading">
+        <div className="flex items-center justify-between">
+          <div className="space-y-2">
+            <div className="h-8 w-56 animate-pulse rounded-md bg-secondary" />
+            <div className="h-4 w-80 max-w-[70vw] animate-pulse rounded-md bg-secondary" />
+          </div>
+          <div className="h-10 w-24 animate-pulse rounded-md bg-secondary" />
+        </div>
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {Array.from({ length: 8 }).map((_, i) => <div key={i} className="h-28 animate-pulse rounded-xl bg-secondary" />)}
+          {Array.from({ length: 4 }).map((_, i) => <div key={i} className="h-28 animate-pulse rounded-xl bg-secondary" />)}
+        </div>
+        <div className="grid gap-5 xl:grid-cols-[1.55fr_1fr]">
+          <div className="h-[390px] animate-pulse rounded-xl bg-secondary" />
+          <div className="h-[390px] animate-pulse rounded-xl bg-secondary" />
         </div>
       </div>
     );
   }
 
   const k = d.kpis;
+  const activeProjects = (d.recent_projects || []).filter((project) => project.status !== "concluido").slice(0, 5);
+
+  const quickActions = [
+    { label: "Nova oportunidade", icon: Target, to: "/app/crm" },
+    { label: "Novo projeto", icon: FolderKanban, to: "/app/projetos" },
+    { label: "Nova tarefa", icon: CheckSquare, to: "/app/tarefas" },
+    { label: "Lançamento financeiro", icon: ReceiptText, to: "/app/financeiro" },
+  ];
 
   return (
-    <div data-testid="dashboard-page" className="rise mx-auto max-w-[1500px] space-y-8">
-      <section className="flex flex-col gap-5 border-b border-border pb-7 lg:flex-row lg:items-end lg:justify-between">
+    <div data-testid="dashboard-page" className="rise mx-auto max-w-[1500px] space-y-7">
+      <section className="flex flex-col gap-5 border-b border-border pb-6 lg:flex-row lg:items-end lg:justify-between">
         <div>
-          <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-primary">Visão executiva</p>
-          <h1 className="mt-2 font-display text-3xl font-bold tracking-tight sm:text-4xl">Dashboard</h1>
+          <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-primary">Visão geral da operação</p>
+          <h1 className="mt-2 font-display text-3xl font-bold tracking-tight sm:text-4xl">Olá, {firstName}</h1>
           <p className="mt-2 max-w-2xl text-sm text-muted-foreground">
-            Controle sua operação em uma única visão — do lead ao lucro.
+            O que precisa da sua atenção hoje, do comercial ao financeiro.
           </p>
         </div>
-        <div className="flex items-center gap-2 rounded-lg border border-border bg-card px-3 py-2 text-xs text-muted-foreground">
-          <Activity size={14} className="text-primary" />
-          Operação em tempo real
+
+        <div className="relative flex items-center gap-2">
+          <div className="hidden items-center gap-2 rounded-md border border-border bg-card px-3 py-2 text-[11px] text-muted-foreground sm:flex">
+            <Activity size={13} className="text-emerald-500" /> Dados atualizados
+          </div>
+          <button
+            type="button"
+            onClick={() => setQuickOpen((value) => !value)}
+            data-testid="dashboard-new-button"
+            aria-expanded={quickOpen}
+            aria-haspopup="menu"
+            className="inline-flex h-10 items-center gap-2 rounded-md bg-primary px-4 text-sm font-semibold text-primary-foreground transition-[opacity,transform] hover:opacity-90 active:scale-[0.98]"
+          >
+            <Plus size={16} /> Novo
+          </button>
+
+          {quickOpen && (
+            <div
+              role="menu"
+              className="absolute right-0 top-12 z-30 w-56 rounded-lg border border-border bg-card p-1.5 shadow-lg"
+              data-testid="dashboard-new-menu"
+            >
+              {quickActions.map(({ label, icon: Icon, to }) => (
+                <button
+                  key={label}
+                  type="button"
+                  role="menuitem"
+                  data-testid={`dashboard-new-${to.split("/").pop()}`}
+                  onClick={() => {
+                    setQuickOpen(false);
+                    navigate(to);
+                  }}
+                  className="flex w-full items-center gap-3 rounded-md px-3 py-2.5 text-left text-xs text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+                >
+                  <Icon size={15} />
+                  <span className="flex-1">{label}</span>
+                  <ChevronRight size={13} />
+                </button>
+              ))}
+            </div>
+          )}
         </div>
       </section>
 
       <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4" data-testid="executive-kpis">
-        <KPI label="Faturamento" value={brl(k.faturamento)} icon={TrendingUp} tone="text-foreground" helper="Receita acumulada" />
-        <KPI label="Lucro" value={brl(k.lucro)} icon={CircleDollarSign} tone="text-emerald-600 dark:text-emerald-400" helper={`${margin}% de margem sobre o faturamento`} />
+        <KPI label="Faturamento" value={brl(k.faturamento)} icon={TrendingUp} helper="Receita realizada" />
+        <KPI label="Lucro" value={brl(k.lucro)} icon={CircleDollarSign} tone="text-emerald-600 dark:text-emerald-400" helper={`${margin}% de margem`} />
         <KPI label="A receber" value={brl(k.a_receber)} icon={Wallet} helper="Valores pendentes" />
         <KPI label="Pipeline" value={brl(k.pipeline_valor)} icon={Users} tone="text-primary" helper={`${k.leads} leads ativos`} />
       </section>
 
-      <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4" data-testid="operational-kpis">
-        <KPI label="Despesas" value={brl(k.despesas)} icon={TrendingDown} tone="text-destructive" />
-        <KPI label="A pagar" value={brl(k.a_pagar)} icon={Wallet} />
-        <KPI label="Inadimplência" value={brl(k.inadimplencia)} icon={AlertTriangle} tone="text-amber-600 dark:text-amber-400" />
-        <KPI label="Vendas" value={k.vendas} icon={TrendingUp} tone="text-emerald-600 dark:text-emerald-400" />
-        <KPI label="Projetos ativos" value={k.projetos_ativos} icon={FolderKanban} />
-        <KPI label="Tarefas abertas" value={k.tarefas_abertas} icon={CheckSquare} />
-        <KPI label="Tarefas atrasadas" value={k.tarefas_atrasadas} icon={AlertTriangle} tone="text-destructive" />
-        <KPI label="Leads" value={k.leads} icon={Users} />
-      </section>
-
       <section className="grid gap-5 xl:grid-cols-[1.55fr_1fr]">
-        <div className="rounded-xl border border-border/80 bg-card p-5 sm:p-6">
+        <div className="rounded-xl border border-border/70 bg-card p-5 sm:p-6">
           <SectionTitle
             eyebrow="Financeiro"
             title="Receitas x despesas"
@@ -144,7 +271,7 @@ export default function Dashboard() {
               <AreaChart data={d.cashflow} margin={{ top: 8, right: 8, left: -18, bottom: 0 }}>
                 <defs>
                   <linearGradient id="gRevenue" x1="0" y1="0" x2="0" y2="1">
-                    <stop offset="0%" stopColor="hsl(var(--primary))" stopOpacity={0.22} />
+                    <stop offset="0%" stopColor="hsl(var(--primary))" stopOpacity={0.2} />
                     <stop offset="100%" stopColor="hsl(var(--primary))" stopOpacity={0} />
                   </linearGradient>
                 </defs>
@@ -163,7 +290,7 @@ export default function Dashboard() {
           </div>
         </div>
 
-        <div className="rounded-xl border border-border/80 bg-card p-5 sm:p-6">
+        <div className="rounded-xl border border-border/70 bg-card p-5 sm:p-6">
           <SectionTitle eyebrow="Comercial" title="Pipeline por etapa" description="Valor potencial das oportunidades" />
           <div className="mt-6 h-[290px]">
             <ResponsiveContainer width="100%" height="100%">
@@ -183,66 +310,89 @@ export default function Dashboard() {
         </div>
       </section>
 
-      <section className="grid gap-5 lg:grid-cols-[1.4fr_0.6fr]">
-        <div className="rounded-xl border border-border/80 bg-card">
-          <div className="flex items-center justify-between border-b border-border px-5 py-4 sm:px-6">
+      <section className="grid gap-5 lg:grid-cols-[1.35fr_0.65fr]">
+        <div className="rounded-xl border border-border/70 bg-card" data-testid="active-projects-card">
+          <div className="flex items-center justify-between border-b border-border/70 px-5 py-4 sm:px-6">
             <div>
-              <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-primary">Projetos</p>
-              <p className="mt-1 font-display text-sm font-semibold tracking-tight">Rentabilidade por projeto</p>
+              <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-primary">Operação</p>
+              <p className="mt-1 font-display text-sm font-semibold tracking-tight">Projetos em andamento</p>
             </div>
-            <Percent size={16} className="text-muted-foreground" />
+            <button
+              type="button"
+              onClick={() => navigate("/app/projetos")}
+              data-testid="dashboard-view-projects"
+              className="inline-flex items-center gap-1 text-[11px] font-medium text-muted-foreground transition-colors hover:text-primary"
+            >
+              Ver projetos <ChevronRight size={13} />
+            </button>
           </div>
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm" data-testid="profitability-table">
-              <thead>
-                <tr className="border-b border-border text-left text-[10px] uppercase tracking-[0.08em] text-muted-foreground">
-                  <th className="px-5 py-3 font-medium sm:px-6">Projeto</th>
-                  <th className="px-5 py-3 font-medium">Cliente</th>
-                  <th className="px-5 py-3 text-right font-medium">Venda</th>
-                  <th className="hidden px-5 py-3 text-right font-medium md:table-cell">Custo</th>
-                  <th className="px-5 py-3 text-right font-medium">Lucro</th>
-                  <th className="px-5 py-3 text-right font-medium">Margem</th>
-                </tr>
-              </thead>
-              <tbody>
-                {d.profitability.map((p) => (
-                  <tr key={p.id} className="border-b border-border/60 last:border-0 transition-colors hover:bg-secondary/50">
-                    <td className="max-w-[220px] truncate px-5 py-3.5 font-medium sm:px-6">{p.name}</td>
-                    <td className="max-w-[180px] truncate px-5 py-3.5 text-muted-foreground">{p.client}</td>
-                    <td className="px-5 py-3.5 text-right font-mono text-[11px]">{brl(p.venda)}</td>
-                    <td className="hidden px-5 py-3.5 text-right font-mono text-[11px] text-muted-foreground md:table-cell">{brl(p.custo)}</td>
-                    <td className={`px-5 py-3.5 text-right font-mono text-[11px] font-semibold ${p.lucro >= 0 ? "text-emerald-600 dark:text-emerald-400" : "text-destructive"}`}>
-                      {brl(p.lucro)}
-                    </td>
-                    <td className="px-5 py-3.5 text-right font-mono text-[11px]">{p.margem}%</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+
+          {activeProjects.length > 0 ? (
+            <div className="divide-y divide-border/60">
+              {activeProjects.map((project) => {
+                const progress = projectProgress(project);
+                return (
+                  <button
+                    key={project.id}
+                    type="button"
+                    onClick={() => navigate("/app/projetos")}
+                    className="grid w-full gap-3 px-5 py-4 text-left transition-colors hover:bg-secondary/40 sm:grid-cols-[minmax(0,1fr)_180px_105px] sm:items-center sm:px-6"
+                  >
+                    <div className="min-w-0">
+                      <p className="truncate text-xs font-medium">{project.name}</p>
+                      <p className="mt-1 truncate text-[11px] text-muted-foreground">{project.client}</p>
+                    </div>
+                    <div>
+                      <div className="mb-1.5 flex items-center justify-between text-[10px] text-muted-foreground">
+                        <span>Progresso estimado</span>
+                        <span className="font-mono">{progress}%</span>
+                      </div>
+                      <div className="h-1.5 overflow-hidden rounded-full bg-secondary">
+                        <div className="h-full rounded-full bg-primary transition-[width] duration-500" style={{ width: `${progress}%` }} />
+                      </div>
+                    </div>
+                    <span className="w-fit rounded-full bg-secondary px-2 py-1 text-[10px] font-medium text-muted-foreground">
+                      {statusLabel[project.status] || project.status}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          ) : (
+            <div className="px-6 py-10 text-center">
+              <FolderKanban size={21} className="mx-auto text-muted-foreground" />
+              <p className="mt-3 text-xs font-medium">Nenhum projeto em andamento</p>
+              <p className="mt-1 text-[11px] text-muted-foreground">Novos projetos aparecerão aqui automaticamente.</p>
+            </div>
+          )}
         </div>
 
-        <div className="rounded-xl border border-border/80 bg-card" data-testid="overdue-tasks">
-          <div className="border-b border-border px-5 py-4 sm:px-6">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-destructive">Atenção</p>
-                <p className="mt-1 font-display text-sm font-semibold tracking-tight">Tarefas atrasadas</p>
-              </div>
-              <span className="rounded-full bg-destructive/10 px-2 py-1 font-mono text-[10px] font-semibold text-destructive">{d.overdue_tasks.length}</span>
+        <div className="rounded-xl border border-border/70 bg-card" data-testid="overdue-tasks">
+          <div className="flex items-center justify-between border-b border-border/70 px-5 py-4 sm:px-6">
+            <div>
+              <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-destructive">Atenção</p>
+              <p className="mt-1 font-display text-sm font-semibold tracking-tight">Tarefas atrasadas</p>
             </div>
+            <span className="rounded-full bg-destructive/10 px-2 py-1 font-mono text-[10px] font-semibold text-destructive">{d.overdue_tasks.length}</span>
           </div>
           {d.overdue_tasks.length > 0 ? (
-            <ul className="divide-y divide-border/70">
-              {d.overdue_tasks.slice(0, 5).map((t) => (
-                <li key={t.id} className="flex items-center gap-3 px-5 py-3.5 sm:px-6">
-                  <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-destructive/10 text-destructive">
-                    <AlertTriangle size={13} />
-                  </span>
-                  <div className="min-w-0">
-                    <p className="truncate text-xs font-medium">{t.title}</p>
-                    <p className="mt-0.5 font-mono text-[10px] text-muted-foreground">Prazo: {t.due_date}</p>
-                  </div>
+            <ul className="divide-y divide-border/60">
+              {d.overdue_tasks.slice(0, 5).map((task) => (
+                <li key={task.id}>
+                  <button
+                    type="button"
+                    onClick={() => navigate("/app/tarefas")}
+                    className="flex w-full items-center gap-3 px-5 py-3.5 text-left transition-colors hover:bg-secondary/40 sm:px-6"
+                  >
+                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-destructive/10 text-destructive">
+                      <AlertTriangle size={13} />
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-xs font-medium">{task.title}</p>
+                      <p className="mt-0.5 font-mono text-[10px] text-muted-foreground">Prazo: {task.due_date}</p>
+                    </div>
+                    <ChevronRight size={13} className="shrink-0 text-muted-foreground" />
+                  </button>
                 </li>
               ))}
             </ul>
@@ -255,24 +405,70 @@ export default function Dashboard() {
               </div>
             </div>
           )}
+          <button
+            type="button"
+            onClick={() => navigate("/app/tarefas")}
+            data-testid="dashboard-view-tasks"
+            className="flex w-full items-center justify-between border-t border-border/70 px-5 py-3 text-[11px] font-medium text-muted-foreground transition-colors hover:text-primary sm:px-6"
+          >
+            Ver todas as tarefas <ChevronRight size={13} />
+          </button>
         </div>
       </section>
 
-      <section className="grid gap-4 sm:grid-cols-3">
-        <div className="rounded-xl border border-border/80 bg-card p-5">
-          <div className="flex items-center gap-2 text-muted-foreground"><ArrowUpRight size={15} className="text-emerald-500" /><span className="text-[10px] font-semibold uppercase tracking-[0.12em]">Operação</span></div>
-          <p className="mt-3 font-display text-2xl font-bold tracking-tight">{k.projetos_ativos}</p>
-          <p className="mt-1 text-xs text-muted-foreground">projetos ativos agora</p>
+      <section className="rounded-xl border border-border/70 bg-card">
+        <div className="flex items-center justify-between border-b border-border/70 px-5 py-4 sm:px-6">
+          <div>
+            <p className="text-[10px] font-semibold uppercase tracking-[0.14em] text-primary">Resultado</p>
+            <p className="mt-1 font-display text-sm font-semibold tracking-tight">Rentabilidade por projeto</p>
+          </div>
+          <Percent size={16} className="text-muted-foreground" />
         </div>
-        <div className="rounded-xl border border-border/80 bg-card p-5">
-          <div className="flex items-center gap-2 text-muted-foreground"><Users size={15} className="text-primary" /><span className="text-[10px] font-semibold uppercase tracking-[0.12em]">Comercial</span></div>
-          <p className="mt-3 font-display text-2xl font-bold tracking-tight">{k.leads}</p>
-          <p className="mt-1 text-xs text-muted-foreground">leads no pipeline</p>
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[720px] text-sm" data-testid="profitability-table">
+            <thead>
+              <tr className="border-b border-border text-left text-[10px] uppercase tracking-[0.08em] text-muted-foreground">
+                <th className="px-5 py-3 font-medium sm:px-6">Projeto</th>
+                <th className="px-5 py-3 font-medium">Cliente</th>
+                <th className="px-5 py-3 text-right font-medium">Venda</th>
+                <th className="px-5 py-3 text-right font-medium">Custo</th>
+                <th className="px-5 py-3 text-right font-medium">Lucro</th>
+                <th className="px-5 py-3 text-right font-medium">Margem</th>
+              </tr>
+            </thead>
+            <tbody>
+              {d.profitability.map((project) => (
+                <tr key={project.id} className="border-b border-border/60 last:border-0 transition-colors hover:bg-secondary/40">
+                  <td className="max-w-[240px] truncate px-5 py-3.5 font-medium sm:px-6">{project.name}</td>
+                  <td className="max-w-[200px] truncate px-5 py-3.5 text-muted-foreground">{project.client}</td>
+                  <td className="px-5 py-3.5 text-right font-mono text-[11px]">{brl(project.venda)}</td>
+                  <td className="px-5 py-3.5 text-right font-mono text-[11px] text-muted-foreground">{brl(project.custo)}</td>
+                  <td className={`px-5 py-3.5 text-right font-mono text-[11px] font-semibold ${project.lucro >= 0 ? "text-emerald-600 dark:text-emerald-400" : "text-destructive"}`}>
+                    {brl(project.lucro)}
+                  </td>
+                  <td className="px-5 py-3.5 text-right font-mono text-[11px]">{project.margem}%</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
-        <div className="rounded-xl border border-border/80 bg-card p-5">
-          <div className="flex items-center gap-2 text-muted-foreground"><ArrowDownRight size={15} className="text-destructive" /><span className="text-[10px] font-semibold uppercase tracking-[0.12em]">Produtividade</span></div>
-          <p className="mt-3 font-display text-2xl font-bold tracking-tight">{k.tarefas_abertas}</p>
-          <p className="mt-1 text-xs text-muted-foreground">tarefas abertas na operação</p>
+      </section>
+
+      <section>
+        <SectionTitle
+          eyebrow="Indicadores"
+          title="Pulso da operação"
+          description="Indicadores secundários para leitura rápida, sem competir com os números principais."
+        />
+        <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <MiniKPI label="Despesas" value={brl(k.despesas)} icon={TrendingDown} tone="text-destructive" />
+          <MiniKPI label="A pagar" value={brl(k.a_pagar)} icon={Wallet} />
+          <MiniKPI label="Inadimplência" value={brl(k.inadimplencia)} icon={AlertTriangle} tone="text-amber-600 dark:text-amber-400" />
+          <MiniKPI label="Vendas" value={k.vendas} icon={TrendingUp} tone="text-emerald-600 dark:text-emerald-400" />
+          <MiniKPI label="Projetos ativos" value={k.projetos_ativos} icon={FolderKanban} />
+          <MiniKPI label="Tarefas abertas" value={k.tarefas_abertas} icon={CheckSquare} />
+          <MiniKPI label="Tarefas atrasadas" value={k.tarefas_atrasadas} icon={AlertTriangle} tone="text-destructive" />
+          <MiniKPI label="Leads" value={k.leads} icon={Users} />
         </div>
       </section>
     </div>
