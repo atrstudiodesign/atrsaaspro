@@ -33,6 +33,14 @@ function Protected({ children }) {
   return children;
 }
 
+function ModuleAccess({ permission, allowClient = false, children }) {
+  const { user } = useAuth();
+  if (!user || user === true) return null;
+  if (user.role === "client") return allowClient ? children : <Navigate to="/app/portal-cliente" replace />;
+  if (user.is_super_admin || !permission || user.effective_permissions?.[permission] === true) return children;
+  return <Navigate to="/app" replace />;
+}
+
 function SuperAdminOnly({ children }) {
   const { user } = useAuth();
   return user?.is_super_admin ? children : <Navigate to="/app" replace />;
@@ -51,20 +59,20 @@ function App() {
                 <Route path="/registrar" element={<Register />} />
                 <Route path="/app" element={<Protected><AppLayout /></Protected>}>
                   <Route index element={<Dashboard />} />
-                  <Route path="crm" element={<CRM />} />
-                  <Route path="clientes" element={<Clientes />} />
-                  <Route path="servicos" element={<Servicos />} />
-                  <Route path="projetos" element={<Projetos />} />
-                  <Route path="tarefas" element={<Tarefas />} />
-                  <Route path="financeiro" element={<Financeiro />} />
-                  <Route path="estoque" element={<Estoque />} />
-                  <Route path="atendimento" element={<Atendimento />} />
-                  <Route path="compras" element={<Compras />} />
-                  <Route path="locacao" element={<Locacao />} />
-                  <Route path="whatsapp" element={<WhatsApp />} />
-                  <Route path="automacao" element={<Automacao />} />
-                  <Route path="planos" element={<Planos />} />
-                  <Route path="portal-cliente" element={<PortalCliente />} />
+                  <Route path="crm" element={<ModuleAccess permission="crm.read"><CRM /></ModuleAccess>} />
+                  <Route path="clientes" element={<ModuleAccess permission="clients.read"><Clientes /></ModuleAccess>} />
+                  <Route path="servicos" element={<ModuleAccess permission="services.read"><Servicos /></ModuleAccess>} />
+                  <Route path="projetos" element={<ModuleAccess permission="projects.read"><Projetos /></ModuleAccess>} />
+                  <Route path="tarefas" element={<ModuleAccess permission="tasks.read"><Tarefas /></ModuleAccess>} />
+                  <Route path="financeiro" element={<ModuleAccess permission="finance.read"><Financeiro /></ModuleAccess>} />
+                  <Route path="estoque" element={<ModuleAccess permission="inventory.read"><Estoque /></ModuleAccess>} />
+                  <Route path="atendimento" element={<ModuleAccess permission="support.read"><Atendimento /></ModuleAccess>} />
+                  <Route path="compras" element={<ModuleAccess permission="purchases.read"><Compras /></ModuleAccess>} />
+                  <Route path="locacao" element={<ModuleAccess permission="rentals.read"><Locacao /></ModuleAccess>} />
+                  <Route path="whatsapp" element={<ModuleAccess permission="whatsapp.read"><WhatsApp /></ModuleAccess>} />
+                  <Route path="automacao" element={<ModuleAccess permission="automation.read"><Automacao /></ModuleAccess>} />
+                  <Route path="planos" element={<ModuleAccess permission="billing.read"><Planos /></ModuleAccess>} />
+                  <Route path="portal-cliente" element={<ModuleAccess allowClient><PortalCliente /></ModuleAccess>} />
                   <Route path="configuracoes" element={<Configuracoes />} />
                   <Route path="super-admin" element={<SuperAdminOnly><SuperAdmin /></SuperAdminOnly>} />
                 </Route>
