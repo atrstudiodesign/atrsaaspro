@@ -16,6 +16,18 @@ const NICHE_MODULES = {
   financeiro:["crm","clientes","servicos","projetos","tarefas","financeiro","atendimento","whatsapp","automacao"],
 };
 
+const NAV_PERMISSIONS = {
+  crm:"crm.read",
+  projetos:"projects.read",
+  tarefas:"tasks.read",
+  financeiro:"finance.read",
+  estoque:"inventory.read",
+  atendimento:"support.read",
+  compras:"purchases.read",
+  locacao:"rentals.read",
+  automacao:"automation.read",
+};
+
 const GROUPS = [
   { label:"Visão geral", items:[{to:"/app",label:"Dashboard",icon:LayoutDashboard,end:true,id:"dashboard"}] },
   { label:"Comercial", items:[{to:"/app/crm",label:"CRM",icon:Users,id:"crm"},{to:"/app/clientes",label:"Clientes",icon:UserRound,id:"clientes"},{to:"/app/servicos",label:"Serviços",icon:BriefcaseBusiness,id:"servicos"}] },
@@ -29,23 +41,41 @@ labels["/app/super-admin"] = "Super Admin";
 
 export default function AppLayout() {
   const [open,setOpen] = useState(false);
-  const { user, logout } = useAuth();
+  const [switchingTenant,setSwitchingTenant] = useState(false);
+  const { user, logout, switchTenant } = useAuth();
   const { theme, toggle } = useTheme();
   const navigate = useNavigate();
   const location = useLocation();
 
   useEffect(() => setOpen(false), [location.pathname]);
-  const isClient = user?.role === "client" || user?.memberships?.some((membership) => membership.role === "client");
+  const isClient = user?.role === "client";
   useEffect(() => { if (isClient && location.pathname !== "/app/portal-cliente") navigate("/app/portal-cliente", { replace:true }); }, [isClient,location.pathname,navigate]);
 
   const allowed = useMemo(() => new Set(NICHE_MODULES[user?.tenant?.niche_code] || NICHE_MODULES.servicos), [user?.tenant?.niche_code]);
+  const effectivePermissions = user?.effective_permissions || {};
+  const canSee = (id) => {
+    const permission = NAV_PERMISSIONS[id];
+    return !permission || user?.is_super_admin || effectivePermissions[permission] !== false;
+  };
   const groups = useMemo(() => isClient
     ? [{ label:"Portal", items:[{to:"/app/portal-cliente",label:"Área do cliente",icon:PanelTop,id:"portal"}] }]
-    : GROUPS.map((group) => ({ ...group, items:group.items.filter((item) => ["dashboard","portal","planos","configuracoes"].includes(item.id) || allowed.has(item.id)) })).filter((group) => group.items.length), [allowed,isClient]);
+    : GROUPS.map((group) => ({ ...group, items:group.items.filter((item) => (["dashboard","portal","planos","configuracoes"].includes(item.id) || allowed.has(item.id)) && canSee(item.id)) })).filter((group) => group.items.length), [allowed,effectivePermissions,isClient,user?.is_super_admin]);
 
+  const switchableMemberships = useMemo(() => (user?.memberships || []).filter((membership) => membership?.is_active !== false && membership?.role !== "client" && membership?.tenants?.id), [user?.memberships]);
   const currentLabel = labels[location.pathname] || "ATR SAAS";
   const initials = (user?.name || user?.email || "U").split(" ").filter(Boolean).slice(0,2).map((part) => part[0]?.toUpperCase()).join("");
   const handleLogout = async () => { await logout(); navigate("/login"); };
+  const handleTenantChange = async (event) => {
+    const tenantId = event.target.value;
+    if (!tenantId || tenantId === user?.tenant_id || switchingTenant) return;
+    setSwitchingTenant(true);
+    try {
+      await switchTenant(tenantId);
+      window.location.assign("/app");
+    } catch (_) {
+      setSwitchingTenant(false);
+    }
+  };
 
   return (
     <div className="min-h-screen bg-[#020403] text-foreground">
@@ -67,7 +97,10 @@ export default function AppLayout() {
         <header className="sticky top-0 z-30 flex h-[72px] items-center border-b border-[#1d2420] bg-[#030504]/95 px-4 backdrop-blur md:px-6 lg:px-8">
           <button aria-label="Abrir menu" className="mr-3 flex h-9 w-9 items-center justify-center rounded-md border border-[#263029] bg-[#080b09] lg:hidden" onClick={() => setOpen(true)}><Menu size={19}/></button>
           <div className="min-w-0"><p className="truncate text-[10px] font-medium uppercase tracking-[.14em] text-[#6f7a74]">{isClient ? "Portal privado" : user?.tenant?.niche_code || "Plataforma de operações"}</p><p className="truncate text-sm font-semibold text-white">{currentLabel}</p></div>
-          <div className="ml-auto flex items-center gap-2"><span className="hidden rounded-md border border-[#263029] bg-[#080b09] px-3 py-1.5 text-[11px] font-medium text-[#A7B0AB] md:inline-flex">{user?.tenant_name || "Minha empresa"}</span><button onClick={toggle} data-testid="theme-toggle" className="flex h-9 w-9 items-center justify-center rounded-md border border-[#263029] bg-[#080b09] text-[#A7B0AB] hover:border-[#00C853]/35 hover:text-[#6EEB3B]" title={theme === "dark" ? "Usar tema claro" : "Usar tema escuro"}>{theme === "dark" ? <Sun size={16}/> : <Moon size={16}/>}</button></div>
+          <div className="ml-auto flex items-center gap-2">
+            {!isClient && switchableMemberships.length > 1 ? <select value={user?.tenant_id || ""} onChange={handleTenantChange} disabled={switchingTenant} aria-label="Empresa ativa" data-testid="tenant-switcher" className="hidden h-9 max-w-[240px] rounded-md border border-[#263029] bg-[#080b09] px-3 text-[11px] font-medium text-[#A7B0AB] outline-none hover:border-[#00C853]/35 disabled:opacity-50 md:block">{switchableMemberships.map((membership) => <option key={membership.tenant_id} value={membership.tenant_id}>{membership.tenants?.name || "Empresa"}</option>)}</select> : <span className="hidden rounded-md border border-[#263029] bg-[#080b09] px-3 py-1.5 text-[11px] font-medium text-[#A7B0AB] md:inline-flex">{user?.tenant_name || "Minha empresa"}</span>}
+            <button onClick={toggle} data-testid="theme-toggle" className="flex h-9 w-9 items-center justify-center rounded-md border border-[#263029] bg-[#080b09] text-[#A7B0AB] hover:border-[#00C853]/35 hover:text-[#6EEB3B]" title={theme === "dark" ? "Usar tema claro" : "Usar tema escuro"}>{theme === "dark" ? <Sun size={16}/> : <Moon size={16}/>}</button>
+          </div>
         </header>
         <main className="w-full px-4 py-6 md:px-6 md:py-7 lg:px-8"><div className="mx-auto w-full max-w-[1680px]"><Outlet/></div></main>
       </div>
