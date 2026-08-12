@@ -5,52 +5,52 @@
 
 @layer base {
     :root {
-        --background: 210 20% 98%;
-        --foreground: 222 47% 11%;
+        --background: 36 25% 97%;
+        --foreground: 24 10% 10%;
         --card: 0 0% 100%;
-        --card-foreground: 222 47% 11%;
+        --card-foreground: 24 10% 10%;
         --popover: 0 0% 100%;
-        --popover-foreground: 222 47% 11%;
-        --primary: 221 100% 50%;
+        --popover-foreground: 24 10% 10%;
+        --primary: 24 95% 53%;
         --primary-foreground: 0 0% 100%;
-        --secondary: 210 40% 96%;
-        --secondary-foreground: 222 47% 11%;
-        --muted: 210 40% 96%;
-        --muted-foreground: 215 16% 47%;
-        --accent: 221 100% 97%;
-        --accent-foreground: 221 100% 42%;
+        --secondary: 30 18% 94%;
+        --secondary-foreground: 24 10% 12%;
+        --muted: 30 18% 94%;
+        --muted-foreground: 25 8% 42%;
+        --accent: 28 100% 95%;
+        --accent-foreground: 24 92% 42%;
         --destructive: 0 72% 51%;
         --destructive-foreground: 0 0% 100%;
-        --border: 220 13% 91%;
-        --input: 220 13% 87%;
-        --ring: 221 100% 50%;
-        --chart-1: 221 100% 50%;
-        --chart-2: 221 83% 62%;
-        --chart-3: 199 89% 48%;
-        --chart-4: 43 96% 56%;
+        --border: 30 12% 86%;
+        --input: 30 12% 82%;
+        --ring: 24 95% 53%;
+        --chart-1: 24 95% 53%;
+        --chart-2: 36 90% 52%;
+        --chart-3: 160 62% 38%;
+        --chart-4: 215 25% 36%;
         --chart-5: 0 72% 51%;
         --radius: 0.625rem;
     }
     .dark {
-        --background: 240 6% 4%;
-        --foreground: 0 0% 98%;
-        --card: 240 6% 7%;
-        --card-foreground: 0 0% 98%;
-        --popover: 240 6% 7%;
-        --popover-foreground: 0 0% 98%;
-        --primary: 221 100% 60%;
-        --primary-foreground: 0 0% 100%;
-        --secondary: 240 4% 12%;
-        --secondary-foreground: 0 0% 98%;
-        --muted: 240 4% 12%;
-        --muted-foreground: 240 5% 65%;
-        --accent: 221 45% 16%;
-        --accent-foreground: 221 100% 78%;
+        --background: 24 10% 5%;
+        --foreground: 36 20% 96%;
+        --card: 24 9% 8%;
+        --card-foreground: 36 20% 96%;
+        --popover: 24 9% 8%;
+        --popover-foreground: 36 20% 96%;
+        --primary: 24 95% 58%;
+        --primary-foreground: 24 12% 7%;
+        --secondary: 24 8% 13%;
+        --secondary-foreground: 36 20% 96%;
+        --muted: 24 8% 13%;
+        --muted-foreground: 30 8% 65%;
+        --accent: 24 45% 16%;
+        --accent-foreground: 30 100% 76%;
         --destructive: 0 63% 52%;
         --destructive-foreground: 0 0% 98%;
-        --border: 240 4% 16%;
-        --input: 240 4% 18%;
-        --ring: 221 100% 60%;
+        --border: 24 7% 17%;
+        --input: 24 7% 20%;
+        --ring: 24 95% 58%;
     }
 }
 
@@ -66,30 +66,21 @@
     }
     h1, h2, h3, h4, .font-display { font-family: 'Outfit', sans-serif; }
     .font-mono, code { font-family: 'JetBrains Mono', monospace; }
-    ::selection { background: hsl(221 100% 50% / 0.18); }
+    ::selection { background: hsl(24 95% 53% / 0.18); }
     button, a, input, select, textarea { outline-color: hsl(var(--ring)); }
 }
 
 @layer utilities {
     .grid-bg {
-        background-image: linear-gradient(hsl(var(--border) / 0.45) 1px, transparent 1px),
-            linear-gradient(90deg, hsl(var(--border) / 0.45) 1px, transparent 1px);
+        background-image: linear-gradient(hsl(var(--border) / 0.45) 1px, transparent 1px), linear-gradient(90deg, hsl(var(--border) / 0.45) 1px, transparent 1px);
         background-size: 56px 56px;
     }
-    .glass {
-        backdrop-filter: blur(16px);
-        background: hsl(var(--background) / 0.92);
-    }
+    .glass { backdrop-filter: blur(16px); background: hsl(var(--background) / 0.92); }
     .rise { animation: rise 0.42s cubic-bezier(0.16, 1, 0.3, 1) both; }
     .surface-card { @apply rounded-xl border border-border bg-card; }
     .surface-hover { @apply transition-transform duration-150 hover:-translate-y-0.5 hover:shadow-sm; }
 }
 
-@keyframes rise {
-    from { opacity: 0; transform: translateY(10px); }
-    to { opacity: 1; transform: none; }
-}
+@keyframes rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
 
-@layer base {
-    [data-debug-wrapper="true"] { display: contents !important; }
-}
+@layer base { [data-debug-wrapper="true"] { display: contents !important; } }
