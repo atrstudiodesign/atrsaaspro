@@ -64,7 +64,10 @@ export default function Tarefas() {
   const filtered = useMemo(() => {
     const term = query.trim().toLowerCase();
     if (!term) return items;
-    return items.filter((t) => `${t.title} ${t.assignee || ""} ${projectName(t.project_id)}`.toLowerCase().includes(term));
+    return items.filter((t) => {
+      const linkedProject = projects.find((p) => p.id === t.project_id)?.name || "Sem projeto";
+      return `${t.title} ${t.assignee || ""} ${linkedProject}`.toLowerCase().includes(term);
+    });
   }, [items, projects, query]);
 
   const overdue = items.filter((t) => t.status !== "done" && t.due_date && t.due_date < today);
