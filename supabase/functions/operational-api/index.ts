@@ -10,8 +10,9 @@ Deno.serve(async(req)=>{
  try{
   const supabase=createClient(Deno.env.get("SUPABASE_URL")??"",Deno.env.get("SUPABASE_ANON_KEY")??"",{global:{headers:{Authorization:auth}},auth:{persistSession:false,autoRefreshToken:false}});
   const {data:authData,error:authError}=await supabase.auth.getUser();if(authError||!authData.user)return json({error:"Sessão inválida ou expirada"},401);
-  const {data:profile,error:profileError}=await supabase.from("profiles").select("tenant_id,name,email,role").eq("id",authData.user.id).single();if(profileError||!profile?.tenant_id)return json({error:"Empresa do usuário não encontrada"},403);
-  const tid=profile.tenant_id;const body=["POST","PUT","PATCH"].includes(req.method)?await req.json().catch(()=>({})):{};
+  const {data:profile,error:profileError}=await supabase.from("profiles").select("name,email,role").eq("id",authData.user.id).single();if(profileError||!profile)return json({error:"Perfil do usuário não encontrado"},403);
+  const {data:tid,error:tenantError}=await supabase.rpc("current_tenant_id");if(tenantError||!tid)return json({error:"Empresa ativa do usuário não encontrada"},403);
+  const body=["POST","PUT","PATCH"].includes(req.method)?await req.json().catch(()=>({})):{};
   const hasPermission=async(key:string)=>{const {data,error}=await supabase.rpc("tenant_has_permission",{target_tenant:tid,permission_key:key});return !error&&data===true;};
   const requirePermission=async(key:string)=>await hasPermission(key)?null:json({error:"Você não tem permissão para esta operação."},403);
   const crud:Record<string,string>={projects:"projects",tasks:"tasks",finance:"finance",products:"products",tickets:"tickets",purchases:"purchases",equipments:"equipments",rentals:"rentals",automations:"automations"};
