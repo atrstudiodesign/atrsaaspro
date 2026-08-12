@@ -9,6 +9,7 @@ const serviceKey=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")||"";
 const admin=()=>createClient(supaUrl,serviceKey,{auth:{persistSession:false,autoRefreshToken:false}});
 const graphVersion=Deno.env.get("META_GRAPH_VERSION")||"v23.0";
 const pathOf=(req:Request)=>{const u=new URL(req.url);return u.searchParams.get("path")||u.pathname.replace(/^\/whatsapp-api/,"")||"/"};
+const fire=async(tenantId:string,event:string,entityType:string,entityId:string|null,input:any)=>{try{await fetch(`${supaUrl}/functions/v1/workflow-api/dispatch`,{method:"POST",headers:{Authorization:`Bearer ${serviceKey}`,"Content-Type":"application/json"},body:JSON.stringify({tenant_id:tenantId,event,entity_type:entityType,entity_id:entityId,input:{...(input||{}),entity_type:entityType,entity_id:entityId,event}})});}catch(_){}};
 
 type Actor={id:string;tenant_id:string;is_super_admin:boolean;role:string;can_manage:boolean;can_read:boolean;can_write:boolean};
 async function actor(req:Request):Promise<Actor|null>{
@@ -55,12 +56,18 @@ Deno.serve(async(req)=>{
    const {data:account}=await a.from("whatsapp_accounts").select("*").eq("phone_number_id",phoneId).maybeSingle();if(!account)return json({ok:true});
    if(account.app_secret_ref){const appSecret=await secret(account.app_secret_ref);const signature=req.headers.get("x-hub-signature-256");if(!(await validSignature(raw,signature,appSecret)))return json({error:"Assinatura do webhook inválida."},401);}
    for(const msg of value?.messages||[]){
+    const {data:existing}=await a.from("whatsapp_messages").select("id").eq("provider_message_id",msg.id).maybeSingle();
+    if(existing)continue;
     const from=msg.from;const contact=(value?.contacts||[]).find((c:any)=>c.wa_id===from);const name=contact?.profile?.name||from;
     let {data:conv}=await a.from("whatsapp_conversations").select("*").eq("tenant_id",account.tenant_id).eq("wa_contact_id",from).maybeSingle();
+    const isNewConversation=!conv;
     if(!conv){const created=await a.from("whatsapp_conversations").insert({tenant_id:account.tenant_id,account_id:account.id,wa_contact_id:from,contact_name:name,last_message_at:new Date().toISOString(),unread_count:1,status:"open"}).select().single();conv=created.data;}
     else await a.from("whatsapp_conversations").update({contact_name:name,last_message_at:new Date().toISOString(),unread_count:(conv.unread_count||0)+1,status:"open"}).eq("id",conv.id);
     const body=msg.text?.body||msg.button?.text||msg.interactive?.button_reply?.title||msg.interactive?.list_reply?.title||"";
-    await a.from("whatsapp_messages").upsert({tenant_id:account.tenant_id,conversation_id:conv.id,provider_message_id:msg.id,direction:"inbound",message_type:msg.type||"text",body,payload:msg,status:"received"},{onConflict:"provider_message_id"});
+    const {data:stored,error:storeError}=await a.from("whatsapp_messages").insert({tenant_id:account.tenant_id,conversation_id:conv.id,provider_message_id:msg.id,direction:"inbound",message_type:msg.type||"text",body,payload:msg,status:"received"}).select("id").single();if(storeError)throw storeError;
+    const input={conversation_id:conv.id,client_id:conv.client_id||null,client_whatsapp:from,client_name:name,wa_contact_id:from,contact_name:name,body,message_type:msg.type||"text",provider_message_id:msg.id};
+    if(isNewConversation)await fire(account.tenant_id,"whatsapp.conversation_started","whatsapp_conversation",conv.id,input);
+    await fire(account.tenant_id,"whatsapp.message_received","whatsapp_message",stored.id,input);
    }
    for(const st of value?.statuses||[]){await a.from("whatsapp_messages").update({status:st.status,payload:st}).eq("provider_message_id",st.id);}
    return json({ok:true});
@@ -97,7 +104,8 @@ Deno.serve(async(req)=>{
    const result=await response.json();if(!response.ok)return json({error:result?.error?.message||"Falha no envio pelo WhatsApp.",provider:result},400);
    const waId=String(b.to).replace(/\D/g,"");let {data:conv}=await a.from("whatsapp_conversations").select("*").eq("tenant_id",user.tenant_id).eq("wa_contact_id",waId).maybeSingle();
    if(!conv){const c=await a.from("whatsapp_conversations").insert({tenant_id:user.tenant_id,account_id:account.id,client_id:b.client_id||null,wa_contact_id:waId,contact_name:b.contact_name||waId,last_message_at:new Date().toISOString(),status:"open"}).select().single();conv=c.data;}
-   const providerId=result?.messages?.[0]?.id||null;await a.from("whatsapp_messages").insert({tenant_id:user.tenant_id,conversation_id:conv.id,provider_message_id:providerId,direction:"outbound",message_type:"text",body:b.body,payload:result,status:"sent"});await a.from("whatsapp_conversations").update({last_message_at:new Date().toISOString()}).eq("id",conv.id).eq("tenant_id",user.tenant_id);
+   const providerId=result?.messages?.[0]?.id||null;const {data:stored,error:storeError}=await a.from("whatsapp_messages").insert({tenant_id:user.tenant_id,conversation_id:conv.id,provider_message_id:providerId,direction:"outbound",message_type:"text",body:b.body,payload:result,status:"sent"}).select("id").single();if(storeError)throw storeError;await a.from("whatsapp_conversations").update({last_message_at:new Date().toISOString()}).eq("id",conv.id).eq("tenant_id",user.tenant_id);
+   await fire(user.tenant_id,"whatsapp.message_sent","whatsapp_message",stored.id,{conversation_id:conv.id,client_id:b.client_id||conv.client_id||null,client_whatsapp:waId,client_name:b.contact_name||conv.contact_name||waId,body:b.body,provider_message_id:providerId,actor_id:user.id});
    return json({ok:true,message_id:providerId,conversation_id:conv.id});
   }
   return json({error:"Rota não encontrada."},404);
