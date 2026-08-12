@@ -6,12 +6,12 @@ const CRM_URL = `${FUNCTIONS_BASE}/crm-api`;
 const OPERATIONS_URL = `${FUNCTIONS_BASE}/operational-api`;
 const PLATFORM_URL = `${FUNCTIONS_BASE}/platform-api`;
 const WHATSAPP_URL = `${FUNCTIONS_BASE}/whatsapp-api`;
+const PORTAL_URL = `${FUNCTIONS_BASE}/portal-api`;
 const PASSWORD_URL = `${FUNCTIONS_BASE}/settings-password`;
 let currentAccessToken = "";
 
 export const API = "";
 export function setApiAccessToken(token = "") { currentAccessToken = token; }
-
 export const http = axios.create({ baseURL: API, withCredentials: false, timeout: 20000, headers: { "Content-Type": "application/json" } });
 
 http.interceptors.request.use((config) => {
@@ -21,10 +21,11 @@ http.interceptors.request.use((config) => {
   config.withCredentials = false;
 
   if (originalUrl === "/dashboard") config.url = DASHBOARD_URL;
+  else if (originalUrl === "/portal/summary") config.url = PORTAL_URL;
   else if (/^\/(leads|opportunities)(\/|$)/.test(originalUrl)) config.url = `${CRM_URL}?path=${encodeURIComponent(originalUrl)}`;
   else if (originalUrl === "/settings/password") config.url = PASSWORD_URL;
   else if (/^\/whatsapp(\/|$)/.test(originalUrl)) config.url = `${WHATSAPP_URL}?path=${encodeURIComponent(originalUrl.replace(/^\/whatsapp/, "") || "/")}`;
-  else if (/^\/(admin|niches|clients|services|proposals|service_orders|workflow_rules|workflow_runs|forms|submissions|plans|subscriptions)(\/|$)/.test(originalUrl)) config.url = `${PLATFORM_URL}?path=${encodeURIComponent(originalUrl)}`;
+  else if (/^\/(admin|niches|clients|services|proposals|service_orders|workflow_rules|workflow_runs|forms|submissions|plans|subscriptions|client_links|tenant-profile)(\/|$)/.test(originalUrl)) config.url = `${PLATFORM_URL}?path=${encodeURIComponent(originalUrl)}`;
   else if (originalUrl.startsWith("/")) config.url = `${OPERATIONS_URL}?path=${encodeURIComponent(originalUrl)}`;
 
   if (currentAccessToken) {
