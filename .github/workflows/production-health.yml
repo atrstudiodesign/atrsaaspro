@@ -1,0 +1,37 @@
+name: ATR SAAS Production Health
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'frontend/**'
+      - 'supabase/functions/**'
+      - 'supabase/migrations/**'
+      - '.github/workflows/production-health.yml'
+
+jobs:
+  health:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check Supabase API health
+        shell: bash
+        run: |
+          set -euo pipefail
+          url="https://yieztrbgvkzfcghaqfcs.supabase.co/functions/v1/health-api"
+          body=$(mktemp)
+          status=$(curl --silent --show-error --location --output "$body" --write-out "%{http_code}" "$url")
+          cat "$body"
+          echo
+          test "$status" = "200"
+          grep -q '"status":"ok"' "$body"
+
+      - name: Check production frontend
+        shell: bash
+        run: |
+          set -euo pipefail
+          url="https://atrsaaspro.vercel.app/"
+          status=$(curl --silent --show-error --location --output /tmp/frontend.html --write-out "%{http_code}" "$url")
+          echo "Frontend HTTP ${status}"
+          test "$status" = "200"
+          test -s /tmp/frontend.html
