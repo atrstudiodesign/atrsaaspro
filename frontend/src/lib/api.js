@@ -1,13 +1,13 @@
 import axios from "axios";
 
-const configuredBackend = (process.env.REACT_APP_BACKEND_URL || "").replace(/\/$/, "");
-const DASHBOARD_URL = "https://yieztrbgvkzfcghaqfcs.supabase.co/functions/v1/dashboard-summary";
-const CRM_URL = "https://yieztrbgvkzfcghaqfcs.supabase.co/functions/v1/crm-api";
+const FUNCTIONS_BASE = "https://yieztrbgvkzfcghaqfcs.supabase.co/functions/v1";
+const DASHBOARD_URL = `${FUNCTIONS_BASE}/dashboard-summary`;
+const CRM_URL = `${FUNCTIONS_BASE}/crm-api`;
+const OPERATIONS_URL = `${FUNCTIONS_BASE}/operational-api`;
+const PASSWORD_URL = `${FUNCTIONS_BASE}/settings-password`;
 let currentAccessToken = "";
 
-export const API = process.env.NODE_ENV === "production"
-  ? "/api"
-  : `${configuredBackend || "http://localhost:8000"}/api`;
+export const API = "";
 
 export function setApiAccessToken(token = "") {
   currentAccessToken = token;
@@ -15,7 +15,7 @@ export function setApiAccessToken(token = "") {
 
 export const http = axios.create({
   baseURL: API,
-  withCredentials: true,
+  withCredentials: false,
   timeout: 15000,
   headers: { "Content-Type": "application/json" },
 });
@@ -23,17 +23,22 @@ export const http = axios.create({
 http.interceptors.request.use((config) => {
   const originalUrl = config.url || "";
 
+  if (/^https?:\/\//i.test(originalUrl)) return config;
+
+  config.baseURL = "";
+  config.withCredentials = false;
+
   if (originalUrl === "/dashboard") {
-    config.baseURL = "";
     config.url = DASHBOARD_URL;
-    config.withCredentials = false;
   } else if (/^\/(leads|opportunities)(\/|$)/.test(originalUrl)) {
-    config.baseURL = "";
     config.url = `${CRM_URL}?path=${encodeURIComponent(originalUrl)}`;
-    config.withCredentials = false;
+  } else if (originalUrl === "/settings/password") {
+    config.url = PASSWORD_URL;
+  } else if (originalUrl.startsWith("/")) {
+    config.url = `${OPERATIONS_URL}?path=${encodeURIComponent(originalUrl)}`;
   }
 
-  if (!config.withCredentials && currentAccessToken) {
+  if (currentAccessToken) {
     config.headers = config.headers || {};
     config.headers.Authorization = `Bearer ${currentAccessToken}`;
   }
@@ -46,6 +51,7 @@ export function apiError(detail, fallback = "Algo deu errado. Tente novamente.")
   if (typeof detail === "string") return detail;
   if (Array.isArray(detail)) return detail.map((e) => (e?.msg ? e.msg : JSON.stringify(e))).join(" ");
   if (detail?.msg) return detail.msg;
+  if (detail?.error) return detail.error;
   return String(detail);
 }
 
