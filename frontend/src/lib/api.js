@@ -4,45 +4,33 @@ const FUNCTIONS_BASE = "https://yieztrbgvkzfcghaqfcs.supabase.co/functions/v1";
 const DASHBOARD_URL = `${FUNCTIONS_BASE}/dashboard-summary`;
 const CRM_URL = `${FUNCTIONS_BASE}/crm-api`;
 const OPERATIONS_URL = `${FUNCTIONS_BASE}/operational-api`;
+const PLATFORM_URL = `${FUNCTIONS_BASE}/platform-api`;
+const WHATSAPP_URL = `${FUNCTIONS_BASE}/whatsapp-api`;
 const PASSWORD_URL = `${FUNCTIONS_BASE}/settings-password`;
 let currentAccessToken = "";
 
 export const API = "";
+export function setApiAccessToken(token = "") { currentAccessToken = token; }
 
-export function setApiAccessToken(token = "") {
-  currentAccessToken = token;
-}
-
-export const http = axios.create({
-  baseURL: API,
-  withCredentials: false,
-  timeout: 15000,
-  headers: { "Content-Type": "application/json" },
-});
+export const http = axios.create({ baseURL: API, withCredentials: false, timeout: 20000, headers: { "Content-Type": "application/json" } });
 
 http.interceptors.request.use((config) => {
   const originalUrl = config.url || "";
-
   if (/^https?:\/\//i.test(originalUrl)) return config;
-
   config.baseURL = "";
   config.withCredentials = false;
 
-  if (originalUrl === "/dashboard") {
-    config.url = DASHBOARD_URL;
-  } else if (/^\/(leads|opportunities)(\/|$)/.test(originalUrl)) {
-    config.url = `${CRM_URL}?path=${encodeURIComponent(originalUrl)}`;
-  } else if (originalUrl === "/settings/password") {
-    config.url = PASSWORD_URL;
-  } else if (originalUrl.startsWith("/")) {
-    config.url = `${OPERATIONS_URL}?path=${encodeURIComponent(originalUrl)}`;
-  }
+  if (originalUrl === "/dashboard") config.url = DASHBOARD_URL;
+  else if (/^\/(leads|opportunities)(\/|$)/.test(originalUrl)) config.url = `${CRM_URL}?path=${encodeURIComponent(originalUrl)}`;
+  else if (originalUrl === "/settings/password") config.url = PASSWORD_URL;
+  else if (/^\/whatsapp(\/|$)/.test(originalUrl)) config.url = `${WHATSAPP_URL}?path=${encodeURIComponent(originalUrl.replace(/^\/whatsapp/, "") || "/")}`;
+  else if (/^\/(admin|niches|clients|services|proposals|service_orders|workflow_rules|workflow_runs|forms|submissions|plans|subscriptions)(\/|$)/.test(originalUrl)) config.url = `${PLATFORM_URL}?path=${encodeURIComponent(originalUrl)}`;
+  else if (originalUrl.startsWith("/")) config.url = `${OPERATIONS_URL}?path=${encodeURIComponent(originalUrl)}`;
 
   if (currentAccessToken) {
     config.headers = config.headers || {};
     config.headers.Authorization = `Bearer ${currentAccessToken}`;
   }
-
   return config;
 });
 
@@ -57,17 +45,11 @@ export function apiError(detail, fallback = "Algo deu errado. Tente novamente.")
 
 export function requestError(error, fallback = "Não foi possível concluir a solicitação.") {
   if (!error?.response) {
-    if (error?.code === "ECONNABORTED") {
-      return "O servidor demorou para responder. Tente novamente em alguns segundos.";
-    }
+    if (error?.code === "ECONNABORTED") return "O servidor demorou para responder. Tente novamente em alguns segundos.";
     return "Não foi possível conectar ao servidor. Verifique sua conexão e tente novamente.";
   }
-
   return apiError(error.response?.data?.detail || error.response?.data?.error, fallback);
 }
 
-export const brl = (n) =>
-  (Number(n) || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 });
-
-export const brlFull = (n) =>
-  (Number(n) || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+export const brl = (n) => (Number(n) || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 });
+export const brlFull = (n) => (Number(n) || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
