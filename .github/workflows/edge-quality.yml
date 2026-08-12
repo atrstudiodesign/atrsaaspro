@@ -1,0 +1,60 @@
+name: ATR SAAS Edge Quality
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'supabase/functions/**'
+      - 'supabase/migrations/**'
+      - '.github/workflows/edge-quality.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'supabase/functions/**'
+      - 'supabase/migrations/**'
+      - '.github/workflows/edge-quality.yml'
+  workflow_dispatch:
+
+jobs:
+  edge-typescript:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: Type-check Edge Functions
+        shell: bash
+        run: |
+          set -euo pipefail
+          mapfile -t functions < <(find supabase/functions -type f -name 'index.ts' | sort)
+          if [ "${#functions[@]}" -eq 0 ]; then
+            echo "No Edge Functions found."
+            exit 1
+          fi
+          printf 'Checking %s Edge Functions\n' "${#functions[@]}"
+          for file in "${functions[@]}"; do
+            echo "::group::deno check ${file}"
+            deno check "${file}"
+            echo "::endgroup::"
+          done
+
+  migration-sanity:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate migration inventory and secret hygiene
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -d supabase/migrations
+          count=$(find supabase/migrations -maxdepth 1 -type f -name '*.sql' | wc -l | tr -d ' ')
+          if [ "${count}" -lt 1 ]; then
+            echo "No versioned Supabase migrations found."
+            exit 1
+          fi
+          echo "Found ${count} versioned migrations."
+          if grep -RInE '(service_role_key|access_token|refresh_token|api[_-]?key)[[:space:]]*=[[:space:]]*["'"'][^$][^"'"']{12,}' supabase --exclude='*.md'; then
+            echo "Possible hard-coded credential found under supabase/."
+            exit 1
+          fi
