@@ -2,13 +2,12 @@ import { useState } from "react";
 import { Link, Navigate, useNavigate } from "react-router-dom";
 import { useAuth } from "@/context/AuthContext";
 import { AtrLogo } from "@/components/Brand";
-import { requestError } from "@/lib/api";
 
 export default function Login() {
   const { user, login } = useAuth();
   const navigate = useNavigate();
-  const [email, setEmail] = useState("admin@atrsaas.com");
-  const [password, setPassword] = useState("admin123");
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
@@ -29,7 +28,7 @@ export default function Login() {
       await login(normalizedEmail, password);
       navigate("/app", { replace: true });
     } catch (err) {
-      setError(requestError(err, "Não foi possível validar suas credenciais."));
+      setError(err?.message || "Não foi possível validar suas credenciais.");
     } finally {
       setLoading(false);
     }
@@ -54,6 +53,7 @@ export default function Login() {
           data-testid="login-email-input"
           type="email"
           autoComplete="email"
+          placeholder="voce@empresa.com.br"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
           required
@@ -65,6 +65,7 @@ export default function Login() {
           data-testid="login-password-input"
           type="password"
           autoComplete="current-password"
+          placeholder="Sua senha"
           value={password}
           onChange={(e) => setPassword(e.target.value)}
           required
