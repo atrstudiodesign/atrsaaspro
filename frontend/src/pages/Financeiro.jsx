@@ -54,7 +54,8 @@ export default function Financeiro() {
     return items.filter((i) => {
       if (i.kind !== tab) return false;
       if (!term) return true;
-      return `${i.description} ${i.category || ""} ${i.client || ""} ${projectName(i.project_id)}`.toLowerCase().includes(term);
+      const linkedProject = projects.find((project) => project.id === i.project_id)?.name || "";
+      return `${i.description} ${i.category || ""} ${i.client || ""} ${linkedProject}`.toLowerCase().includes(term);
     });
   }, [items, projects, query, tab]);
 
