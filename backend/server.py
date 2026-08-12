@@ -389,7 +389,8 @@ async def receive_purchase(purchase_id: str, user: dict = Depends(get_current_us
     return {"ok": True, "total": total, "bill_id": bill["id"]}
 
 
-@api.post("/rentals/{rental_id}/return")async def return_rental(rental_id: str, user: dict = Depends(get_current_user)):
+@api.post("/rentals/{rental_id}/return")
+async def return_rental(rental_id: str, user: dict = Depends(get_current_user)):
     tid = user["tenant_id"]
     r = await db.rentals.find_one({"id": rental_id, "tenant_id": tid}, {"_id": 0})
     if not r:
