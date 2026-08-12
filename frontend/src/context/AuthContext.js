@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useMemo, useState } from "react";
+import { createContext, useContext, useEffect, useState } from "react";
 import { setApiAccessToken } from "@/lib/api";
 
 const AuthContext = createContext(null);
@@ -115,12 +115,13 @@ export function AuthProvider({ children }) {
     setUser(false);
   };
 
-  const value = useMemo(
-    () => ({ user, session, accessToken: session?.access_token || "", login, register, logout, setUser }),
-    [user, session]
+  return (
+    <AuthContext.Provider
+      value={{ user, session, accessToken: session?.access_token || "", login, register, logout, setUser }}
+    >
+      {children}
+    </AuthContext.Provider>
   );
-
-  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 
 export const useAuth = () => useContext(AuthContext);
