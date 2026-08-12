@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { Plus, Trash2, Undo2 } from "lucide-react";
+import { Plus, Trash2, Undo2, Search, Boxes, Truck, Wrench, CircleDollarSign } from "lucide-react";
 import { http, brlFull, apiError } from "@/lib/api";
 import { Modal, Field, inputCls, PageHeader, useForm } from "@/components/ui-kit";
 
@@ -10,218 +10,62 @@ const EQ_STATUS = [
   { id: "manutencao", label: "Manutenção" },
 ];
 
+function Kpi({ icon: Icon, label, value, detail, tone = "" }) {
+  return <div className="rounded-xl border border-border bg-card p-4"><div className="flex items-start justify-between gap-3"><div><p className="text-xs font-medium text-muted-foreground">{label}</p><p className={`mt-2 font-display text-xl font-bold tracking-tight ${tone}`}>{value}</p><p className="mt-1 text-[11px] text-muted-foreground">{detail}</p></div><div className="flex h-9 w-9 items-center justify-center rounded-lg border border-primary/15 bg-primary/5 text-primary"><Icon size={16} /></div></div></div>;
+}
+
+const formatDate = (value) => value ? new Date(`${value}T12:00:00`).toLocaleDateString("pt-BR") : "—";
+
 export default function Locacao() {
   const [tab, setTab] = useState("equipamentos");
   const [equipments, setEquipments] = useState([]);
   const [rentals, setRentals] = useState([]);
   const [openEq, setOpenEq] = useState(false);
   const [openRent, setOpenRent] = useState(false);
+  const [query, setQuery] = useState("");
   const e = useForm({ name: "", code: "", daily_rate: "", status: "disponivel" });
   const r = useForm({ equipment_id: "", client: "", start_date: "", end_date: "", daily_rate: "" });
 
-  const load = () => {
-    http.get("/equipments").then(({ data }) => setEquipments(data));
-    http.get("/rentals").then(({ data }) => setRentals(data));
-  };
-  useEffect(load, []);
-
-  const createEq = async (ev) => {
-    ev.preventDefault();
+  const load = async () => {
     try {
-      await http.post("/equipments", { ...e.form, daily_rate: Number(e.form.daily_rate) || 0 });
-      setOpenEq(false);
-      e.reset();
-      load();
-      toast.success("Equipamento cadastrado");
-    } catch (err) {
-      toast.error(apiError(err.response?.data?.detail));
-    }
+      const [equipmentsRes, rentalsRes] = await Promise.all([http.get("/equipments"), http.get("/rentals")]);
+      setEquipments(Array.isArray(equipmentsRes.data) ? equipmentsRes.data : []);
+      setRentals(Array.isArray(rentalsRes.data) ? rentalsRes.data : []);
+    } catch (err) { toast.error(apiError(err.response?.data?.detail || err.response?.data?.error, "Não foi possível carregar as locações.")); }
   };
 
-  const createRent = async (ev) => {
-    ev.preventDefault();
-    try {
-      await http.post("/rentals", { ...r.form, daily_rate: Number(r.form.daily_rate) || 0, status: "retirado" });
-      setOpenRent(false);
-      r.reset();
-      load();
-      toast.success("Locação registrada");
-    } catch (err) {
-      toast.error(apiError(err.response?.data?.detail));
-    }
-  };
+  useEffect(() => { load(); }, []);
+  const equipmentName = (id) => equipments.find((x) => x.id === id)?.name || "—";
+  const term = query.trim().toLowerCase();
+  const visibleEquipments = !term ? equipments : equipments.filter((x) => `${x.name} ${x.code || ""} ${x.status}`.toLowerCase().includes(term));
+  const visibleRentals = !term ? rentals : rentals.filter((x) => `${x.client} ${equipmentName(x.equipment_id)} ${x.status}`.toLowerCase().includes(term));
+  const available = equipments.filter((x) => x.status === "disponivel").length;
+  const rented = equipments.filter((x) => x.status === "locado").length;
+  const maintenance = equipments.filter((x) => x.status === "manutencao").length;
+  const projected = rentals.filter((x) => x.status !== "devolvido").reduce((sum, x) => {
+    const start = new Date(`${x.start_date}T12:00:00`);
+    const end = new Date(`${x.end_date}T12:00:00`);
+    const days = Math.max(1, Math.floor((end - start) / 86400000) + 1);
+    return sum + days * Number(x.daily_rate || 0);
+  }, 0);
 
-  const doReturn = async (x) => {
-    try {
-      const { data } = await http.post(`/rentals/${x.id}/return`);
-      toast.success(
-        data.late_days > 0
-          ? `Devolvido com ${data.late_days} dia(s) de atraso — multa de ${brlFull(data.fine)}. Cobrança de ${brlFull(data.total)} gerada`
-          : `Devolvido. Cobrança de ${brlFull(data.total)} gerada`
-      );
-      load();
-    } catch (err) {
-      toast.error(apiError(err.response?.data?.detail));
-    }
-  };
+  const createEq = async (ev) => { ev.preventDefault(); try { await http.post("/equipments", { ...e.form, daily_rate: Number(e.form.daily_rate) || 0 }); setOpenEq(false); e.reset(); await load(); toast.success("Equipamento cadastrado"); } catch (err) { toast.error(apiError(err.response?.data?.detail || err.response?.data?.error, "Não foi possível cadastrar o equipamento.")); } };
+  const createRent = async (ev) => { ev.preventDefault(); try { await http.post("/rentals", { ...r.form, daily_rate: Number(r.form.daily_rate) || 0, status: "retirado" }); setOpenRent(false); r.reset(); await load(); toast.success("Locação registrada"); } catch (err) { toast.error(apiError(err.response?.data?.detail || err.response?.data?.error, "Não foi possível registrar a locação.")); } };
+  const doReturn = async (x) => { try { const { data } = await http.post(`/rentals/${x.id}/return`); toast.success(data.late_days > 0 ? `Devolvido com ${data.late_days} dia(s) de atraso — multa de ${brlFull(data.fine)}. Cobrança de ${brlFull(data.total)} gerada` : `Devolvido. Cobrança de ${brlFull(data.total)} gerada`); await load(); } catch (err) { toast.error(apiError(err.response?.data?.detail || err.response?.data?.error, "Não foi possível registrar a devolução.")); } };
+  const remove = async (path, id) => { try { await http.delete(`/${path}/${id}`); await load(); toast.success("Registro removido"); } catch (err) { toast.error(apiError(err.response?.data?.detail || err.response?.data?.error, "Não foi possível remover o registro.")); } };
+  const updateEquipment = async (id, status) => { try { await http.put(`/equipments/${id}`, { status }); setEquipments((current) => current.map((x) => x.id === id ? { ...x, status } : x)); } catch (err) { toast.error(apiError(err.response?.data?.detail || err.response?.data?.error, "Não foi possível atualizar o equipamento.")); } };
+  const onSelectEquipment = (ev) => { const id = ev.target.value; const eq = equipments.find((x) => x.id === id); r.setForm((state) => ({ ...state, equipment_id: id, daily_rate: eq ? String(eq.daily_rate) : state.daily_rate })); };
 
-  const remove = async (path, id) => {
-    await http.delete(`/${path}/${id}`);
-    load();
-    toast.success("Removido");
-  };
+  return <div data-testid="locacao-page" className="rise space-y-6">
+    <PageHeader title="Locação" subtitle="Disponibilidade, contratos, devoluções, multas e receita prevista dos equipamentos." action={<div className="flex gap-2"><button onClick={() => setOpenRent(true)} data-testid="new-rental-button" className="inline-flex items-center gap-2 rounded-md border border-border px-4 py-2 text-sm font-medium hover:bg-secondary"><Plus size={15} /> Locação</button><button onClick={() => setOpenEq(true)} data-testid="new-equipment-button" className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:opacity-90"><Plus size={15} /> Equipamento</button></div>} />
 
-  const eqName = (id) => equipments.find((x) => x.id === id)?.name || "—";
-  const onSelectEquipment = (ev) => {
-    const id = ev.target.value;
-    const eq = equipments.find((x) => x.id === id);
-    r.setForm((s) => ({ ...s, equipment_id: id, daily_rate: eq ? String(eq.daily_rate) : s.daily_rate }));
-  };
+    <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4"><Kpi icon={Boxes} label="Disponíveis" value={available} detail={`${equipments.length} equipamentos cadastrados`} /><Kpi icon={Truck} label="Locados" value={rented} detail={`${rentals.filter((x) => x.status !== "devolvido").length} contratos ativos`} /><Kpi icon={Wrench} label="Em manutenção" value={maintenance} detail="Fora da disponibilidade" tone={maintenance ? "text-amber-600 dark:text-amber-400" : ""} /><Kpi icon={CircleDollarSign} label="Receita prevista" value={brlFull(projected)} detail="Contratos ainda não devolvidos" /></div>
 
-  return (
-    <div data-testid="locacao-page" className="rise space-y-7">
-      <PageHeader
-        title="Locação"
-        subtitle="Equipamentos, reservas, contratos, devolução, multas e manutenção."
-        action={
-          <div className="flex gap-2">
-            <button onClick={() => setOpenRent(true)} data-testid="new-rental-button"
-              className="inline-flex items-center gap-2 rounded-md border border-border px-4 py-2 text-sm font-medium transition-colors hover:bg-secondary">
-              <Plus size={15} /> Locação
-            </button>
-            <button onClick={() => setOpenEq(true)} data-testid="new-equipment-button"
-              className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90">
-              <Plus size={15} /> Equipamento
-            </button>
-          </div>
-        }
-      />
+    <div className="flex flex-col gap-3 rounded-xl border border-border bg-card p-3 md:flex-row md:items-center md:justify-between"><div className="flex gap-1 rounded-md border border-border bg-background p-0.5">{[["equipamentos", "Equipamentos"], ["contratos", "Contratos"]].map(([id, label]) => <button key={id} onClick={() => setTab(id)} data-testid={`rental-tab-${id}`} className={`rounded px-3 py-2 text-xs font-semibold ${tab === id ? "bg-secondary text-foreground" : "text-muted-foreground hover:text-foreground"}`}>{label}</button>)}</div><div className="relative w-full md:max-w-sm"><Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" /><input value={query} onChange={(ev) => setQuery(ev.target.value)} placeholder="Buscar equipamento ou cliente..." data-testid="rental-search" className="h-9 w-full rounded-md border border-input bg-background pl-9 pr-3 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/10" /></div></div>
 
-      <div className="flex gap-1 border-b border-border">
-        {[["equipamentos", `Equipamentos (${equipments.length})`], ["contratos", `Contratos (${rentals.length})`]].map(([id, label]) => (
-          <button key={id} onClick={() => setTab(id)} data-testid={`rental-tab-${id}`}
-            className={`-mb-px border-b-2 px-4 py-2.5 text-sm transition-colors ${
-              tab === id ? "border-primary font-medium text-foreground" : "border-transparent text-muted-foreground hover:text-foreground"
-            }`}>
-            {label}
-          </button>
-        ))}
-      </div>
+    {tab === "equipamentos" ? <div className="overflow-x-auto rounded-xl border border-border bg-card"><table className="w-full min-w-[720px] text-sm" data-testid="equipments-table"><thead><tr className="border-b border-border bg-secondary/30 text-left text-[11px] uppercase tracking-[0.06em] text-muted-foreground"><th className="px-5 py-3 font-semibold">Equipamento</th><th className="px-5 py-3 font-semibold">Código</th><th className="px-5 py-3 text-right font-semibold">Diária</th><th className="px-5 py-3 font-semibold">Situação</th><th className="px-5 py-3" /></tr></thead><tbody>{visibleEquipments.map((x) => <tr key={x.id} className="border-b border-border/60 last:border-0 hover:bg-secondary/30"><td className="px-5 py-3.5 font-medium">{x.name}</td><td className="px-5 py-3.5 font-mono text-xs text-muted-foreground">{x.code || "—"}</td><td className="px-5 py-3.5 text-right font-mono text-xs font-semibold">{brlFull(x.daily_rate)}</td><td className="px-5 py-3.5"><select value={x.status} data-testid={`equipment-status-${x.id}`} onChange={(ev) => updateEquipment(x.id, ev.target.value)} className="h-8 rounded-md border border-input bg-background px-2 text-xs">{EQ_STATUS.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}</select></td><td className="px-5 py-3.5 text-right"><button onClick={() => remove("equipments", x.id)} data-testid={`equipment-delete-${x.id}`} className="text-muted-foreground hover:text-destructive"><Trash2 size={15} /></button></td></tr>)}{visibleEquipments.length === 0 && <tr><td colSpan={5} className="px-5 py-12 text-center text-sm text-muted-foreground">Nenhum equipamento encontrado.</td></tr>}</tbody></table></div> : <div className="overflow-x-auto rounded-xl border border-border bg-card"><table className="w-full min-w-[900px] text-sm" data-testid="rentals-table"><thead><tr className="border-b border-border bg-secondary/30 text-left text-[11px] uppercase tracking-[0.06em] text-muted-foreground"><th className="px-5 py-3 font-semibold">Contrato</th><th className="px-5 py-3 font-semibold">Cliente</th><th className="px-5 py-3 font-semibold">Período</th><th className="px-5 py-3 text-right font-semibold">Diária</th><th className="px-5 py-3 font-semibold">Status</th><th className="px-5 py-3 text-right font-semibold">Multa / total</th><th className="px-5 py-3" /></tr></thead><tbody>{visibleRentals.map((x) => <tr key={x.id} className="border-b border-border/60 last:border-0 hover:bg-secondary/30"><td className="px-5 py-3.5 font-medium">{equipmentName(x.equipment_id)}</td><td className="px-5 py-3.5 text-muted-foreground">{x.client}</td><td className="px-5 py-3.5 font-mono text-xs text-muted-foreground">{formatDate(x.start_date)} → {formatDate(x.end_date)}</td><td className="px-5 py-3.5 text-right font-mono text-xs">{brlFull(x.daily_rate)}</td><td className="px-5 py-3.5"><span className="rounded-md border border-border bg-secondary/40 px-2 py-1 text-[11px] font-medium capitalize">{x.status}</span></td><td className="px-5 py-3.5 text-right font-mono text-xs">{x.status === "devolvido" ? <><span className={Number(x.fine || 0) > 0 ? "text-destructive" : "text-muted-foreground"}>{brlFull(x.fine || 0)}</span>{" / "}<span className="font-semibold">{brlFull(x.total || 0)}</span></> : "—"}</td><td className="px-5 py-3.5"><div className="flex justify-end gap-2">{x.status !== "devolvido" && <button onClick={() => doReturn(x)} data-testid={`rental-return-${x.id}`} title="Registrar devolução" className="flex h-8 w-8 items-center justify-center rounded-md border border-primary/30 text-primary hover:bg-primary/5"><Undo2 size={14} /></button>}<button onClick={() => remove("rentals", x.id)} data-testid={`rental-delete-${x.id}`} className="text-muted-foreground hover:text-destructive"><Trash2 size={15} /></button></div></td></tr>)}{visibleRentals.length === 0 && <tr><td colSpan={7} className="px-5 py-12 text-center text-sm text-muted-foreground">Nenhum contrato encontrado.</td></tr>}</tbody></table></div>}
 
-      {tab === "equipamentos" ? (
-        <div className="overflow-x-auto rounded-lg border border-border bg-card">
-          <table className="w-full text-sm" data-testid="equipments-table">
-            <thead>
-              <tr className="border-b border-border text-left text-xs text-muted-foreground">
-                <th className="px-5 py-3 font-medium">Equipamento</th>
-                <th className="px-5 py-3 font-medium">Código</th>
-                <th className="px-5 py-3 text-right font-medium">Diária</th>
-                <th className="px-5 py-3 font-medium">Situação</th>
-                <th className="px-5 py-3" />
-              </tr>
-            </thead>
-            <tbody>
-              {equipments.map((x) => (
-                <tr key={x.id} className="border-b border-border/60 last:border-0 hover:bg-secondary/50">
-                  <td className="px-5 py-3 font-medium">{x.name}</td>
-                  <td className="px-5 py-3 font-mono text-xs text-muted-foreground">{x.code}</td>
-                  <td className="px-5 py-3 text-right font-mono text-xs">{brlFull(x.daily_rate)}</td>
-                  <td className="px-5 py-3">
-                    <select value={x.status} data-testid={`equipment-status-${x.id}`}
-                      onChange={async (ev) => { await http.put(`/equipments/${x.id}`, { status: ev.target.value }); load(); }}
-                      className="rounded border border-input bg-background px-2 py-1 text-xs">
-                      {EQ_STATUS.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
-                    </select>
-                  </td>
-                  <td className="px-5 py-3 text-right">
-                    <button onClick={() => remove("equipments", x.id)} data-testid={`equipment-delete-${x.id}`}
-                      className="text-muted-foreground transition-colors hover:text-destructive">
-                      <Trash2 size={15} />
-                    </button>
-                  </td>
-                </tr>
-              ))}
-              {equipments.length === 0 && (
-                <tr><td colSpan={5} className="px-5 py-10 text-center text-xs text-muted-foreground">Nenhum equipamento</td></tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-      ) : (
-        <div className="overflow-x-auto rounded-lg border border-border bg-card">
-          <table className="w-full text-sm" data-testid="rentals-table">
-            <thead>
-              <tr className="border-b border-border text-left text-xs text-muted-foreground">
-                <th className="px-5 py-3 font-medium">Equipamento</th>
-                <th className="px-5 py-3 font-medium">Cliente</th>
-                <th className="px-5 py-3 font-medium">Período</th>
-                <th className="px-5 py-3 text-right font-medium">Diária</th>
-                <th className="px-5 py-3 font-medium">Status</th>
-                <th className="px-5 py-3 text-right font-medium">Multa / total</th>
-                <th className="px-5 py-3" />
-              </tr>
-            </thead>
-            <tbody>
-              {rentals.map((x) => (
-                <tr key={x.id} className="border-b border-border/60 last:border-0 hover:bg-secondary/50">
-                  <td className="px-5 py-3 font-medium">{eqName(x.equipment_id)}</td>
-                  <td className="px-5 py-3 text-muted-foreground">{x.client}</td>
-                  <td className="px-5 py-3 font-mono text-xs text-muted-foreground">{x.start_date} → {x.end_date}</td>
-                  <td className="px-5 py-3 text-right font-mono text-xs">{brlFull(x.daily_rate)}</td>
-                  <td className="px-5 py-3 text-muted-foreground">{x.status}</td>
-                  <td className="px-5 py-3 text-right font-mono text-xs">
-                    {x.status === "devolvido" ? (
-                      <>
-                        <span className={x.fine > 0 ? "text-destructive" : "text-muted-foreground"}>{brlFull(x.fine || 0)}</span>
-                        {" / "}
-                        <span className="font-semibold">{brlFull(x.total || 0)}</span>
-                      </>
-                    ) : "—"}
-                  </td>
-                  <td className="px-5 py-3">
-                    <div className="flex justify-end gap-2">
-                      {x.status !== "devolvido" && (
-                        <button onClick={() => doReturn(x)} data-testid={`rental-return-${x.id}`} title="Registrar devolução"
-                          className="rounded border border-primary/40 p-1.5 text-primary transition-colors hover:bg-accent">
-                          <Undo2 size={14} />
-                        </button>
-                      )}
-                      <button onClick={() => remove("rentals", x.id)} data-testid={`rental-delete-${x.id}`}
-                        className="text-muted-foreground transition-colors hover:text-destructive">
-                        <Trash2 size={15} />
-                      </button>
-                    </div>
-                  </td>
-                </tr>
-              ))}
-              {rentals.length === 0 && (
-                <tr><td colSpan={7} className="px-5 py-10 text-center text-xs text-muted-foreground">Nenhum contrato</td></tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-      )}
-
-      <Modal open={openEq} onClose={() => setOpenEq(false)} title="Novo equipamento" onSubmit={createEq} testId="equipment-modal">
-        <Field label="Nome" span><input required value={e.form.name} onChange={e.set("name")} className={inputCls} data-testid="equipment-name-input" /></Field>
-        <Field label="Código"><input value={e.form.code} onChange={e.set("code")} className={inputCls} data-testid="equipment-code-input" /></Field>
-        <Field label="Diária (R$)"><input type="number" step="0.01" value={e.form.daily_rate} onChange={e.set("daily_rate")} className={inputCls} data-testid="equipment-rate-input" /></Field>
-      </Modal>
-
-      <Modal open={openRent} onClose={() => setOpenRent(false)} title="Nova locação" onSubmit={createRent} testId="rental-modal">
-        <Field label="Equipamento" span>
-          <select required value={r.form.equipment_id} onChange={onSelectEquipment} className={inputCls} data-testid="rental-equipment-select">
-            <option value="">Selecione…</option>
-            {equipments.filter((x) => x.status !== "manutencao").map((x) => (
-              <option key={x.id} value={x.id}>{x.name} — {x.status}</option>
-            ))}
-          </select>
-        </Field>
-        <Field label="Cliente" span><input required value={r.form.client} onChange={r.set("client")} className={inputCls} data-testid="rental-client-input" /></Field>
-        <Field label="Retirada"><input required type="date" value={r.form.start_date} onChange={r.set("start_date")} className={inputCls} data-testid="rental-start-input" /></Field>
-        <Field label="Devolução prevista"><input required type="date" value={r.form.end_date} onChange={r.set("end_date")} className={inputCls} data-testid="rental-end-input" /></Field>
-        <Field label="Diária (R$)" span><input type="number" step="0.01" value={r.form.daily_rate} onChange={r.set("daily_rate")} className={inputCls} data-testid="rental-rate-input" /></Field>
-      </Modal>
-    </div>
-  );
+    <Modal open={openEq} onClose={() => setOpenEq(false)} title="Novo equipamento" onSubmit={createEq} testId="equipment-modal"><Field label="Nome" span><input required value={e.form.name} onChange={e.set("name")} className={inputCls} data-testid="equipment-name-input" /></Field><Field label="Código"><input value={e.form.code} onChange={e.set("code")} className={inputCls} data-testid="equipment-code-input" /></Field><Field label="Diária (R$)"><input type="number" min="0" step="0.01" value={e.form.daily_rate} onChange={e.set("daily_rate")} className={inputCls} data-testid="equipment-rate-input" /></Field></Modal>
+    <Modal open={openRent} onClose={() => setOpenRent(false)} title="Nova locação" onSubmit={createRent} testId="rental-modal"><Field label="Equipamento" span><select required value={r.form.equipment_id} onChange={onSelectEquipment} className={inputCls} data-testid="rental-equipment-select"><option value="">Selecione…</option>{equipments.filter((x) => x.status === "disponivel").map((x) => <option key={x.id} value={x.id}>{x.name} — {brlFull(x.daily_rate)}/dia</option>)}</select></Field><Field label="Cliente" span><input required value={r.form.client} onChange={r.set("client")} className={inputCls} data-testid="rental-client-input" /></Field><Field label="Retirada"><input required type="date" value={r.form.start_date} onChange={r.set("start_date")} className={inputCls} data-testid="rental-start-input" /></Field><Field label="Devolução prevista"><input required type="date" min={r.form.start_date || undefined} value={r.form.end_date} onChange={r.set("end_date")} className={inputCls} data-testid="rental-end-input" /></Field><Field label="Diária (R$)" span><input type="number" min="0" step="0.01" value={r.form.daily_rate} onChange={r.set("daily_rate")} className={inputCls} data-testid="rental-rate-input" /></Field></Modal>
+  </div>;
 }

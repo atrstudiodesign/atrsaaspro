@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { toast } from "sonner";
-import { Building2, KeyRound, Palette } from "lucide-react";
+import { Building2, KeyRound, Palette, ShieldCheck, UserRound, Moon, Sun } from "lucide-react";
 import { http, apiError } from "@/lib/api";
 import { useAuth } from "@/context/AuthContext";
 import { useTheme } from "@/context/ThemeContext";
@@ -12,90 +12,18 @@ export default function Configuracoes() {
   const [company, setCompany] = useState(user?.tenant_name || "");
   const pw = useForm({ current_password: "", new_password: "" });
 
-  const saveCompany = async (e) => {
-    e.preventDefault();
-    try {
-      const { data } = await http.put("/settings/company", { name: company });
-      setUser(data);
-      toast.success("Empresa atualizada");
-    } catch (err) {
-      toast.error(apiError(err.response?.data?.detail));
-    }
-  };
+  const saveCompany = async (e) => { e.preventDefault(); try { const { data } = await http.put("/settings/company", { name: company }); setUser(data); toast.success("Empresa atualizada"); } catch (err) { toast.error(apiError(err.response?.data?.detail || err.response?.data?.error, "Não foi possível atualizar a empresa.")); } };
+  const savePassword = async (e) => { e.preventDefault(); if (pw.form.new_password.length < 6) return toast.error("A nova senha precisa ter pelo menos 6 caracteres."); try { await http.put("/settings/password", pw.form); pw.reset(); toast.success("Senha alterada"); } catch (err) { toast.error(apiError(err.response?.data?.detail || err.response?.data?.error, "Não foi possível alterar a senha.")); } };
 
-  const savePassword = async (e) => {
-    e.preventDefault();
-    try {
-      await http.put("/settings/password", pw.form);
-      pw.reset();
-      toast.success("Senha alterada");
-    } catch (err) {
-      toast.error(apiError(err.response?.data?.detail));
-    }
-  };
+  return <div data-testid="configuracoes-page" className="rise space-y-6">
+    <PageHeader title="Configurações" subtitle="Identidade da empresa, acesso e preferências do ambiente ATR SAAS." />
 
-  return (
-    <div data-testid="configuracoes-page" className="rise max-w-3xl space-y-7">
-      <PageHeader title="Configurações" subtitle="Dados da empresa, segurança e aparência." />
+    <div className="grid gap-4 xl:grid-cols-[1.3fr_0.7fr]">
+      <form onSubmit={saveCompany} className="rounded-xl border border-border bg-card p-6" data-testid="company-form"><div className="flex items-start justify-between gap-4"><div><div className="flex items-center gap-2"><Building2 size={16} className="text-primary" /><p className="font-display text-base font-semibold tracking-tight">Empresa e ambiente</p></div><p className="mt-1.5 text-sm text-muted-foreground">O nome abaixo identifica o tenant e aparece no produto e nos documentos emitidos.</p></div><span className="rounded-md border border-emerald-500/30 bg-emerald-500/5 px-2 py-1 text-[10px] font-semibold text-emerald-600 dark:text-emerald-400">Ambiente isolado</span></div><label className="mt-5 block text-xs font-medium text-muted-foreground">Nome da empresa</label><input value={company} onChange={(e) => setCompany(e.target.value)} required className={inputCls} data-testid="company-name-input" /><div className="mt-4 grid gap-3 sm:grid-cols-2"><div className="rounded-lg border border-border bg-secondary/35 p-3"><div className="flex items-center gap-2 text-muted-foreground"><UserRound size={13} /><p className="text-[11px]">Usuário administrador</p></div><p className="mt-1 text-sm font-medium">{user?.name || "—"}</p></div><div className="rounded-lg border border-border bg-secondary/35 p-3"><div className="flex items-center gap-2 text-muted-foreground"><ShieldCheck size={13} /><p className="text-[11px]">Conta</p></div><p className="mt-1 truncate text-sm font-medium">{user?.email || "—"}</p><p className="mt-0.5 text-[10px] uppercase tracking-wide text-muted-foreground">{user?.role || "admin"}</p></div></div><button className="mt-5 rounded-md bg-primary px-5 py-2 text-sm font-semibold text-primary-foreground hover:opacity-90" data-testid="company-save-button">Salvar empresa</button></form>
 
-      <form onSubmit={saveCompany} className="rounded-lg border border-border bg-card p-6" data-testid="company-form">
-        <div className="flex items-center gap-2">
-          <Building2 size={16} className="text-primary" />
-          <p className="font-display text-base font-semibold tracking-tight">Empresa</p>
-        </div>
-        <p className="mt-1.5 text-sm text-muted-foreground">
-          Este é o ambiente isolado da sua empresa. Todos os dados são exclusivos deste espaço.
-        </p>
-        <label className="mt-5 block text-xs font-medium text-muted-foreground">Nome da empresa</label>
-        <input value={company} onChange={(e) => setCompany(e.target.value)} required className={inputCls} data-testid="company-name-input" />
-        <div className="mt-4 grid gap-3 sm:grid-cols-2">
-          <div className="rounded-md border border-border bg-secondary/50 p-3">
-            <p className="text-[11px] text-muted-foreground">Usuário</p>
-            <p className="text-sm font-medium">{user?.name}</p>
-          </div>
-          <div className="rounded-md border border-border bg-secondary/50 p-3">
-            <p className="text-[11px] text-muted-foreground">E-mail / perfil</p>
-            <p className="text-sm font-medium">{user?.email} · {user?.role}</p>
-          </div>
-        </div>
-        <button className="mt-5 rounded-md bg-primary px-5 py-2 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90" data-testid="company-save-button">
-          Salvar empresa
-        </button>
-      </form>
-
-      <form onSubmit={savePassword} className="rounded-lg border border-border bg-card p-6" data-testid="password-form">
-        <div className="flex items-center gap-2">
-          <KeyRound size={16} className="text-primary" />
-          <p className="font-display text-base font-semibold tracking-tight">Segurança</p>
-        </div>
-        <div className="mt-5 grid gap-3 sm:grid-cols-2">
-          <label className="block">
-            <span className="text-xs font-medium text-muted-foreground">Senha atual</span>
-            <input type="password" required value={pw.form.current_password} onChange={pw.set("current_password")} className={inputCls} data-testid="current-password-input" />
-          </label>
-          <label className="block">
-            <span className="text-xs font-medium text-muted-foreground">Nova senha (mín. 6)</span>
-            <input type="password" required minLength={6} value={pw.form.new_password} onChange={pw.set("new_password")} className={inputCls} data-testid="new-password-input" />
-          </label>
-        </div>
-        <button className="mt-5 rounded-md border border-border px-5 py-2 text-sm font-semibold transition-colors hover:bg-secondary" data-testid="password-save-button">
-          Alterar senha
-        </button>
-      </form>
-
-      <div className="rounded-lg border border-border bg-card p-6">
-        <div className="flex items-center gap-2">
-          <Palette size={16} className="text-primary" />
-          <p className="font-display text-base font-semibold tracking-tight">Aparência</p>
-        </div>
-        <p className="mt-1.5 text-sm text-muted-foreground">
-          Tema atual: <span className="font-medium text-foreground">{theme === "dark" ? "escuro" : "claro"}</span>
-        </p>
-        <button onClick={toggle} data-testid="settings-theme-toggle"
-          className="mt-4 rounded-md border border-border px-5 py-2 text-sm font-semibold transition-colors hover:bg-secondary">
-          Alternar tema
-        </button>
-      </div>
+      <div className="rounded-xl border border-border bg-card p-6"><div className="flex items-center gap-2"><Palette size={16} className="text-primary" /><p className="font-display text-base font-semibold tracking-tight">Aparência</p></div><p className="mt-1.5 text-sm text-muted-foreground">Escolha o tema mais confortável para a operação.</p><div className="mt-5 rounded-lg border border-border bg-secondary/35 p-4"><p className="text-xs text-muted-foreground">Tema atual</p><div className="mt-2 flex items-center justify-between"><div className="flex items-center gap-2">{theme === "dark" ? <Moon size={16} /> : <Sun size={16} />}<span className="text-sm font-semibold">{theme === "dark" ? "Escuro" : "Claro"}</span></div><button onClick={toggle} data-testid="settings-theme-toggle" className="rounded-md border border-border bg-background px-3 py-1.5 text-xs font-semibold hover:bg-secondary">Alternar</button></div></div><div className="mt-4 rounded-lg border border-primary/15 bg-primary/5 p-4"><p className="text-xs font-semibold text-primary">Identidade ATR SAAS</p><p className="mt-1 text-xs leading-relaxed text-muted-foreground">Azul tecnológico, superfícies limpas e padrão consistente também nos PDFs comerciais e operacionais.</p></div></div>
     </div>
-  );
+
+    <form onSubmit={savePassword} className="rounded-xl border border-border bg-card p-6" data-testid="password-form"><div className="flex items-center gap-2"><KeyRound size={16} className="text-primary" /><p className="font-display text-base font-semibold tracking-tight">Segurança</p></div><p className="mt-1.5 text-sm text-muted-foreground">Atualize a senha da sua conta autenticada.</p><div className="mt-5 grid gap-3 md:grid-cols-2"><label className="block"><span className="text-xs font-medium text-muted-foreground">Senha atual</span><input type="password" autoComplete="current-password" required value={pw.form.current_password} onChange={pw.set("current_password")} className={inputCls} data-testid="current-password-input" /></label><label className="block"><span className="text-xs font-medium text-muted-foreground">Nova senha</span><input type="password" autoComplete="new-password" required minLength={6} value={pw.form.new_password} onChange={pw.set("new_password")} className={inputCls} data-testid="new-password-input" /><span className="mt-1 block text-[10px] text-muted-foreground">Mínimo de 6 caracteres.</span></label></div><button className="mt-5 rounded-md border border-border px-5 py-2 text-sm font-semibold hover:bg-secondary" data-testid="password-save-button">Alterar senha</button></form>
+  </div>;
 }

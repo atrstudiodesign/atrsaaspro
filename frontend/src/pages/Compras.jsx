@@ -1,6 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
-import { Plus, Trash2, PackageCheck } from "lucide-react";
+import { Plus, Trash2, PackageCheck, Search, ShoppingCart, FileSearch, Send, PackageOpen } from "lucide-react";
 import { http, brlFull, apiError } from "@/lib/api";
 import { Modal, Field, inputCls, PageHeader, useForm } from "@/components/ui-kit";
 
@@ -11,169 +11,57 @@ const STATUS = [
   { id: "recebido", label: "Recebido" },
 ];
 
+function Kpi({ icon: Icon, label, value, detail, tone = "" }) {
+  return <div className="rounded-xl border border-border bg-card p-4"><div className="flex items-start justify-between gap-3"><div><p className="text-xs font-medium text-muted-foreground">{label}</p><p className={`mt-2 font-display text-xl font-bold tracking-tight ${tone}`}>{value}</p><p className="mt-1 text-[11px] text-muted-foreground">{detail}</p></div><div className="flex h-9 w-9 items-center justify-center rounded-lg border border-primary/15 bg-primary/5 text-primary"><Icon size={16} /></div></div></div>;
+}
+
 export default function Compras() {
   const [items, setItems] = useState([]);
   const [products, setProducts] = useState([]);
   const [projects, setProjects] = useState([]);
   const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState("");
   const f = useForm({ description: "", supplier: "", product_id: "", quantity: "1", unit_cost: "", status: "necessidade", project_id: "" });
 
-  const load = () => {
-    http.get("/purchases").then(({ data }) => setItems(data));
-    http.get("/products").then(({ data }) => setProducts(data));
-    http.get("/projects").then(({ data }) => setProjects(data));
-  };
-  useEffect(load, []);
-
-  const create = async (e) => {
-    e.preventDefault();
+  const load = async () => {
     try {
-      await http.post("/purchases", {
-        ...f.form,
-        quantity: Number(f.form.quantity) || 0,
-        unit_cost: Number(f.form.unit_cost) || 0,
-        product_id: f.form.product_id || null,
-        project_id: f.form.project_id || null,
-      });
-      setOpen(false);
-      f.reset();
-      load();
-      toast.success("Compra registrada");
-    } catch (err) {
-      toast.error(apiError(err.response?.data?.detail));
-    }
+      const [purchasesRes, productsRes, projectsRes] = await Promise.all([http.get("/purchases"), http.get("/products"), http.get("/projects")]);
+      setItems(Array.isArray(purchasesRes.data) ? purchasesRes.data : []);
+      setProducts(Array.isArray(productsRes.data) ? productsRes.data : []);
+      setProjects(Array.isArray(projectsRes.data) ? projectsRes.data : []);
+    } catch (err) { toast.error(apiError(err.response?.data?.detail || err.response?.data?.error, "Não foi possível carregar as compras.")); }
   };
 
-  const advance = async (p, status) => {
-    await http.put(`/purchases/${p.id}`, { status });
-    load();
-  };
-
-  const receive = async (p) => {
-    try {
-      const { data } = await http.post(`/purchases/${p.id}/receive`);
-      toast.success(`Recebido: estoque atualizado e conta a pagar de ${brlFull(data.total)} gerada`);
-      load();
-    } catch (err) {
-      toast.error(apiError(err.response?.data?.detail));
-    }
-  };
-
-  const remove = async (id) => {
-    await http.delete(`/purchases/${id}`);
-    load();
-    toast.success("Removido");
-  };
-
+  useEffect(() => { load(); }, []);
   const name = (list, id) => list.find((x) => x.id === id)?.name || "—";
-  const totalAberto = items.filter((x) => x.status !== "recebido").reduce((a, b) => a + b.quantity * b.unit_cost, 0);
+  const filtered = useMemo(() => { const term = query.trim().toLowerCase(); if (!term) return items; return items.filter((x) => `${x.description} ${x.supplier} ${name(products, x.product_id)} ${name(projects, x.project_id)}`.toLowerCase().includes(term)); }, [items, products, projects, query]);
+  const openValue = items.filter((x) => x.status !== "recebido").reduce((sum, x) => sum + Number(x.quantity || 0) * Number(x.unit_cost || 0), 0);
+  const quoteCount = items.filter((x) => x.status === "cotacao").length;
+  const orderCount = items.filter((x) => x.status === "pedido").length;
+  const receivedCount = items.filter((x) => x.status === "recebido").length;
 
-  return (
-    <div data-testid="compras-page" className="rise space-y-7">
-      <PageHeader
-        title="Compras"
-        subtitle="Necessidade → cotação → pedido → recebimento → estoque e financeiro."
-        action={
-          <button onClick={() => setOpen(true)} data-testid="new-purchase-button"
-            className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90">
-            <Plus size={15} /> Nova compra
-          </button>
-        }
-      />
+  const create = async (e) => { e.preventDefault(); try { await http.post("/purchases", { ...f.form, quantity: Number(f.form.quantity) || 0, unit_cost: Number(f.form.unit_cost) || 0, product_id: f.form.product_id || null, project_id: f.form.project_id || null }); setOpen(false); f.reset(); await load(); toast.success("Compra registrada"); } catch (err) { toast.error(apiError(err.response?.data?.detail || err.response?.data?.error, "Não foi possível registrar a compra.")); } };
+  const advance = async (purchase, status) => { try { await http.put(`/purchases/${purchase.id}`, { status }); setItems((current) => current.map((x) => x.id === purchase.id ? { ...x, status } : x)); } catch (err) { toast.error(apiError(err.response?.data?.detail || err.response?.data?.error, "Não foi possível atualizar a compra.")); } };
+  const receive = async (purchase) => { try { const { data } = await http.post(`/purchases/${purchase.id}/receive`); toast.success(`Recebido: estoque atualizado e conta a pagar de ${brlFull(data.total)} gerada`); await load(); } catch (err) { toast.error(apiError(err.response?.data?.detail || err.response?.data?.error, "Não foi possível receber a compra.")); } };
+  const remove = async (id) => { try { await http.delete(`/purchases/${id}`); setItems((current) => current.filter((x) => x.id !== id)); toast.success("Compra removida"); } catch (err) { toast.error(apiError(err.response?.data?.detail || err.response?.data?.error, "Não foi possível remover a compra.")); } };
 
-      <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
-        {STATUS.map((s) => (
-          <div key={s.id} className="rounded-lg border border-border bg-card p-4" data-testid={`purchase-kpi-${s.id}`}>
-            <p className="text-xs text-muted-foreground">{s.label}</p>
-            <p className="mt-2 font-display text-lg font-bold tracking-tight">
-              {items.filter((x) => x.status === s.id).length}
-            </p>
-          </div>
-        ))}
-      </div>
+  return <div data-testid="compras-page" className="rise space-y-6">
+    <PageHeader title="Compras" subtitle="Da necessidade ao recebimento, com impacto automático em estoque e financeiro." action={<button onClick={() => setOpen(true)} data-testid="new-purchase-button" className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:opacity-90"><Plus size={15} /> Nova compra</button>} />
 
-      <div className="overflow-x-auto rounded-lg border border-border bg-card">
-        <table className="w-full text-sm" data-testid="purchases-table">
-          <thead>
-            <tr className="border-b border-border text-left text-xs text-muted-foreground">
-              <th className="px-5 py-3 font-medium">Descrição</th>
-              <th className="px-5 py-3 font-medium">Fornecedor</th>
-              <th className="px-5 py-3 font-medium">Produto</th>
-              <th className="px-5 py-3 font-medium">Projeto</th>
-              <th className="px-5 py-3 text-right font-medium">Qtd × custo</th>
-              <th className="px-5 py-3 text-right font-medium">Total</th>
-              <th className="px-5 py-3 font-medium">Etapa</th>
-              <th className="px-5 py-3" />
-            </tr>
-          </thead>
-          <tbody>
-            {items.map((p) => (
-              <tr key={p.id} className="border-b border-border/60 last:border-0 hover:bg-secondary/50">
-                <td className="px-5 py-3 font-medium">{p.description}</td>
-                <td className="px-5 py-3 text-muted-foreground">{p.supplier}</td>
-                <td className="px-5 py-3 text-muted-foreground">{p.product_id ? name(products, p.product_id) : "—"}</td>
-                <td className="px-5 py-3 text-muted-foreground">{p.project_id ? name(projects, p.project_id) : "—"}</td>
-                <td className="px-5 py-3 text-right font-mono text-xs text-muted-foreground">
-                  {p.quantity} × {brlFull(p.unit_cost)}
-                </td>
-                <td className="px-5 py-3 text-right font-mono text-xs">{brlFull(p.quantity * p.unit_cost)}</td>
-                <td className="px-5 py-3">
-                  <select value={p.status} onChange={(e) => advance(p, e.target.value)} disabled={p.status === "recebido"}
-                    data-testid={`purchase-status-${p.id}`} className="rounded border border-input bg-background px-2 py-1 text-xs disabled:opacity-60">
-                    {STATUS.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
-                  </select>
-                </td>
-                <td className="px-5 py-3">
-                  <div className="flex justify-end gap-2">
-                    {p.status !== "recebido" && (
-                      <button onClick={() => receive(p)} data-testid={`purchase-receive-${p.id}`} title="Receber no estoque"
-                        className="rounded border border-primary/40 p-1.5 text-primary transition-colors hover:bg-accent">
-                        <PackageCheck size={14} />
-                      </button>
-                    )}
-                    <button onClick={() => remove(p.id)} data-testid={`purchase-delete-${p.id}`}
-                      className="text-muted-foreground transition-colors hover:text-destructive">
-                      <Trash2 size={15} />
-                    </button>
-                  </div>
-                </td>
-              </tr>
-            ))}
-            {items.length === 0 && (
-              <tr><td colSpan={8} className="px-5 py-10 text-center text-xs text-muted-foreground">Nenhuma compra registrada</td></tr>
-            )}
-          </tbody>
-        </table>
-        {items.length > 0 && (
-          <p className="border-t border-border px-5 py-3 text-xs text-muted-foreground">
-            Em aberto: <span className="font-mono font-semibold text-foreground">{brlFull(totalAberto)}</span>
-          </p>
-        )}
-      </div>
-
-      <Modal open={open} onClose={() => setOpen(false)} title="Nova compra" onSubmit={create} testId="purchase-modal">
-        <Field label="Descrição" span><input required value={f.form.description} onChange={f.set("description")} className={inputCls} data-testid="purchase-description-input" /></Field>
-        <Field label="Fornecedor"><input required value={f.form.supplier} onChange={f.set("supplier")} className={inputCls} data-testid="purchase-supplier-input" /></Field>
-        <Field label="Etapa">
-          <select value={f.form.status} onChange={f.set("status")} className={inputCls} data-testid="purchase-status-select">
-            {STATUS.filter((s) => s.id !== "recebido").map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
-          </select>
-        </Field>
-        <Field label="Produto (entra no estoque)" span>
-          <select value={f.form.product_id} onChange={f.set("product_id")} className={inputCls} data-testid="purchase-product-select">
-            <option value="">Sem vínculo com produto</option>
-            {products.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
-          </select>
-        </Field>
-        <Field label="Quantidade"><input type="number" step="0.01" value={f.form.quantity} onChange={f.set("quantity")} className={inputCls} data-testid="purchase-quantity-input" /></Field>
-        <Field label="Custo unitário (R$)"><input type="number" step="0.01" value={f.form.unit_cost} onChange={f.set("unit_cost")} className={inputCls} data-testid="purchase-cost-input" /></Field>
-        <Field label="Projeto (opcional)" span>
-          <select value={f.form.project_id} onChange={f.set("project_id")} className={inputCls} data-testid="purchase-project-select">
-            <option value="">Sem projeto</option>
-            {projects.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
-          </select>
-        </Field>
-      </Modal>
+    <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <Kpi icon={ShoppingCart} label="Em aberto" value={brlFull(openValue)} detail={`${items.filter((x) => x.status !== "recebido").length} processos ativos`} />
+      <Kpi icon={FileSearch} label="Em cotação" value={quoteCount} detail="Aguardando comparação" />
+      <Kpi icon={Send} label="Pedidos emitidos" value={orderCount} detail="Aguardando recebimento" />
+      <Kpi icon={PackageOpen} label="Recebidos" value={receivedCount} detail="Integrados ao estoque" tone="text-emerald-600 dark:text-emerald-400" />
     </div>
-  );
+
+    <div className="rounded-xl border border-border bg-card p-3"><div className="relative max-w-sm"><Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" /><input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Buscar compra, fornecedor ou projeto..." data-testid="purchases-search" className="h-9 w-full rounded-md border border-input bg-background pl-9 pr-3 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/10" /></div></div>
+
+    <div className="overflow-x-auto rounded-xl border border-border bg-card"><table className="w-full min-w-[980px] text-sm" data-testid="purchases-table"><thead><tr className="border-b border-border bg-secondary/30 text-left text-[11px] uppercase tracking-[0.06em] text-muted-foreground"><th className="px-5 py-3 font-semibold">Compra</th><th className="px-5 py-3 font-semibold">Fornecedor</th><th className="px-5 py-3 font-semibold">Produto / projeto</th><th className="px-5 py-3 text-right font-semibold">Qtd × custo</th><th className="px-5 py-3 text-right font-semibold">Total</th><th className="px-5 py-3 font-semibold">Etapa</th><th className="px-5 py-3" /></tr></thead><tbody>
+      {filtered.map((purchase) => <tr key={purchase.id} className="border-b border-border/60 last:border-0 hover:bg-secondary/30"><td className="px-5 py-3.5 font-medium">{purchase.description}</td><td className="px-5 py-3.5 text-muted-foreground">{purchase.supplier}</td><td className="px-5 py-3.5"><p className="text-xs">{purchase.product_id ? name(products, purchase.product_id) : "Sem produto"}</p><p className="mt-0.5 text-[11px] text-muted-foreground">{purchase.project_id ? name(projects, purchase.project_id) : "Sem projeto"}</p></td><td className="px-5 py-3.5 text-right font-mono text-xs text-muted-foreground">{purchase.quantity} × {brlFull(purchase.unit_cost)}</td><td className="px-5 py-3.5 text-right font-mono text-xs font-semibold">{brlFull(Number(purchase.quantity || 0) * Number(purchase.unit_cost || 0))}</td><td className="px-5 py-3.5"><select value={purchase.status} onChange={(e) => advance(purchase, e.target.value)} disabled={purchase.status === "recebido"} data-testid={`purchase-status-${purchase.id}`} className="h-8 rounded-md border border-input bg-background px-2 text-xs disabled:opacity-60">{STATUS.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}</select></td><td className="px-5 py-3.5"><div className="flex justify-end gap-2">{purchase.status !== "recebido" && <button onClick={() => receive(purchase)} data-testid={`purchase-receive-${purchase.id}`} title="Receber no estoque" className="flex h-8 w-8 items-center justify-center rounded-md border border-primary/30 text-primary hover:bg-primary/5"><PackageCheck size={14} /></button>}<button onClick={() => remove(purchase.id)} data-testid={`purchase-delete-${purchase.id}`} className="text-muted-foreground hover:text-destructive"><Trash2 size={15} /></button></div></td></tr>)}
+      {filtered.length === 0 && <tr><td colSpan={7} className="px-5 py-12 text-center text-sm text-muted-foreground">Nenhuma compra encontrada.</td></tr>}
+    </tbody></table></div>
+
+    <Modal open={open} onClose={() => setOpen(false)} title="Nova compra" onSubmit={create} testId="purchase-modal"><Field label="Descrição" span><input required value={f.form.description} onChange={f.set("description")} className={inputCls} data-testid="purchase-description-input" /></Field><Field label="Fornecedor"><input required value={f.form.supplier} onChange={f.set("supplier")} className={inputCls} data-testid="purchase-supplier-input" /></Field><Field label="Etapa"><select value={f.form.status} onChange={f.set("status")} className={inputCls} data-testid="purchase-status-select">{STATUS.filter((s) => s.id !== "recebido").map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}</select></Field><Field label="Produto" span><select value={f.form.product_id} onChange={f.set("product_id")} className={inputCls} data-testid="purchase-product-select"><option value="">Sem vínculo com produto</option>{products.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></Field><Field label="Quantidade"><input type="number" min="0.01" step="0.01" value={f.form.quantity} onChange={f.set("quantity")} className={inputCls} data-testid="purchase-quantity-input" /></Field><Field label="Custo unitário (R$)"><input type="number" min="0" step="0.01" value={f.form.unit_cost} onChange={f.set("unit_cost")} className={inputCls} data-testid="purchase-cost-input" /></Field><Field label="Projeto" span><select value={f.form.project_id} onChange={f.set("project_id")} className={inputCls} data-testid="purchase-project-select"><option value="">Sem projeto</option>{projects.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select></Field></Modal>
+  </div>;
 }
