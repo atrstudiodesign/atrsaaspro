@@ -6,6 +6,7 @@ const CRM_URL = `${FUNCTIONS_BASE}/crm-api`;
 const OPERATIONS_URL = `${FUNCTIONS_BASE}/operational-api`;
 const PLATFORM_URL = `${FUNCTIONS_BASE}/platform-api`;
 const WHATSAPP_URL = `${FUNCTIONS_BASE}/whatsapp-api`;
+const WORKFLOW_URL = `${FUNCTIONS_BASE}/workflow-api`;
 const PORTAL_URL = `${FUNCTIONS_BASE}/portal-api`;
 const PASSWORD_URL = `${FUNCTIONS_BASE}/settings-password`;
 let currentAccessToken = "";
@@ -22,6 +23,7 @@ http.interceptors.request.use((config) => {
 
   if (originalUrl === "/dashboard") config.url = DASHBOARD_URL;
   else if (originalUrl === "/portal/summary") config.url = PORTAL_URL;
+  else if (originalUrl === "/workflow/dispatch") config.url = `${WORKFLOW_URL}/dispatch`;
   else if (/^\/(leads|opportunities)(\/|$)/.test(originalUrl)) config.url = `${CRM_URL}?path=${encodeURIComponent(originalUrl)}`;
   else if (originalUrl === "/settings/password") config.url = PASSWORD_URL;
   else if (/^\/whatsapp(\/|$)/.test(originalUrl)) config.url = `${WHATSAPP_URL}?path=${encodeURIComponent(originalUrl.replace(/^\/whatsapp/, "") || "/")}`;
