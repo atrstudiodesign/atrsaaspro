@@ -1,6 +1,7 @@
 name: Repair legacy backend syntax
 
 on:
+  workflow_dispatch:
   push:
     branches: [main]
     paths:
