@@ -6,6 +6,7 @@ import { useAuth } from "@/context/AuthContext";
 import { useTheme } from "@/context/ThemeContext";
 import { inputCls, PageHeader, useForm } from "@/components/ui-kit";
 import { AtrLogo } from "@/components/Brand";
+import IntegrationSettings from "@/components/IntegrationSettings";
 
 const NICHES = [["servicos","Serviços"],["marketing","Marketing e agências"],["engenharia","Engenharia e obras"],["industria","Indústria"],["comercio","Comércio"],["distribuicao","Distribuidores"],["locacao","Locação"],["financeiro","Financeiro e consultoria"]];
 
@@ -65,7 +66,7 @@ export default function Configuracoes() {
 
   return (
     <div data-testid="configuracoes-page" className="rise space-y-6">
-      <PageHeader title="Configurações" subtitle="Identidade, dados fiscais, nicho, documentos, acesso e preferências da empresa." />
+      <PageHeader title="Configurações" subtitle="Identidade, dados fiscais, nicho, documentos, integrações, acesso e preferências da empresa." />
 
       <form onSubmit={saveCompany} className="space-y-6" data-testid="company-form">
         <section className="rounded-xl border border-border bg-card p-6">
@@ -100,6 +101,8 @@ export default function Configuracoes() {
           <button className="mt-6 inline-flex items-center gap-2 rounded-md bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground hover:opacity-90" data-testid="company-save-button"><BadgeCheck size={15} />Salvar empresa, marca e documentos</button>
         </section>
       </form>
+
+      <IntegrationSettings />
 
       <div className="grid gap-4 xl:grid-cols-[1.2fr_.8fr]">
         <form onSubmit={savePassword} className="rounded-xl border border-border bg-card p-6" data-testid="password-form"><div className="flex items-center gap-2"><KeyRound size={16} className="text-primary" /><p className="font-display text-base font-semibold">Segurança</p></div><p className="mt-1.5 text-sm text-muted-foreground">Atualize a senha do usuário autenticado.</p><div className="mt-5 grid gap-3 md:grid-cols-2"><label><span className="text-xs text-muted-foreground">Senha atual</span><input type="password" autoComplete="current-password" required value={pw.form.current_password} onChange={pw.set("current_password")} className={inputCls} /></label><label><span className="text-xs text-muted-foreground">Nova senha</span><input type="password" autoComplete="new-password" minLength={6} required value={pw.form.new_password} onChange={pw.set("new_password")} className={inputCls} /></label></div><button className="mt-5 rounded-md border border-border px-5 py-2 text-sm font-semibold hover:bg-secondary">Alterar senha</button></form>
