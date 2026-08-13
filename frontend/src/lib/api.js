@@ -6,6 +6,7 @@ const CRM_URL = `${FUNCTIONS_BASE}/crm-api`;
 const OPERATIONS_URL = `${FUNCTIONS_BASE}/operational-api`;
 const PLATFORM_URL = `${FUNCTIONS_BASE}/platform-api`;
 const TENANT_ADMIN_URL = `${FUNCTIONS_BASE}/tenant-admin-api`;
+const TEAM_URL = `${FUNCTIONS_BASE}/team-api`;
 const WHATSAPP_URL = `${FUNCTIONS_BASE}/whatsapp-api`;
 const WORKFLOW_URL = `${FUNCTIONS_BASE}/workflow-api`;
 const PORTAL_URL = `${FUNCTIONS_BASE}/portal-api`;
@@ -32,6 +33,7 @@ http.interceptors.request.use((config) => {
   else if (/^\/integrations(\/|$)/.test(originalUrl)) config.url = `${INTEGRATIONS_URL}?path=${encodeURIComponent(originalUrl.replace(/^\/integrations/, "") || "/")}`;
   else if (/^\/commercial(\/|$)/.test(originalUrl)) config.url = `${COMMERCIAL_DOCS_URL}?path=${encodeURIComponent(originalUrl.replace(/^\/commercial/, "") || "/")}`;
   else if (/^\/files(\/|$)/.test(originalUrl)) config.url = `${FILES_URL}?path=${encodeURIComponent(originalUrl.replace(/^\/files/, "") || "/")}`;
+  else if (/^\/team(\/|$)/.test(originalUrl)) config.url = `${TEAM_URL}?path=${encodeURIComponent(originalUrl.replace(/^\/team/, "") || "/")}`;
   else if (/^\/admin\/tenant-actions(\/|$)/.test(originalUrl)) config.url = `${TENANT_ADMIN_URL}?path=${encodeURIComponent(originalUrl.replace(/^\/admin\/tenant-actions/, "") || "/")}`;
   else if (originalUrl === "/workflow/dispatch") config.url = `${WORKFLOW_URL}/dispatch`;
   else if (/^\/(leads|opportunities)(\/|$)/.test(originalUrl)) config.url = `${CRM_URL}?path=${encodeURIComponent(originalUrl)}`;
