@@ -8,6 +8,8 @@ import AppErrorBoundary from "@/components/AppErrorBoundary";
 import Landing from "@/pages/Landing";
 import Login from "@/pages/Login";
 import Register from "@/pages/Register";
+import ForgotPassword from "@/pages/ForgotPassword";
+import ResetPassword from "@/pages/ResetPassword";
 import Dashboard from "@/pages/Dashboard";
 import CRM from "@/pages/CRM";
 import Clientes from "@/pages/Clientes";
@@ -58,6 +60,8 @@ function App() {
                 <Route path="/" element={<Landing />} />
                 <Route path="/login" element={<Login />} />
                 <Route path="/registrar" element={<Register />} />
+                <Route path="/esqueci-senha" element={<ForgotPassword />} />
+                <Route path="/redefinir-senha" element={<ResetPassword />} />
                 <Route path="/app" element={<Protected><AppLayout /></Protected>}>
                   <Route index element={<Dashboard />} />
                   <Route path="crm" element={<ModuleAccess permission="crm.read"><CRM /></ModuleAccess>} />
