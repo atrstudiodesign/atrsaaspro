@@ -102,12 +102,17 @@
 .dark input:focus, .dark select:focus, .dark textarea:focus { border-color: rgb(0 200 83 / .48); box-shadow: 0 0 0 3px rgb(0 200 83 / .08); }
 .dark button.bg-primary { box-shadow: 0 0 20px rgb(0 200 83 / .10); }
 
-.app-main, .app-page, .app-page > * { min-width: 0; max-width: none; }
-.app-page > .rise { width: 100%; }
+.app-main, .app-page, .app-page > * { min-width: 0; max-width: none; width: 100%; }
+.app-main { min-height: calc(100dvh - 72px); }
+.app-page { min-height: calc(100dvh - 120px); }
+.app-page > .rise { width: 100%; min-height: calc(100dvh - 120px); }
 .app-page table { width: 100%; }
 .app-page .overflow-x-auto { -webkit-overflow-scrolling: touch; scrollbar-width: thin; }
+.app-page > .rise > :last-child { margin-bottom: 0; }
 
 @media (max-width: 767px) {
+    .app-main { min-height: calc(100dvh - 64px); }
+    .app-page, .app-page > .rise { min-height: calc(100dvh - 128px); }
     .app-page { font-size: 0.95rem; }
     .app-page h1 { font-size: clamp(1.55rem, 7vw, 2rem); line-height: 1.08; }
     .app-page h2 { line-height: 1.15; }
