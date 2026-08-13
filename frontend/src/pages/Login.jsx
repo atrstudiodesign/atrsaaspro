@@ -1,17 +1,34 @@
-import { useState } from "react";
-import { Link, Navigate, useNavigate } from "react-router-dom";
+import { useMemo, useState } from "react";
+import { Link, Navigate, useLocation, useNavigate } from "react-router-dom";
 import { useAuth } from "@/context/AuthContext";
 import { AtrLogo } from "@/components/Brand";
+
+const safeNextPath = (value) => {
+  if (!value || typeof value !== "string") return "";
+  if (!value.startsWith("/app")) return "";
+  if (value.startsWith("//") || value.includes("://")) return "";
+  return value;
+};
 
 export default function Login() {
   const { user, login } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
 
-  if (user && user !== true) return <Navigate to="/app" replace />;
+  const params = useMemo(() => new URLSearchParams(location.search), [location.search]);
+  const requestedNext = safeNextPath(params.get("next"));
+  const fromAtrStudio = params.get("source") === "atrstudio";
+
+  const destinationFor = (profile) => {
+    if (profile?.role === "client") return "/app/portal-cliente";
+    return requestedNext || "/app";
+  };
+
+  if (user && user !== true) return <Navigate to={destinationFor(user)} replace />;
 
   const submit = async (e) => {
     e.preventDefault();
@@ -25,8 +42,8 @@ export default function Login() {
     setLoading(true);
     setError("");
     try {
-      await login(normalizedEmail, password);
-      navigate("/app", { replace: true });
+      const profile = await login(normalizedEmail, password);
+      navigate(destinationFor(profile), { replace: true });
     } catch (err) {
       setError(err?.message || "Não foi possível validar suas credenciais.");
     } finally {
@@ -45,7 +62,14 @@ export default function Login() {
           <AtrLogo />
         </Link>
         <h1 className="mt-8 font-display text-3xl font-bold tracking-tight">Entrar</h1>
-        <p className="mt-2 text-sm text-muted-foreground">Acesse a operação completa da sua empresa.</p>
+        <p className="mt-2 text-sm text-muted-foreground">
+          {fromAtrStudio ? "Acesse sua área do cliente ATR Studio pelo novo portal." : "Acesse a operação completa da sua empresa."}
+        </p>
+        {fromAtrStudio && (
+          <p className="mt-3 rounded-md border border-primary/20 bg-primary/5 px-3 py-2 text-xs text-muted-foreground">
+            A Área do Cliente da ATR Studio agora faz parte do ATR SaaS Pro.
+          </p>
+        )}
 
         <label htmlFor="login-email" className="mt-7 block text-xs font-medium text-muted-foreground">E-mail</label>
         <input
@@ -84,14 +108,16 @@ export default function Login() {
           disabled={loading}
           className="mt-6 w-full rounded-md bg-primary py-2.5 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-60"
         >
-          {loading ? "Validando acesso…" : "Entrar na plataforma"}
+          {loading ? "Validando acesso…" : fromAtrStudio ? "Entrar na Área do Cliente" : "Entrar na plataforma"}
         </button>
-        <p className="mt-5 text-center text-xs text-muted-foreground">
-          Não tem conta?{" "}
-          <Link to="/registrar" className="font-medium text-primary" data-testid="login-to-register">
-            Criar empresa
-          </Link>
-        </p>
+        {!fromAtrStudio && (
+          <p className="mt-5 text-center text-xs text-muted-foreground">
+            Não tem conta?{" "}
+            <Link to="/registrar" className="font-medium text-primary" data-testid="login-to-register">
+              Criar empresa
+            </Link>
+          </p>
+        )}
       </form>
     </div>
   );
