@@ -16,6 +16,7 @@ import Propostas from "@/pages/Propostas";
 import Clientes from "@/pages/Clientes";
 import Servicos from "@/pages/Servicos";
 import Projetos from "@/pages/Projetos";
+import Producao from "@/pages/Producao";
 import Tarefas from "@/pages/Tarefas";
 import Financeiro from "@/pages/Financeiro";
 import Estoque from "@/pages/Estoque";
@@ -71,6 +72,7 @@ function App() {
                   <Route path="clientes" element={<ModuleAccess permission="clients.read"><Clientes /></ModuleAccess>} />
                   <Route path="servicos" element={<ModuleAccess permission="services.read"><Servicos /></ModuleAccess>} />
                   <Route path="projetos" element={<ModuleAccess permission="projects.read"><Projetos /></ModuleAccess>} />
+                  <Route path="producao" element={<ModuleAccess permission="tasks.read"><Producao /></ModuleAccess>} />
                   <Route path="tarefas" element={<ModuleAccess permission="tasks.read"><Tarefas /></ModuleAccess>} />
                   <Route path="financeiro" element={<ModuleAccess permission="finance.read"><Financeiro /></ModuleAccess>} />
                   <Route path="estoque" element={<ModuleAccess permission="inventory.read"><Estoque /></ModuleAccess>} />
