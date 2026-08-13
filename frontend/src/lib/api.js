@@ -9,6 +9,7 @@ const WHATSAPP_URL = `${FUNCTIONS_BASE}/whatsapp-api`;
 const WORKFLOW_URL = `${FUNCTIONS_BASE}/workflow-api`;
 const PORTAL_URL = `${FUNCTIONS_BASE}/portal-api`;
 const BILLING_URL = `${FUNCTIONS_BASE}/billing-api`;
+const INTEGRATIONS_URL = `${FUNCTIONS_BASE}/integration-settings`;
 const PASSWORD_URL = `${FUNCTIONS_BASE}/settings-password`;
 let currentAccessToken = "";
 
@@ -25,6 +26,7 @@ http.interceptors.request.use((config) => {
   if (originalUrl === "/dashboard") config.url = DASHBOARD_URL;
   else if (/^\/portal(\/|$)/.test(originalUrl)) config.url = `${PORTAL_URL}?path=${encodeURIComponent(originalUrl.replace(/^\/portal/, "") || "/summary")}`;
   else if (/^\/billing(\/|$)/.test(originalUrl)) config.url = `${BILLING_URL}?path=${encodeURIComponent(originalUrl.replace(/^\/billing/, "") || "/status")}`;
+  else if (/^\/integrations(\/|$)/.test(originalUrl)) config.url = `${INTEGRATIONS_URL}?path=${encodeURIComponent(originalUrl.replace(/^\/integrations/, "") || "/")}`;
   else if (originalUrl === "/workflow/dispatch") config.url = `${WORKFLOW_URL}/dispatch`;
   else if (/^\/(leads|opportunities)(\/|$)/.test(originalUrl)) config.url = `${CRM_URL}?path=${encodeURIComponent(originalUrl)}`;
   else if (originalUrl === "/settings/password") config.url = PASSWORD_URL;
