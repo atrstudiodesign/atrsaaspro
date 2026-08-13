@@ -1,23 +1,10 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { Link, Navigate, useNavigate } from "react-router-dom";
 import { useAuth } from "@/context/AuthContext";
 import { AtrLogo } from "@/components/Brand";
+import { PUBLIC_NICHES, nicheProfile } from "@/lib/nicheProfiles";
 
 const field = "mt-1.5 w-full rounded-md border border-input bg-background px-3 py-2.5 text-sm outline-none focus:border-primary";
-const NICHES = [
-  ["engenharia","Engenharia — projetos, Gantt e medições"],
-  ["industria","Indústria — produção, estoque e projetos"],
-  ["servicos","Serviços — CRM, projetos e atendimento"],
-  ["assistencia_tecnica","Assistência técnica — OS, técnicos e estoque"],
-  ["instalacao","Instalação — projetos, materiais e equipes"],
-  ["agencias","Agências — clientes, projetos e tarefas"],
-  ["distribuicao","Distribuidoras — vendas, estoque e financeiro"],
-  ["consultorias","Consultorias — CRM, propostas e projetos"],
-  ["comercio","Comércio"],
-  ["locacao","Locação"],
-  ["marketing","Marketing e agências (legado)"],
-  ["financeiro","Financeiro e consultoria (legado)"],
-];
 
 export default function Register() {
   const { user, register } = useAuth();
@@ -25,6 +12,7 @@ export default function Register() {
   const [form, setForm] = useState({ name: "", company: "", niche_code: "servicos", email: "", password: "" });
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const profile = useMemo(() => nicheProfile(form.niche_code), [form.niche_code]);
   if (user && user !== true) return <Navigate to="/app" replace />;
   const set = (k) => (e) => setForm({ ...form, [k]: e.target.value });
 
@@ -45,7 +33,8 @@ export default function Register() {
     <p className="mt-2 text-sm text-muted-foreground">Escolha sua operação. O ATR SAAS libera ferramentas específicas do nicho e mantém cada empresa totalmente isolada.</p>
     <label className="mt-7 block text-xs font-medium text-muted-foreground">Seu nome</label><input autoComplete="name" data-testid="register-name-input" value={form.name} onChange={set("name")} required className={field}/>
     <label className="mt-4 block text-xs font-medium text-muted-foreground">Nome da empresa</label><input autoComplete="organization" data-testid="register-company-input" value={form.company} onChange={set("company")} required className={field}/>
-    <label className="mt-4 block text-xs font-medium text-muted-foreground">Nicho principal</label><select value={form.niche_code} onChange={set("niche_code")} className={field} data-testid="register-niche-select">{NICHES.map(([id,label])=><option key={id} value={id}>{label}</option>)}</select>
+    <label className="mt-4 block text-xs font-medium text-muted-foreground">Nicho principal</label><select value={form.niche_code} onChange={set("niche_code")} className={field} data-testid="register-niche-select">{PUBLIC_NICHES.map(({code,name,tagline})=><option key={code} value={code}>{name} — {tagline}</option>)}</select>
+    <div className="mt-3 rounded-lg border border-primary/20 bg-primary/5 p-3" data-testid="register-niche-preview"><p className="text-xs font-semibold text-primary">{profile.name}</p><p className="mt-1 text-[11px] text-muted-foreground">{profile.tagline}</p><p className="mt-2 text-[10px] text-muted-foreground">Foco: {profile.dashboardFocus.join(" · ")}</p></div>
     <label className="mt-4 block text-xs font-medium text-muted-foreground">E-mail</label><input autoComplete="email" data-testid="register-email-input" type="email" value={form.email} onChange={set("email")} required className={field}/>
     <label className="mt-4 block text-xs font-medium text-muted-foreground">Senha (mín. 8 caracteres)</label><input autoComplete="new-password" data-testid="register-password-input" type="password" value={form.password} onChange={set("password")} required minLength={8} className={field}/>
     {error&&<p data-testid="register-error" role="alert" className="mt-4 rounded-md bg-destructive/10 px-3 py-2 text-xs text-destructive">{error}</p>}
