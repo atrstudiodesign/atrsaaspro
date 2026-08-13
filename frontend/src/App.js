@@ -49,7 +49,7 @@ function SubscriptionAccess({ children }) {
 function ModuleAccess({ permission, allowClient = false, children }) {
   const { user } = useAuth();
   if (!user || user === true) return null;
-  if (user.role === "client") return allowClient ? <SubscriptionAccess>{children}</SubscriptionAccess> : <Navigate to="/app/portal-cliente" replace />;
+  if (user.role === "client") return allowClient ? children : <Navigate to="/app/portal-cliente" replace />;
   if (user.is_super_admin || !permission || user.effective_permissions?.[permission] === true) return <SubscriptionAccess>{children}</SubscriptionAccess>;
   return <Navigate to="/app" replace />;
 }
