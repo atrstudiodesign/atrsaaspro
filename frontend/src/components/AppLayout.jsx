@@ -70,6 +70,13 @@ export default function AppLayout() {
     })).filter((group) => group.items.length);
   }, [allowed,effectivePermissions,isClient,user?.is_super_admin]);
 
+  const mobileItems = useMemo(() => {
+    const flat = groups.flatMap((group) => group.items);
+    if (isClient) return flat.slice(0,5);
+    const preferred = ["dashboard","crm","projetos","tarefas","atendimento","whatsapp"];
+    return preferred.map((id) => flat.find((item) => item.id === id)).filter(Boolean).slice(0,5);
+  }, [groups,isClient]);
+
   const switchableMemberships = useMemo(() => (user?.memberships || []).filter((membership) => membership?.is_active !== false && membership?.role !== "client" && membership?.tenants?.id), [user?.memberships]);
   const currentLabel = labels[location.pathname] || "ATR SAAS";
   const initials = (user?.name || user?.email || "U").split(" ").filter(Boolean).slice(0,2).map((part) => part[0]?.toUpperCase()).join("");
@@ -89,7 +96,7 @@ export default function AppLayout() {
   return (
     <div className="min-h-screen bg-[#020403] text-foreground">
       <aside data-testid="app-sidebar" className={`fixed inset-y-0 left-0 z-50 flex w-[248px] flex-col border-r border-[#1d2420] bg-[#030504] transition-transform duration-200 lg:translate-x-0 ${open ? "translate-x-0" : "-translate-x-full"}`}>
-        <div className="flex min-h-[92px] items-center border-b border-[#1d2420] px-5"><AtrLogo subtitle={isClient ? "Área do cliente" : user?.tenant_name}/><button aria-label="Fechar menu" className="ml-auto flex h-9 w-9 items-center justify-center rounded-md text-muted-foreground hover:bg-secondary lg:hidden" onClick={() => setOpen(false)}><X size={18}/></button></div>
+        <div className="flex min-h-[92px] items-center border-b border-[#1d2420] px-5"><AtrLogo subtitle={isClient ? "Área do cliente" : user?.tenant_name}/><button aria-label="Fechar menu" className="ml-auto flex h-9 w-9 items-center justify-center rounded-md text-muted-foreground hover:bg-secondary lg:hidden" onClick={() => setOpen(false)} data-testid="mobile-close-menu"><X size={18}/></button></div>
         <nav className="flex-1 overflow-y-auto px-3 py-4" aria-label="Navegação principal">
           {groups.map((group,groupIndex) => <div key={group.label} className={groupIndex ? "mt-5" : ""}>
             <p className="mb-1.5 px-3 text-[9px] font-semibold uppercase tracking-[.18em] text-[#68726d]">{group.label}</p>
@@ -100,19 +107,23 @@ export default function AppLayout() {
         <div className="border-t border-[#1d2420] p-3"><div className="flex items-center gap-3 rounded-lg border border-[#1d2420] bg-[#080b09] p-2.5"><div className="flex h-9 w-9 items-center justify-center rounded-full border border-[#00C853]/25 bg-[#00C853]/10 text-xs font-bold text-[#6EEB3B]">{initials}</div><div className="min-w-0 flex-1"><p className="truncate text-xs font-semibold text-white">{user?.name || "Usuário"}</p><p className="truncate text-[10px] text-[#7f8a84]">{user?.is_super_admin ? "Super Admin" : isClient ? "Cliente" : user?.email}</p></div><button onClick={handleLogout} data-testid="logout-button" className="flex h-8 w-8 items-center justify-center rounded-md text-[#7f8a84] hover:bg-destructive/10 hover:text-destructive"><LogOut size={15}/></button></div></div>
       </aside>
 
-      {open && <button aria-label="Fechar menu" className="fixed inset-0 z-40 bg-black/70 lg:hidden" onClick={() => setOpen(false)}/>} 
+      {open && <button aria-label="Fechar menu" className="fixed inset-0 z-40 bg-black/70 lg:hidden" onClick={() => setOpen(false)} data-testid="mobile-menu-overlay"/>}
 
       <div className="min-h-screen lg:pl-[248px]">
         <header className="sticky top-0 z-30 flex h-[72px] items-center border-b border-[#1d2420] bg-[#030504]/95 px-4 backdrop-blur md:px-6 lg:px-8">
-          <button aria-label="Abrir menu" className="mr-3 flex h-9 w-9 items-center justify-center rounded-md border border-[#263029] bg-[#080b09] lg:hidden" onClick={() => setOpen(true)}><Menu size={19}/></button>
+          <button aria-label="Abrir menu" className="mr-3 flex h-9 w-9 items-center justify-center rounded-md border border-[#263029] bg-[#080b09] lg:hidden" onClick={() => setOpen(true)} data-testid="mobile-open-menu"><Menu size={19}/></button>
           <div className="min-w-0"><p className="truncate text-[10px] font-medium uppercase tracking-[.14em] text-[#6f7a74]">{isClient ? "Portal privado" : user?.tenant?.niche_code || "Plataforma de operações"}</p><p className="truncate text-sm font-semibold text-white">{currentLabel}</p></div>
           <div className="ml-auto flex items-center gap-2">
             {!isClient && switchableMemberships.length > 1 ? <select value={user?.tenant_id || ""} onChange={handleTenantChange} disabled={switchingTenant} aria-label="Empresa ativa" data-testid="tenant-switcher" className="hidden h-9 max-w-[240px] rounded-md border border-[#263029] bg-[#080b09] px-3 text-[11px] font-medium text-[#A7B0AB] outline-none hover:border-[#00C853]/35 disabled:opacity-50 md:block">{switchableMemberships.map((membership) => <option key={membership.tenant_id} value={membership.tenant_id}>{membership.tenants?.name || "Empresa"}</option>)}</select> : <span className="hidden rounded-md border border-[#263029] bg-[#080b09] px-3 py-1.5 text-[11px] font-medium text-[#A7B0AB] md:inline-flex">{user?.tenant_name || "Minha empresa"}</span>}
             <button onClick={toggle} data-testid="theme-toggle" className="flex h-9 w-9 items-center justify-center rounded-md border border-[#263029] bg-[#080b09] text-[#A7B0AB] hover:border-[#00C853]/35 hover:text-[#6EEB3B]" title={theme === "dark" ? "Usar tema claro" : "Usar tema escuro"}>{theme === "dark" ? <Sun size={16}/> : <Moon size={16}/>}</button>
           </div>
         </header>
-        <main className="w-full px-4 py-6 md:px-6 md:py-7 lg:px-8"><div className="mx-auto w-full max-w-[1680px]"><Outlet/></div></main>
+        <main className="w-full px-4 pb-24 pt-5 md:px-6 md:pb-7 md:pt-7 lg:px-8"><div className="mx-auto w-full max-w-[1680px]"><Outlet/></div></main>
       </div>
+
+      <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-[#1d2420] bg-[#030504]/98 px-2 pt-1.5 backdrop-blur lg:hidden" style={{paddingBottom:"max(6px, env(safe-area-inset-bottom))"}} aria-label="Navegação mobile" data-testid="mobile-bottom-nav">
+        <div className="mx-auto grid max-w-lg grid-flow-col auto-cols-fr">{mobileItems.map(({to,label,icon:Icon,end,id}) => <NavLink key={to} to={to} end={end} data-testid={`mobile-nav-${id}`} className={({isActive}) => `flex min-w-0 flex-col items-center gap-1 rounded-md px-1 py-2 text-[9px] font-semibold ${isActive ? "text-[#6EEB3B]" : "text-[#7f8a84]"}`}>{({isActive}) => <><span className={`flex h-7 w-8 items-center justify-center rounded-md ${isActive ? "bg-[#00C853]/15 ring-1 ring-inset ring-[#00C853]/20" : ""}`}><Icon size={17}/></span><span className="max-w-full truncate">{label}</span></>}</NavLink>)}</div>
+      </nav>
     </div>
   );
 }
