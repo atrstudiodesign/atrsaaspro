@@ -26,6 +26,7 @@ import WhatsApp from "@/pages/WhatsApp";
 import Planos from "@/pages/Planos";
 import PortalCliente from "@/pages/PortalCliente";
 import Documentos from "@/pages/Documentos";
+import Equipe from "@/pages/Equipe";
 import Configuracoes from "@/pages/Configuracoes";
 import SuperAdmin from "@/pages/SuperAdmin";
 
@@ -78,6 +79,7 @@ function App() {
                   <Route path="automacao" element={<ModuleAccess permission="automation.read"><Automacao /></ModuleAccess>} />
                   <Route path="documentos" element={<ModuleAccess><Documentos /></ModuleAccess>} />
                   <Route path="planos" element={<ModuleAccess permission="billing.read"><Planos /></ModuleAccess>} />
+                  <Route path="equipe" element={<ModuleAccess><Equipe /></ModuleAccess>} />
                   <Route path="portal-cliente" element={<ModuleAccess allowClient><PortalCliente /></ModuleAccess>} />
                   <Route path="configuracoes" element={<Configuracoes />} />
                   <Route path="super-admin" element={<SuperAdminOnly><SuperAdmin /></SuperAdminOnly>} />
