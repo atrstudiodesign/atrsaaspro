@@ -1,0 +1,26 @@
+{
+  "name": "ATR SAAS — Plataforma de Operações Empresariais",
+  "short_name": "ATR SAAS",
+  "description": "CRM, projetos, tarefas, atendimento, estoque e financeiro conectados em um único fluxo.",
+  "start_url": "/app",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#020403",
+  "theme_color": "#00C853",
+  "lang": "pt-BR",
+  "categories": ["business", "productivity"],
+  "icons": [
+    {
+      "src": "/atrstudio-logo.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ],
+  "shortcuts": [
+    { "name": "Dashboard", "short_name": "Dashboard", "url": "/app" },
+    { "name": "Tarefas", "short_name": "Tarefas", "url": "/app/tarefas" },
+    { "name": "Atendimento", "short_name": "Atendimento", "url": "/app/atendimento" }
+  ]
+}
