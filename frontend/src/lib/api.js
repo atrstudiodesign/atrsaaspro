@@ -12,6 +12,7 @@ const PORTAL_URL = `${FUNCTIONS_BASE}/portal-api`;
 const BILLING_URL = `${FUNCTIONS_BASE}/billing-api`;
 const INTEGRATIONS_URL = `${FUNCTIONS_BASE}/integration-settings`;
 const COMMERCIAL_DOCS_URL = `${FUNCTIONS_BASE}/commercial-docs-api`;
+const FILES_URL = `${FUNCTIONS_BASE}/files-api`;
 const PASSWORD_URL = `${FUNCTIONS_BASE}/settings-password`;
 let currentAccessToken = "";
 
@@ -30,6 +31,7 @@ http.interceptors.request.use((config) => {
   else if (/^\/billing(\/|$)/.test(originalUrl)) config.url = `${BILLING_URL}?path=${encodeURIComponent(originalUrl.replace(/^\/billing/, "") || "/status")}`;
   else if (/^\/integrations(\/|$)/.test(originalUrl)) config.url = `${INTEGRATIONS_URL}?path=${encodeURIComponent(originalUrl.replace(/^\/integrations/, "") || "/")}`;
   else if (/^\/commercial(\/|$)/.test(originalUrl)) config.url = `${COMMERCIAL_DOCS_URL}?path=${encodeURIComponent(originalUrl.replace(/^\/commercial/, "") || "/")}`;
+  else if (/^\/files(\/|$)/.test(originalUrl)) config.url = `${FILES_URL}?path=${encodeURIComponent(originalUrl.replace(/^\/files/, "") || "/")}`;
   else if (/^\/admin\/tenant-actions(\/|$)/.test(originalUrl)) config.url = `${TENANT_ADMIN_URL}?path=${encodeURIComponent(originalUrl.replace(/^\/admin\/tenant-actions/, "") || "/")}`;
   else if (originalUrl === "/workflow/dispatch") config.url = `${WORKFLOW_URL}/dispatch`;
   else if (/^\/(leads|opportunities)(\/|$)/.test(originalUrl)) config.url = `${CRM_URL}?path=${encodeURIComponent(originalUrl)}`;

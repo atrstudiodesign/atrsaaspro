@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
-import { LayoutDashboard, Users, UserRound, BriefcaseBusiness, FolderKanban, CheckSquare, Wallet, Boxes, Headphones, ShoppingCart, Truck, Workflow, Settings, Menu, X, Moon, Sun, LogOut, ChevronRight, MessageCircle, CreditCard, ShieldCheck, PanelTop } from "lucide-react";
+import { LayoutDashboard, Users, UserRound, BriefcaseBusiness, FolderKanban, CheckSquare, Wallet, Boxes, Headphones, ShoppingCart, Truck, Workflow, Settings, Menu, X, Moon, Sun, LogOut, ChevronRight, MessageCircle, CreditCard, ShieldCheck, PanelTop, Files } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { useTheme } from "@/context/ThemeContext";
 import { AtrLogo } from "@/components/Brand";
@@ -37,7 +37,7 @@ const GROUPS = [
   { label:"Comercial", items:[{to:"/app/crm",label:"CRM",icon:Users,id:"crm"},{to:"/app/clientes",label:"Clientes",icon:UserRound,id:"clientes"},{to:"/app/servicos",label:"Serviços",icon:BriefcaseBusiness,id:"servicos"}] },
   { label:"Operação", items:[{to:"/app/projetos",label:"Projetos",icon:FolderKanban,id:"projetos"},{to:"/app/tarefas",label:"Tarefas",icon:CheckSquare,id:"tarefas"},{to:"/app/estoque",label:"Estoque",icon:Boxes,id:"estoque"},{to:"/app/compras",label:"Compras",icon:ShoppingCart,id:"compras"},{to:"/app/locacao",label:"Locação",icon:Truck,id:"locacao"}] },
   { label:"Relacionamento", items:[{to:"/app/atendimento",label:"Help Desk",icon:Headphones,id:"atendimento"},{to:"/app/whatsapp",label:"WhatsApp",icon:MessageCircle,id:"whatsapp"},{to:"/app/portal-cliente",label:"Área do cliente",icon:PanelTop,id:"portal"}] },
-  { label:"Gestão", items:[{to:"/app/financeiro",label:"Financeiro",icon:Wallet,id:"financeiro"},{to:"/app/automacao",label:"Automação",icon:Workflow,id:"automacao"},{to:"/app/planos",label:"Planos e cobrança",icon:CreditCard,id:"planos"},{to:"/app/configuracoes",label:"Configurações",icon:Settings,id:"configuracoes"}] },
+  { label:"Gestão", items:[{to:"/app/financeiro",label:"Financeiro",icon:Wallet,id:"financeiro"},{to:"/app/documentos",label:"Documentos & Execução",icon:Files,id:"documentos"},{to:"/app/automacao",label:"Automação",icon:Workflow,id:"automacao"},{to:"/app/planos",label:"Planos e cobrança",icon:CreditCard,id:"planos"},{to:"/app/configuracoes",label:"Configurações",icon:Settings,id:"configuracoes"}] },
 ];
 
 const labels = Object.fromEntries(GROUPS.flatMap((group) => group.items.map((item) => [item.to,item.label])));
@@ -62,7 +62,7 @@ export default function AppLayout() {
     return GROUPS.map((group) => ({
       ...group,
       items:group.items.filter((item) => {
-        const nicheAllows = ["dashboard","portal","planos","configuracoes"].includes(item.id) || allowed.has(item.id);
+        const nicheAllows = ["dashboard","portal","planos","configuracoes","documentos"].includes(item.id) || allowed.has(item.id);
         const permission = NAV_PERMISSIONS[item.id];
         const permissionAllows = !permission || user?.is_super_admin || effectivePermissions[permission] === true;
         return nicheAllows && permissionAllows;
