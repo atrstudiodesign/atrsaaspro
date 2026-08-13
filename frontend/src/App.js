@@ -12,6 +12,7 @@ import ForgotPassword from "@/pages/ForgotPassword";
 import ResetPassword from "@/pages/ResetPassword";
 import Dashboard from "@/pages/Dashboard";
 import CRM from "@/pages/CRM";
+import Propostas from "@/pages/Propostas";
 import Clientes from "@/pages/Clientes";
 import Servicos from "@/pages/Servicos";
 import Projetos from "@/pages/Projetos";
@@ -66,6 +67,7 @@ function App() {
                 <Route path="/app" element={<Protected><AppLayout /></Protected>}>
                   <Route index element={<Dashboard />} />
                   <Route path="crm" element={<ModuleAccess permission="crm.read"><CRM /></ModuleAccess>} />
+                  <Route path="propostas" element={<ModuleAccess permission="crm.read"><Propostas /></ModuleAccess>} />
                   <Route path="clientes" element={<ModuleAccess permission="clients.read"><Clientes /></ModuleAccess>} />
                   <Route path="servicos" element={<ModuleAccess permission="services.read"><Servicos /></ModuleAccess>} />
                   <Route path="projetos" element={<ModuleAccess permission="projects.read"><Projetos /></ModuleAccess>} />
