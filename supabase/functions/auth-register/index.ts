@@ -9,11 +9,11 @@ Deno.serve(async(req)=>{
   const {email,password,name,company,niche_code="servicos"}=await req.json();
   if(!email||!password||!name||!company) return json({error:"Preencha todos os campos."},400);
   if(String(password).length<8) return json({error:"A senha precisa ter pelo menos 8 caracteres."},400);
-  const allowed=["servicos","marketing","industria","engenharia","comercio","distribuicao","locacao","financeiro"];
-  const niche=allowed.includes(String(niche_code))?String(niche_code):"servicos";
   const supabase=createClient(Deno.env.get("SUPABASE_URL")??"",Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")??"",{auth:{autoRefreshToken:false,persistSession:false}});
-  const {data,error}=await supabase.auth.admin.createUser({email:String(email).trim().toLowerCase(),password:String(password),email_confirm:true,user_metadata:{name:String(name).trim(),company:String(company).trim(),niche_code:niche}});
+  const {data:nicheRow}=await supabase.from("niches").select("code").eq("code",String(niche_code)).maybeSingle();
+  const niche=nicheRow?.code||"servicos";
+  const {data,error}=await supabase.auth.admin.createUser({email:String(email).trim().toLowerCase(),password:String(password),email_confirm:true,user_metadata:{name:String(name).trim(),company:String(company).trim(),niche_code:niche,signup_source:"self_service"}});
   if(error){const duplicate=/already|registered|exists/i.test(error.message||"");return json({error:duplicate?"E-mail já cadastrado.":"Não foi possível criar sua conta."},duplicate?409:400);}
-  return json({ok:true,user_id:data.user?.id},201);
+  return json({ok:true,user_id:data.user?.id,niche_code:niche,next:"/app/planos"},201);
  }catch(_){return json({error:"Não foi possível criar sua conta."},500);}
 });
