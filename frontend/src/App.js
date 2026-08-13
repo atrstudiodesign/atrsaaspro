@@ -39,11 +39,18 @@ function Protected({ children }) {
   return children;
 }
 
+function SubscriptionAccess({ children }) {
+  const { user } = useAuth();
+  if (!user || user === true) return null;
+  if (user.is_super_admin || !user.subscription_required || user.subscription_active) return children;
+  return <Navigate to="/app/planos" replace />;
+}
+
 function ModuleAccess({ permission, allowClient = false, children }) {
   const { user } = useAuth();
   if (!user || user === true) return null;
-  if (user.role === "client") return allowClient ? children : <Navigate to="/app/portal-cliente" replace />;
-  if (user.is_super_admin || !permission || user.effective_permissions?.[permission] === true) return children;
+  if (user.role === "client") return allowClient ? <SubscriptionAccess>{children}</SubscriptionAccess> : <Navigate to="/app/portal-cliente" replace />;
+  if (user.is_super_admin || !permission || user.effective_permissions?.[permission] === true) return <SubscriptionAccess>{children}</SubscriptionAccess>;
   return <Navigate to="/app" replace />;
 }
 
@@ -53,50 +60,37 @@ function SuperAdminOnly({ children }) {
 }
 
 function App() {
-  return (
-    <ThemeProvider>
-      <AuthProvider>
-        <AppErrorBoundary>
-          <div className="App">
-            <BrowserRouter>
-              <Routes>
-                <Route path="/" element={<Landing />} />
-                <Route path="/login" element={<Login />} />
-                <Route path="/registrar" element={<Register />} />
-                <Route path="/esqueci-senha" element={<ForgotPassword />} />
-                <Route path="/redefinir-senha" element={<ResetPassword />} />
-                <Route path="/app" element={<Protected><AppLayout /></Protected>}>
-                  <Route index element={<Dashboard />} />
-                  <Route path="crm" element={<ModuleAccess permission="crm.read"><CRM /></ModuleAccess>} />
-                  <Route path="propostas" element={<ModuleAccess permission="crm.read"><Propostas /></ModuleAccess>} />
-                  <Route path="clientes" element={<ModuleAccess permission="clients.read"><Clientes /></ModuleAccess>} />
-                  <Route path="servicos" element={<ModuleAccess permission="services.read"><Servicos /></ModuleAccess>} />
-                  <Route path="projetos" element={<ModuleAccess permission="projects.read"><Projetos /></ModuleAccess>} />
-                  <Route path="producao" element={<ModuleAccess permission="tasks.read"><Producao /></ModuleAccess>} />
-                  <Route path="tarefas" element={<ModuleAccess permission="tasks.read"><Tarefas /></ModuleAccess>} />
-                  <Route path="financeiro" element={<ModuleAccess permission="finance.read"><Financeiro /></ModuleAccess>} />
-                  <Route path="estoque" element={<ModuleAccess permission="inventory.read"><Estoque /></ModuleAccess>} />
-                  <Route path="atendimento" element={<ModuleAccess permission="support.read"><Atendimento /></ModuleAccess>} />
-                  <Route path="compras" element={<ModuleAccess permission="purchases.read"><Compras /></ModuleAccess>} />
-                  <Route path="locacao" element={<ModuleAccess permission="rentals.read"><Locacao /></ModuleAccess>} />
-                  <Route path="whatsapp" element={<ModuleAccess permission="whatsapp.read"><WhatsApp /></ModuleAccess>} />
-                  <Route path="automacao" element={<ModuleAccess permission="automation.read"><Automacao /></ModuleAccess>} />
-                  <Route path="documentos" element={<ModuleAccess><Documentos /></ModuleAccess>} />
-                  <Route path="planos" element={<ModuleAccess permission="billing.read"><Planos /></ModuleAccess>} />
-                  <Route path="equipe" element={<ModuleAccess><Equipe /></ModuleAccess>} />
-                  <Route path="portal-cliente" element={<ModuleAccess allowClient><PortalCliente /></ModuleAccess>} />
-                  <Route path="configuracoes" element={<Configuracoes />} />
-                  <Route path="super-admin" element={<SuperAdminOnly><SuperAdmin /></SuperAdminOnly>} />
-                </Route>
-                <Route path="*" element={<Navigate to="/" replace />} />
-              </Routes>
-            </BrowserRouter>
-            <Toaster position="top-right" richColors />
-          </div>
-        </AppErrorBoundary>
-      </AuthProvider>
-    </ThemeProvider>
-  );
+  return <ThemeProvider><AuthProvider><AppErrorBoundary><div className="App"><BrowserRouter><Routes>
+    <Route path="/" element={<Landing />} />
+    <Route path="/login" element={<Login />} />
+    <Route path="/registrar" element={<Register />} />
+    <Route path="/esqueci-senha" element={<ForgotPassword />} />
+    <Route path="/redefinir-senha" element={<ResetPassword />} />
+    <Route path="/app" element={<Protected><AppLayout /></Protected>}>
+      <Route index element={<SubscriptionAccess><Dashboard /></SubscriptionAccess>} />
+      <Route path="crm" element={<ModuleAccess permission="crm.read"><CRM /></ModuleAccess>} />
+      <Route path="propostas" element={<ModuleAccess permission="crm.read"><Propostas /></ModuleAccess>} />
+      <Route path="clientes" element={<ModuleAccess permission="clients.read"><Clientes /></ModuleAccess>} />
+      <Route path="servicos" element={<ModuleAccess permission="services.read"><Servicos /></ModuleAccess>} />
+      <Route path="projetos" element={<ModuleAccess permission="projects.read"><Projetos /></ModuleAccess>} />
+      <Route path="producao" element={<ModuleAccess permission="tasks.read"><Producao /></ModuleAccess>} />
+      <Route path="tarefas" element={<ModuleAccess permission="tasks.read"><Tarefas /></ModuleAccess>} />
+      <Route path="financeiro" element={<ModuleAccess permission="finance.read"><Financeiro /></ModuleAccess>} />
+      <Route path="estoque" element={<ModuleAccess permission="inventory.read"><Estoque /></ModuleAccess>} />
+      <Route path="atendimento" element={<ModuleAccess permission="support.read"><Atendimento /></ModuleAccess>} />
+      <Route path="compras" element={<ModuleAccess permission="purchases.read"><Compras /></ModuleAccess>} />
+      <Route path="locacao" element={<ModuleAccess permission="rentals.read"><Locacao /></ModuleAccess>} />
+      <Route path="whatsapp" element={<ModuleAccess permission="whatsapp.read"><WhatsApp /></ModuleAccess>} />
+      <Route path="automacao" element={<ModuleAccess permission="automation.read"><Automacao /></ModuleAccess>} />
+      <Route path="documentos" element={<ModuleAccess><Documentos /></ModuleAccess>} />
+      <Route path="planos" element={<Planos />} />
+      <Route path="equipe" element={<ModuleAccess><Equipe /></ModuleAccess>} />
+      <Route path="portal-cliente" element={<ModuleAccess allowClient><PortalCliente /></ModuleAccess>} />
+      <Route path="configuracoes" element={<Configuracoes />} />
+      <Route path="super-admin" element={<SuperAdminOnly><SuperAdmin /></SuperAdminOnly>} />
+    </Route>
+    <Route path="*" element={<Navigate to="/" replace />} />
+  </Routes></BrowserRouter><Toaster position="top-right" richColors /></div></AppErrorBoundary></AuthProvider></ThemeProvider>;
 }
 
 export default App;
