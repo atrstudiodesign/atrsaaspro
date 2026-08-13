@@ -15,6 +15,7 @@ const BILLING_URL = `${FUNCTIONS_BASE}/billing-api`;
 const INTEGRATIONS_URL = `${FUNCTIONS_BASE}/integration-settings`;
 const COMMERCIAL_DOCS_URL = `${FUNCTIONS_BASE}/commercial-docs-api`;
 const FILES_URL = `${FUNCTIONS_BASE}/files-api`;
+const BRANDING_URL = `${FUNCTIONS_BASE}/tenant-branding-api`;
 const PASSWORD_URL = `${FUNCTIONS_BASE}/settings-password`;
 let currentAccessToken = "";
 
@@ -30,6 +31,7 @@ http.interceptors.request.use((config) => {
 
   if (originalUrl === "/dashboard") config.url = DASHBOARD_URL;
   else if (originalUrl === "/client-production") config.url = CLIENT_PRODUCTION_URL;
+  else if (originalUrl === "/branding/logo") config.url = BRANDING_URL;
   else if (/^\/portal(\/|$)/.test(originalUrl)) config.url = `${PORTAL_URL}?path=${encodeURIComponent(originalUrl.replace(/^\/portal/, "") || "/summary")}`;
   else if (/^\/billing(\/|$)/.test(originalUrl)) config.url = `${BILLING_URL}?path=${encodeURIComponent(originalUrl.replace(/^\/billing/, "") || "/status")}`;
   else if (/^\/integrations(\/|$)/.test(originalUrl)) config.url = `${INTEGRATIONS_URL}?path=${encodeURIComponent(originalUrl.replace(/^\/integrations/, "") || "/")}`;
