@@ -19,7 +19,6 @@ async function postAuth(endpoint, payload, token = "") {
   } catch (_) {
     throw new Error("Não foi possível conectar ao serviço de autenticação.");
   }
-
   const data = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(data?.error || "Não foi possível autenticar.");
   return data;
@@ -30,46 +29,28 @@ async function postPlatform(path, payload, token) {
   try {
     response = await fetch(`${FUNCTIONS_BASE}/platform-api?path=${encodeURIComponent(path)}`, {
       method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${token}`,
-      },
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
       body: JSON.stringify(payload || {}),
     });
   } catch (_) {
     throw new Error("Não foi possível conectar ao serviço da empresa.");
   }
-
   const data = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(data?.error || "Não foi possível trocar de empresa.");
   return data;
 }
 
 function readStoredSession() {
-  try {
-    const raw = localStorage.getItem(SESSION_KEY);
-    return raw ? JSON.parse(raw) : null;
-  } catch (_) {
-    return null;
-  }
+  try { const raw = localStorage.getItem(SESSION_KEY); return raw ? JSON.parse(raw) : null; }
+  catch (_) { return null; }
 }
-
-function storeSession(session) {
-  if (session) localStorage.setItem(SESSION_KEY, JSON.stringify(session));
-  else localStorage.removeItem(SESSION_KEY);
-}
-
-async function loadProfile(accessToken) {
-  return postAuth("auth-profile", {}, accessToken);
-}
-
+function storeSession(session) { if (session) localStorage.setItem(SESSION_KEY, JSON.stringify(session)); else localStorage.removeItem(SESSION_KEY); }
+async function loadProfile(accessToken) { return postAuth("auth-profile", {}, accessToken); }
 async function ensureSession(session) {
   if (!session?.access_token) return null;
-
   const now = Math.floor(Date.now() / 1000);
   if (session.expires_at && Number(session.expires_at) > now + 30) return session;
   if (!session.refresh_token) return null;
-
   return postAuth("auth-refresh", { refresh_token: session.refresh_token });
 }
 
@@ -79,78 +60,46 @@ export function AuthProvider({ children }) {
 
   useEffect(() => {
     let active = true;
-
     const restore = async () => {
       const stored = readStoredSession();
-      if (!stored) {
-        setApiAccessToken("");
-        if (active) setUser(false);
-        return;
-      }
-
+      if (!stored) { setApiAccessToken(""); if (active) setUser(false); return; }
       try {
         const validSession = await ensureSession(stored);
         if (!validSession) throw new Error("Sessão expirada.");
         const profile = await loadProfile(validSession.access_token);
         if (!active) return;
-        storeSession(validSession);
-        setApiAccessToken(validSession.access_token);
-        setSession(validSession);
-        setUser(profile);
+        storeSession(validSession); setApiAccessToken(validSession.access_token); setSession(validSession); setUser(profile);
       } catch (_) {
-        storeSession(null);
-        setApiAccessToken("");
-        if (active) {
-          setSession(null);
-          setUser(false);
-        }
+        storeSession(null); setApiAccessToken("");
+        if (active) { setSession(null); setUser(false); }
       }
     };
-
     restore();
-    return () => {
-      active = false;
-    };
+    return () => { active = false; };
   }, []);
 
   const login = async (email, password) => {
     const nextSession = await postAuth("auth-login", { email, password });
     const profile = await loadProfile(nextSession.access_token);
-    storeSession(nextSession);
-    setApiAccessToken(nextSession.access_token);
-    setSession(nextSession);
-    setUser(profile);
+    storeSession(nextSession); setApiAccessToken(nextSession.access_token); setSession(nextSession); setUser(profile);
     return profile;
   };
-
-  const register = async (payload) => {
-    await postAuth("auth-register", payload);
-    return login(payload.email, payload.password);
-  };
-
-  const switchTenant = async (tenantId) => {
+  const register = async (payload) => { await postAuth("auth-register", payload); return login(payload.email, payload.password); };
+  const refreshProfile = async () => {
     if (!session?.access_token) throw new Error("Sessão expirada.");
-    if (!tenantId || tenantId === user?.tenant_id) return user;
-    await postPlatform("/tenant-profile/switch", { tenant_id: tenantId }, session.access_token);
     const profile = await loadProfile(session.access_token);
     setUser(profile);
     return profile;
   };
-
-  const logout = async () => {
-    storeSession(null);
-    setApiAccessToken("");
-    setSession(null);
-    setUser(false);
+  const switchTenant = async (tenantId) => {
+    if (!session?.access_token) throw new Error("Sessão expirada.");
+    if (!tenantId || tenantId === user?.tenant_id) return user;
+    await postPlatform("/tenant-profile/switch", { tenant_id: tenantId }, session.access_token);
+    return refreshProfile();
   };
+  const logout = async () => { storeSession(null); setApiAccessToken(""); setSession(null); setUser(false); };
 
-  return (
-    <AuthContext.Provider
-      value={{ user, session, accessToken: session?.access_token || "", login, register, switchTenant, logout, setUser }}
-    >
-      {children}
-    </AuthContext.Provider>
-  );
+  return <AuthContext.Provider value={{ user, session, accessToken: session?.access_token || "", login, register, refreshProfile, switchTenant, logout, setUser }}>{children}</AuthContext.Provider>;
 }
 
 export const useAuth = () => useContext(AuthContext);
