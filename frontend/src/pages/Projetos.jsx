@@ -1,192 +1,46 @@
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
-import {
-  Plus, Trash2, LayoutGrid, List, GanttChartSquare, Search,
-  FolderKanban, CircleDollarSign, TrendingUp, Activity, CalendarDays,
-} from "lucide-react";
-import { http, brl, apiError } from "@/lib/api";
+import { Plus, Trash2, LayoutGrid, List, GanttChartSquare, Search, FolderKanban, CircleDollarSign, TrendingUp, Activity, CalendarDays, Ruler, FileText, CheckCircle2, Receipt } from "lucide-react";
+import { http, brl, brlFull, apiError } from "@/lib/api";
 import { Modal, Field, inputCls, PageHeader, useForm } from "@/components/ui-kit";
 import { NicheFieldGroup, useNicheFields } from "@/components/NicheFields";
 import GanttView from "@/components/GanttView";
+import { useAuth } from "@/context/AuthContext";
+import { documentIssuerFromUser, printAtrDocument } from "@/lib/documents";
 
-const COLS = [
-  { id: "planejamento", label: "Planejamento" },
-  { id: "execucao", label: "Execução" },
-  { id: "vistoria", label: "Vistoria" },
-  { id: "concluido", label: "Concluído" },
-];
+const COLS=[{id:"planejamento",label:"Planejamento"},{id:"execucao",label:"Execução"},{id:"vistoria",label:"Vistoria"},{id:"concluido",label:"Concluído"}];
+const statusLabel=v=>COLS.find(x=>x.id===v)?.label||v,costs=p=>Number(p.material_cost||0)+Number(p.labor_cost||0)+Number(p.expenses||0),profit=p=>Number(p.budget||0)-costs(p),margin=p=>Number(p.budget||0)>0?profit(p)/Number(p.budget)*100:0,fmtDate=v=>v?new Date(`${String(v).slice(0,10)}T12:00:00`).toLocaleDateString("pt-BR"):"—";
+function Kpi({icon:Icon,label,value,detail}){return <div className="rounded-xl border border-border bg-card p-4"><div className="flex items-start justify-between gap-3"><div><p className="text-xs font-medium text-muted-foreground">{label}</p><p className="mt-2 font-display text-xl font-bold">{value}</p><p className="mt-1 text-[11px] text-muted-foreground">{detail}</p></div><div className="flex h-9 w-9 items-center justify-center rounded-lg border border-primary/15 bg-primary/5 text-primary"><Icon size={16}/></div></div></div>}
 
-const statusLabel = (value) => COLS.find((item) => item.id === value)?.label || value;
-const costs = (p) => Number(p.material_cost || 0) + Number(p.labor_cost || 0) + Number(p.expenses || 0);
-const profit = (p) => Number(p.budget || 0) - costs(p);
-const margin = (p) => Number(p.budget || 0) > 0 ? (profit(p) / Number(p.budget)) * 100 : 0;
-const fmtDate = (value) => value ? new Date(`${value}T12:00:00`).toLocaleDateString("pt-BR") : "Sem data";
-
-function Kpi({ icon: Icon, label, value, detail, testId }) {
-  return (
-    <div className="rounded-xl border border-border bg-card p-4" data-testid={testId}>
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <p className="text-xs font-medium text-muted-foreground">{label}</p>
-          <p className="mt-2 font-display text-xl font-bold tracking-tight">{value}</p>
-          <p className="mt-1 text-[11px] text-muted-foreground">{detail}</p>
-        </div>
-        <div className="flex h-9 w-9 items-center justify-center rounded-lg border border-primary/15 bg-primary/5 text-primary">
-          <Icon size={16} />
-        </div>
-      </div>
-    </div>
-  );
-}
-
-export default function Projetos() {
-  const [view, setView] = useState("kanban");
-  const [items, setItems] = useState([]);
-  const [open, setOpen] = useState(false);
-  const [query, setQuery] = useState("");
-  const { fields: projectFields, nicheName } = useNicheFields("project_fields");
-  const f = useForm({ name: "", client: "", status: "planejamento", budget: "", material_cost: "", labor_cost: "", expenses: "", start_date: "", end_date: "", niche_data: {} });
-
-  const load = async () => {
-    try {
-      const { data } = await http.get("/projects");
-      setItems(Array.isArray(data) ? data : []);
-    } catch (err) {
-      toast.error(apiError(err.response?.data?.detail || err.response?.data?.error, "Não foi possível carregar os projetos."));
-    }
-  };
-
-  useEffect(() => { load(); }, []);
-
-  const filtered = useMemo(() => {
-    const term = query.trim().toLowerCase();
-    if (!term) return items;
-    return items.filter((p) => `${p.name} ${p.client} ${statusLabel(p.status)} ${Object.values(p.niche_data || {}).join(" ")}`.toLowerCase().includes(term));
-  }, [items, query]);
-
-  const stats = useMemo(() => {
-    const active = items.filter((p) => p.status !== "concluido");
-    const revenue = items.reduce((sum, p) => sum + Number(p.budget || 0), 0);
-    const totalProfit = items.reduce((sum, p) => sum + profit(p), 0);
-    const avgMargin = revenue > 0 ? (totalProfit / revenue) * 100 : 0;
-    return { active: active.length, revenue, totalProfit, avgMargin };
-  }, [items]);
-
-  const setNicheValue = (key, value) => f.setForm((state) => ({ ...state, niche_data: { ...(state.niche_data || {}), [key]: value } }));
-
-  const create = async (e) => {
-    e.preventDefault();
-    try {
-      await http.post("/projects", {
-        ...f.form,
-        budget: Number(f.form.budget) || 0,
-        material_cost: Number(f.form.material_cost) || 0,
-        labor_cost: Number(f.form.labor_cost) || 0,
-        expenses: Number(f.form.expenses) || 0,
-      });
-      setOpen(false);
-      f.reset();
-      await load();
-      toast.success("Projeto criado");
-    } catch (err) {
-      toast.error(apiError(err.response?.data?.detail || err.response?.data?.error, "Não foi possível criar o projeto."));
-    }
-  };
-
-  const move = async (p, status) => {
-    try {
-      await http.put(`/projects/${p.id}`, { status });
-      setItems((current) => current.map((item) => item.id === p.id ? { ...item, status } : item));
-    } catch (err) {
-      toast.error(apiError(err.response?.data?.detail || err.response?.data?.error, "Não foi possível atualizar o projeto."));
-    }
-  };
-
-  const remove = async (id) => {
-    try {
-      await http.delete(`/projects/${id}`);
-      setItems((current) => current.filter((item) => item.id !== id));
-      toast.success("Projeto removido");
-    } catch (err) {
-      toast.error(apiError(err.response?.data?.detail || err.response?.data?.error, "Não foi possível remover o projeto."));
-    }
-  };
-
-  return (
-    <div data-testid="projetos-page" className="rise space-y-6">
-      <PageHeader
-        title="Projetos"
-        subtitle="Da venda à entrega: acompanhe execução, prazo, custos e margem em um único lugar."
-        action={<button onClick={() => setOpen(true)} data-testid="new-project-button" className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:opacity-90"><Plus size={15} /> Novo projeto</button>}
-      />
-
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <Kpi icon={FolderKanban} label="Projetos ativos" value={stats.active} detail={`${items.length} no total`} testId="projects-kpi-active" />
-        <Kpi icon={CircleDollarSign} label="Carteira contratada" value={brl(stats.revenue)} detail="Valor total dos projetos" testId="projects-kpi-revenue" />
-        <Kpi icon={TrendingUp} label="Lucro projetado" value={brl(stats.totalProfit)} detail="Venda menos custos registrados" testId="projects-kpi-profit" />
-        <Kpi icon={Activity} label="Margem média" value={`${stats.avgMargin.toFixed(1)}%`} detail="Rentabilidade consolidada" testId="projects-kpi-margin" />
-      </div>
-
-      <div className="flex flex-col gap-3 rounded-xl border border-border bg-card p-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="relative w-full sm:max-w-sm">
-          <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
-          <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Buscar projeto, cliente ou campo do nicho..." data-testid="projects-search" className="h-9 w-full rounded-md border border-input bg-background pl-9 pr-3 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/10" />
-        </div>
-        <div className="flex rounded-md border border-border bg-background p-0.5" aria-label="Visualização dos projetos">
-          {[["kanban", LayoutGrid, "Kanban"],["lista", List, "Lista"],["gantt", GanttChartSquare, "Gantt"]].map(([id, Icon, label]) => (
-            <button key={id} onClick={() => setView(id)} data-testid={`view-${id}`} aria-label={label} title={label} className={`flex h-8 items-center gap-1.5 rounded px-2.5 text-xs font-medium ${view === id ? "bg-secondary text-foreground" : "text-muted-foreground hover:text-foreground"}`}><Icon size={14} /><span className="hidden sm:inline">{label}</span></button>
-          ))}
-        </div>
-      </div>
-
-      {view === "gantt" ? <GanttView /> : view === "kanban" ? (
-        <div className="flex gap-4 overflow-x-auto pb-3" data-testid="projects-kanban">
-          {COLS.map((c) => {
-            const list = filtered.filter((p) => p.status === c.id);
-            const stageValue = list.reduce((sum, p) => sum + Number(p.budget || 0), 0);
-            return (
-              <section key={c.id} className="min-w-[292px] flex-1 rounded-xl border border-border bg-secondary/25" data-testid={`project-stage-${c.id}`}>
-                <div className="border-b border-border px-4 py-3"><div className="flex items-center justify-between gap-2"><p className="text-xs font-semibold uppercase tracking-[0.08em]">{c.label}</p><span className="rounded-full border border-border bg-card px-2 py-0.5 font-mono text-[10px] text-muted-foreground">{list.length}</span></div><p className="mt-1 font-mono text-[11px] text-muted-foreground">{brl(stageValue)} em carteira</p></div>
-                <div className="space-y-2.5 p-3">
-                  {list.map((p) => (
-                    <article key={p.id} data-testid={`project-card-${p.id}`} className="rounded-lg border border-border bg-card p-4 hover:-translate-y-0.5 hover:shadow-sm">
-                      <div className="flex items-start justify-between gap-3"><div className="min-w-0"><p className="truncate text-sm font-semibold">{p.name}</p><p className="mt-1 truncate text-xs text-muted-foreground">{p.client}</p></div><span className={`shrink-0 rounded-md border px-1.5 py-0.5 font-mono text-[10px] font-semibold ${margin(p) >= 20 ? "border-emerald-500/30 text-emerald-600 dark:text-emerald-400" : margin(p) >= 0 ? "border-amber-500/30 text-amber-600 dark:text-amber-400" : "border-destructive/30 text-destructive"}`}>{margin(p).toFixed(0)}%</span></div>
-                      <div className="mt-4 grid grid-cols-2 gap-x-3 gap-y-1.5 text-[11px]"><span className="text-muted-foreground">Venda</span><span className="text-right font-mono font-medium">{brl(p.budget)}</span><span className="text-muted-foreground">Custos</span><span className="text-right font-mono text-muted-foreground">{brl(costs(p))}</span><span className="text-muted-foreground">Lucro</span><span className={`text-right font-mono font-semibold ${profit(p) >= 0 ? "text-emerald-600 dark:text-emerald-400" : "text-destructive"}`}>{brl(profit(p))}</span></div>
-                      {projectFields.slice(0, 2).some((field) => p.niche_data?.[field.key]) && <div className="mt-3 border-t border-border/70 pt-3 text-[10px] text-muted-foreground">{projectFields.slice(0, 2).filter((field) => p.niche_data?.[field.key]).map((field) => <p key={field.key} className="truncate"><span className="font-medium text-foreground/80">{field.label}:</span> {p.niche_data[field.key]}</p>)}</div>}
-                      <div className="mt-3 flex items-center gap-1.5 border-t border-border/70 pt-3 text-[10px] text-muted-foreground"><CalendarDays size={12} /><span>{fmtDate(p.start_date)} → {fmtDate(p.end_date)}</span></div>
-                      <div className="mt-3 flex gap-2"><select value={p.status} onChange={(e) => move(p, e.target.value)} data-testid={`project-status-${p.id}`} className="h-8 flex-1 rounded-md border border-input bg-background px-2 text-[11px] outline-none focus:border-primary">{COLS.map((x) => <option key={x.id} value={x.id}>{x.label}</option>)}</select><button onClick={() => remove(p.id)} data-testid={`project-delete-${p.id}`} aria-label={`Excluir ${p.name}`} className="flex h-8 w-8 items-center justify-center rounded-md border border-border text-muted-foreground hover:border-destructive/30 hover:text-destructive"><Trash2 size={13} /></button></div>
-                    </article>
-                  ))}
-                  {list.length === 0 && <div className="rounded-lg border border-dashed border-border px-4 py-8 text-center"><p className="text-xs font-medium text-muted-foreground">Nenhum projeto nesta etapa</p></div>}
-                </div>
-              </section>
-            );
-          })}
-        </div>
-      ) : (
-        <div className="overflow-x-auto rounded-xl border border-border bg-card">
-          <table className="w-full min-w-[900px] text-sm" data-testid="projects-table">
-            <thead><tr className="border-b border-border bg-secondary/30 text-left text-[11px] uppercase tracking-[0.06em] text-muted-foreground"><th className="px-5 py-3 font-semibold">Projeto</th><th className="px-5 py-3 font-semibold">Etapa</th><th className="px-5 py-3 font-semibold">Prazo</th><th className="px-5 py-3 text-right font-semibold">Venda</th><th className="px-5 py-3 text-right font-semibold">Custos</th><th className="px-5 py-3 text-right font-semibold">Lucro</th><th className="px-5 py-3 text-right font-semibold">Margem</th><th className="px-5 py-3" /></tr></thead>
-            <tbody>
-              {filtered.map((p) => <tr key={p.id} className="border-b border-border/60 last:border-0 hover:bg-secondary/30"><td className="px-5 py-3.5"><p className="font-medium">{p.name}</p><p className="mt-0.5 text-xs text-muted-foreground">{p.client}</p></td><td className="px-5 py-3.5"><span className="rounded-md border border-border bg-secondary/40 px-2 py-1 text-[11px] font-medium">{statusLabel(p.status)}</span></td><td className="px-5 py-3.5 font-mono text-[11px] text-muted-foreground">{fmtDate(p.end_date)}</td><td className="px-5 py-3.5 text-right font-mono text-xs">{brl(p.budget)}</td><td className="px-5 py-3.5 text-right font-mono text-xs text-muted-foreground">{brl(costs(p))}</td><td className={`px-5 py-3.5 text-right font-mono text-xs font-semibold ${profit(p) >= 0 ? "text-emerald-600 dark:text-emerald-400" : "text-destructive"}`}>{brl(profit(p))}</td><td className="px-5 py-3.5 text-right font-mono text-xs font-semibold">{margin(p).toFixed(1)}%</td><td className="px-5 py-3.5 text-right"><button onClick={() => remove(p.id)} data-testid={`project-list-delete-${p.id}`} aria-label={`Excluir ${p.name}`} className="text-muted-foreground hover:text-destructive"><Trash2 size={15} /></button></td></tr>)}
-              {filtered.length === 0 && <tr><td colSpan={8} className="px-5 py-12 text-center text-sm text-muted-foreground">Nenhum projeto encontrado.</td></tr>}
-            </tbody>
-          </table>
-        </div>
-      )}
-
-      <Modal open={open} onClose={() => setOpen(false)} title="Novo projeto" onSubmit={create} testId="project-modal">
-        <Field label="Nome do projeto" span><input required value={f.form.name} onChange={f.set("name")} className={inputCls} data-testid="project-name-input" /></Field>
-        <Field label="Cliente"><input required value={f.form.client} onChange={f.set("client")} className={inputCls} data-testid="project-client-input" /></Field>
-        <Field label="Etapa inicial"><select value={f.form.status} onChange={f.set("status")} className={inputCls} data-testid="project-status-select">{COLS.map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}</select></Field>
-        <Field label="Valor de venda (R$)"><input type="number" min="0" step="0.01" value={f.form.budget} onChange={f.set("budget")} className={inputCls} data-testid="project-budget-input" /></Field>
-        <Field label="Materiais (R$)"><input type="number" min="0" step="0.01" value={f.form.material_cost} onChange={f.set("material_cost")} className={inputCls} data-testid="project-material-input" /></Field>
-        <Field label="Mão de obra (R$)"><input type="number" min="0" step="0.01" value={f.form.labor_cost} onChange={f.set("labor_cost")} className={inputCls} data-testid="project-labor-input" /></Field>
-        <Field label="Outras despesas (R$)"><input type="number" min="0" step="0.01" value={f.form.expenses} onChange={f.set("expenses")} className={inputCls} data-testid="project-expenses-input" /></Field>
-        <Field label="Início"><input type="date" value={f.form.start_date} onChange={f.set("start_date")} className={inputCls} data-testid="project-start-input" /></Field>
-        <Field label="Entrega prevista"><input type="date" min={f.form.start_date || undefined} value={f.form.end_date} onChange={f.set("end_date")} className={inputCls} data-testid="project-end-input" /></Field>
-        <NicheFieldGroup fields={projectFields} nicheName={nicheName} values={f.form.niche_data} onChange={setNicheValue} prefix="project-niche" />
-      </Modal>
-    </div>
-  );
+export default function Projetos(){
+  const {user}=useAuth();
+  const [view,setView]=useState("kanban"),[items,setItems]=useState([]),[open,setOpen]=useState(false),[query,setQuery]=useState("");
+  const [measureProject,setMeasureProject]=useState(null),[measurements,setMeasurements]=useState([]),[selectedMeasurement,setSelectedMeasurement]=useState(null),[loadingMeasurements,setLoadingMeasurements]=useState(false);
+  const {fields:projectFields,nicheName}=useNicheFields("project_fields");
+  const f=useForm({name:"",client:"",status:"planejamento",budget:"",material_cost:"",labor_cost:"",expenses:"",start_date:"",end_date:"",niche_data:{}});
+  const mf=useForm({reference_start:"",reference_end:"",notes:"",description:"Serviço executado",quantity:"1",unit:"un",unit_price:"0"});
+  const itemForm=useForm({description:"",quantity:"1",unit:"un",unit_price:"0"});
+  const load=async()=>{try{const {data}=await http.get("/projects");setItems(Array.isArray(data)?data:[])}catch(err){toast.error(apiError(err.response?.data?.error,"Não foi possível carregar os projetos."))}};
+  useEffect(()=>{load()},[]);
+  const filtered=useMemo(()=>{const term=query.trim().toLowerCase();return !term?items:items.filter(p=>`${p.name} ${p.client} ${statusLabel(p.status)} ${Object.values(p.niche_data||{}).join(" ")}`.toLowerCase().includes(term))},[items,query]);
+  const revenue=items.reduce((s,p)=>s+Number(p.budget||0),0),totalProfit=items.reduce((s,p)=>s+profit(p),0),active=items.filter(p=>p.status!=="concluido").length;
+  const setNicheValue=(key,value)=>f.setForm(state=>({...state,niche_data:{...(state.niche_data||{}),[key]:value}}));
+  const create=async(e)=>{e.preventDefault();try{await http.post("/projects",{...f.form,budget:Number(f.form.budget)||0,material_cost:Number(f.form.material_cost)||0,labor_cost:Number(f.form.labor_cost)||0,expenses:Number(f.form.expenses)||0});setOpen(false);f.reset();await load();toast.success("Projeto criado")}catch(err){toast.error(apiError(err.response?.data?.error))}};
+  const move=async(p,status)=>{try{await http.put(`/projects/${p.id}`,{status});await load()}catch(err){toast.error(apiError(err.response?.data?.error))}};
+  const remove=async id=>{try{await http.delete(`/projects/${id}`);await load();toast.success("Projeto removido")}catch(err){toast.error(apiError(err.response?.data?.error,"Não foi possível remover o projeto."))}};
+  const loadMeasurements=async project=>{setLoadingMeasurements(true);try{const {data}=await http.get("/measurements",{params:{project_id:project.id}});setMeasurements(Array.isArray(data)?data:[]);setSelectedMeasurement(null)}catch(err){toast.error(apiError(err.response?.data?.error,"Não foi possível carregar as medições."))}finally{setLoadingMeasurements(false)}};
+  const openMeasurements=project=>{setMeasureProject(project);mf.reset();itemForm.reset();loadMeasurements(project)};
+  const createMeasurement=async e=>{e.preventDefault();if(!measureProject)return;try{const {data:m}=await http.post("/measurements",{project_id:measureProject.id,client_id:measureProject.client_id||null,status:"draft",reference_start:mf.form.reference_start||null,reference_end:mf.form.reference_end||null,notes:mf.form.notes||""});await http.post(`/measurements/${m.id}/items`,{description:mf.form.description,quantity:Number(mf.form.quantity)||1,unit:mf.form.unit||"un",unit_price:Number(mf.form.unit_price)||0,sort_order:0});toast.success(`Medição #${m.number||""} criada`);mf.reset();await loadMeasurements(measureProject)}catch(err){toast.error(apiError(err.response?.data?.error,"Não foi possível criar a medição."))}};
+  const addMeasurementItem=async e=>{e.preventDefault();if(!selectedMeasurement)return;try{await http.post(`/measurements/${selectedMeasurement.id}/items`,{description:itemForm.form.description,quantity:Number(itemForm.form.quantity)||1,unit:itemForm.form.unit||"un",unit_price:Number(itemForm.form.unit_price)||0});itemForm.reset();await loadMeasurements(measureProject);toast.success("Item adicionado à medição")}catch(err){toast.error(apiError(err.response?.data?.error))}};
+  const approveMeasurement=async m=>{try{await http.post(`/measurements/${m.id}/approve`);await loadMeasurements(measureProject);toast.success("Medição aprovada")}catch(err){toast.error(apiError(err.response?.data?.error))}};
+  const invoiceMeasurement=async m=>{try{const {data}=await http.post(`/measurements/${m.id}/invoice`);await loadMeasurements(measureProject);toast.success(`Medição faturada${data?.finance_id?" e financeiro gerado":""}`)}catch(err){toast.error(apiError(err.response?.data?.error))}};
+  const printMeasurement=async m=>{try{const {data:rows}=await http.get(`/measurements/${m.id}/items`);printAtrDocument({type:"MEDIÇÃO DE PROJETO",number:m.number,title:measureProject?.name||"Medição",subtitle:"Registro de serviços, materiais e valores medidos",company:user?.tenant_name||"ATR Studio",issuer:documentIssuerFromUser(user),recipient:[{label:"Cliente",value:measureProject?.client},{label:"Projeto",value:measureProject?.name},{label:"Período",value:`${fmtDate(m.reference_start)} a ${fmtDate(m.reference_end)}`},{label:"Status",value:m.status}],rows:(rows||[]).map(i=>({description:i.description,quantity:i.quantity,unit:i.unit_price,total:i.total??Number(i.quantity||0)*Number(i.unit_price||0)})),total:m.amount,sections:[{title:"Observações da medição",content:m.notes||"Sem observações adicionais."}],notes:m.finance_id?"Esta medição já possui lançamento financeiro vinculado.":"Documento sujeito à aprovação antes do faturamento.",responsible:user?.name||"Responsável pelo projeto"})}catch(err){toast.error(apiError(err.response?.data?.error,"Não foi possível gerar a medição."))}};
+  return <div data-testid="projetos-page" className="rise space-y-6">
+    <PageHeader title="Projetos" subtitle="Execução, Gantt, custos, margem e medições faturáveis no mesmo fluxo." action={<button onClick={()=>setOpen(true)} data-testid="new-project-button" className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground"><Plus size={15}/> Novo projeto</button>}/>
+    <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4"><Kpi icon={FolderKanban} label="Projetos ativos" value={active} detail={`${items.length} no total`}/><Kpi icon={CircleDollarSign} label="Carteira contratada" value={brl(revenue)} detail="Valor total dos projetos"/><Kpi icon={TrendingUp} label="Lucro projetado" value={brl(totalProfit)} detail="Venda menos custos"/><Kpi icon={Activity} label="Margem média" value={`${revenue>0?(totalProfit/revenue*100).toFixed(1):"0.0"}%`} detail="Rentabilidade consolidada"/></div>
+    <div className="flex flex-col gap-3 rounded-xl border border-border bg-card p-3 sm:flex-row sm:items-center sm:justify-between"><div className="relative w-full sm:max-w-sm"><Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Buscar projeto, cliente ou campo do nicho..." data-testid="projects-search" className="h-9 w-full rounded-md border border-input bg-background pl-9 pr-3 text-sm outline-none"/></div><div className="flex rounded-md border border-border bg-background p-0.5">{[["kanban",LayoutGrid,"Kanban"],["lista",List,"Lista"],["gantt",GanttChartSquare,"Gantt"]].map(([id,Icon,label])=><button key={id} onClick={()=>setView(id)} data-testid={`view-${id}`} className={`flex h-8 items-center gap-1.5 rounded px-2.5 text-xs font-medium ${view===id?"bg-secondary":"text-muted-foreground"}`}><Icon size={14}/><span className="hidden sm:inline">{label}</span></button>)}</div></div>
+    {view==="gantt"?<GanttView/>:view==="kanban"?<div className="flex gap-4 overflow-x-auto pb-3">{COLS.map(c=>{const list=filtered.filter(p=>p.status===c.id);return <section key={c.id} className="min-w-[292px] flex-1 rounded-xl border border-border bg-secondary/25"><div className="flex items-center justify-between border-b border-border px-4 py-3"><p className="text-xs font-semibold uppercase tracking-[.08em]">{c.label}</p><span className="rounded-full border border-border bg-card px-2 py-0.5 font-mono text-[10px]">{list.length}</span></div><div className="space-y-2.5 p-3">{list.map(p=><article key={p.id} className="rounded-lg border border-border bg-card p-4"><div className="flex items-start justify-between gap-3"><div className="min-w-0"><p className="truncate text-sm font-semibold">{p.name}</p><p className="truncate text-xs text-muted-foreground">{p.client}</p></div><span className="rounded-md border border-primary/20 px-1.5 py-0.5 font-mono text-[10px] text-primary">{margin(p).toFixed(0)}%</span></div><div className="mt-4 grid grid-cols-2 gap-y-1.5 text-[11px]"><span className="text-muted-foreground">Venda</span><span className="text-right font-mono">{brl(p.budget)}</span><span className="text-muted-foreground">Custos</span><span className="text-right font-mono">{brl(costs(p))}</span><span className="text-muted-foreground">Lucro</span><span className="text-right font-mono font-semibold text-primary">{brl(profit(p))}</span></div><div className="mt-3 flex items-center gap-1.5 border-t border-border pt-3 text-[10px] text-muted-foreground"><CalendarDays size={12}/><span>{fmtDate(p.start_date)} → {fmtDate(p.end_date)}</span></div><div className="mt-3 flex gap-2"><select value={p.status} onChange={e=>move(p,e.target.value)} className="h-8 min-w-0 flex-1 rounded-md border border-input bg-background px-2 text-[11px]">{COLS.map(x=><option key={x.id} value={x.id}>{x.label}</option>)}</select><button onClick={()=>openMeasurements(p)} data-testid={`project-measurements-${p.id}`} title="Medições" className="flex h-8 w-8 items-center justify-center rounded-md border border-primary/30 text-primary"><Ruler size={13}/></button><button onClick={()=>remove(p.id)} className="flex h-8 w-8 items-center justify-center rounded-md border border-border text-muted-foreground hover:text-destructive"><Trash2 size={13}/></button></div></article>)}{!list.length&&<p className="py-8 text-center text-xs text-muted-foreground">Nenhum projeto</p>}</div></section>})}</div>:<div className="overflow-x-auto rounded-xl border border-border bg-card"><table className="w-full min-w-[920px] text-sm"><thead><tr className="border-b border-border bg-secondary/30 text-left text-[11px] uppercase text-muted-foreground"><th className="px-5 py-3">Projeto</th><th className="px-5 py-3">Etapa</th><th className="px-5 py-3">Prazo</th><th className="px-5 py-3 text-right">Venda</th><th className="px-5 py-3 text-right">Custos</th><th className="px-5 py-3 text-right">Lucro</th><th/></tr></thead><tbody>{filtered.map(p=><tr key={p.id} className="border-b border-border/60"><td className="px-5 py-3.5"><p className="font-medium">{p.name}</p><p className="text-xs text-muted-foreground">{p.client}</p></td><td className="px-5 py-3.5">{statusLabel(p.status)}</td><td className="px-5 py-3.5 font-mono text-xs">{fmtDate(p.end_date)}</td><td className="px-5 py-3.5 text-right font-mono text-xs">{brl(p.budget)}</td><td className="px-5 py-3.5 text-right font-mono text-xs">{brl(costs(p))}</td><td className="px-5 py-3.5 text-right font-mono text-xs font-semibold">{brl(profit(p))}</td><td className="px-5 py-3.5"><div className="flex justify-end gap-2"><button onClick={()=>openMeasurements(p)} data-testid={`project-list-measurements-${p.id}`} className="flex h-8 w-8 items-center justify-center rounded-md border border-primary/30 text-primary"><Ruler size={13}/></button><button onClick={()=>remove(p.id)} className="text-muted-foreground hover:text-destructive"><Trash2 size={15}/></button></div></td></tr>)}</tbody></table></div>}
+    <Modal open={open} onClose={()=>setOpen(false)} title="Novo projeto" onSubmit={create}><Field label="Nome" span><input required value={f.form.name} onChange={f.set("name")} className={inputCls}/></Field><Field label="Cliente"><input required value={f.form.client} onChange={f.set("client")} className={inputCls}/></Field><Field label="Etapa"><select value={f.form.status} onChange={f.set("status")} className={inputCls}>{COLS.map(c=><option key={c.id} value={c.id}>{c.label}</option>)}</select></Field><Field label="Venda / orçamento"><input type="number" min="0" step="0.01" value={f.form.budget} onChange={f.set("budget")} className={inputCls}/></Field><Field label="Materiais"><input type="number" min="0" step="0.01" value={f.form.material_cost} onChange={f.set("material_cost")} className={inputCls}/></Field><Field label="Mão de obra"><input type="number" min="0" step="0.01" value={f.form.labor_cost} onChange={f.set("labor_cost")} className={inputCls}/></Field><Field label="Despesas"><input type="number" min="0" step="0.01" value={f.form.expenses} onChange={f.set("expenses")} className={inputCls}/></Field><Field label="Início"><input type="date" value={f.form.start_date} onChange={f.set("start_date")} className={inputCls}/></Field><Field label="Fim"><input type="date" value={f.form.end_date} onChange={f.set("end_date")} className={inputCls}/></Field><NicheFieldGroup fields={projectFields} nicheName={nicheName} values={f.form.niche_data} onChange={setNicheValue} prefix="project-niche"/></Modal>
+    <Modal open={Boolean(measureProject)} onClose={()=>{setMeasureProject(null);setMeasurements([]);setSelectedMeasurement(null)}} title={measureProject?`Medições · ${measureProject.name}`:"Medições"} onSubmit={createMeasurement} testId="measurements-modal"><Field label="Referência inicial"><input type="date" value={mf.form.reference_start} onChange={mf.set("reference_start")} className={inputCls}/></Field><Field label="Referência final"><input type="date" value={mf.form.reference_end} onChange={mf.set("reference_end")} className={inputCls}/></Field><Field label="Primeiro item" span><input required value={mf.form.description} onChange={mf.set("description")} className={inputCls}/></Field><Field label="Quantidade"><input type="number" min="0.01" step="0.01" value={mf.form.quantity} onChange={mf.set("quantity")} className={inputCls}/></Field><Field label="Unidade"><input value={mf.form.unit} onChange={mf.set("unit")} className={inputCls}/></Field><Field label="Valor unitário"><input type="number" min="0" step="0.01" value={mf.form.unit_price} onChange={mf.set("unit_price")} className={inputCls}/></Field><Field label="Observações" span><textarea rows="2" value={mf.form.notes} onChange={mf.set("notes")} className={inputCls}/></Field><div className="col-span-full border-t border-border pt-4"><p className="mb-3 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Medições existentes</p>{loadingMeasurements?<p className="text-xs text-muted-foreground">Carregando...</p>:<div className="space-y-2">{measurements.map(m=><div key={m.id} className="rounded-lg border border-border bg-secondary/20 p-3"><div className="flex flex-wrap items-center justify-between gap-3"><div><p className="text-sm font-semibold">Medição #{m.number}</p><p className="text-xs text-muted-foreground">{fmtDate(m.reference_start)} a {fmtDate(m.reference_end)} · {m.status}</p></div><div className="flex items-center gap-2"><strong className="mr-2 font-mono text-sm">{brlFull(m.amount)}</strong><button type="button" onClick={()=>setSelectedMeasurement(m)} title="Adicionar item" className="flex h-8 w-8 items-center justify-center rounded-md border border-border"><Plus size={13}/></button><button type="button" onClick={()=>printMeasurement(m)} title="PDF" className="flex h-8 w-8 items-center justify-center rounded-md border border-primary/30 text-primary"><FileText size={13}/></button>{m.status==="draft"&&<button type="button" onClick={()=>approveMeasurement(m)} title="Aprovar" className="flex h-8 w-8 items-center justify-center rounded-md border border-emerald-500/30 text-emerald-500"><CheckCircle2 size={13}/></button>}{m.status==="approved"&&!m.finance_id&&<button type="button" onClick={()=>invoiceMeasurement(m)} title="Faturar" className="flex h-8 w-8 items-center justify-center rounded-md border border-primary/30 text-primary"><Receipt size={13}/></button>}</div></div>{selectedMeasurement?.id===m.id&&<form onSubmit={addMeasurementItem} className="mt-3 grid gap-2 border-t border-border pt-3 md:grid-cols-6"><input required value={itemForm.form.description} onChange={itemForm.set("description")} placeholder="Novo item" className={`${inputCls} md:col-span-3`}/><input type="number" min="0.01" step="0.01" value={itemForm.form.quantity} onChange={itemForm.set("quantity")} className={inputCls}/><input type="number" min="0" step="0.01" value={itemForm.form.unit_price} onChange={itemForm.set("unit_price")} className={inputCls}/><button type="submit" className="rounded-md bg-primary px-3 text-xs font-semibold text-primary-foreground">Adicionar</button></form>}</div>)}{!measurements.length&&<p className="text-xs text-muted-foreground">Nenhuma medição registrada.</p>}</div>}</div></Modal>
+  </div>
 }
