@@ -3,7 +3,7 @@ import { toast } from "sonner";
 import { http } from "@/lib/api";
 
 const DAY = 86400000;
-const COL = 26; // px por dia
+const COL = 26;
 const iso = (d) => new Date(d).toISOString().slice(0, 10);
 const parse = (s) => new Date(`${s}T00:00:00Z`).getTime();
 
@@ -47,10 +47,21 @@ export default function GanttView() {
     return { min, days };
   }, [bars]);
 
-  const onMouseDown = (bar) => (e) => {
-    e.preventDefault();
-    drag.current = { bar, x: e.clientX, moved: 0 };
+  const shiftDates = (bar, days) => ({
+    start: iso(parse(bar.start) + days * DAY),
+    end: iso(parse(bar.end) + days * DAY),
+  });
+
+  const [preview, setPreview] = useState({});
+  const setShift = (id, days) => setPreview((p) => ({ ...p, [id]: days }));
+
+  const onPointerDown = (bar) => (event) => {
+    event.preventDefault();
+    event.currentTarget.setPointerCapture?.(event.pointerId);
+    drag.current = { bar, x: event.clientX, moved: 0, pointerId: event.pointerId };
+
     const move = (ev) => {
+      if (!drag.current || ev.pointerId !== drag.current.pointerId) return;
       const dx = ev.clientX - drag.current.x;
       const days = Math.round(dx / COL);
       if (days !== drag.current.moved) {
@@ -58,33 +69,36 @@ export default function GanttView() {
         setShift(bar.id, days);
       }
     };
-    const up = async () => {
-      window.removeEventListener("mousemove", move);
-      window.removeEventListener("mouseup", up);
-      const d = drag.current;
+
+    const up = async (ev) => {
+      if (!drag.current || ev.pointerId !== drag.current.pointerId) return;
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", up);
+      window.removeEventListener("pointercancel", up);
+      const current = drag.current;
       drag.current = null;
-      if (!d.moved) return;
-      const shifted = shiftDates(d.bar, d.moved);
-      if (d.bar.type === "project") {
-        await http.put(`/projects/${d.bar.id}`, { start_date: shifted.start, end_date: shifted.end });
-      } else {
-        await http.put(`/tasks/${d.bar.id}`, { start_date: shifted.start, due_date: shifted.end });
+      setPreview({});
+      if (!current.moved) return;
+      const shifted = shiftDates(current.bar, current.moved);
+      try {
+        if (current.bar.type === "project") {
+          await http.put(`/projects/${current.bar.id}`, { start_date: shifted.start, end_date: shifted.end });
+        } else {
+          await http.put(`/tasks/${current.bar.id}`, { start_date: shifted.start, due_date: shifted.end });
+        }
+        toast.success(`Prazo movido ${current.moved > 0 ? "+" : ""}${current.moved} dia(s)`);
+        load();
+      } catch (_) {
+        toast.error("Não foi possível alterar o prazo.");
+        load();
       }
-      toast.success(`Prazo movido ${d.moved > 0 ? "+" : ""}${d.moved} dia(s)`);
-      load();
     };
-    window.addEventListener("mousemove", move);
-    window.addEventListener("mouseup", up);
+
+    window.addEventListener("pointermove", move, { passive: false });
+    window.addEventListener("pointerup", up);
+    window.addEventListener("pointercancel", up);
   };
 
-  const shiftDates = (bar, days) => ({
-    start: iso(parse(bar.start) + days * DAY),
-    end: iso(parse(bar.end) + days * DAY),
-  });
-
-  // preview otimista durante o arraste
-  const [preview, setPreview] = useState({});
-  const setShift = (id, days) => setPreview((p) => ({ ...p, [id]: days }));
   useEffect(() => {
     if (!drag.current) setPreview({});
   }, [projects, tasks]);
@@ -100,15 +114,15 @@ export default function GanttView() {
       ref={(el) => {
         if (el && !el.dataset.scrolled) {
           el.dataset.scrolled = "1";
-          el.scrollLeft = Math.max(0, todayLeft - 240);
+          el.scrollLeft = Math.max(0, todayLeft - 180);
         }
       }}
-      className="overflow-x-auto rounded-lg border border-border bg-card"
+      className="max-w-full overflow-x-auto overscroll-x-contain rounded-lg border border-border bg-card"
       data-testid="gantt-view"
     >
       <div className="min-w-max">
         <div className="flex border-b border-border">
-          <div className="sticky left-0 z-10 w-60 shrink-0 border-r border-border bg-card px-4 py-3 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+          <div className="sticky left-0 z-10 w-40 shrink-0 border-r border-border bg-card px-3 py-3 text-[10px] font-semibold uppercase tracking-wide text-muted-foreground sm:w-60 sm:px-4 sm:text-[11px]">
             Atividade
           </div>
           <div className="flex">
@@ -131,15 +145,15 @@ export default function GanttView() {
           const width = Math.max(COL, ((parse(b.end) - parse(b.start)) / DAY + 1) * COL);
           return (
             <div key={`${b.type}-${b.id}`} className="flex border-b border-border/50 last:border-0">
-              <div className="sticky left-0 z-10 w-60 shrink-0 border-r border-border bg-card px-4 py-2.5">
-                <p className={`truncate text-sm ${b.type === "project" ? "font-semibold" : "pl-3 font-normal"}`}>{b.label}</p>
-                {b.sub && <p className="truncate pl-0 text-[11px] text-muted-foreground">{b.sub}</p>}
+              <div className="sticky left-0 z-10 w-40 shrink-0 border-r border-border bg-card px-3 py-2.5 sm:w-60 sm:px-4">
+                <p className={`truncate text-xs sm:text-sm ${b.type === "project" ? "font-semibold" : "pl-2 font-normal sm:pl-3"}`}>{b.label}</p>
+                {b.sub && <p className="truncate text-[10px] text-muted-foreground sm:text-[11px]">{b.sub}</p>}
               </div>
               <div className="relative flex-1" style={{ width: range.days * COL, minHeight: 52 }}>
                 <div
                   data-testid={`gantt-bar-${b.id}`}
-                  onMouseDown={onMouseDown(b)}
-                  style={{ left, width }}
+                  onPointerDown={onPointerDown(b)}
+                  style={{ left, width, touchAction: "none" }}
                   className={`absolute top-3 h-7 cursor-grab select-none rounded-md px-2 text-[11px] leading-7 text-white active:cursor-grabbing ${
                     b.type === "project"
                       ? "bg-foreground"
@@ -156,8 +170,8 @@ export default function GanttView() {
           );
         })}
       </div>
-      <p className="border-t border-border px-4 py-3 text-xs text-muted-foreground">
-        Arraste qualquer barra na horizontal para deslocar as datas do projeto ou da tarefa.
+      <p className="border-t border-border px-3 py-3 text-[11px] text-muted-foreground sm:px-4 sm:text-xs">
+        Arraste qualquer barra na horizontal para deslocar as datas. Funciona com mouse ou toque.
       </p>
     </div>
   );
