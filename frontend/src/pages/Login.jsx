@@ -22,6 +22,7 @@ export default function Login() {
   const params = useMemo(() => new URLSearchParams(location.search), [location.search]);
   const requestedNext = safeNextPath(params.get("next"));
   const fromAtrStudio = params.get("source") === "atrstudio";
+  const resetSuccess = params.get("reset") === "success";
 
   const destinationFor = (profile) => {
     if (profile?.role === "client") return "/app/portal-cliente";
@@ -52,22 +53,27 @@ export default function Login() {
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-background px-4 grid-bg">
+    <div className="flex min-h-screen items-center justify-center bg-background px-4 py-8 grid-bg">
       <form
         onSubmit={submit}
         data-testid="login-form"
-        className="rise w-full max-w-md rounded-xl border border-border bg-card p-8"
+        className="rise w-full max-w-md rounded-xl border border-border bg-card p-5 sm:p-8"
       >
         <Link to="/" className="inline-block" data-testid="login-logo-link">
           <AtrLogo />
         </Link>
-        <h1 className="mt-8 font-display text-3xl font-bold tracking-tight">Entrar</h1>
+        <h1 className="mt-8 font-display text-2xl font-bold tracking-tight sm:text-3xl">Entrar</h1>
         <p className="mt-2 text-sm text-muted-foreground">
           {fromAtrStudio ? "Acesse sua área do cliente ATR Studio pelo novo portal." : "Acesse a operação completa da sua empresa."}
         </p>
         {fromAtrStudio && (
           <p className="mt-3 rounded-md border border-primary/20 bg-primary/5 px-3 py-2 text-xs text-muted-foreground">
             A Área do Cliente da ATR Studio agora faz parte do ATR SaaS Pro.
+          </p>
+        )}
+        {resetSuccess && (
+          <p className="mt-3 rounded-md border border-primary/20 bg-primary/5 px-3 py-2 text-xs text-muted-foreground" role="status">
+            Senha redefinida com sucesso. Entre com sua nova senha.
           </p>
         )}
 
@@ -83,7 +89,10 @@ export default function Login() {
           required
           className="mt-1.5 w-full rounded-md border border-input bg-background px-3 py-2.5 text-sm outline-none transition-colors focus:border-primary"
         />
-        <label htmlFor="login-password" className="mt-4 block text-xs font-medium text-muted-foreground">Senha</label>
+        <div className="mt-4 flex items-center justify-between gap-3">
+          <label htmlFor="login-password" className="block text-xs font-medium text-muted-foreground">Senha</label>
+          <Link to="/esqueci-senha" className="text-xs font-medium text-primary hover:underline" data-testid="forgot-password-link">Esqueci minha senha</Link>
+        </div>
         <input
           id="login-password"
           data-testid="login-password-input"
