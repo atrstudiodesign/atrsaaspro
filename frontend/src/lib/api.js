@@ -10,6 +10,7 @@ const TEAM_URL = `${FUNCTIONS_BASE}/team-api`;
 const WHATSAPP_URL = `${FUNCTIONS_BASE}/whatsapp-api`;
 const WORKFLOW_URL = `${FUNCTIONS_BASE}/workflow-api`;
 const PORTAL_URL = `${FUNCTIONS_BASE}/portal-api`;
+const CLIENT_PRODUCTION_URL = `${FUNCTIONS_BASE}/client-production-api`;
 const BILLING_URL = `${FUNCTIONS_BASE}/billing-api`;
 const INTEGRATIONS_URL = `${FUNCTIONS_BASE}/integration-settings`;
 const COMMERCIAL_DOCS_URL = `${FUNCTIONS_BASE}/commercial-docs-api`;
@@ -28,6 +29,7 @@ http.interceptors.request.use((config) => {
   config.withCredentials = false;
 
   if (originalUrl === "/dashboard") config.url = DASHBOARD_URL;
+  else if (originalUrl === "/client-production") config.url = CLIENT_PRODUCTION_URL;
   else if (/^\/portal(\/|$)/.test(originalUrl)) config.url = `${PORTAL_URL}?path=${encodeURIComponent(originalUrl.replace(/^\/portal/, "") || "/summary")}`;
   else if (/^\/billing(\/|$)/.test(originalUrl)) config.url = `${BILLING_URL}?path=${encodeURIComponent(originalUrl.replace(/^\/billing/, "") || "/status")}`;
   else if (/^\/integrations(\/|$)/.test(originalUrl)) config.url = `${INTEGRATIONS_URL}?path=${encodeURIComponent(originalUrl.replace(/^\/integrations/, "") || "/")}`;
