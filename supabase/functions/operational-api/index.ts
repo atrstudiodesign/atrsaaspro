@@ -51,8 +51,33 @@ Deno.serve(async(req)=>{
    const {data,error}=await supabase.from(table).insert(payload).select("*").single();if(error)return json({error:error.message||"Não foi possível criar o registro."},400);if(resource==="rentals"){const {error:eqError}=await supabase.from("equipments").update({status:"locado"}).eq("id",payload.equipment_id).eq("tenant_id",tid);if(eqError){await supabase.from("rentals").delete().eq("id",data.id).eq("tenant_id",tid);return json({error:"Não foi possível reservar o equipamento."},400);}}
    await fire(`${entity}.created`,entity,data.id,data);return json(data,201);
   }
-  if(id&&req.method==="PUT"){const changes=clean(body as Record<string,unknown>);for(const key of ["project_id","product_id","client_id","source_task_id","source_product_id"])if(key in changes&&!changes[key])changes[key]=null;for(const key of ["start_date","end_date","due_date","reference_start","reference_end"])if(key in changes&&!changes[key])changes[key]=null;const {data,error}=await supabase.from(table).update(changes).eq("id",id).eq("tenant_id",tid).select("*").single();if(error)return json({error:error.message||"Não foi possível atualizar o registro."},400);await fire(Object.prototype.hasOwnProperty.call(changes,"status")?`${entity}.status_changed`:`${entity}.updated`,entity,data.id,data);return json(data);}
-  if(id&&req.method==="DELETE"){if(resource==="rentals"){const {data:rental}=await supabase.from("rentals").select("status").eq("id",id).eq("tenant_id",tid).maybeSingle();if(rental&&rental.status!=="devolvido")return json({error:"Devolva a locação antes de excluí-la para preservar o estado do equipamento."},400);}const {data:before}=await supabase.from(table).select("*").eq("id",id).eq("tenant_id",tid).maybeSingle();const {error}=await supabase.from(table).delete().eq("id",id).eq("tenant_id",tid);if(error)return json({error:error.message||"Não foi possível remover o registro."},400);await fire(`${entity}.deleted`,entity,id,before||{});return json({ok:true});}
+  if(id&&req.method==="PUT"){
+   const changes=clean(body as Record<string,unknown>);for(const key of ["project_id","product_id","client_id","source_task_id","source_product_id"])if(key in changes&&!changes[key])changes[key]=null;for(const key of ["start_date","end_date","due_date","reference_start","reference_end"])if(key in changes&&!changes[key])changes[key]=null;
+   const statusRequested=Object.prototype.hasOwnProperty.call(changes,"status"),nextStatus=statusRequested?String(changes.status||""):"";
+   if(resource==="purchases"&&nextStatus==="recebido")return json({error:"Use a ação Receber para atualizar estoque e financeiro de forma transacional."},400);
+   if(resource==="rentals"&&nextStatus==="devolvido")return json({error:"Use a ação Registrar devolução para calcular cobrança e liberar o equipamento."},400);
+   if(resource==="measurements"&&["approved","invoiced"].includes(nextStatus))return json({error:"Use as ações Aprovar ou Faturar da medição para preservar o fluxo financeiro."},400);
+   if(resource==="equipments"&&statusRequested){
+    const {data:activeRental}=await supabase.from("rentals").select("id").eq("tenant_id",tid).eq("equipment_id",id).neq("status","devolvido").limit(1).maybeSingle();
+    if(activeRental&&nextStatus!=="locado")return json({error:"Existe uma locação ativa. Registre a devolução antes de alterar o equipamento."},400);
+    if(!activeRental&&nextStatus==="locado")return json({error:"O estado Locado é controlado automaticamente por um contrato de locação."},400);
+   }
+   const {data:before}=statusRequested?await supabase.from(table).select("*").eq("id",id).eq("tenant_id",tid).maybeSingle():{data:null};
+   const {data,error}=await supabase.from(table).update(changes).eq("id",id).eq("tenant_id",tid).select("*").single();if(error)return json({error:error.message||"Não foi possível atualizar o registro."},400);
+   await fire(statusRequested?`${entity}.status_changed`:`${entity}.updated`,entity,data.id,{...data,previous_status:before?.status||null});
+   if(statusRequested&&before?.status!==data.status){
+    if(resource==="tasks"&&["done","concluido","completed"].includes(String(data.status)))await fire("task.completed","task",data.id,{...data,previous_status:before?.status||null});
+    if(resource==="tickets"&&["resolvido","resolved","closed"].includes(String(data.status)))await fire("ticket.resolved","ticket",data.id,{...data,previous_status:before?.status||null});
+    if(resource==="projects"&&["concluido","completed"].includes(String(data.status)))await fire("project.completed","project",data.id,{...data,previous_status:before?.status||null});
+    if(resource==="finance"&&["pago","paid"].includes(String(data.status)))await fire("finance.paid","finance",data.id,{...data,previous_status:before?.status||null});
+   }
+   return json(data);
+  }
+  if(id&&req.method==="DELETE"){
+   if(resource==="rentals"){const {data:rental}=await supabase.from("rentals").select("status").eq("id",id).eq("tenant_id",tid).maybeSingle();if(rental&&rental.status!=="devolvido")return json({error:"Devolva a locação antes de excluí-la para preservar o estado do equipamento."},400);}
+   if(resource==="purchases"){const {data:purchase}=await supabase.from("purchases").select("status").eq("id",id).eq("tenant_id",tid).maybeSingle();if(purchase?.status==="recebido")return json({error:"Compras recebidas não podem ser excluídas porque já impactaram estoque e financeiro."},400);}
+   const {data:before}=await supabase.from(table).select("*").eq("id",id).eq("tenant_id",tid).maybeSingle();const {error}=await supabase.from(table).delete().eq("id",id).eq("tenant_id",tid);if(error)return json({error:error.message||"Não foi possível remover o registro."},400);await fire(`${entity}.deleted`,entity,id,before||{});return json({ok:true});
+  }
   return json({error:"Rota não encontrada"},404);
  }catch(e){return json({error:(e as Error).message||"Não foi possível concluir a operação."},500);}
 });
