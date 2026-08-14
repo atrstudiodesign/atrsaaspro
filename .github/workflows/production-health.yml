@@ -30,7 +30,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          url="https://atrsaaspro.vercel.app/"
+          url="https://saas.atrstudio.com.br/"
           status=$(curl --silent --show-error --location --output /tmp/frontend.html --write-out "%{http_code}" "$url")
           echo "Frontend HTTP ${status}"
           test "$status" = "200"
