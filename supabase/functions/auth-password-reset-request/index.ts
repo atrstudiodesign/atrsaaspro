@@ -7,7 +7,8 @@ const cors = {
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
-const RESET_REDIRECT = "https://atrsaaspro.vercel.app/redefinir-senha";
+const APP_URL = (Deno.env.get("APP_URL") || "https://saas.atrstudio.com.br").replace(/\/+$/, "");
+const RESET_REDIRECT = `${APP_URL}/redefinir-senha`;
 
 async function digest(value: string, secret: string) {
   const bytes = new TextEncoder().encode(`${secret}:${value}`);
