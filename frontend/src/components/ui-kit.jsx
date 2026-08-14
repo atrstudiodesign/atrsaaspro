@@ -15,37 +15,37 @@ export function Modal({ open, onClose, title, children, onSubmit, submitLabel = 
 
   if (!open) return null;
   const widths = {
-    compact: "sm:max-w-xl",
-    normal: "sm:max-w-3xl",
-    wide: "sm:max-w-5xl",
-    full: "sm:max-w-[min(96vw,1480px)]",
+    compact: "sm:max-w-2xl",
+    normal: "sm:max-w-5xl",
+    wide: "sm:max-w-[min(96vw,1500px)]",
+    full: "sm:max-w-[min(97vw,1680px)]",
   };
   return (
-    <div className="fixed inset-0 z-50 grid place-items-end overflow-hidden bg-black/75 p-0 backdrop-blur-sm sm:place-items-center sm:p-4" role="dialog" aria-modal="true" aria-label={title}>
+    <div className="fixed inset-0 z-50 grid place-items-end overflow-hidden bg-black/72 p-0 backdrop-blur-[3px] sm:place-items-center sm:p-3" role="dialog" aria-modal="true" aria-label={title}>
       <form
         data-testid={testId}
         onSubmit={onSubmit}
-        className={`rise flex h-[100dvh] w-full min-w-0 flex-col overflow-hidden border border-border bg-card shadow-2xl sm:h-auto sm:max-h-[calc(100dvh-2rem)] sm:rounded-2xl ${widths[size] || widths.wide}`}
+        className={`rise flex h-[100dvh] w-full min-w-0 flex-col overflow-hidden border border-border bg-[#060908] shadow-2xl sm:h-[min(94dvh,980px)] sm:rounded-xl ${widths[size] || widths.wide}`}
       >
-        <div className="flex shrink-0 items-center justify-between gap-4 border-b border-border bg-card/98 px-4 py-3.5 backdrop-blur sm:px-6 sm:py-4">
+        <div className="flex shrink-0 items-center justify-between gap-4 border-b border-[#253029] bg-[#070a08]/98 px-4 py-3.5 backdrop-blur sm:px-6 sm:py-4">
           <div className="min-w-0">
             <p className="truncate font-display text-lg font-bold tracking-tight sm:text-xl">{title}</p>
-            <p className="mt-0.5 hidden text-xs text-muted-foreground sm:block">Preencha os dados e salve sem sair da tela atual.</p>
+            <p className="mt-0.5 hidden text-xs text-muted-foreground sm:block">Use toda a área de trabalho para revisar e editar os dados.</p>
           </div>
-          <button type="button" onClick={onClose} aria-label="Fechar" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-border text-lg text-muted-foreground hover:bg-secondary hover:text-foreground">×</button>
+          <button type="button" onClick={onClose} aria-label="Fechar" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md border border-border text-lg text-muted-foreground hover:border-primary/35 hover:bg-primary/5 hover:text-primary">×</button>
         </div>
 
-        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4 sm:px-6 sm:py-5">
-          <div className="grid gap-3 sm:grid-cols-2">{children}</div>
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4 sm:px-6 sm:py-5 lg:px-7">
+          <div className="modal-workspace-grid grid gap-3 sm:grid-cols-2">{children}</div>
         </div>
 
-        <div className="flex shrink-0 items-center justify-end gap-2 border-t border-border bg-card/98 px-4 py-3 backdrop-blur sm:px-6 sm:py-4">
+        <div className="flex shrink-0 items-center justify-between gap-2 border-t border-[#253029] bg-[#070a08]/98 px-4 py-3 backdrop-blur sm:px-6 sm:py-4">
           <button type="button" onClick={onClose} data-testid="modal-cancel"
             className="min-w-[108px] rounded-md border border-border px-4 py-2.5 text-sm font-semibold transition-colors hover:bg-secondary">
             Cancelar
           </button>
           <button type="submit" data-testid="modal-submit"
-            className="min-w-[128px] rounded-md bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90">
+            className="min-w-[138px] rounded-md bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90">
             {submitLabel}
           </button>
         </div>
