@@ -110,6 +110,18 @@
 .app-page .overflow-x-auto { -webkit-overflow-scrolling: touch; scrollbar-width: thin; }
 .app-page > .rise > :last-child { margin-bottom: 0; }
 
+[data-testid="admin-membership-modal"] { background: #060908; }
+[data-testid="admin-membership-modal"] .modal-workspace-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: .75rem; }
+[data-testid="admin-membership-modal"] .modal-workspace-grid > :first-child { grid-column: 1 / -1; }
+[data-testid="admin-membership-modal"] .modal-workspace-grid > :last-child { grid-column: 1 / -1; padding: 1rem; background: #080c0a; }
+[data-testid="admin-membership-modal"] .modal-workspace-grid > :last-child > div:last-child { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .6rem; }
+[data-testid="admin-membership-modal"] .modal-workspace-grid > :last-child > div:last-child > div { border-color: #263029; background: #050806; padding: .75rem; min-height: 96px; }
+[data-testid="admin-membership-modal"] select { min-height: 38px; border-color: #2b352f; background: #050806; }
+
+@media (max-width: 1279px) {
+    [data-testid="admin-membership-modal"] .modal-workspace-grid > :last-child > div:last-child { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
 @media (max-width: 767px) {
     .app-main { min-height: calc(100dvh - 64px); }
     .app-page, .app-page > .rise { min-height: calc(100dvh - 128px); }
@@ -129,6 +141,8 @@
     .app-page [class*="min-w-[820px]"],
     .app-page [class*="min-w-[900px]"],
     .app-page [class*="min-w-[1000px]"] { min-width: 680px; }
+    [data-testid="admin-membership-modal"] .modal-workspace-grid,
+    [data-testid="admin-membership-modal"] .modal-workspace-grid > :last-child > div:last-child { grid-template-columns: minmax(0, 1fr); }
 }
 
 @media (min-width: 768px) and (max-width: 1199px) {
