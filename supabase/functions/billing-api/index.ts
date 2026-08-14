@@ -3,7 +3,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const cors={"Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"authorization, content-type, asaas-access-token","Access-Control-Allow-Methods":"GET,POST,OPTIONS"};
 const json=(body:unknown,status=200)=>new Response(JSON.stringify(body),{status,headers:{...cors,"Content-Type":"application/json"}});
-const base=Deno.env.get("SUPABASE_URL")||"",serviceKey=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")||"",anonKey=Deno.env.get("SUPABASE_ANON_KEY")||"",appUrl=Deno.env.get("APP_URL")||"https://atrsaaspro.vercel.app";
+const base=Deno.env.get("SUPABASE_URL")||"",serviceKey=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")||"",anonKey=Deno.env.get("SUPABASE_ANON_KEY")||"",appUrl=(Deno.env.get("APP_URL")||"https://saas.atrstudio.com.br").replace(/\/+$/,"");
 const admin=()=>createClient(base,serviceKey,{auth:{persistSession:false,autoRefreshToken:false}});
 const pathOf=(req:Request)=>{const u=new URL(req.url);return u.searchParams.get("path")||u.pathname.replace(/^\/billing-api/,"")||"/"};
 async function secret(name:string){const {data,error}=await admin().rpc("read_integration_secret",{secret_name:name});if(error)throw error;return data as string;}
