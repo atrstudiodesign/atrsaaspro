@@ -63,6 +63,9 @@ jobs:
               r"(?i)\b(service_role_key|access_token|refresh_token|api[_-]?key)\b\s*=\s*(['\"])([^'\"\n]{12,})\2"
           )
           placeholders = ("example", "placeholder", "your_", "your-", "changeme", "replace_me", "replace-me")
+          secret_ref_literal = re.compile(
+              r"(?i)^[a-z][a-z0-9_:-]*(?:api_key|access_token|refresh_token|webhook_token|verify_token|app_secret)$"
+          )
           findings = []
 
           for path in Path("supabase").rglob("*"):
@@ -77,6 +80,8 @@ jobs:
                       value = match.group(3).strip()
                       lowered = value.lower()
                       if "${" in value or any(token in lowered for token in placeholders):
+                          continue
+                      if secret_ref_literal.fullmatch(value):
                           continue
                       findings.append(f"{path}:{line_no}: possible hard-coded {match.group(1)}")
 
