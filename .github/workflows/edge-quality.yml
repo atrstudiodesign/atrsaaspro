@@ -54,7 +54,7 @@ jobs:
             exit 1
           fi
           echo "Found ${count} versioned migrations."
-          if grep -RInE '(service_role_key|access_token|refresh_token|api[_-]?key)[[:space:]]*=[[:space:]]*["'"'][^$][^"'"']{12,}' supabase --exclude='*.md'; then
+          if grep -RInE '(service_role_key|access_token|refresh_token|api[_-]?key)[[:space:]]*=[[:space:]]*[^$[:space:]][^[:space:]]{11,}' supabase --exclude='*.md'; then
             echo "Possible hard-coded credential found under supabase/."
             exit 1
           fi
