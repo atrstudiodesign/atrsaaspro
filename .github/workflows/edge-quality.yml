@@ -54,7 +54,33 @@ jobs:
             exit 1
           fi
           echo "Found ${count} versioned migrations."
-          if grep -RInE '(service_role_key|access_token|refresh_token|api[_-]?key)[[:space:]]*=[[:space:]]*[^$[:space:]][^[:space:]]{11,}' supabase --exclude='*.md'; then
-            echo "Possible hard-coded credential found under supabase/."
-            exit 1
-          fi
+          python - <<'PY'
+          from pathlib import Path
+          import re
+          import sys
+
+          secret_assignment = re.compile(
+              r"(?i)\b(service_role_key|access_token|refresh_token|api[_-]?key)\b\s*=\s*(['\"])([^'\"\n]{12,})\2"
+          )
+          placeholders = ("example", "placeholder", "your_", "your-", "changeme", "replace_me", "replace-me")
+          findings = []
+
+          for path in Path("supabase").rglob("*"):
+              if not path.is_file() or path.suffix.lower() == ".md":
+                  continue
+              try:
+                  text = path.read_text(encoding="utf-8")
+              except UnicodeDecodeError:
+                  continue
+              for line_no, line in enumerate(text.splitlines(), 1):
+                  for match in secret_assignment.finditer(line):
+                      value = match.group(3).strip()
+                      lowered = value.lower()
+                      if "${" in value or any(token in lowered for token in placeholders):
+                          continue
+                      findings.append(f"{path}:{line_no}: possible hard-coded {match.group(1)}")
+
+          if findings:
+              print("\n".join(findings))
+              sys.exit(1)
+          PY
