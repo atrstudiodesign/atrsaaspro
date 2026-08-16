@@ -17,12 +17,14 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
-          cache: npm
-          cache-dependency-path: frontend/package.json
-      - name: Install frontend dependencies
-        run: npm install --legacy-peer-deps --no-audit --no-fund
+          cache: yarn
+          cache-dependency-path: frontend/yarn.lock
+      - name: Enable package manager
+        run: corepack enable
+      - name: Install frontend dependencies from lockfile
+        run: yarn install --frozen-lockfile --non-interactive
       - name: Build frontend
-        run: npm run build
+        run: yarn build
 
   backend:
     runs-on: ubuntu-latest
@@ -55,7 +57,12 @@ jobs:
           check_auth() {
             endpoint="$1"
             method="$2"
-            status=$(curl --silent --show-error --output "/tmp/${endpoint}.json" --write-out "%{http_code}" --request "${method}" "${base}/${endpoint}")
+            body="${3:-}"
+            args=(--silent --show-error --output "/tmp/${endpoint}.json" --write-out "%{http_code}" --request "${method}")
+            if [ -n "${body}" ]; then
+              args+=(--header "Content-Type: application/json" --data "${body}")
+            fi
+            status=$(curl "${args[@]}" "${base}/${endpoint}")
             echo "${endpoint} (${method}): HTTP ${status}"
             cat "/tmp/${endpoint}.json"
             echo
@@ -65,7 +72,13 @@ jobs:
             fi
           }
 
-          check_auth dashboard-summary POST
-          check_auth platform-api POST
-          check_auth operational-api POST
+          check_auth dashboard-summary POST '{}'
+          check_auth platform-api POST '{}'
+          check_auth operational-api POST '{}'
           check_auth portal-api GET
+          check_auth client-production-api GET
+          check_auth commercial-docs-api GET
+          check_auth files-api GET
+          check_auth team-api GET
+          check_auth billing-api GET
+          check_auth workflow-api POST '{}'
