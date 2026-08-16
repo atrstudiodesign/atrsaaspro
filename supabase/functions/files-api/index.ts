@@ -25,7 +25,7 @@ Deno.serve(async(req)=>{
   const url=new URL(req.url),path=decodeURIComponent(url.searchParams.get("path")||"/");
   const can=async(key:string)=>{const {data,error}=await userClient.rpc("tenant_has_permission",{target_tenant:tid,permission_key:key});return !error&&data===true;};
   const entityExists=async(entityType:string,entityId:string)=>{const table=entityTables[entityType];if(!table)return false;const {data,error}=await admin.from(table).select("id").eq("tenant_id",tid).eq("id",entityId).maybeSingle();return !error&&Boolean(data);};
-  const audit=async(action:string,entityType:string,entityId:string,metadata:any={})=>{try{await admin.from("audit_logs").insert({tenant_id:tid,actor_id:ud.user.id,action,entity_type:entityType,entity_id:entityId,metadata});}catch(_){/* audit must not break the user operation */}};
+  const audit=async(action:string,entityType:string,entityId:string,metadata:any={})=>{const {error}=await admin.from("audit_logs").insert({tenant_id:tid,actor_id:ud.user.id,action,entity_type:entityType,entity_id:entityId,metadata});if(error)console.error("files-api audit",error.message);};
 
   if(path==="/attachments"&&req.method==="GET"){
    const entityType=String(url.searchParams.get("entity_type")||""),entityId=String(url.searchParams.get("entity_id")||"");const perm=permissionFor(entityType,false);
