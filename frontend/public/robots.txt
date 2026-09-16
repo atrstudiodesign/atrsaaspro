@@ -1,4 +1,18 @@
 User-agent: *
 Allow: /
+Disallow: /app/
+Disallow: /dashboard
+Disallow: /crm
+Disallow: /clientes
+Disallow: /financeiro
+Disallow: /estoque
+Disallow: /compras
+Disallow: /equipe
+Disallow: /configuracoes
+Disallow: /documentos
+Disallow: /automacao
+Disallow: /atendimento
+Disallow: /login
+Disallow: /forgot-password
 
 Sitemap: https://saas.atrstudio.com.br/sitemap.xml
