@@ -1,18 +1,25 @@
 User-agent: *
 Allow: /
 Disallow: /app/
-Disallow: /dashboard
-Disallow: /crm
-Disallow: /clientes
-Disallow: /financeiro
-Disallow: /estoque
-Disallow: /compras
-Disallow: /equipe
-Disallow: /configuracoes
-Disallow: /documentos
-Disallow: /automacao
-Disallow: /atendimento
 Disallow: /login
-Disallow: /forgot-password
+Disallow: /registrar
+Disallow: /esqueci-senha
+Disallow: /redefinir-senha
+
+User-agent: Googlebot
+Allow: /
+Disallow: /app/
+Disallow: /login
+Disallow: /registrar
+Disallow: /esqueci-senha
+Disallow: /redefinir-senha
+
+User-agent: Bingbot
+Allow: /
+Disallow: /app/
+Disallow: /login
+Disallow: /registrar
+Disallow: /esqueci-senha
+Disallow: /redefinir-senha
 
 Sitemap: https://saas.atrstudio.com.br/sitemap.xml
