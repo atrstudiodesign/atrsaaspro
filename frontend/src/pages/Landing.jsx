@@ -1,198 +1,29 @@
 import { Link } from "react-router-dom";
 import { motion } from "framer-motion";
-import {
-  ArrowRight, Users, FolderKanban, CheckSquare, Wallet, Boxes, Headphones,
-  ShoppingCart, Truck, Workflow, LayoutDashboard, Check,
-} from "lucide-react";
-import { useTheme } from "@/context/ThemeContext";
+import { ArrowRight, Play, ShieldCheck, Building2, LayoutDashboard, Users, FileText, FolderKanban, Factory, Boxes, ShoppingCart, Wallet, UserRound, Workflow, CheckCircle2, LockKeyhole, Headphones, ChevronRight } from "lucide-react";
 import { AtrLogo } from "@/components/Brand";
-import { Moon, Sun } from "lucide-react";
 
-const FLOW = ["LEAD", "PROPOSTA", "VENDA", "PROJETO", "TAREFAS", "MATERIAIS", "EXECUÇÃO", "FATURAMENTO", "LUCRO"];
-
-const MODULES = [
-  { icon: LayoutDashboard, t: "Dashboard", d: "Faturamento, margem, projetos, tarefas atrasadas e produtividade em uma tela." },
-  { icon: Users, t: "CRM", d: "Lead → contato → oportunidade → proposta → venda, com pipeline e follow-ups." },
-  { icon: FolderKanban, t: "Projetos", d: "Proposta aprovada gera projeto, checklist, tarefas e cobrança automaticamente." },
-  { icon: CheckSquare, t: "Tarefas", d: "Responsável, prazo, prioridade, horas e dependências ligadas ao projeto." },
-  { icon: Wallet, t: "Financeiro", d: "Contas a receber e pagar, inadimplência e rentabilidade real por projeto." },
-  { icon: Boxes, t: "Estoque", d: "Entradas, saídas e material aplicado no projeto virando custo real." },
-  { icon: Headphones, t: "Atendimento", d: "Tickets, SLA, técnicos e base de conhecimento." },
-  { icon: ShoppingCart, t: "Compras", d: "Necessidade → cotação → pedido → recebimento → estoque." },
-  { icon: Truck, t: "Locação", d: "Equipamentos, reservas, contratos, devolução e manutenção." },
-  { icon: Workflow, t: "Automação", d: "QUANDO isso acontecer, FAÇA aquilo. Workflows por segmento." },
+const modules=[
+ [LayoutDashboard,"Dashboard","Visão completa da operação e indicadores."],[Users,"CRM","Leads, negociações, clientes e pipeline."],[FileText,"Propostas","Orçamentos, aprovações e contratos."],[FolderKanban,"Projetos","Planejamento, execução, tarefas e custos."],[Factory,"Produção","Kanban operacional e acompanhamento."],[Boxes,"Estoque","Materiais, movimentos e custo por projeto."],[ShoppingCart,"Compras","Solicitações, recebimentos e financeiro."],[Wallet,"Financeiro","Contas, fluxo de caixa e rentabilidade."],[FileText,"Documentos","Documentos, contratos e arquivos."],[UserRound,"Clientes","Relacionamento e portal do cliente."],[Users,"Equipe","Usuários, papéis e permissões."],[Workflow,"Automações","Eventos e tarefas automáticas."]
 ];
-
-const SEGMENTS = [
-  ["Engenharia", "Projetos + Gantt + medições"],
-  ["Indústria", "Produção + estoque + projetos"],
-  ["Serviços", "CRM + projetos + atendimento"],
-  ["Assistência técnica", "OS + técnicos + estoque"],
-  ["Instalação", "Projetos + materiais + equipes"],
-  ["Agências", "Clientes + projetos + tarefas"],
-  ["Distribuidoras", "Vendas + estoque + financeiro"],
-  ["Consultorias", "CRM + propostas + projetos"],
+const sectors=["Agências e marketing","Serviços técnicos","Climatização e manutenção","Óticas e varejo","Alimentos e distribuição","Construção e instalação","Consultorias e serviços profissionais","Operações multiempresa"];
+const faq=[
+ ["O que é o ATR SaaS Pro?","Uma plataforma para centralizar comercial, projetos, produção, estoque, compras, financeiro, documentos, clientes, equipe e automações."],
+ ["Funciona para mais de uma empresa?","Sim. A arquitetura multiempresa separa organizações, membros, papéis e permissões por tenant."],
+ ["Como os dados são protegidos?","O backend aplica autenticação, RLS e políticas de acesso por empresa e permissão. Operações críticas usam funções transacionais protegidas."],
+ ["Preciso instalar algum programa?","Não. O sistema é acessado pelo navegador e foi pensado para desktop e mobile."],
+ ["Posso adaptar ao meu setor?","Sim. Os módulos e fluxos podem ser combinados conforme o nicho e a operação da empresa."]
 ];
-
-export default function Landing() {
-  const { theme, toggle } = useTheme();
-  return (
-    <div className="min-h-screen bg-background">
-      <header className="sticky top-0 z-30 border-b border-border glass">
-        <div className="mx-auto flex h-16 max-w-6xl items-center gap-3 px-5">
-          <AtrLogo />
-          <nav className="ml-8 hidden gap-6 text-sm text-muted-foreground md:flex">
-            <a href="#fluxo" className="transition-colors hover:text-foreground" data-testid="nav-link-fluxo">Fluxo</a>
-            <a href="#modulos" className="transition-colors hover:text-foreground" data-testid="nav-link-modulos">Módulos</a>
-            <a href="#segmentos" className="transition-colors hover:text-foreground" data-testid="nav-link-segmentos">Segmentos</a>
-          </nav>
-          <button onClick={toggle} data-testid="landing-theme-toggle"
-            className="ml-auto flex h-9 w-9 items-center justify-center rounded-md border border-border text-muted-foreground transition-colors hover:text-foreground">
-            {theme === "dark" ? <Sun size={16} /> : <Moon size={16} />}
-          </button>
-          <Link to="/login" data-testid="landing-login-link"
-            className="hidden rounded-md px-3 py-2 text-sm text-muted-foreground transition-colors hover:text-foreground sm:block">
-            Entrar
-          </Link>
-          <Link to="/registrar" data-testid="landing-cta-header"
-            className="rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90">
-            Começar agora
-          </Link>
-        </div>
-      </header>
-
-      <section className="relative overflow-hidden border-b border-border grid-bg">
-        <div className="mx-auto grid max-w-6xl gap-14 px-5 py-20 md:py-28 lg:grid-cols-[1.15fr_0.85fr] lg:items-center">
-          <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6 }}>
-            <span className="inline-flex items-center gap-2 rounded-full border border-border bg-card px-3 py-1 text-xs text-muted-foreground">
-              <span className="h-1.5 w-1.5 rounded-full bg-primary" />
-              Plataforma de Operações Empresariais
-            </span>
-            <h1 className="mt-6 font-display text-4xl font-extrabold leading-[1.05] tracking-tight sm:text-5xl lg:text-6xl">
-              Sua empresa inteira.
-              <br />
-              <span className="text-primary">Um único fluxo de trabalho.</span>
-            </h1>
-            <p className="mt-6 max-w-xl text-base text-muted-foreground">
-              CRM, projetos, tarefas, vendas, estoque, atendimento e financeiro conectados em uma única plataforma.
-              Sem planilhas, sistemas desconectados e retrabalho.
-            </p>
-            <div className="mt-9 flex flex-wrap gap-3">
-              <Link to="/registrar" data-testid="hero-cta-primary"
-                className="group inline-flex items-center gap-2 rounded-md bg-primary px-6 py-3 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90">
-                Começar agora
-                <ArrowRight size={16} className="transition-transform group-hover:translate-x-0.5" />
-              </Link>
-              <a href="#modulos" data-testid="hero-cta-secondary"
-                className="inline-flex items-center gap-2 rounded-md border border-border bg-card px-6 py-3 text-sm font-semibold transition-colors hover:bg-secondary">
-                Conhecer a plataforma
-              </a>
-            </div>
-            <div className="mt-10 flex flex-wrap gap-x-7 gap-y-2 text-xs text-muted-foreground">
-              {["Multi-empresa", "Desktop e mobile", "Rentabilidade por projeto"].map((x) => (
-                <span key={x} className="inline-flex items-center gap-1.5">
-                  <Check size={13} className="text-primary" /> {x}
-                </span>
-              ))}
-            </div>
-          </motion.div>
-
-          <motion.div initial={{ opacity: 0, scale: 0.97 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.7, delay: 0.15 }}
-            className="rounded-xl border border-border bg-card p-6 shadow-sm">
-            <p className="font-display text-sm font-semibold tracking-tight">Do primeiro contato ao resultado financeiro</p>
-            <div className="mt-5 space-y-1.5">
-              {FLOW.map((step, i) => (
-                <motion.div key={step} initial={{ opacity: 0, x: -10 }} animate={{ opacity: 1, x: 0 }}
-                  transition={{ delay: 0.3 + i * 0.07 }}
-                  className="flex items-center gap-3 rounded-md border border-border/60 bg-background px-3 py-2">
-                  <span className="font-mono text-[10px] text-muted-foreground">{String(i + 1).padStart(2, "0")}</span>
-                  <span className="text-xs font-semibold tracking-wide">{step}</span>
-                  <span className={`ml-auto h-1.5 w-1.5 rounded-full ${i === FLOW.length - 1 ? "bg-emerald-500" : "bg-primary/60"}`} />
-                </motion.div>
-              ))}
-            </div>
-          </motion.div>
-        </div>
-      </section>
-
-      <section id="fluxo" className="border-b border-border">
-        <div className="mx-auto max-w-6xl px-5 py-20">
-          <h2 className="font-display text-2xl font-bold tracking-tight sm:text-3xl">
-            A promessa não é "+30 ferramentas".
-          </h2>
-          <p className="mt-3 max-w-2xl text-base text-muted-foreground">
-            É um fluxo único: a venda aprovada cria o projeto, o projeto gera as tarefas, as tarefas consomem
-            materiais, e o financeiro devolve o lucro real de cada operação.
-          </p>
-          <div className="mt-12 grid gap-6 md:grid-cols-3">
-            {[
-              ["Rentabilidade real", "Venda menos materiais, mão de obra e despesas. O lucro de cada projeto, não só o faturamento."],
-              ["Automação de workflow", "Quando a proposta for aprovada: criar projeto, checklist, tarefas e cobrança."],
-              ["Operação sem retrabalho", "Um dado é lançado uma única vez e percorre todos os módulos."],
-            ].map(([t, d], i) => (
-              <motion.div key={t} initial={{ opacity: 0, y: 16 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }}
-                transition={{ delay: i * 0.1 }}
-                className="rounded-lg border border-border bg-card p-6 transition-transform hover:-translate-y-0.5">
-                <p className="font-display text-base font-semibold tracking-tight">{t}</p>
-                <p className="mt-2 text-sm text-muted-foreground">{d}</p>
-              </motion.div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      <section id="modulos" className="border-b border-border bg-secondary/30">
-        <div className="mx-auto max-w-6xl px-5 py-20">
-          <h2 className="font-display text-2xl font-bold tracking-tight sm:text-3xl">10 áreas, um só sistema</h2>
-          <div className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {MODULES.map(({ icon: Icon, t, d }, i) => (
-              <motion.div key={t} initial={{ opacity: 0, y: 16 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true }}
-                transition={{ delay: (i % 3) * 0.08 }} data-testid={`module-card-${t.toLowerCase()}`}
-                className="rounded-lg border border-border bg-card p-5 transition-transform hover:-translate-y-0.5">
-                <Icon size={18} className="text-primary" />
-                <p className="mt-4 font-display text-base font-semibold tracking-tight">{t}</p>
-                <p className="mt-1.5 text-sm text-muted-foreground">{d}</p>
-              </motion.div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      <section id="segmentos" className="border-b border-border">
-        <div className="mx-auto max-w-6xl px-5 py-20">
-          <h2 className="font-display text-2xl font-bold tracking-tight sm:text-3xl">Feito para operações reais</h2>
-          <div className="mt-10 divide-y divide-border border-y border-border">
-            {SEGMENTS.map(([seg, uso]) => (
-              <div key={seg} className="flex flex-col gap-1 py-4 sm:flex-row sm:items-center sm:justify-between">
-                <p className="font-display text-sm font-semibold tracking-tight">{seg}</p>
-                <p className="text-sm text-muted-foreground">{uso}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      <section className="mx-auto max-w-6xl px-5 py-20">
-        <div className="rounded-2xl border border-border bg-card p-10 md:p-14">
-          <h2 className="font-display text-3xl font-bold tracking-tight sm:text-4xl">
-            Comece com a operação inteira conectada.
-          </h2>
-          <p className="mt-4 max-w-xl text-base text-muted-foreground">
-            Crie o ambiente da sua empresa em segundos e veja o fluxo do lead ao lucro funcionando.
-          </p>
-          <Link to="/registrar" data-testid="footer-cta"
-            className="mt-8 inline-flex items-center gap-2 rounded-md bg-primary px-6 py-3 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90">
-            Começar agora <ArrowRight size={16} />
-          </Link>
-        </div>
-      </section>
-
-      <footer className="border-t border-border py-8">
-        <div className="mx-auto max-w-6xl px-5 text-xs text-muted-foreground">
-          © {new Date().getFullYear()} ATR SAAS — Plataforma de Operações Empresariais. Uma marca{" "}
-          <span className="font-semibold text-foreground">atrstudio</span> — ideias que viram presença.
-        </div>
-      </footer>
-    </div>
-  );
-}
+const Shot=({title,children})=><div className="rounded-2xl border border-emerald-500/20 bg-[#070d0b] p-3 shadow-2xl shadow-emerald-950/40"><div className="mb-3 flex items-center justify-between rounded-xl border border-white/5 bg-black/50 px-4 py-2"><span className="text-xs font-bold text-emerald-400">ATR SaaS Pro</span><span className="text-[10px] text-zinc-500">{title}</span></div>{children}</div>;
+export default function Landing(){return <div className="min-h-screen bg-[#030706] text-white selection:bg-emerald-400 selection:text-black">
+<header className="sticky top-0 z-50 border-b border-white/10 bg-[#030706]/90 backdrop-blur-xl"><div className="mx-auto flex h-20 max-w-7xl items-center px-5"><AtrLogo/><nav className="ml-auto hidden items-center gap-7 text-sm font-medium text-zinc-300 lg:flex"><a href="#inicio">Início</a><Link to="/funcionalidades">Funcionalidades</Link><a href="#setores">Setores</a><Link to="/multiempresas">Multiempresas</Link><Link to="/seguranca">Segurança</Link><a href="#faq">FAQ</a></nav><div className="ml-6 flex items-center gap-2"><Link to="/login" className="hidden rounded-xl border border-emerald-500/40 px-5 py-2.5 text-sm sm:block">Entrar</Link><Link to="/registrar" className="rounded-xl bg-emerald-400 px-5 py-2.5 text-sm font-bold text-black">Comece agora →</Link></div></div></header>
+<main>
+<section id="inicio" className="relative overflow-hidden border-b border-white/10"><div className="absolute inset-0 bg-[radial-gradient(circle_at_75%_35%,rgba(16,185,129,.16),transparent_34%)]"/><div className="relative mx-auto grid max-w-7xl gap-12 px-5 py-20 lg:grid-cols-[.9fr_1.1fr] lg:items-center lg:py-28"><motion.div initial={{opacity:0,y:20}} animate={{opacity:1,y:0}}><div className="inline-flex items-center gap-2 rounded-full border border-emerald-500/40 px-4 py-2 text-xs text-emerald-300"><CheckCircle2 size={14}/> Tudo que sua empresa precisa, em um só lugar</div><h1 className="mt-7 text-5xl font-black leading-[.98] tracking-tight md:text-7xl">Sua empresa inteira.<br/><span className="text-emerald-400">Um único fluxo de trabalho.</span></h1><p className="mt-6 max-w-2xl text-lg leading-8 text-zinc-300">CRM, propostas, projetos, produção, estoque, compras, financeiro, documentos, equipe e portal do cliente conectados em uma plataforma multiempresa.</p><div className="mt-8 flex flex-wrap gap-3"><Link to="/registrar" className="inline-flex items-center gap-2 rounded-xl bg-emerald-400 px-6 py-3.5 font-bold text-black">Comece agora <ArrowRight size={17}/></Link><a href="#sistema" className="inline-flex items-center gap-2 rounded-xl border border-zinc-700 px-6 py-3.5 font-semibold"><Play size={17}/> Conheça o sistema</a></div><div className="mt-8 flex flex-wrap gap-5 text-xs text-zinc-400"><span>✓ Implantação orientada</span><span>✓ Multiempresa</span><span>✓ Segurança por permissões</span></div></motion.div>
+<motion.div initial={{opacity:0,scale:.96}} animate={{opacity:1,scale:1}} transition={{delay:.15}}><Shot title="Dashboard executivo"><div className="grid gap-3 md:grid-cols-4">{[["Faturamento","R$ 397"],["Lucro","R$ 397"],["A receber","R$ 0"],["Pipeline","R$ 0"]].map(([a,b])=><div key={a} className="rounded-xl border border-white/10 bg-[#0c1210] p-4"><div className="text-[10px] uppercase tracking-widest text-zinc-500">{a}</div><div className="mt-2 text-xl font-bold text-emerald-400">{b}</div></div>)}</div><div className="mt-3 grid gap-3 md:grid-cols-[1.7fr_1fr]"><div className="h-56 rounded-xl border border-white/10 bg-[#0c1210] p-5"><div className="text-xs font-bold">Receitas x despesas</div><div className="mt-12 flex h-24 items-end gap-2">{[18,22,28,35,54,78,95,70,40].map((h,i)=><span key={i} className="flex-1 rounded-t bg-emerald-500/70" style={{height:`${h}%`}}/>)}</div></div><div className="h-56 rounded-xl border border-white/10 bg-[#0c1210] p-5"><div className="text-xs font-bold">Pipeline por etapa</div><div className="mt-8 space-y-4">{[80,55,35,18].map((w,i)=><div key={i} className="h-3 rounded bg-zinc-900"><div className="h-3 rounded bg-emerald-400" style={{width:`${w}%`}}/></div>)}</div></div></div></Shot></motion.div></div></section>
+<section className="border-b border-white/10"><div className="mx-auto grid max-w-7xl gap-4 px-5 py-8 md:grid-cols-4">{[[Workflow,"Mais produtividade","Processos integrados e automações."],[LayoutDashboard,"Decisões melhores","Indicadores para acompanhar a operação."],[ShieldCheck,"Dados protegidos","Isolamento, RLS e controle de acesso."],[Headphones,"Operação conectada","Do comercial ao pós-venda no mesmo fluxo."]].map(([I,t,d])=><div key={t} className="flex gap-4 p-4"><div className="grid h-12 w-12 shrink-0 place-items-center rounded-xl bg-emerald-400 text-black"><I/></div><div><b>{t}</b><p className="mt-1 text-sm text-zinc-400">{d}</p></div></div>)}</div></section>
+<section id="sistema" className="border-b border-white/10 py-20"><div className="mx-auto max-w-7xl px-5"><div className="grid gap-10 lg:grid-cols-[.55fr_1.45fr]"><div><span className="text-xs font-bold uppercase tracking-[.25em] text-emerald-400">Solução completa</span><h2 className="mt-4 text-4xl font-black md:text-5xl">12 áreas,<br/>um só sistema<span className="text-emerald-400">.</span></h2><p className="mt-5 text-zinc-400">Do primeiro contato ao pós-venda, dados e processos percorrem uma única operação.</p><Link to="/funcionalidades" className="mt-7 inline-flex items-center gap-2 rounded-xl bg-emerald-400 px-5 py-3 font-bold text-black">Todas as funcionalidades <ArrowRight size={16}/></Link></div><div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{modules.map(([I,t,d])=><div key={t} className="rounded-xl border border-white/10 bg-[#09100d] p-5 transition hover:-translate-y-1 hover:border-emerald-500/40"><I size={20} className="text-emerald-400"/><b className="mt-4 block">{t}</b><p className="mt-1 text-xs leading-5 text-zinc-400">{d}</p></div>)}</div></div></div></section>
+<section id="setores" className="border-b border-white/10 bg-[#050a08] py-20"><div className="mx-auto max-w-7xl px-5"><div className="max-w-3xl"><span className="text-xs font-bold uppercase tracking-[.25em] text-emerald-400">Nichos e setores</span><h2 className="mt-4 text-4xl font-black">Uma plataforma. Diferentes operações.</h2><p className="mt-4 text-zinc-400">Estrutura modular para empresas de serviços, varejo, distribuição, instalação, consultoria e operações com múltiplas unidades.</p></div><div className="mt-10 grid gap-3 md:grid-cols-2 lg:grid-cols-4">{sectors.map(s=><Link key={s} to="/solucoes" className="group flex min-h-28 items-end justify-between rounded-xl border border-white/10 bg-[#09100d] p-5 hover:border-emerald-500/50"><span className="font-bold">{s}</span><ChevronRight className="text-emerald-400 transition group-hover:translate-x-1"/></Link>)}</div></div></section>
+<section className="border-b border-white/10 py-20"><div className="mx-auto grid max-w-7xl gap-8 px-5 lg:grid-cols-2"><div className="rounded-2xl border border-emerald-500/20 bg-gradient-to-br from-emerald-950/30 to-[#080d0b] p-8"><Building2 className="text-emerald-400"/><h2 className="mt-5 text-3xl font-black">Multiempresa sem misturar operações.</h2><p className="mt-4 leading-7 text-zinc-400">Organizações, usuários, papéis, permissões e contexto de empresa ativa são separados no backend. Cada consulta operacional é condicionada ao tenant autorizado.</p><Link to="/multiempresas" className="mt-6 inline-flex items-center gap-2 font-bold text-emerald-400">Conheça a arquitetura <ArrowRight size={16}/></Link></div><div className="rounded-2xl border border-emerald-500/20 bg-gradient-to-br from-emerald-950/30 to-[#080d0b] p-8"><LockKeyhole className="text-emerald-400"/><h2 className="mt-5 text-3xl font-black">Segurança em cada camada.</h2><p className="mt-4 leading-7 text-zinc-400">Autenticação, Row Level Security, políticas por tenant, permissões por função e operações críticas transacionais reduzem o risco de acesso cruzado e inconsistência.</p><Link to="/seguranca" className="mt-6 inline-flex items-center gap-2 font-bold text-emerald-400">Ver segurança e privacidade <ArrowRight size={16}/></Link></div></div></section>
+<section className="py-20"><div className="mx-auto max-w-7xl px-5"><div className="rounded-2xl border border-emerald-500/40 bg-gradient-to-r from-emerald-950/50 to-[#07100c] p-8 md:flex md:items-center md:justify-between md:p-10"><div><span className="text-xs font-bold uppercase tracking-[.2em] text-emerald-400">Pronto para evoluir?</span><h2 className="mt-2 text-3xl font-black">Comece com a operação inteira conectada.</h2><p className="mt-2 text-zinc-400">Crie seu ambiente e organize comercial, operação e gestão em um só lugar.</p></div><Link to="/registrar" className="mt-6 inline-flex rounded-xl bg-emerald-400 px-8 py-4 font-black text-black md:mt-0">Comece agora →</Link></div></div></section>
+<section id="faq" className="border-t border-white/10 py-20"><div className="mx-auto grid max-w-7xl gap-10 px-5 lg:grid-cols-[.65fr_1.35fr]"><div><span className="text-xs font-bold uppercase tracking-[.25em] text-emerald-400">Dúvidas?</span><h2 className="mt-3 text-4xl font-black">Perguntas frequentes</h2><p className="mt-4 text-zinc-400">Entenda como o ATR SaaS Pro organiza a operação e protege os dados.</p></div><div className="space-y-3">{faq.map(([q,a])=><details key={q} className="group rounded-xl border border-white/10 bg-[#09100d] p-5"><summary className="cursor-pointer list-none font-bold">{q}<span className="float-right text-emerald-400">+</span></summary><p className="mt-4 max-w-3xl text-sm leading-6 text-zinc-400">{a}</p></details>)}</div></div></section>
+</main><footer className="border-t border-white/10"><div className="mx-auto grid max-w-7xl gap-8 px-5 py-10 md:grid-cols-[1fr_auto]"><div><AtrLogo/><p className="mt-3 max-w-lg text-xs leading-5 text-zinc-500">Plataforma de gestão empresarial multiempresa desenvolvida pela ATR Studio.</p></div><div className="flex flex-wrap gap-5 text-xs text-zinc-400"><Link to="/funcionalidades">Funcionalidades</Link><Link to="/solucoes">Soluções</Link><Link to="/seguranca">Segurança</Link><Link to="/privacidade">Privacidade</Link><Link to="/termos">Termos</Link></div></div><div className="border-t border-white/10 py-5 text-center text-[11px] text-zinc-600">© {new Date().getFullYear()} ATR SaaS Pro · Desenvolvido por ATR Studio</div></footer></div>}
