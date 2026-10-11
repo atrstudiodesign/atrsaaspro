@@ -1,0 +1,1 @@
+alter table public.service_orders add column if not exists accepted_by_name text; alter table public.service_orders add column if not exists accepted_by_user_id uuid references auth.users(id) on delete set null; alter table public.service_orders add column if not exists accepted_at timestamptz; alter table public.service_orders add column if not exists acceptance_source text;
