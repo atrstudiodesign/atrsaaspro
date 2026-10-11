@@ -27,6 +27,5 @@ begin
   return jsonb_build_object('measurement',to_jsonb(m),'finance',to_jsonb(f),'already_invoiced',false);
 end;
 $function$;
-
 revoke all on function public.invoice_measurement(uuid) from public, anon;
 grant execute on function public.invoice_measurement(uuid) to authenticated, service_role;

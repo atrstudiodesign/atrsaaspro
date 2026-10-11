@@ -1,0 +1,10 @@
+revoke all on function public.current_tenant_id() from public, anon;
+revoke all on function public.dashboard_summary() from public, anon;
+revoke all on function public.handle_new_user() from public, anon, authenticated;
+revoke all on function public.is_super_admin() from public, anon;
+revoke all on function public.user_can_access_tenant(uuid) from public, anon;
+grant execute on function public.current_tenant_id() to authenticated, service_role;
+grant execute on function public.dashboard_summary() to authenticated, service_role;
+grant execute on function public.is_super_admin() to authenticated, service_role;
+grant execute on function public.user_can_access_tenant(uuid) to authenticated, service_role;
+grant execute on function public.handle_new_user() to service_role;
