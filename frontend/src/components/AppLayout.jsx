@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
-import { LayoutDashboard, Users, UserRound, BriefcaseBusiness, FolderKanban, CheckSquare, Wallet, Boxes, Headphones, ShoppingCart, Truck, Workflow, Settings, Menu, X, Moon, Sun, LogOut, ChevronRight, MessageCircle, CreditCard, ShieldCheck, PanelTop, Files, UserCog, FileSignature, KanbanSquare, BarChart3, CalendarDays, ReceiptText, ScrollText, Clock3, Gauge, HeartPulse } from "lucide-react";
+import { LayoutDashboard, Users, UserRound, BriefcaseBusiness, FolderKanban, CheckSquare, Wallet, Boxes, Headphones, ShoppingCart, Truck, Workflow, Settings, Menu, X, Moon, Sun, LogOut, ChevronRight, MessageCircle, CreditCard, ShieldCheck, PanelTop, Files, UserCog, FileSignature, KanbanSquare, BarChart3, CalendarDays, ReceiptText, ScrollText, Clock3, Gauge, HeartPulse, Bot } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { useTheme } from "@/context/ThemeContext";
 import { AtrLogo } from "@/components/Brand";
@@ -8,10 +8,10 @@ import { nicheLabel, nicheModules, nicheProfile } from "@/lib/nicheProfiles";
 import GlobalCommand from "@/components/GlobalCommand";
 import NotificationCenter from "@/components/NotificationCenter";
 
-const BASE_IDS=new Set(["dashboard","inteligencia","agenda","clientes","servicos","portal","planos","configuracoes","documentos","equipe","cobranca","contratos","followup","capacidade","saude"]);
+const BASE_IDS=new Set(["dashboard","inteligencia","assistente-ia","agenda","clientes","servicos","portal","planos","configuracoes","documentos","equipe","cobranca","contratos","followup","capacidade","saude"]);
 const NAV_PERMISSIONS={crm:"crm.read",propostas:"crm.read",clientes:"clients.read",servicos:"services.read",projetos:"projects.read",producao:"tasks.read",tarefas:"tasks.read",financeiro:"finance.read",estoque:"inventory.read",atendimento:"support.read",compras:"purchases.read",locacao:"rentals.read",whatsapp:"whatsapp.read",automacao:"automation.read",planos:"billing.read"};
 const GROUPS=[
- {label:"Visão geral",items:[{to:"/app",label:"Dashboard",icon:LayoutDashboard,end:true,id:"dashboard"},{to:"/app/inteligencia",label:"Inteligência",icon:BarChart3,id:"inteligencia"},{to:"/app/agenda",label:"Agenda",icon:CalendarDays,id:"agenda"}]},
+ {label:"Visão geral",items:[{to:"/app",label:"Dashboard",icon:LayoutDashboard,end:true,id:"dashboard"},{to:"/app/assistente-ia",label:"Assistente IA",icon:Bot,id:"assistente-ia"},{to:"/app/inteligencia",label:"Inteligência",icon:BarChart3,id:"inteligencia"},{to:"/app/agenda",label:"Agenda",icon:CalendarDays,id:"agenda"}]},
  {label:"Comercial",items:[{to:"/app/crm",label:"CRM",icon:Users,id:"crm"},{to:"/app/follow-up",label:"Follow-up",icon:Clock3,id:"followup"},{to:"/app/propostas",label:"Propostas",icon:FileSignature,id:"propostas"},{to:"/app/clientes",label:"Clientes",icon:UserRound,id:"clientes"},{to:"/app/servicos",label:"Serviços",icon:BriefcaseBusiness,id:"servicos"}]},
  {label:"Operação",items:[{to:"/app/projetos",label:"Projetos",icon:FolderKanban,id:"projetos"},{to:"/app/producao",label:"Produção",icon:KanbanSquare,id:"producao"},{to:"/app/tarefas",label:"Tarefas",icon:CheckSquare,id:"tarefas"},{to:"/app/capacidade",label:"Capacidade & horas",icon:Gauge,id:"capacidade"},{to:"/app/estoque",label:"Estoque",icon:Boxes,id:"estoque"},{to:"/app/compras",label:"Compras",icon:ShoppingCart,id:"compras"},{to:"/app/locacao",label:"Locação",icon:Truck,id:"locacao"}]},
  {label:"Relacionamento",items:[{to:"/app/atendimento",label:"Help Desk",icon:Headphones,id:"atendimento"},{to:"/app/whatsapp",label:"WhatsApp",icon:MessageCircle,id:"whatsapp"},{to:"/app/portal-cliente",label:"Área do cliente",icon:PanelTop,id:"portal"}]},

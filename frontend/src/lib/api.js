@@ -17,6 +17,7 @@ const COMMERCIAL_DOCS_URL = `${FUNCTIONS_BASE}/commercial-docs-api`;
 const FILES_URL = `${FUNCTIONS_BASE}/files-api`;
 const BRANDING_URL = `${FUNCTIONS_BASE}/tenant-branding-api`;
 const PASSWORD_URL = `${FUNCTIONS_BASE}/settings-password`;
+const AI_ASSISTANT_URL = "/api/ai-assistant";
 let currentAccessToken = "";
 let authRecoveryHandler = null;
 let authRecoveryPromise = null;
@@ -37,6 +38,7 @@ http.interceptors.request.use((config) => {
   else if (originalUrl === "/branding/logo") config.url = BRANDING_URL;
   else if (/^\/portal(\/|$)/.test(originalUrl)) config.url = `${PORTAL_URL}?path=${encodeURIComponent(originalUrl.replace(/^\/portal/, "") || "/summary")}`;
   else if (/^\/billing(\/|$)/.test(originalUrl)) config.url = `${BILLING_URL}?path=${encodeURIComponent(originalUrl.replace(/^\/billing/, "") || "/status")}`;
+  else if (/^\/ai(\/|$)/.test(originalUrl)) config.url = `${AI_ASSISTANT_URL}?path=${encodeURIComponent(originalUrl.replace(/^\/ai\/?/, "") || "")}`;
   else if (/^\/integrations(\/|$)/.test(originalUrl)) config.url = `${INTEGRATIONS_URL}?path=${encodeURIComponent(originalUrl.replace(/^\/integrations/, "") || "/")}`;
   else if (/^\/commercial(\/|$)/.test(originalUrl)) config.url = `${COMMERCIAL_DOCS_URL}?path=${encodeURIComponent(originalUrl.replace(/^\/commercial/, "") || "/")}`;
   else if (/^\/files(\/|$)/.test(originalUrl)) config.url = `${FILES_URL}?path=${encodeURIComponent(originalUrl.replace(/^\/files/, "") || "/")}`;
