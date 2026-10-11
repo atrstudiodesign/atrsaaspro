@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Plus, Search, Trash2, UsersRound, MapPin, SlidersHorizontal } from "lucide-react";
+import { Plus, Search, Trash2, UsersRound, MapPin, SlidersHorizontal, X, Target, FileSignature, FolderKanban, Wallet } from "lucide-react";
 import { toast } from "sonner";
 import { http, apiError } from "@/lib/api";
 import { Field, Modal, PageHeader, inputCls, useForm } from "@/components/ui-kit";
@@ -34,6 +34,9 @@ export default function Clientes() {
   const [niches, setNiches] = useState([]);
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
+  const [detail, setDetail] = useState(null);
+  const [detailData, setDetailData] = useState({ opportunities: [], proposals: [], projects: [], finance: [] });
+  const [detailLoading, setDetailLoading] = useState(false);
   const niche = user?.tenant?.niche_code || "servicos";
   const f = useForm({
     kind: "company", name: "", legal_name: "", tax_id: "", email: "", phone: "", whatsapp: "", tags: "", notes: "",
@@ -87,6 +90,24 @@ export default function Clientes() {
     }
   };
 
+  const open360 = async (client) => {
+    setDetail(client);
+    setDetailLoading(true);
+    try {
+      const r = await Promise.allSettled([http.get("/opportunities"), http.get("/commercial/proposals"), http.get("/projects"), http.get("/finance")]);
+      const pick = (i) => r[i].status === "fulfilled" && Array.isArray(r[i].value.data) ? r[i].value.data : [];
+      const name = String(client.name || "").trim().toLowerCase();
+      setDetailData({
+        opportunities: pick(0).filter((x) => x.client_id === client.id || String(x.client || "").trim().toLowerCase() === name),
+        proposals: pick(1).filter((x) => x.client_id === client.id || String(x.client_name || "").trim().toLowerCase() === name),
+        projects: pick(2).filter((x) => String(x.client || "").trim().toLowerCase() === name),
+        finance: pick(3).filter((x) => String(x.client || "").trim().toLowerCase() === name),
+      });
+    } finally {
+      setDetailLoading(false);
+    }
+  };
+
   const remove = async (id) => {
     try {
       await http.delete(`/clients/${id}`);
@@ -119,11 +140,34 @@ export default function Clientes() {
         <table className="w-full min-w-[940px] text-sm" data-testid="clients-table">
           <thead><tr className="border-b border-border bg-secondary/30 text-left text-[11px] uppercase tracking-[.06em] text-muted-foreground"><th className="px-5 py-3">Cliente</th><th className="px-5 py-3">Documento</th><th className="px-5 py-3">Contato</th><th className="px-5 py-3">Localidade</th><th className="px-5 py-3">Tags</th><th className="px-5 py-3" /></tr></thead>
           <tbody>
-            {filtered.map((item) => <tr key={item.id} className="border-b border-border/60 last:border-0 hover:bg-secondary/30"><td className="px-5 py-3.5"><p className="font-semibold">{item.name}</p><p className="text-xs text-muted-foreground">{item.legal_name || (item.kind === "person" ? "Pessoa física" : "Empresa")}</p></td><td className="px-5 py-3.5 font-mono text-xs text-muted-foreground">{item.tax_id || "—"}</td><td className="px-5 py-3.5"><p>{item.email || "—"}</p><p className="text-xs text-muted-foreground">{item.whatsapp || item.phone || "—"}</p></td><td className="px-5 py-3.5 text-xs text-muted-foreground">{[item.address?.city, item.address?.state].filter(Boolean).join(" / ") || "—"}</td><td className="px-5 py-3.5 text-xs text-muted-foreground">{(item.tags || []).join(", ") || "—"}</td><td className="px-5 py-3.5 text-right"><button type="button" onClick={() => remove(item.id)} aria-label={`Excluir ${item.name}`} className="text-muted-foreground hover:text-destructive" data-testid={`client-delete-${item.id}`}><Trash2 size={15} /></button></td></tr>)}
+            {filtered.map((item) => <tr key={item.id} className="border-b border-border/60 last:border-0 hover:bg-secondary/30"><td className="px-5 py-3.5"><button type="button" onClick={() => open360(item)} className="text-left font-semibold hover:text-primary">{item.name}</button><p className="text-xs text-muted-foreground">{item.legal_name || (item.kind === "person" ? "Pessoa física" : "Empresa")}</p></td><td className="px-5 py-3.5 font-mono text-xs text-muted-foreground">{item.tax_id || "—"}</td><td className="px-5 py-3.5"><p>{item.email || "—"}</p><p className="text-xs text-muted-foreground">{item.whatsapp || item.phone || "—"}</p></td><td className="px-5 py-3.5 text-xs text-muted-foreground">{[item.address?.city, item.address?.state].filter(Boolean).join(" / ") || "—"}</td><td className="px-5 py-3.5 text-xs text-muted-foreground">{(item.tags || []).join(", ") || "—"}</td><td className="px-5 py-3.5 text-right"><button type="button" onClick={() => remove(item.id)} aria-label={`Excluir ${item.name}`} className="text-muted-foreground hover:text-destructive" data-testid={`client-delete-${item.id}`}><Trash2 size={15} /></button></td></tr>)}
             {filtered.length === 0 && <tr><td colSpan={6} className="px-5 py-12 text-center text-muted-foreground"><UsersRound size={20} className="mx-auto mb-2" />Nenhum cliente encontrado.</td></tr>}
           </tbody>
         </table>
       </div>
+
+      {detail && <div className="fixed inset-0 z-[90] bg-black/70 p-2 backdrop-blur-sm sm:p-4" onMouseDown={(e) => { if (e.target === e.currentTarget) setDetail(null); }}>
+        <div className="mx-auto flex max-h-[calc(100dvh-1rem)] w-full max-w-5xl flex-col overflow-hidden rounded-xl border border-border bg-card shadow-2xl sm:mt-6">
+          <div className="flex items-start justify-between border-b border-border p-4 sm:p-5">
+            <div><p className="text-[10px] font-semibold uppercase tracking-[.12em] text-primary">Cliente 360°</p><h2 className="mt-1 font-display text-xl font-bold">{detail.name}</h2><p className="mt-1 text-xs text-muted-foreground">{detail.email || detail.whatsapp || detail.phone || "Sem contato cadastrado"}</p></div>
+            <button onClick={() => setDetail(null)} aria-label="Fechar"><X size={19}/></button>
+          </div>
+          <div className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-5">
+            {detailLoading ? <p className="py-16 text-center text-sm text-muted-foreground">Carregando visão 360°…</p> : <>
+              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                <div className="rounded-lg border border-border bg-background p-4"><Target size={15} className="text-primary"/><p className="mt-3 text-xs text-muted-foreground">Oportunidades</p><p className="mt-1 font-display text-2xl font-bold">{detailData.opportunities.length}</p></div>
+                <div className="rounded-lg border border-border bg-background p-4"><FileSignature size={15} className="text-primary"/><p className="mt-3 text-xs text-muted-foreground">Propostas</p><p className="mt-1 font-display text-2xl font-bold">{detailData.proposals.length}</p></div>
+                <div className="rounded-lg border border-border bg-background p-4"><FolderKanban size={15} className="text-primary"/><p className="mt-3 text-xs text-muted-foreground">Projetos</p><p className="mt-1 font-display text-2xl font-bold">{detailData.projects.length}</p></div>
+                <div className="rounded-lg border border-border bg-background p-4"><Wallet size={15} className="text-primary"/><p className="mt-3 text-xs text-muted-foreground">Financeiro</p><p className="mt-1 font-display text-2xl font-bold">{detailData.finance.length}</p></div>
+              </div>
+              <div className="mt-5 grid gap-4 lg:grid-cols-2">
+                <section className="rounded-lg border border-border bg-background"><div className="border-b border-border p-3 text-xs font-semibold">Comercial</div><div className="divide-y divide-border">{detailData.opportunities.slice(0,8).map(x => <div key={x.id} className="p-3"><div className="flex justify-between gap-3"><p className="text-sm font-semibold">{x.title}</p><span className="font-mono text-xs text-primary">R$ {Number(x.value||0).toLocaleString("pt-BR")}</span></div><p className="mt-1 text-[10px] uppercase text-muted-foreground">{x.stage}</p></div>)}{!detailData.opportunities.length && <p className="p-6 text-center text-xs text-muted-foreground">Sem oportunidades.</p>}</div></section>
+                <section className="rounded-lg border border-border bg-background"><div className="border-b border-border p-3 text-xs font-semibold">Financeiro</div><div className="divide-y divide-border">{detailData.finance.slice(0,8).map(x => <div key={x.id} className="p-3"><div className="flex justify-between gap-3"><p className="text-sm font-semibold">{x.description}</p><span className="font-mono text-xs">R$ {Number(x.amount||0).toLocaleString("pt-BR")}</span></div><p className="mt-1 text-[10px] uppercase text-muted-foreground">{x.kind} · {x.status}</p></div>)}{!detailData.finance.length && <p className="p-6 text-center text-xs text-muted-foreground">Sem lançamentos vinculados.</p>}</div></section>
+              </div>
+            </>}
+          </div>
+        </div>
+      </div>}
 
       <Modal open={open} onClose={() => setOpen(false)} title="Novo cliente" onSubmit={create} testId="client-modal">
         <Field label="Tipo"><select value={f.form.kind} onChange={f.set("kind")} className={inputCls} data-testid="client-kind"><option value="company">Empresa</option><option value="person">Pessoa física</option></select></Field>
