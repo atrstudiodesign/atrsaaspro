@@ -9,7 +9,9 @@ const pool = new Pool({
 module.exports = async function handler(req, res) {
   if (req.method !== "GET") return res.status(405).json({ error: "method_not_allowed" });
   const auth = req.headers.authorization || "";
-  if (!process.env.MIGRATION_AUDIT_TOKEN || auth !== `Bearer ${process.env.MIGRATION_AUDIT_TOKEN}`) {
+  const queryToken = typeof req.query?.token === "string" ? req.query.token : "";
+  const validToken = process.env.MIGRATION_AUDIT_TOKEN;
+  if (!validToken || (auth !== `Bearer ${validToken}` && queryToken !== validToken)) {
     return res.status(401).json({ error: "unauthorized" });
   }
   try {
