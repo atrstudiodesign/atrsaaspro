@@ -27,7 +27,7 @@ export default function AssistenteIA(){
 
  const loadThreads=async(selectFirst=false)=>{try{const {data}=await http.get("/ai/threads");const rows=Array.isArray(data)?data:[];setThreads(rows);if(selectFirst&&!threadId&&rows[0])setThreadId(rows[0].id)}catch(e){toast.error(requestError(e,"Não foi possível carregar as conversas."))}finally{setLoading(false)}};
  const loadMessages=async(id)=>{if(!id){setMessages([]);return;}try{const {data}=await http.get(`/ai/threads/${id}/messages`);setMessages(Array.isArray(data)?data:[])}catch(e){toast.error(requestError(e,"Não foi possível carregar a conversa."))}};
- useEffect(()=>{loadThreads(true)},[]);
+ // Initial thread load is intentionally mounted once; refreshes are explicit after sends.\n // eslint-disable-next-line react-hooks/exhaustive-deps\n useEffect(()=>{loadThreads(true)},[]);
  useEffect(()=>{loadMessages(threadId)},[threadId]);
  useEffect(()=>{endRef.current?.scrollIntoView({behavior:"smooth"})},[messages,sending]);
 
