@@ -121,6 +121,14 @@ Deno.serve(async(req)=>{
    }
   }
 
+
+  if(root==="audit-logs"&&req.method==="GET"){
+   const {data:canManage}=await user.rpc("can_manage_tenant",{target_tenant:tid});
+   if(!profile.is_super_admin&&canManage!==true)return json({error:"Somente gestores podem consultar a auditoria."},403);
+   const {data,error}=await admin.from("audit_logs").select("id,tenant_id,actor_id,action,entity_type,entity_id,metadata,created_at,actor:profiles!audit_logs_actor_id_fkey(name,email)").eq("tenant_id",tid).order("created_at",{ascending:false}).limit(250);
+   if(error)return json({error:"Não foi possível carregar a auditoria."},400);
+   return json(data||[]);
+  }
   if(root==="niches"&&req.method==="GET"){const {data,error}=await user.from("niches").select("*").order("name");if(error)throw error;return json(data||[]);}
   const table=tables[root];if(table){
    if(req.method==="GET"){let q=user.from(table).select("*").order("created_at",{ascending:false});if(id)q=q.eq("id",id).limit(1);const {data,error}=await q;if(error)throw error;return json(id?(data?.[0]||null):(data||[]));}
