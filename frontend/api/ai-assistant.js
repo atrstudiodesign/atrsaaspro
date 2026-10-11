@@ -98,7 +98,7 @@ async function audit(ctx, threadId, action, status, input = {}, output = {}, ent
 }
 
 async function contextData(ctx) {
-  const [clients, leads, opportunities, proposals, projects, tasks, finance, products, purchases, tickets] = await Promise.all([
+  const [clients, leads, opportunities, proposals, projects, tasks, finance, products, purchases, tickets, attachments] = await Promise.all([
     table(ctx, "clients", "clients.read", "id,name,email,phone,company,created_at"),
     table(ctx, "leads", "crm.read", "id,name,company,source,status,created_at"),
     table(ctx, "opportunities", "crm.read", "id,title,client,client_id,value,stage,owner,expected_close,created_at"),
@@ -109,8 +109,9 @@ async function contextData(ctx) {
     table(ctx, "products", "inventory.read", "id,name,sku,quantity,min_quantity,cost,price,created_at"),
     table(ctx, "purchases", "purchases.read", "id,project_id,supplier,description,status,amount,due_date,created_at"),
     table(ctx, "tickets", "support.read", "id,client_id,title,status,priority,created_at"),
+    table(ctx, "entity_attachments", "projects.read", "id,entity_type,entity_id,file_name,mime_type,size_bytes,created_at"),
   ]);
-  return { clients, leads, opportunities, proposals, projects, tasks, finance, products, purchases, tickets };
+  return { clients, leads, opportunities, proposals, projects, tasks, finance, products, purchases, tickets, attachments };
 }
 
 function executiveSummary(ctx, d) {
@@ -134,6 +135,7 @@ function executiveSummary(ctx, d) {
     `• Pipeline aberto: **${money(sum(pipeline, "value"))}** em ${pipeline.length} oportunidade(s)`,
     `• Projetos atrasados: **${lateProjects.length}** · tarefas vencidas: **${lateTasks.length}**`,
     `• Estoque crítico: **${lowStock.length}** item(ns)`,
+    `• Documentos anexados: **${d.attachments.length}**`,
     `• Clientes cadastrados: **${d.clients.length}** · leads: **${d.leads.length}**`,
   ].join("\n");
 }
@@ -176,6 +178,7 @@ function operationsReport(d) {
     "**Operação e projetos**",
     `• Projetos em andamento: **${active.length}** · atrasados: **${late.length}**`,
     `• Tarefas vencidas: **${overdue.length}**`,
+    `• Documentos operacionais acessíveis: **${d.attachments.length}**`,
     "\n**Projetos com maior atenção**",
     ...active.slice(0,6).map(p=>{const cost=Number(p.material_cost||0)+Number(p.labor_cost||0)+Number(p.expenses||0);const margin=Number(p.budget||0)?((Number(p.budget)-cost)/Number(p.budget))*100:0;return `• ${p.name} · ${p.client||"sem cliente"} · margem ${margin.toFixed(1)}% · prazo ${p.end_date||"não informado"}`;})
   ].join("\n");
