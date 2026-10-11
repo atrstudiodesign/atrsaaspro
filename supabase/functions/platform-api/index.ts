@@ -117,7 +117,23 @@ Deno.serve(async(req)=>{
    }
    if(section==="client-links"){
     if(req.method==="GET"){const {data,error}=await admin.from("client_user_links").select("*,clients(name,email,whatsapp)").order("created_at",{ascending:false});if(error)throw error;return json(data||[]);}
-    if(req.method==="POST"){const b=await req.json();const {data,error}=await admin.from("client_user_links").upsert({tenant_id:b.tenant_id,client_id:b.client_id,user_id:b.user_id,is_active:b.is_active!==false},{onConflict:"tenant_id,client_id,user_id"}).select().single();if(error)throw error;await admin.from("audit_logs").insert({tenant_id:b.tenant_id,actor_id:profile.id,action:"client_portal.link",entity_type:"client_user_link",entity_id:data.id});return json(data);}
+    if(req.method==="POST"){
+     const b=await req.json();const tenantId=String(b.tenant_id||""),clientId=String(b.client_id||""),userId=String(b.user_id||"");
+     if(!tenantId||!clientId||!userId)return json({error:"Informe empresa, cadastro do cliente e usuário."},400);
+     const [{data:tenant, error:tenantError},{data:client,error:clientError},{data:targetUser,error:userError},{data:membership,error:membershipError}]=await Promise.all([
+       admin.from("tenants").select("id").eq("id",tenantId).maybeSingle(),
+       admin.from("clients").select("id,tenant_id").eq("id",clientId).eq("tenant_id",tenantId).maybeSingle(),
+       admin.from("profiles").select("id").eq("id",userId).maybeSingle(),
+       admin.from("tenant_memberships").select("user_id,role,is_active").eq("tenant_id",tenantId).eq("user_id",userId).eq("is_active",true).eq("role","client").maybeSingle()
+     ]);
+     if(tenantError||clientError||userError||membershipError)return json({error:"Não foi possível validar o vínculo."},400);
+     if(!tenant||!client)return json({error:"Cliente não pertence à empresa informada."},400);
+     if(!targetUser||!membership)return json({error:"Usuário sem associação ativa de cliente nesta empresa."},403);
+     const {data,error}=await admin.from("client_user_links").upsert({tenant_id:tenantId,client_id:clientId,user_id:userId,is_active:b.is_active!==false},{onConflict:"tenant_id,client_id,user_id"}).select().single();
+     if(error)throw error;
+     await admin.from("audit_logs").insert({tenant_id:tenantId,actor_id:profile.id,action:"client_portal.link",entity_type:"client_user_link",entity_id:data.id,metadata:{user_id:userId,client_id:clientId,is_active:data.is_active}});
+     return json(data);
+    }
    }
   }
 
