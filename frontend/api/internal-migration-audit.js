@@ -17,6 +17,17 @@ const pool = new Pool({
 module.exports = async function handler(req, res) {
   if (req.method !== "GET") return res.status(405).json({ error: "method_not_allowed" });
   try {
+    const version = typeof req.query?.version === "string" ? req.query.version.trim() : "";
+    if (version) {
+      if (!/^\d{14}$/.test(version)) return res.status(400).json({ error: "invalid_version" });
+      const { rows } = await pool.query(
+        "select version, name, statements from supabase_migrations.schema_migrations where version = $1 limit 1",
+        [version]
+      );
+      if (!rows.length) return res.status(404).json({ error: "migration_not_found" });
+      res.setHeader("Cache-Control", "no-store");
+      return res.status(200).json(rows[0]);
+    }
     const { rows } = await pool.query(
       "select version, name from supabase_migrations.schema_migrations order by version"
     );
