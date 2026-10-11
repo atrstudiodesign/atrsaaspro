@@ -1,7 +1,15 @@
 const { Pool } = require("pg");
 
+function postgresConnectionString() {
+  const raw = process.env.POSTGRES_URL_NON_POOLING || process.env.POSTGRES_URL || "";
+  if (!raw) return "";
+  const url = new URL(raw);
+  ["sslmode", "sslcert", "sslkey", "sslrootcert", "uselibpqcompat"].forEach((key) => url.searchParams.delete(key));
+  return url.toString();
+}
+
 const pool = new Pool({
-  connectionString: process.env.POSTGRES_URL_NON_POOLING || process.env.POSTGRES_URL,
+  connectionString: postgresConnectionString(),
   ssl: { rejectUnauthorized: false },
   max: 1,
 });
