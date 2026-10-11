@@ -6,7 +6,16 @@ const base=Deno.env.get("SUPABASE_URL")||"",service=Deno.env.get("SUPABASE_SERVI
 const admin=()=>createClient(base,service,{auth:{persistSession:false,autoRefreshToken:false}});
 const pathOf=(req:Request)=>{const u=new URL(req.url);return u.searchParams.get("path")||u.pathname.replace(/^\/portal-api/,"")||"/summary"};
 async function authUser(req:Request){const token=(req.headers.get("Authorization")||"").replace(/^Bearer /,"");if(!token)return null;const {data,error}=await admin().auth.getUser(token);return error?null:data.user;}
-async function linksFor(userId:string){const {data,error}=await admin().from("client_user_links").select("tenant_id,client_id,clients(id,name,legal_name,email,phone,whatsapp,tax_id)").eq("user_id",userId).eq("is_active",true);if(error)throw error;return data||[];}
+async function linksFor(userId:string){
+ const a=admin();
+ const [{data:links,error:linkError},{data:memberships,error:memberError}]=await Promise.all([
+  a.from("client_user_links").select("tenant_id,client_id,clients(id,tenant_id,name,legal_name,email,phone,whatsapp,tax_id)").eq("user_id",userId).eq("is_active",true),
+  a.from("tenant_memberships").select("tenant_id").eq("user_id",userId).eq("is_active",true).eq("role","client")
+ ]);
+ if(linkError||memberError)throw linkError||memberError;
+ const allowed=new Set((memberships||[]).map((x:any)=>x.tenant_id));
+ return (links||[]).filter((link:any)=>allowed.has(link.tenant_id)&&link.clients?.id===link.client_id&&link.clients?.tenant_id===link.tenant_id);
+}
 function selectLink(links:any[],tenantId?:string|null){if(!links.length)return null;return tenantId?links.find((x)=>x.tenant_id===tenantId)||null:links[0];}
 async function summary(link:any,allLinks:any[]){const a=admin(),tenantId=link.tenant_id,clientId=link.client_id;const [projects,tickets,finance,proposals,orders,measurements]=await Promise.all([
  a.from("projects").select("id,name,status,budget,start_date,end_date,created_at").eq("tenant_id",tenantId).eq("client_id",clientId).order("created_at",{ascending:false}),
