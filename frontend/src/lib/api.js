@@ -18,9 +18,12 @@ const FILES_URL = `${FUNCTIONS_BASE}/files-api`;
 const BRANDING_URL = `${FUNCTIONS_BASE}/tenant-branding-api`;
 const PASSWORD_URL = `${FUNCTIONS_BASE}/settings-password`;
 let currentAccessToken = "";
+let authRecoveryHandler = null;
+let authRecoveryPromise = null;
 
 export const API = "";
 export function setApiAccessToken(token = "") { currentAccessToken = token; }
+export function setApiAuthRecoveryHandler(handler = null) { authRecoveryHandler = typeof handler === "function" ? handler : null; }
 export const http = axios.create({ baseURL: API, withCredentials: false, timeout: 20000, headers: { "Content-Type": "application/json" } });
 
 http.interceptors.request.use((config) => {
@@ -52,6 +55,34 @@ http.interceptors.request.use((config) => {
   }
   return config;
 });
+
+http.interceptors.response.use(
+  (response) => response,
+  async (error) => {
+    const config = error?.config;
+    if (error?.response?.status !== 401 || !config || config.__atrAuthRetried || !authRecoveryHandler) {
+      return Promise.reject(error);
+    }
+
+    config.__atrAuthRetried = true;
+    try {
+      if (!authRecoveryPromise) {
+        authRecoveryPromise = Promise.resolve(authRecoveryHandler()).finally(() => {
+          authRecoveryPromise = null;
+        });
+      }
+      const nextToken = await authRecoveryPromise;
+      if (!nextToken) return Promise.reject(error);
+
+      setApiAccessToken(nextToken);
+      config.headers = config.headers || {};
+      config.headers.Authorization = `Bearer ${nextToken}`;
+      return http(config);
+    } catch (_) {
+      return Promise.reject(error);
+    }
+  },
+);
 
 export function apiError(detail, fallback = "Algo deu errado. Tente novamente.") {
   if (detail == null) return fallback;

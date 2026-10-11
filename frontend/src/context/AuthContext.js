@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useState } from "react";
-import { setApiAccessToken } from "@/lib/api";
+import { setApiAccessToken, setApiAuthRecoveryHandler } from "@/lib/api";
 import { FUNCTIONS_BASE } from "@/lib/runtimeConfig";
 
 const AuthContext = createContext(null);
@@ -60,6 +60,33 @@ export function AuthProvider({ children }) {
 
   useEffect(() => {
     let active = true;
+    const clearSession = () => {
+      storeSession(null);
+      setApiAccessToken("");
+      if (active) {
+        setSession(null);
+        setUser(false);
+      }
+    };
+    const recoverApiSession = async () => {
+      const stored = readStoredSession();
+      if (!stored?.refresh_token) {
+        clearSession();
+        return "";
+      }
+      try {
+        const refreshed = await postAuth("auth-refresh", { refresh_token: stored.refresh_token });
+        if (!refreshed?.access_token) throw new Error("Sessão expirada.");
+        if (!active) return "";
+        storeSession(refreshed);
+        setApiAccessToken(refreshed.access_token);
+        setSession(refreshed);
+        return refreshed.access_token;
+      } catch (_) {
+        clearSession();
+        return "";
+      }
+    };
     const restore = async () => {
       const stored = readStoredSession();
       if (!stored) { setApiAccessToken(""); if (active) setUser(false); return; }
@@ -70,12 +97,16 @@ export function AuthProvider({ children }) {
         if (!active) return;
         storeSession(validSession); setApiAccessToken(validSession.access_token); setSession(validSession); setUser(profile);
       } catch (_) {
-        storeSession(null); setApiAccessToken("");
-        if (active) { setSession(null); setUser(false); }
+        clearSession();
       }
     };
+
+    setApiAuthRecoveryHandler(recoverApiSession);
     restore();
-    return () => { active = false; };
+    return () => {
+      active = false;
+      setApiAuthRecoveryHandler(null);
+    };
   }, []);
 
   const login = async (email, password) => {
@@ -86,16 +117,22 @@ export function AuthProvider({ children }) {
   };
   const register = async (payload) => { await postAuth("auth-register", payload); return login(payload.email, payload.password); };
   const refreshProfile = async () => {
-    if (!session?.access_token) throw new Error("Sessão expirada.");
-    const profile = await loadProfile(session.access_token);
+    const validSession = await ensureSession(session || readStoredSession());
+    if (!validSession?.access_token) throw new Error("Sessão expirada.");
+    storeSession(validSession); setApiAccessToken(validSession.access_token); setSession(validSession);
+    const profile = await loadProfile(validSession.access_token);
     setUser(profile);
     return profile;
   };
   const switchTenant = async (tenantId) => {
-    if (!session?.access_token) throw new Error("Sessão expirada.");
+    const validSession = await ensureSession(session || readStoredSession());
+    if (!validSession?.access_token) throw new Error("Sessão expirada.");
+    storeSession(validSession); setApiAccessToken(validSession.access_token); setSession(validSession);
     if (!tenantId || tenantId === user?.tenant_id) return user;
-    await postPlatform("/tenant-profile/switch", { tenant_id: tenantId }, session.access_token);
-    return refreshProfile();
+    await postPlatform("/tenant-profile/switch", { tenant_id: tenantId }, validSession.access_token);
+    const profile = await loadProfile(validSession.access_token);
+    setUser(profile);
+    return profile;
   };
   const logout = async () => { storeSession(null); setApiAccessToken(""); setSession(null); setUser(false); };
 
