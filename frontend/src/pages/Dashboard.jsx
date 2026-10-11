@@ -200,6 +200,7 @@ export default function Dashboard() {
   const load = async () => {
     setError("");
     try {
+      const sourceNames = ["dashboard", "financeiro", "projetos", "tarefas", "oportunidades", "leads", "propostas", "clientes", "equipe", "assinatura"];
       const requests = await Promise.allSettled([
         http.get("/dashboard"),
         http.get("/finance"),
@@ -212,6 +213,7 @@ export default function Dashboard() {
         http.get("/team"),
         http.get("/billing/status"),
       ]);
+      const failedSources = requests.flatMap((item, index) => item.status === "rejected" ? [sourceNames[index]] : []);
 
       const pick = (index, fallback) => requests[index].status === "fulfilled" ? requests[index].value.data : fallback;
       const dashboard = pick(0, {});
@@ -232,7 +234,7 @@ export default function Dashboard() {
         throw rejected?.reason || new Error("Dashboard sem dados disponíveis.");
       }
 
-      setData({ dashboard, finance, projects, tasks, opportunities, leads, proposals, clients, team, billing });
+      setData({ dashboard, finance, projects, tasks, opportunities, leads, proposals, clients, team, billing, failedSources });
     } catch (err) {
       setError(requestError(err, "Não foi possível carregar o Dashboard executivo."));
     }
@@ -535,14 +537,16 @@ export default function Dashboard() {
         </div>
       </section>
 
+      {data.failedSources?.length > 0 && <div className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-4 text-sm"><div className="flex items-start gap-3"><AlertTriangle size={17} className="mt-0.5 shrink-0 text-amber-500"/><div><p className="font-semibold text-amber-500">Dashboard com dados parciais</p><p className="mt-1 text-xs text-muted-foreground">Falha ao carregar: {data.failedSources.join(", ")}. Valores dependentes dessas fontes podem aparecer como zero e não devem ser tratados como confirmados.</p></div></div></div>}
+
       <section>
         <SectionTitle eyebrow="Topo executivo" title="Números que movem a operação" description="Valores calculados a partir dos lançamentos, oportunidades e vencimentos reais cadastrados." />
         <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4 2xl:grid-cols-8">
-          <KPI label="Faturamento" value={brl(metrics.faturamento)} icon={TrendingUp} helper="Receitas efetivamente pagas" onClick={() => navigate("/app/financeiro")} />
-          <KPI label="Lucro real" value={brl(metrics.lucroReal)} icon={CircleDollarSign} helper="Recebido menos despesas pagas" tone={metrics.lucroReal < 0 ? "text-destructive" : "text-emerald-600 dark:text-emerald-400"} onClick={() => navigate("/app/financeiro")} />
+          <KPI label="Faturamento realizado" value={brl(metrics.faturamento)} icon={TrendingUp} helper="Receitas efetivamente pagas" onClick={() => navigate("/app/financeiro")} />
+          <KPI label="Resultado realizado" value={brl(metrics.lucroReal)} icon={CircleDollarSign} helper="Receitas pagas menos despesas pagas" tone={metrics.lucroReal < 0 ? "text-destructive" : "text-emerald-600 dark:text-emerald-400"} onClick={() => navigate("/app/financeiro")} />
           <KPI label="A receber" value={brl(metrics.aReceber)} icon={Wallet} helper="Contas ainda não liquidadas" onClick={() => navigate("/app/financeiro")} />
           <KPI label="Despesas do mês" value={brl(metrics.despesasMes)} icon={TrendingDown} helper="Contas a pagar com vencimento no mês" onClick={() => navigate("/app/financeiro")} />
-          <KPI label="Caixa disponível" value={brl(metrics.caixa)} icon={Banknote} helper="Entradas pagas menos saídas pagas" tone={metrics.caixa < 0 ? "text-destructive" : ""} onClick={() => navigate("/app/financeiro")} />
+          <KPI label="Saldo realizado" value={brl(metrics.caixa)} icon={Banknote} helper="Entradas pagas menos saídas pagas; não é saldo bancário conciliado" tone={metrics.caixa < 0 ? "text-destructive" : ""} onClick={() => navigate("/app/financeiro")} />
           <KPI label="Pipeline" value={brl(metrics.pipeline)} icon={Target} helper="Oportunidades ainda abertas" tone="text-primary" onClick={() => navigate("/app/crm")} />
           <KPI label="Inadimplência" value={brl(metrics.inadimplencia)} icon={AlertTriangle} helper="Recebíveis vencidos" tone={metrics.inadimplencia > 0 ? "text-destructive" : ""} onClick={() => navigate("/app/financeiro")} />
           <KPI label="Previsão 30d" value={brl(metrics.previsao)} icon={CalendarDays} helper="Recebimentos com vencimento em 30 dias" onClick={() => navigate("/app/financeiro")} />
@@ -559,7 +563,7 @@ export default function Dashboard() {
             <AttentionRow tone="p0" title="Clientes com pagamento atrasado" value={metrics.overdueReceivables.length} helper={brl(metrics.inadimplencia)} onClick={() => navigate("/app/financeiro")} />
             <AttentionRow tone="p0" title="Projetos atrasados" value={metrics.lateProjects.length} helper="Prazo final vencido" onClick={() => navigate("/app/projetos")} />
             <AttentionRow tone="p1" title="Tarefas vencidas" value={metrics.overdueTasks.length} helper="Demandas abertas fora do prazo" onClick={() => navigate("/app/tarefas")} />
-            <AttentionRow tone="p2" title="Contrato / assinatura" value={metrics.expiringContracts} helper="Ciclo previsto nos próximos 30 dias" onClick={() => navigate("/app/planos")} />
+            <AttentionRow tone="p2" title="Assinatura SaaS" value={metrics.expiringContracts} helper="Ciclo previsto nos próximos 30 dias" onClick={() => navigate("/app/planos")} />
             <AttentionRow tone="p1" title="Leads sem retorno" value={metrics.staleLeads.length} helper="Novo/contato há mais de 7 dias" onClick={() => navigate("/app/crm")} />
           </div>
         </div>
@@ -619,7 +623,7 @@ export default function Dashboard() {
         <div className="rounded-xl border border-border/70 bg-card p-5 sm:p-6">
           <SectionTitle eyebrow="Financeiro" title="Receitas x despesas" description="Evolução dos últimos 6 meses." action={<span className="text-[11px] text-muted-foreground">Valores em R$</span>} />
           <div className="mt-5 grid gap-3 sm:grid-cols-4">
-            <Stat label="Recorrência mensal" value={brl(metrics.recurringMonthly)} helper="Lançamentos mensais/recorrentes identificados" />
+            <Stat label="Recorrência identificada" value={brl(metrics.recurringMonthly)} helper="Lançamentos marcados por descrição/categoria; não representa MRR contratual" />
             <Stat label="A pagar" value={brl(metrics.aPagar)} helper="Obrigações em aberto" />
             <Stat label="A receber" value={brl(metrics.aReceber)} helper="Recebíveis em aberto" />
             <Stat label="Margem real" value={metrics.faturamento ? `${((metrics.lucroReal / metrics.faturamento) * 100).toFixed(1)}%` : "0.0%"} helper="Lucro real ÷ faturamento" />
