@@ -28,7 +28,7 @@ jobs:
           from urllib.request import urlopen
           import json, re, shutil
 
-          base = "https://saas.atrstudio.com.br/api/internal-migration-audit"
+          base = "https://atrsaaspro.vercel.app/api/internal-migration-audit"
           root = Path("supabase")
           migrations = root / "migrations"
           archive = root / "migrations-legacy-pre-reconcile"
