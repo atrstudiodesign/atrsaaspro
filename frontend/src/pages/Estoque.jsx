@@ -1,12 +1,15 @@
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import {
-  Plus, Trash2, ArrowDownToLine, ArrowUpFromLine, Hammer, AlertTriangle,
+  Plus, ArrowDownToLine, ArrowUpFromLine, Hammer, AlertTriangle,
   Search, Boxes, PackageCheck, CircleDollarSign, ClipboardList,
 } from "lucide-react";
 import { http, brlFull, apiError } from "@/lib/api";
 import { Modal, Field, inputCls, PageHeader, useForm } from "@/components/ui-kit";
 import { NicheFieldGroup, useNicheFields } from "@/components/NicheFields";
+import RecordActions from "@/components/RecordActions";
+import { useAuth } from "@/context/AuthContext";
+import { documentIssuerFromUser } from "@/lib/documents";
 
 const KINDS = [
   { id: "entrada", label: "Entrada", icon: ArrowDownToLine },
@@ -29,6 +32,7 @@ function Kpi({ icon: Icon, label, value, detail, tone = "" }) {
 }
 
 export default function Estoque() {
+  const { user } = useAuth();
   const [tab, setTab] = useState("produtos");
   const [products, setProducts] = useState([]);
   const [moves, setMoves] = useState([]);
@@ -36,6 +40,7 @@ export default function Estoque() {
   const [query, setQuery] = useState("");
   const [openProd, setOpenProd] = useState(false);
   const [openMove, setOpenMove] = useState(false);
+  const [editingProductId, setEditingProductId] = useState(null);
   const { fields: productFields, nicheName } = useNicheFields("product_fields");
   const p = useForm({ name: "", sku: "", category: "Geral", unit: "un", cost: "", price: "", stock: "", min_stock: "", supplier: "", niche_data: {} });
   const m = useForm({ product_id: "", kind: "aplicacao", quantity: "", project_id: "", note: "" });
@@ -52,12 +57,15 @@ export default function Estoque() {
   useEffect(() => { load(); }, []);
   const setNicheValue = (key, value) => p.setForm((state) => ({ ...state, niche_data: { ...(state.niche_data || {}), [key]: value } }));
 
-  const createProduct = async (e) => {
+  const openProductCreate = () => { setEditingProductId(null); p.reset(); setOpenProd(true); };
+  const openProductEdit = (item) => { setEditingProductId(item.id); p.setForm({name:item.name||"",sku:item.sku||"",category:item.category||"Geral",unit:item.unit||"un",cost:String(item.cost||""),price:String(item.price||""),stock:String(item.stock||""),min_stock:String(item.min_stock||""),supplier:item.supplier||"",niche_data:item.niche_data||{}}); setOpenProd(true); };
+  const saveProduct = async (e) => {
     e.preventDefault();
     try {
-      await http.post("/products", { ...p.form, cost: Number(p.form.cost) || 0, price: Number(p.form.price) || 0, stock: Number(p.form.stock) || 0, min_stock: Number(p.form.min_stock) || 0 });
-      setOpenProd(false); p.reset(); await load(); toast.success("Produto cadastrado");
-    } catch (err) { toast.error(apiError(err.response?.data?.detail || err.response?.data?.error, "Não foi possível cadastrar o produto.")); }
+      const payload={...p.form,cost:Number(p.form.cost)||0,price:Number(p.form.price)||0,stock:Number(p.form.stock)||0,min_stock:Number(p.form.min_stock)||0};
+      if(editingProductId) await http.put(`/products/${editingProductId}`,payload); else await http.post("/products",payload);
+      setOpenProd(false); setEditingProductId(null); p.reset(); await load(); toast.success(editingProductId?"Produto atualizado":"Produto cadastrado");
+    } catch (err) { toast.error(apiError(err.response?.data?.detail || err.response?.data?.error, "Não foi possível salvar o produto.")); }
   };
 
   const createMove = async (e) => {
@@ -94,7 +102,7 @@ export default function Estoque() {
 
   return (
     <div data-testid="estoque-page" className="rise space-y-6">
-      <PageHeader title="Estoque" subtitle="Controle materiais, reposição e aplicação em projetos com impacto direto na margem." action={<div className="flex flex-wrap gap-2"><button onClick={() => setOpenMove(true)} data-testid="new-move-button" className="inline-flex items-center gap-2 rounded-md border border-border bg-card px-4 py-2 text-sm font-medium hover:bg-secondary"><Hammer size={15} /> Movimento</button><button onClick={() => setOpenProd(true)} data-testid="new-product-button" className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:opacity-90"><Plus size={15} /> Produto</button></div>} />
+      <PageHeader title="Estoque" subtitle="Controle materiais, reposição e aplicação em projetos com impacto direto na margem." action={<div className="flex flex-wrap gap-2"><button onClick={() => setOpenMove(true)} data-testid="new-move-button" className="inline-flex items-center gap-2 rounded-md border border-border bg-card px-4 py-2 text-sm font-medium hover:bg-secondary"><Hammer size={15} /> Movimento</button><button onClick={openProductCreate} data-testid="new-product-button" className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:opacity-90"><Plus size={15} /> Produto</button></div>} />
 
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4"><Kpi icon={Boxes} label="Itens cadastrados" value={products.length} detail={`${totalUnits.toLocaleString("pt-BR")} unidades em saldo`} /><Kpi icon={CircleDollarSign} label="Valor em estoque" value={brlFull(inventoryValue)} detail="Saldo calculado pelo custo" /><Kpi icon={Hammer} label="Aplicado em projetos" value={brlFull(applied)} detail="Custo real apropriado em projetos" /><Kpi icon={AlertTriangle} label="Reposição necessária" value={lowStock.length} detail="Itens no mínimo ou abaixo" tone={lowStock.length ? "text-destructive" : ""} /></div>
 
@@ -107,7 +115,7 @@ export default function Estoque() {
 
       {tab === "produtos" ? (
         <div className="overflow-x-auto rounded-xl border border-border bg-card"><table className="w-full min-w-[900px] text-sm" data-testid="products-table"><thead><tr className="border-b border-border bg-secondary/30 text-left text-[11px] uppercase tracking-[0.06em] text-muted-foreground"><th className="px-5 py-3 font-semibold">Produto</th><th className="px-5 py-3 font-semibold">Categoria</th><th className="px-5 py-3 font-semibold">Fornecedor</th><th className="px-5 py-3 text-right font-semibold">Custo</th><th className="px-5 py-3 text-right font-semibold">Saldo</th><th className="px-5 py-3 text-right font-semibold">Valor</th><th className="px-5 py-3 font-semibold">Situação</th><th className="px-5 py-3" /></tr></thead><tbody>
-          {filteredProducts.map((item) => { const low = Number(item.stock || 0) <= Number(item.min_stock || 0); return <tr key={item.id} className="border-b border-border/60 last:border-0 hover:bg-secondary/30"><td className="px-5 py-3.5"><p className="font-medium">{item.name}</p><p className="mt-0.5 font-mono text-[10px] text-muted-foreground">{item.sku || "Sem SKU"}</p>{productFields.slice(0,1).map((field) => item.niche_data?.[field.key] ? <p key={field.key} className="mt-1 text-[10px] text-muted-foreground">{field.label}: {item.niche_data[field.key]}</p> : null)}</td><td className="px-5 py-3.5 text-muted-foreground">{item.category}</td><td className="px-5 py-3.5 text-muted-foreground">{item.supplier || "—"}</td><td className="px-5 py-3.5 text-right font-mono text-xs">{brlFull(item.cost)}</td><td className={`px-5 py-3.5 text-right font-mono text-xs ${low ? "font-semibold text-destructive" : ""}`}>{item.stock} {item.unit}</td><td className="px-5 py-3.5 text-right font-mono text-xs">{brlFull(Number(item.stock || 0) * Number(item.cost || 0))}</td><td className="px-5 py-3.5"><span className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[10px] font-semibold ${low ? "border-destructive/25 bg-destructive/5 text-destructive" : "border-emerald-500/25 bg-emerald-500/5 text-emerald-600 dark:text-emerald-400"}`}>{low && <AlertTriangle size={10} />}{low ? "Repor" : "Normal"}</span></td><td className="px-5 py-3.5 text-right"><button onClick={() => remove(item.id)} data-testid={`product-delete-${item.id}`} aria-label={`Excluir ${item.name}`} className="text-muted-foreground hover:text-destructive"><Trash2 size={15} /></button></td></tr>; })}
+          {filteredProducts.map((item) => { const low = Number(item.stock || 0) <= Number(item.min_stock || 0); return <tr key={item.id} className="border-b border-border/60 last:border-0 hover:bg-secondary/30"><td className="px-5 py-3.5"><p className="font-medium">{item.name}</p><p className="mt-0.5 font-mono text-[10px] text-muted-foreground">{item.sku || "Sem SKU"}</p>{productFields.slice(0,1).map((field) => item.niche_data?.[field.key] ? <p key={field.key} className="mt-1 text-[10px] text-muted-foreground">{field.label}: {item.niche_data[field.key]}</p> : null)}</td><td className="px-5 py-3.5 text-muted-foreground">{item.category}</td><td className="px-5 py-3.5 text-muted-foreground">{item.supplier || "—"}</td><td className="px-5 py-3.5 text-right font-mono text-xs">{brlFull(item.cost)}</td><td className={`px-5 py-3.5 text-right font-mono text-xs ${low ? "font-semibold text-destructive" : ""}`}>{item.stock} {item.unit}</td><td className="px-5 py-3.5 text-right font-mono text-xs">{brlFull(Number(item.stock || 0) * Number(item.cost || 0))}</td><td className="px-5 py-3.5"><span className={`inline-flex items-center gap-1 rounded-md border px-2 py-1 text-[10px] font-semibold ${low ? "border-destructive/25 bg-destructive/5 text-destructive" : "border-emerald-500/25 bg-emerald-500/5 text-emerald-600 dark:text-emerald-400"}`}>{low && <AlertTriangle size={10} />}{low ? "Repor" : "Normal"}</span></td><td className="px-5 py-3.5 text-right"><RecordActions testIdPrefix={`product-${item.id}`} title={item.name} text={`${item.sku||"Sem SKU"} · saldo ${item.stock} ${item.unit} · custo ${brlFull(item.cost)}`} onEdit={()=>openProductEdit(item)} onDelete={()=>remove(item.id)} document={{type:"FICHA DE ESTOQUE",number:item.sku||String(item.id).slice(0,8).toUpperCase(),title:item.name,subtitle:item.category||"Estoque",company:user?.tenant_name||"ATR Studio",issuer:documentIssuerFromUser(user),recipient:[{label:"SKU",value:item.sku||"Não informado"},{label:"Fornecedor",value:item.supplier||"Não informado"},{label:"Saldo",value:`${item.stock} ${item.unit}`},{label:"Estoque mínimo",value:`${item.min_stock||0} ${item.unit}`}],rows:[{description:"Valor em estoque",quantity:Number(item.stock||0),unit:Number(item.cost||0),total:Number(item.stock||0)*Number(item.cost||0)}],total:Number(item.stock||0)*Number(item.cost||0),notes:`Preço de venda: ${brlFull(item.price||0)}`,responsible:user?.name||"Responsável"}}/></td></tr>; })}
           {filteredProducts.length === 0 && <tr><td colSpan={8} className="px-5 py-12 text-center text-sm text-muted-foreground">Nenhum produto encontrado.</td></tr>}
         </tbody></table></div>
       ) : (
@@ -117,7 +125,7 @@ export default function Estoque() {
         </tbody></table></div>
       )}
 
-      <Modal open={openProd} onClose={() => setOpenProd(false)} title="Novo produto" onSubmit={createProduct} testId="product-modal">
+      <Modal open={openProd} onClose={() => {setOpenProd(false);setEditingProductId(null)}} title={editingProductId?"Alterar produto":"Novo produto"} onSubmit={saveProduct} testId="product-modal">
         <Field label="Nome" span><input required value={p.form.name} onChange={p.set("name")} className={inputCls} data-testid="product-name-input" /></Field>
         <Field label="SKU"><input value={p.form.sku} onChange={p.set("sku")} className={inputCls} data-testid="product-sku-input" /></Field>
         <Field label="Categoria"><input value={p.form.category} onChange={p.set("category")} className={inputCls} data-testid="product-category-input" /></Field>
