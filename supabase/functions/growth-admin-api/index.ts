@@ -1,0 +1,140 @@
+import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+
+const cors={"Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"authorization,content-type","Access-Control-Allow-Methods":"GET,POST,PUT,DELETE,OPTIONS"};
+const json=(body:unknown,status=200)=>new Response(JSON.stringify(body),{status,headers:{...cors,"Content-Type":"application/json"}});
+const url=Deno.env.get("SUPABASE_URL")||"",anon=Deno.env.get("SUPABASE_ANON_KEY")||"",serviceKey=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")||"";
+const admin=()=>createClient(url,serviceKey,{auth:{persistSession:false,autoRefreshToken:false}});
+const cleanEmail=(v:unknown)=>String(v||"").trim().toLowerCase();
+const num=(v:unknown)=>Number(v||0);
+const nowIso=()=>new Date().toISOString();
+
+type Actor={id:string;tenant_id:string;is_super_admin:boolean;can_manage:boolean;role:string;token:string};
+async function actor(req:Request):Promise<Actor|null>{
+ const token=(req.headers.get("Authorization")||"").replace(/^Bearer /,"");if(!token)return null;
+ const svc=admin();const {data:u,error}=await svc.auth.getUser(token);if(error||!u.user)return null;
+ const user=createClient(url,anon,{global:{headers:{Authorization:`Bearer ${token}`}},auth:{persistSession:false,autoRefreshToken:false}});
+ const [{data:tid,error:tidErr},{data:p,error:pErr}]=await Promise.all([
+   user.rpc("current_tenant_id"),
+   svc.from("profiles").select("id,is_super_admin,role").eq("id",u.user.id).single()
+ ]);
+ if(tidErr||pErr||!tid||!p)return null;
+ const [{data:membership},{data:manage}]=await Promise.all([
+   svc.from("tenant_memberships").select("role,is_active").eq("tenant_id",tid).eq("user_id",u.user.id).eq("is_active",true).maybeSingle(),
+   user.rpc("can_manage_tenant",{target_tenant:tid})
+ ]);
+ const role=membership?.role||p.role||"member";if(role==="client")return null;
+ return{id:u.user.id,tenant_id:String(tid),is_super_admin:Boolean(p.is_super_admin),can_manage:manage===true||Boolean(p.is_super_admin),role,token};
+}
+async function audit(a:Actor,action:string,entity_type:string,entity_id:string="",metadata:Record<string,unknown>={}){
+ await admin().from("audit_logs").insert({tenant_id:a.tenant_id,actor_id:a.id,action,entity_type,entity_id,metadata});
+}
+function pathOf(req:Request){const u=new URL(req.url);return u.searchParams.get("path")||"/";}
+function bodyFields(body:any,keys:string[]){const out:Record<string,unknown>={};for(const k of keys)if(Object.prototype.hasOwnProperty.call(body||{},k))out[k]=body[k];return out;}
+
+Deno.serve(async(req)=>{
+ if(req.method==="OPTIONS")return new Response("ok",{headers:cors});
+ try{
+   const a=await actor(req);if(!a)return json({error:"Sessão inválida ou acesso não autorizado."},401);
+   const svc=admin(),raw=pathOf(req),parts=raw.split("/").filter(Boolean),root=parts[0]||"",id=parts[1]||"";
+
+   if(root==="seo-sites"){
+     if(req.method==="GET"){
+       let q=svc.from("seo_sites").select("*,clients(name)").eq("tenant_id",a.tenant_id).order("updated_at",{ascending:false});
+       if(id)q=q.eq("id",id);
+       const {data,error}=await q;if(error)throw error;return json(id?(data?.[0]||null):(data||[]),id&&!data?.length?404:200);
+     }
+     if(!a.can_manage)return json({error:"Somente administradores podem alterar SEO."},403);
+     if(req.method==="POST"){
+       const b=await req.json().catch(()=>({})),payload=bodyFields(b,["client_id","name","domain","status","gsc_property","ga4_property","target_keywords","audit_score","indexed_pages","issues","last_audit_at"]);
+       if(!payload.name||!payload.domain)return json({error:"Nome e domínio são obrigatórios."},400);
+       Object.assign(payload,{tenant_id:a.tenant_id,updated_at:nowIso()});
+       const {data,error}=await svc.from("seo_sites").insert(payload).select("*").single();if(error)throw error;
+       await audit(a,"seo.site.create","seo_site",data.id,{domain:data.domain});return json(data,201);
+     }
+     if(req.method==="PUT"&&id){
+       const b=await req.json().catch(()=>({})),payload=bodyFields(b,["client_id","name","domain","status","gsc_property","ga4_property","target_keywords","audit_score","indexed_pages","issues","last_audit_at"]);
+       payload.updated_at=nowIso();const {data,error}=await svc.from("seo_sites").update(payload).eq("tenant_id",a.tenant_id).eq("id",id).select("*").single();if(error)throw error;
+       await audit(a,"seo.site.update","seo_site",id,{domain:data.domain});return json(data);
+     }
+     if(req.method==="DELETE"&&id){
+       const {data,error}=await svc.from("seo_sites").delete().eq("tenant_id",a.tenant_id).eq("id",id).select("id,domain").maybeSingle();if(error)throw error;
+       if(!data)return json({error:"Registro não encontrado."},404);await audit(a,"seo.site.delete","seo_site",id,{domain:data.domain});return json({ok:true});
+     }
+   }
+
+   if(root==="traffic-summary"&&req.method==="GET"){
+     const since=new Date(Date.now()-30*86400000).toISOString().slice(0,10);
+     const [{data:accounts,error:aErr},{data:campaigns,error:cErr},{data:daily,error:dErr}]=await Promise.all([
+       svc.from("marketing_ad_accounts").select("*").eq("tenant_id",a.tenant_id),
+       svc.from("marketing_campaigns").select("*").eq("tenant_id",a.tenant_id),
+       svc.from("marketing_daily_metrics").select("*").eq("tenant_id",a.tenant_id).gte("metric_date",since).order("metric_date",{ascending:true})
+     ]);
+     if(aErr||cErr||dErr)throw aErr||cErr||dErr;
+     const rows=daily?.length?daily:(campaigns||[]).map((c:any)=>({campaign_id:c.id,metric_date:c.updated_at?.slice(0,10)||since,spend:c.total_spent,impressions:c.impressions,clicks:c.clicks,conversions:c.conversions,revenue:num(c.total_spent)*num(c.roas)}));
+     const total=(key:string)=>(rows||[]).reduce((s:number,x:any)=>s+num(x[key]),0),spend=total("spend"),clicks=total("clicks"),impressions=total("impressions"),conversions=total("conversions"),revenue=total("revenue");
+     const byPlatform=(accounts||[]).map((account:any)=>{const campaignIds=new Set((campaigns||[]).filter((c:any)=>c.ad_account_id===account.id).map((c:any)=>c.id));const related=(rows||[]).filter((x:any)=>campaignIds.has(x.campaign_id));return{platform:account.platform,account_id:account.id,account_name:account.account_name,spend:related.reduce((s:number,x:any)=>s+num(x.spend),0),clicks:related.reduce((s:number,x:any)=>s+num(x.clicks),0),conversions:related.reduce((s:number,x:any)=>s+num(x.conversions),0)}})
+     return json({period_days:30,accounts:accounts||[],campaigns:campaigns||[],daily:rows||[],totals:{spend,impressions,clicks,conversions,revenue,ctr:impressions?clicks/impressions*100:0,cpc:clicks?spend/clicks:0,cpl:conversions?spend/conversions:0,roas:spend?revenue/spend:0},by_platform:byPlatform});
+   }
+
+   if(root==="authorized-emails"){
+     if(!a.can_manage)return json({error:"Acesso administrativo obrigatório."},403);
+     if(req.method==="GET"){
+       const {data,error}=await svc.from("authorized_emails").select("*").eq("tenant_id",a.tenant_id).order("created_at",{ascending:false});if(error)throw error;return json(data||[]);
+     }
+     if(req.method==="POST"){
+       const b=await req.json().catch(()=>({})),email=cleanEmail(b.email);if(!email||!email.includes("@"))return json({error:"Informe um e-mail válido."},400);
+       const payload={tenant_id:a.tenant_id,email,role:String(b.role||"member"),status:String(b.status||"active"),notes:String(b.notes||""),created_by:a.id,updated_at:nowIso()};
+       const {data,error}=await svc.from("authorized_emails").upsert(payload,{onConflict:"tenant_id,email"}).select("*").single();if(error)throw error;
+       await audit(a,"security.authorized_email.upsert","authorized_email",data.id,{email,status:data.status});return json(data,201);
+     }
+     if(req.method==="PUT"&&id){
+       const b=await req.json().catch(()=>({})),payload=bodyFields(b,["role","status","notes"]);payload.updated_at=nowIso();
+       const {data,error}=await svc.from("authorized_emails").update(payload).eq("tenant_id",a.tenant_id).eq("id",id).select("*").single();if(error)throw error;
+       await audit(a,"security.authorized_email.update","authorized_email",id,{status:data.status});return json(data);
+     }
+     if(req.method==="DELETE"&&id){
+       const {data,error}=await svc.from("authorized_emails").delete().eq("tenant_id",a.tenant_id).eq("id",id).select("id,email").maybeSingle();if(error)throw error;
+       if(!data)return json({error:"Registro não encontrado."},404);await audit(a,"security.authorized_email.delete","authorized_email",id,{email:data.email});return json({ok:true});
+     }
+   }
+
+   if(root==="login-denied"){
+     if(!a.can_manage)return json({error:"Acesso administrativo obrigatório."},403);
+     if(req.method==="GET"){
+       let q=svc.from("login_denied_events").select("*").eq("tenant_id",a.tenant_id).order("created_at",{ascending:false}).limit(200);
+       const {data,error}=await q;if(error)throw error;return json(data||[]);
+     }
+     if(req.method==="DELETE"&&id){
+       const {error}=await svc.from("login_denied_events").delete().eq("tenant_id",a.tenant_id).eq("id",id);if(error)throw error;await audit(a,"security.denied_login.delete","login_denied",id,{});return json({ok:true});
+     }
+   }
+
+   if(root==="webhooks"){
+     if(!a.can_manage)return json({error:"Acesso administrativo obrigatório."},403);
+     if(req.method==="GET"){
+       const {data,error}=await svc.from("webhook_events").select("*").eq("tenant_id",a.tenant_id).order("received_at",{ascending:false}).limit(250);if(error)throw error;return json(data||[]);
+     }
+     if(req.method==="POST"&&id&&parts[2]==="retry"){
+       const {data:current,error:readError}=await svc.from("webhook_events").select("*").eq("tenant_id",a.tenant_id).eq("id",id).maybeSingle();if(readError)throw readError;if(!current)return json({error:"Evento não encontrado."},404);
+       const {data,error}=await svc.from("webhook_events").update({status:"pending",attempts:num(current.attempts)+1,error:"",processed_at:null}).eq("id",id).select("*").single();if(error)throw error;
+       await audit(a,"webhook.retry.queue","webhook_event",id,{provider:data.provider,attempts:data.attempts});return json(data);
+     }
+     if(req.method==="DELETE"&&id){
+       const {error}=await svc.from("webhook_events").delete().eq("tenant_id",a.tenant_id).eq("id",id);if(error)throw error;await audit(a,"webhook.delete","webhook_event",id,{});return json({ok:true});
+     }
+   }
+
+   if(root==="integration-status"&&req.method==="GET"){
+     const [{data:tenantRows,error:tErr},{data:platformRows,error:pErr}]=await Promise.all([
+       svc.from("tenant_integrations").select("provider,status,config,secret_refs,updated_at").eq("tenant_id",a.tenant_id),
+       a.is_super_admin?svc.from("platform_integrations").select("provider,status,config,secret_refs,updated_at"):Promise.resolve({data:[],error:null} as any)
+     ]);if(tErr||pErr)throw tErr||pErr;
+     const safeTenant=(tenantRows||[]).map((x:any)=>({provider:x.provider,status:x.status,config:x.config||{},credentials_configured:Object.keys(x.secret_refs||{}).length>0,updated_at:x.updated_at}));
+     const safePlatform=(platformRows||[]).map((x:any)=>({provider:x.provider,status:x.status,config:x.config||{},credentials_configured:Object.keys(x.secret_refs||{}).length>0,updated_at:x.updated_at}));
+     return json({tenant:safeTenant,platform:safePlatform,is_super_admin:a.is_super_admin});
+   }
+
+   return json({error:"Rota não encontrada."},404);
+ }catch(error){console.error("growth-admin-api",error);return json({error:(error as Error)?.message||"Erro interno."},500);}
+});
