@@ -213,8 +213,73 @@ function clientReport(prompt, d) {
   ].join("\n");
 }
 
+
+function attentionCenter(d) {
+  const td=today(), now=new Date(td+"T12:00:00"), plus7=new Date(now.getTime()+7*86400000).toISOString().slice(0,10);
+  const done=x=>["done","concluido","completed","resolved","closed","pago","paid","recebido","received"].includes(norm(x.status));
+  const ageDays=v=>{if(!v)return 0;const dt=new Date(String(v).slice(0,10)+"T12:00:00");return Math.floor((now-dt)/86400000)};
+  const items=[];
+  for(const x of d.finance.filter(x=>x.kind==="receber"&&!done(x)&&x.due_date&&x.due_date<td)) items.push({priority:"P0",type:"finance",title:x.client||x.description,detail:`Cobrança vencida · ${money(x.amount)} · ${x.due_date}`,entity_id:x.id});
+  for(const x of d.projects.filter(x=>norm(x.status)!=="concluido"&&x.end_date&&x.end_date<td)) items.push({priority:"P0",type:"project",title:x.name,detail:`Projeto atrasado · prazo ${x.end_date}`,entity_id:x.id});
+  for(const x of d.tasks.filter(x=>!done(x)&&x.due_date&&x.due_date<td)) items.push({priority:ageDays(x.due_date)>=7?"P0":"P1",type:"task",title:x.title,detail:`Tarefa vencida · ${x.assignee||"sem responsável"} · ${x.due_date}`,entity_id:x.id});
+  for(const x of d.opportunities.filter(x=>!["venda","perdido"].includes(norm(x.stage))&&x.expected_close&&x.expected_close<td)) items.push({priority:"P0",type:"opportunity",title:x.title,detail:`Previsão de fechamento vencida · ${money(x.value)}`,entity_id:x.id});
+  for(const x of d.leads.filter(x=>["novo","contato"].includes(norm(x.status))&&ageDays(x.created_at)>=7)) items.push({priority:ageDays(x.created_at)>=14?"P0":"P1",type:"lead",title:x.name,detail:`Lead sem avanço há ${ageDays(x.created_at)} dias`,entity_id:x.id});
+  for(const x of d.proposals.filter(x=>!["approved","signed","rejected","cancelled","canceled"].includes(norm(x.status))&&ageDays(x.created_at)>=3)) items.push({priority:ageDays(x.created_at)>=10?"P0":"P1",type:"proposal",title:x.title,detail:`Proposta sem avanço há ${ageDays(x.created_at)} dias · ${money(x.total)}`,entity_id:x.id});
+  for(const x of d.products.filter(x=>Number(x.quantity||0)<=Number(x.min_quantity||0))) items.push({priority:"P1",type:"stock",title:x.name,detail:`Estoque crítico · atual ${Number(x.quantity||0)} · mínimo ${Number(x.min_quantity||0)}`,entity_id:x.id});
+  for(const x of d.finance.filter(x=>!done(x)&&x.due_date>=td&&x.due_date<=plus7)) items.push({priority:"P2",type:"finance",title:x.client||x.description,detail:`${x.kind==="receber"?"Recebimento":"Pagamento"} em até 7 dias · ${money(x.amount)} · ${x.due_date}`,entity_id:x.id});
+  for(const x of d.projects.filter(x=>norm(x.status)!=="concluido"&&x.end_date>=td&&x.end_date<=plus7)) items.push({priority:"P2",type:"project",title:x.name,detail:`Prazo do projeto em até 7 dias · ${x.end_date}`,entity_id:x.id});
+  const rank={P0:0,P1:1,P2:2}; items.sort((a,b)=>rank[a.priority]-rank[b.priority]);
+  return {items,counts:{P0:items.filter(x=>x.priority==="P0").length,P1:items.filter(x=>x.priority==="P1").length,P2:items.filter(x=>x.priority==="P2").length}};
+}
+
+function attentionReport(d){
+  const a=attentionCenter(d);
+  const lines=a.items.slice(0,12).map(x=>`• **${x.priority}** · ${x.title} — ${x.detail}`);
+  return ["**Centro de atenção**",`P0 **${a.counts.P0}** · P1 **${a.counts.P1}** · P2 **${a.counts.P2}**`,lines.length?"\n"+lines.join("\n"):"\nNenhuma pendência crítica encontrada nos módulos disponíveis."].join("\n");
+}
+
+async function createLead(ctx,message){
+  if(!(await allowed(ctx,"crm.write")))throw Object.assign(new Error("Sem permissão para criar leads."),{status:403});
+  const parts=String(message).replace(/^\/criar\s+lead\s*/i,"").split("|").map(x=>x.trim());
+  const [name,company,email,phone,source]=parts;
+  if(!name)throw Object.assign(new Error("Use: /criar lead Nome | Empresa | Email | Telefone | Origem"),{status:400});
+  const rows=await supa("/rest/v1/leads",ctx.token,{method:"POST",body:JSON.stringify({tenant_id:ctx.tid,name,company:company||"",email:email||"",phone:phone||"",source:source||"Assistente IA",status:"novo",notes:"Criado pelo Assistente IA ATR"})});
+  return {entity:rows?.[0],text:`Lead criado: **${name}**${company?` · ${company}`:""}.`};
+}
+
+function parseMoney(raw){return Number(String(raw||"0").replace(/\s/g,"").replace(/\./g,"").replace(",","."));}
+
+async function createFinance(ctx,message,kind){
+  if(!(await allowed(ctx,"finance.write")))throw Object.assign(new Error("Sem permissão para registrar financeiro."),{status:403});
+  const regex=kind==="receber"?/^\/criar\s+cobran[cç]a\s*/i:/^\/registrar\s+despesa\s*/i;
+  const parts=String(message).replace(regex,"").split("|").map(x=>x.trim());
+  let payload;
+  if(kind==="receber"){
+    const [client,description,valueRaw,dueDate,category]=parts;const amount=parseMoney(valueRaw);
+    if(!client||!description||!(amount>0)||!/^\d{4}-\d{2}-\d{2}$/.test(dueDate||""))throw Object.assign(new Error("Use: /criar cobrança Cliente | Descrição | Valor | AAAA-MM-DD | Categoria"),{status:400});
+    payload={tenant_id:ctx.tid,client,description,kind:"receber",amount,due_date:dueDate,status:"pendente",category:category||"Receitas"};
+  }else{
+    const [description,valueRaw,dueDate,category]=parts;const amount=parseMoney(valueRaw);
+    if(!description||!(amount>0)||!/^\d{4}-\d{2}-\d{2}$/.test(dueDate||""))throw Object.assign(new Error("Use: /registrar despesa Descrição | Valor | AAAA-MM-DD | Categoria"),{status:400});
+    payload={tenant_id:ctx.tid,client:"",description,kind:"pagar",amount,due_date:dueDate,status:"pendente",category:category||"Despesas"};
+  }
+  const rows=await supa("/rest/v1/finance",ctx.token,{method:"POST",body:JSON.stringify(payload)});
+  return {entity:rows?.[0],text:`${kind==="receber"?"Cobrança":"Despesa"} registrada: **${payload.description}** · **${money(payload.amount)}** · vencimento **${payload.due_date}**.`};
+}
+
+async function createProject(ctx,message){
+  if(!(await allowed(ctx,"projects.write")))throw Object.assign(new Error("Sem permissão para criar projetos."),{status:403});
+  const parts=String(message).replace(/^\/criar\s+projeto\s*/i,"").split("|").map(x=>x.trim());
+  const [name,client,budgetRaw,startDate,endDate]=parts,budget=parseMoney(budgetRaw);
+  if(!name||!client)throw Object.assign(new Error("Use: /criar projeto Nome | Cliente | Orçamento | AAAA-MM-DD | AAAA-MM-DD"),{status:400});
+  const payload={tenant_id:ctx.tid,name,client,budget:budget||0,status:"planejamento",start_date:startDate||null,end_date:endDate||null,material_cost:0,labor_cost:0,expenses:0};
+  const rows=await supa("/rest/v1/projects",ctx.token,{method:"POST",body:JSON.stringify(payload)});
+  return {entity:rows?.[0],text:`Projeto criado: **${name}** para **${client}** · orçamento **${money(budget||0)}**.`};
+}
+
 function answerPrompt(ctx, prompt, d) {
   const p=norm(prompt);
+  if (p.includes("atenção") || p.includes("atencao") || p.includes("prioridade") || p.includes("p0") || p.includes("pendência") || p.includes("pendencia")) return attentionReport(d);
   if (p.includes("finance") || p.includes("inadimpl") || p.includes("cobran")) return financeReport(d);
   if (p.includes("lead") || p.includes("follow") || p.includes("comercial") || p.includes("pipeline") || p.includes("proposta")) return commercialReport(d);
   if (p.includes("projeto") || p.includes("tarefa") || p.includes("opera")) return operationsReport(d);
@@ -265,6 +330,10 @@ module.exports = async function handler(req,res){
       const rows=await supa(`/rest/v1/ai_messages?thread_id=eq.${esc(messageMatch[1])}&tenant_id=eq.${esc(ctx.tid)}&select=*&order=created_at.asc`,SERVICE,{method:"GET"},true);
       return json(res,200,rows||[]);
     }
+    if(req.method==="GET"&&path==="briefing"){
+      const d=await contextData(ctx), attention=attentionCenter(d);
+      return json(res,200,{attention,summary:executiveSummary(ctx,d),generated_at:new Date().toISOString()});
+    }
     if(req.method==="POST"&&path==="threads"){
       const body=req.body||{};
       const thread=await ensureThread(ctx,null,String(body.title||"Nova conversa"));
@@ -292,6 +361,18 @@ module.exports = async function handler(req,res){
         }else if(/^\/gerar\s+proposta/i.test(prompt)){
           const result=await createProposal(ctx,prompt);responseText=result.text;action={type:"proposal.create",entity:result.entity};
           await audit(ctx,thread.id,"proposal.create","success",{prompt},{entity_id:result.entity?.id},"proposal",result.entity?.id||null);
+        }else if(/^\/criar\s+lead/i.test(prompt)){
+          const result=await createLead(ctx,prompt);responseText=result.text;action={type:"lead.create",entity:result.entity};
+          await audit(ctx,thread.id,"lead.create","success",{prompt},{entity_id:result.entity?.id},"lead",result.entity?.id||null);
+        }else if(/^\/criar\s+cobran[cç]a/i.test(prompt)){
+          const result=await createFinance(ctx,prompt,"receber");responseText=result.text;action={type:"finance.receivable.create",entity:result.entity};
+          await audit(ctx,thread.id,"finance.receivable.create","success",{prompt},{entity_id:result.entity?.id},"finance",result.entity?.id||null);
+        }else if(/^\/registrar\s+despesa/i.test(prompt)){
+          const result=await createFinance(ctx,prompt,"pagar");responseText=result.text;action={type:"finance.expense.create",entity:result.entity};
+          await audit(ctx,thread.id,"finance.expense.create","success",{prompt},{entity_id:result.entity?.id},"finance",result.entity?.id||null);
+        }else if(/^\/criar\s+projeto/i.test(prompt)){
+          const result=await createProject(ctx,prompt);responseText=result.text;action={type:"project.create",entity:result.entity};
+          await audit(ctx,thread.id,"project.create","success",{prompt},{entity_id:result.entity?.id},"project",result.entity?.id||null);
         }else{
           const d=await contextData(ctx);responseText=answerPrompt(ctx,prompt,d);
           await audit(ctx,thread.id,"prompt","success",{prompt},{modules:Object.entries(d).filter(([,v])=>Array.isArray(v)&&v.length).map(([k])=>k)});
