@@ -72,7 +72,7 @@ function renderContract({ number, title, recipient, rows, total, notes, issuer, 
   </main>`;
 }
 
-export function printAtrDocument({ type = "DOCUMENTO", number = "", title = "", company = "ATR Studio", subtitle = "", recipient = [], rows = [], sections = [], total = null, notes = "", responsible = "", issuer = {}, signature = null }) {
+export function printAtrDocument({ type = "DOCUMENTO", number = "", title = "", company = "ATR Studio", subtitle = "", recipient = [], rows = [], sections = [], total = null, notes = "", responsible = "", issuer = {}, signature = null, autoPrint = false }) {
   const popup = window.open("", "_blank", "noopener,noreferrer,width=960,height=760");
   if (!popup) throw new Error("Permita pop-ups para gerar o documento.");
   const primary = safeColor(issuer.primary_color);
@@ -108,4 +108,5 @@ export function printAtrDocument({ type = "DOCUMENTO", number = "", title = "", 
   <div data-wrap="receipt-proposal">${receiptProposal}</div><div data-wrap="receipt-budget">${receiptBudget}</div>${contract}
   <script>document.querySelectorAll('[data-show]').forEach(function(btn){btn.addEventListener('click',function(){var mode=btn.getAttribute('data-show');document.querySelectorAll('.printable-mode').forEach(function(el){el.classList.remove('active')});if(mode==='receipt-proposal'){document.querySelector('[data-wrap="receipt-proposal"] .receipt').classList.add('active')}else if(mode==='receipt-budget'){document.querySelector('[data-wrap="receipt-budget"] .receipt').classList.add('active')}else{document.querySelector('[data-mode="'+mode+'"]').classList.add('active')}})});</script></body></html>`);
   popup.document.close(); popup.focus();
+  if (autoPrint) window.setTimeout(() => { try { popup.print(); } catch (_) {} }, 450);
 }

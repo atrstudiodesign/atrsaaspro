@@ -1,8 +1,11 @@
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
-import { Activity, AlertTriangle, ArrowRight, CheckCircle2, Clock3, Play, Plus, Power, Trash2, Workflow, Zap } from "lucide-react";
+import { Activity, AlertTriangle, ArrowRight, CheckCircle2, Clock3, Play, Plus, Trash2, Workflow, Zap } from "lucide-react";
 import { http, apiError } from "@/lib/api";
 import { Field, Modal, PageHeader, inputCls } from "@/components/ui-kit";
+import RecordActions from "@/components/RecordActions";
+import { useAuth } from "@/context/AuthContext";
+import { documentIssuerFromUser } from "@/lib/documents";
 
 const TRIGGERS = [
   ["lead.created", "CRM", "Lead criado"], ["lead.updated", "CRM", "Lead atualizado"],
@@ -51,12 +54,14 @@ function ActionParams({ action, onChange }) {
 }
 
 export default function Automacao() {
+  const { user } = useAuth();
   const [rules, setRules] = useState([]);
   const [runs, setRuns] = useState([]);
   const [open, setOpen] = useState(false);
   const [form, setForm] = useState(blankForm());
   const [saving, setSaving] = useState(false);
   const [running, setRunning] = useState("");
+  const [editingId, setEditingId] = useState(null);
 
   const load = async () => {
     try {
@@ -80,19 +85,19 @@ export default function Automacao() {
   const patchAction = (index, value) => setForm((state) => ({ ...state, actions: state.actions.map((item, i) => i === index ? value : item) }));
   const changeActionType = (index, type) => patchAction(index, { type, params: type === "send_whatsapp" ? { to: "{{client_whatsapp}}", body: "" } : type === "create_finance" ? { kind: "receber", due_days: "7", category: "Automação" } : {} });
 
-  const create = async (event) => {
+  const openCreate = () => { setEditingId(null); setForm(blankForm()); setOpen(true); };
+  const openEdit = (rule) => { const mode=Array.isArray(rule.conditions?.all)?"all":Array.isArray(rule.conditions?.any)?"any":"all"; const conditions=rule.conditions?.[mode]||[]; setEditingId(rule.id); setForm({name:rule.name||"",module:rule.module||triggerInfo(rule.trigger_event)[1],trigger_event:rule.trigger_event||"lead.created",mode:rule.mode||"automatic",enabled:rule.enabled!==false,condition_mode:mode,conditions:conditions.length?conditions.map(x=>({...blankCondition(),...x})):[blankCondition()],actions:Array.isArray(rule.actions)&&rule.actions.length?rule.actions.map(x=>({type:x.type,params:x.params||{}})):[blankAction()]}); setOpen(true); };
+
+  const saveRule = async (event) => {
     event.preventDefault();
     if (!form.name.trim()) return toast.error("Informe o nome da automação.");
     if (!form.actions.length) return toast.error("Adicione pelo menos uma ação.");
     const usableConditions = form.conditions.filter((item) => item.field.trim()).map((item) => ({ field: item.field.trim(), operator: item.operator, ...(item.operator === "exists" ? {} : { value: item.value }) }));
     setSaving(true);
     try {
-      await http.post("/workflow_rules", {
-        name: form.name.trim(), module: form.module, trigger_event: form.trigger_event, mode: form.mode, enabled: form.enabled,
-        conditions: usableConditions.length ? { [form.condition_mode]: usableConditions } : {},
-        actions: form.actions.map((item) => ({ type: item.type, params: item.params || {} })),
-      });
-      setOpen(false); setForm(blankForm()); await load(); toast.success("Automação criada e conectada ao fluxo");
+      const payload={name: form.name.trim(), module: form.module, trigger_event: form.trigger_event, mode: form.mode, enabled: form.enabled, conditions: usableConditions.length ? { [form.condition_mode]: usableConditions } : {}, actions: form.actions.map((item) => ({ type: item.type, params: item.params || {} }))};
+      if(editingId) await http.put(`/workflow_rules/${editingId}`,payload); else await http.post("/workflow_rules",payload);
+      setOpen(false); setEditingId(null); setForm(blankForm()); await load(); toast.success(editingId?"Automação atualizada":"Automação criada e conectada ao fluxo");
     } catch (err) { toast.error(apiError(err.response?.data?.error, "Não foi possível criar a automação.")); }
     finally { setSaving(false); }
   };
@@ -117,7 +122,7 @@ export default function Automacao() {
   };
 
   return <div className="rise space-y-6" data-testid="automacao-page">
-    <PageHeader title="Automação" subtitle="Eventos reais dos módulos acionam tarefas, projetos, financeiro, OS, notificações e WhatsApp." action={<button type="button" onClick={() => setOpen(true)} className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:opacity-90" data-testid="new-workflow-button"><Plus size={15} /> Nova automação</button>} />
+    <PageHeader title="Automação" subtitle="Eventos reais dos módulos acionam tarefas, projetos, financeiro, OS, notificações e WhatsApp." action={<button type="button" onClick={openCreate} className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:opacity-90" data-testid="new-workflow-button"><Plus size={15} /> Nova automação</button>} />
 
     <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4"><Kpi icon={Zap} label="Regras ativas" value={active} detail={`${automatic} com disparo automático`} tone="text-primary" /><Kpi icon={CheckCircle2} label="Execuções OK" value={success} detail="Histórico concluído com sucesso" /><Kpi icon={AlertTriangle} label="Falhas" value={failed} detail="Execuções que precisam de revisão" tone={failed ? "text-destructive" : ""} /><Kpi icon={Activity} label="Execuções" value={runs.length} detail="Rastreamento total do workflow" /></div>
 
@@ -125,7 +130,7 @@ export default function Automacao() {
       <section className="rounded-xl border border-border bg-card">
         <div className="border-b border-border p-4"><h2 className="font-display font-semibold">Regras</h2><p className="text-xs text-muted-foreground">Cada regra pertence somente à empresa ativa e respeita as permissões do tenant.</p></div>
         <div className="divide-y divide-border">
-          {rules.map((rule) => { const [, module, label] = triggerInfo(rule.trigger_event); return <article key={rule.id} className="p-4" data-testid={`workflow-rule-${rule.id}`}><div className="flex flex-col gap-4 md:flex-row md:items-center"><div className="min-w-0 flex-1"><div className="flex items-center gap-2"><span className={`h-2 w-2 rounded-full ${rule.enabled ? "bg-primary" : "bg-muted-foreground"}`} /><p className="truncate font-semibold">{rule.name}</p><span className="rounded border border-border bg-secondary/40 px-2 py-0.5 text-[9px] uppercase tracking-wide text-muted-foreground">{rule.mode}</span></div><div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-muted-foreground"><span>{module}</span><ArrowRight size={12} /><span className="text-foreground">{label}</span><ArrowRight size={12} /><span>{Array.isArray(rule.actions) ? rule.actions.length : 0} ação(ões)</span></div></div><div className="flex gap-2">{["manual", "both"].includes(rule.mode) && <button type="button" onClick={() => runManual(rule)} disabled={running === rule.id} className="inline-flex h-9 items-center gap-1.5 rounded-md border border-primary/30 px-3 text-xs font-semibold text-primary hover:bg-primary/5 disabled:opacity-50" data-testid={`workflow-run-${rule.id}`}><Play size={13} />{running === rule.id ? "Executando" : "Executar"}</button>}<button type="button" onClick={() => toggle(rule)} className={`flex h-9 w-9 items-center justify-center rounded-md border ${rule.enabled ? "border-primary/30 text-primary" : "border-border text-muted-foreground"}`} data-testid={`workflow-toggle-${rule.id}`}><Power size={14} /></button><button type="button" onClick={() => remove(rule.id)} className="flex h-9 w-9 items-center justify-center rounded-md border border-border text-muted-foreground hover:text-destructive" data-testid={`workflow-delete-${rule.id}`}><Trash2 size={14} /></button></div></div></article>; })}
+          {rules.map((rule) => { const [, module, label] = triggerInfo(rule.trigger_event); return <article key={rule.id} className="p-4" data-testid={`workflow-rule-${rule.id}`}><div className="flex flex-col gap-4 md:flex-row md:items-center"><div className="min-w-0 flex-1"><div className="flex items-center gap-2"><span className={`h-2 w-2 rounded-full ${rule.enabled ? "bg-primary" : "bg-muted-foreground"}`} /><p className="truncate font-semibold">{rule.name}</p><span className="rounded border border-border bg-secondary/40 px-2 py-0.5 text-[9px] uppercase tracking-wide text-muted-foreground">{rule.mode}</span></div><div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-muted-foreground"><span>{module}</span><ArrowRight size={12} /><span className="text-foreground">{label}</span><ArrowRight size={12} /><span>{Array.isArray(rule.actions) ? rule.actions.length : 0} ação(ões)</span></div></div><div className="flex gap-2">{["manual", "both"].includes(rule.mode) && <button type="button" onClick={() => runManual(rule)} disabled={running === rule.id} className="inline-flex h-9 items-center gap-1.5 rounded-md border border-primary/30 px-3 text-xs font-semibold text-primary hover:bg-primary/5 disabled:opacity-50" data-testid={`workflow-run-${rule.id}`}><Play size={13} />{running === rule.id ? "Executando" : "Executar"}</button>}<RecordActions testIdPrefix={`workflow-${rule.id}`} title={rule.name} text={`${module} · ${label} · ${rule.mode} · ${rule.enabled?"ativa":"suspensa"}`} onEdit={()=>openEdit(rule)} onSuspend={rule.enabled?()=>toggle(rule):null} onResume={!rule.enabled?()=>toggle(rule):null} suspended={!rule.enabled} onDelete={()=>remove(rule.id)} document={{type:"AUTOMAÇÃO",number:String(rule.id).slice(0,8).toUpperCase(),title:rule.name,subtitle:`${module} · ${label}`,company:user?.tenant_name||"ATR Studio",issuer:documentIssuerFromUser(user),recipient:[{label:"Módulo",value:module},{label:"Disparo",value:label},{label:"Modo",value:rule.mode},{label:"Situação",value:rule.enabled?"Ativa":"Suspensa"}],sections:[{title:"Condições",content:JSON.stringify(rule.conditions||{},null,2)},{title:"Ações",content:JSON.stringify(rule.actions||[],null,2)}],responsible:user?.name||"Responsável"}}/></div></div></article>; })}
           {!rules.length && <div className="p-10 text-center"><Workflow size={22} className="mx-auto text-primary" /><p className="mt-3 font-semibold">Nenhuma regra configurada</p><p className="mt-1 text-sm text-muted-foreground">Crie uma automação para conectar os módulos sem intervenção manual.</p></div>}
         </div>
       </section>
@@ -133,7 +138,7 @@ export default function Automacao() {
       <section className="rounded-xl border border-border bg-card"><div className="border-b border-border p-4"><h2 className="font-display font-semibold">Últimas execuções</h2><p className="text-xs text-muted-foreground">Sucesso, falha e contexto ficam auditáveis.</p></div><div className="max-h-[650px] divide-y divide-border overflow-y-auto">{runs.slice(0, 20).map((run) => <div key={run.id} className="p-4" data-testid={`workflow-run-history-${run.id}`}><div className="flex items-start justify-between gap-3"><div className="min-w-0"><p className="truncate text-sm font-semibold">{rules.find((r) => r.id === run.rule_id)?.name || "Regra"}</p><p className="mt-1 text-[11px] text-muted-foreground">{run.entity_type || run.input?.event || "manual"} · {fmtDate(run.created_at)}</p></div><span className={`rounded-md border px-2 py-1 text-[9px] font-semibold uppercase ${run.status === "success" ? "border-primary/25 bg-primary/5 text-primary" : run.status === "failed" ? "border-destructive/30 bg-destructive/5 text-destructive" : "border-border text-muted-foreground"}`}>{run.status}</span></div>{run.error && <p className="mt-2 rounded-md bg-destructive/5 p-2 text-[11px] text-destructive">{run.error}</p>}</div>)}{!runs.length && <div className="p-8 text-center text-sm text-muted-foreground"><Clock3 size={18} className="mx-auto mb-2" />As execuções aparecerão aqui.</div>}</div></section>
     </div>
 
-    <Modal open={open} onClose={() => setOpen(false)} title="Nova automação" onSubmit={create} testId="workflow-modal">
+    <Modal open={open} onClose={() => {setOpen(false);setEditingId(null)}} title={editingId?"Alterar automação":"Nova automação"} onSubmit={saveRule} testId="workflow-modal">
       <Field label="Nome" span><input required value={form.name} onChange={(e) => setForm((s) => ({ ...s, name: e.target.value }))} className={inputCls} data-testid="workflow-name" /></Field>
       <Field label="Modo"><select value={form.mode} onChange={(e) => setForm((s) => ({ ...s, mode: e.target.value }))} className={inputCls} data-testid="workflow-mode">{MODES.map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select></Field>
       <Field label="Quando"><select value={form.trigger_event} onChange={setTrigger} className={inputCls} data-testid="workflow-trigger">{TRIGGERS.map(([id, module, label]) => <option key={id} value={id}>{module} · {label}</option>)}</select></Field>
