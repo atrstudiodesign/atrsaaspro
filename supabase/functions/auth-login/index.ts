@@ -14,6 +14,10 @@ async function digest(value: string, secret: string) {
   return Array.from(new Uint8Array(hash)).map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
+async function recordDenied(client:any, payload:{tenant_id?:string|null,email:string,email_hash:string,ip_hash:string,reason:string,user_agent:string}) {
+  try { await client.from("login_denied_events").insert(payload); } catch (error) { console.error("auth-login denied log unavailable", error); }
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") return json({ error: "Método não permitido" }, 405);
@@ -32,6 +36,21 @@ Deno.serve(async (req) => {
     const emailHash = await digest(`email:${normalizedEmail}`, serviceKey || url);
     const ipHash = await digest(`ip:${clientIp}`, serviceKey || url);
     const limiter = createClient(url, serviceKey, { auth: { autoRefreshToken: false, persistSession: false } });
+    const userAgent = String(req.headers.get("user-agent") || "").slice(0, 500);
+    const { data: candidateProfile } = await limiter.from("profiles").select("id,tenant_id,active_tenant_id,is_super_admin,email").eq("email", normalizedEmail).maybeSingle();
+    const candidateTenant = String(candidateProfile?.active_tenant_id || candidateProfile?.tenant_id || "") || null;
+
+    if (candidateTenant && !candidateProfile?.is_super_admin) {
+      const { data: allowlistRows, error: allowlistError } = await limiter.from("authorized_emails").select("email,status").eq("tenant_id", candidateTenant);
+      if (allowlistError) console.error("auth-login allowlist unavailable", allowlistError);
+      if (!allowlistError && Array.isArray(allowlistRows) && allowlistRows.length > 0) {
+        const allowed = allowlistRows.some((row:any) => String(row.email || "").toLowerCase() === normalizedEmail && row.status === "active");
+        if (!allowed) {
+          await recordDenied(limiter, { tenant_id: candidateTenant, email: normalizedEmail, email_hash: emailHash, ip_hash: ipHash, reason: "email_not_authorized", user_agent: userAgent });
+          return json({ error: "Este e-mail não está autorizado para acessar esta empresa." }, 403);
+        }
+      }
+    }
 
     try {
       const [{ data: emailStatus, error: emailRateError }, { data: ipStatus, error: ipRateError }] = await Promise.all([
@@ -41,6 +60,7 @@ Deno.serve(async (req) => {
       if (emailRateError || ipRateError) throw emailRateError || ipRateError;
       if (emailStatus?.allowed === false || ipStatus?.allowed === false) {
         const retryAfter = Math.max(Number(emailStatus?.retry_after || 0), Number(ipStatus?.retry_after || 0), 1);
+        await recordDenied(limiter, { tenant_id: candidateTenant, email: normalizedEmail, email_hash: emailHash, ip_hash: ipHash, reason: "rate_limited", user_agent: userAgent });
         return json({ error: "Muitas tentativas de acesso. Aguarde alguns minutos e tente novamente.", retry_after: retryAfter }, 429);
       }
     } catch (rateError) {
@@ -59,6 +79,7 @@ Deno.serve(async (req) => {
       } catch (rateError) {
         console.error("auth-login rate record unavailable", rateError);
       }
+      await recordDenied(limiter, { tenant_id: candidateTenant, email: normalizedEmail, email_hash: emailHash, ip_hash: ipHash, reason: "invalid_credentials", user_agent: userAgent });
       return json({ error: "E-mail ou senha inválidos." }, 401);
     }
 
