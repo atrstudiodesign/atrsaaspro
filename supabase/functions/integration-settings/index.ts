@@ -70,6 +70,19 @@ Deno.serve(async(req)=>{
    await service.from("audit_logs").insert({tenant_id:current.tenant_id,actor_id:current.id,action:`platform.integration.${provider}.configure`,entity_type:"platform_integration",entity_id:provider,metadata:{configured}});
    return json({integration:safePlatform(provider,data)});
   }
+  if(req.method==="PUT"&&path==="/mercado-pago-tenant"){
+   if(!current.can_manage)return json({error:"Somente administradores da empresa podem configurar o Mercado Pago."},403);
+   const b=await req.json().catch(()=>({}));const {data:existing,error:existingError}=await service.from("tenant_integrations").select("config,secret_refs").eq("tenant_id",current.tenant_id).eq("provider","mercado_pago").maybeSingle();if(existingError)throw existingError;
+   const refs={...(existing?.secret_refs||{})} as Record<string,string>,config={...(existing?.config||{})} as Record<string,unknown>;
+   if(b?.public_key!==undefined)config.public_key=String(b.public_key||"");
+   const access=String(b?.access_token||"").trim(),hook=String(b?.webhook_secret||"").trim();
+   if(access){const ref=`tenant_mp_access_${current.tenant_id}`;await storeSecret(ref,access);refs.access_token=ref;}
+   if(hook){const ref=`tenant_mp_webhook_${current.tenant_id}`;await storeSecret(ref,hook);refs.webhook_secret=ref;}
+   const configured=Boolean(refs.access_token&&refs.webhook_secret);
+   const {data,error}=await service.from("tenant_integrations").upsert({tenant_id:current.tenant_id,provider:"mercado_pago",status:configured?"configured":"not_configured",config,secret_refs:refs,updated_at:new Date().toISOString()},{onConflict:"tenant_id,provider"}).select("provider,status,config,secret_refs,updated_at").single();if(error)throw error;
+   await service.from("audit_logs").insert({tenant_id:current.tenant_id,actor_id:current.id,action:"integration.mercado_pago.configure",entity_type:"integration",entity_id:"mercado_pago",metadata:{configured,public_key_configured:Boolean(config.public_key)}});
+   return json({mercado_pago:safePlatform("mercado_pago",data)});
+  }
   if(req.method==="PUT"&&path==="/whatsapp"){
    if(!current.can_manage)return json({error:"Somente administradores da empresa podem configurar o WhatsApp."},403);
    const b=await req.json().catch(()=>({}));const {data:existing,error:existingError}=await service.from("whatsapp_accounts").select("id,phone_number_id,token_secret_ref,webhook_verify_secret_ref,app_secret_ref").eq("tenant_id",current.tenant_id).maybeSingle();if(existingError)throw existingError;
