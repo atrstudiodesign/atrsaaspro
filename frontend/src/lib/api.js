@@ -5,6 +5,7 @@ const DASHBOARD_URL = `${FUNCTIONS_BASE}/dashboard-summary`;
 const CRM_URL = `${FUNCTIONS_BASE}/crm-api`;
 const OPERATIONS_URL = `${FUNCTIONS_BASE}/operational-api`;
 const PLATFORM_URL = `${FUNCTIONS_BASE}/platform-api`;
+const MARKETING_URL = `${FUNCTIONS_BASE}/marketing-api`;
 const TENANT_ADMIN_URL = `${FUNCTIONS_BASE}/tenant-admin-api`;
 const TEAM_URL = `${FUNCTIONS_BASE}/team-api`;
 const WHATSAPP_URL = `${FUNCTIONS_BASE}/whatsapp-api`;
@@ -40,6 +41,7 @@ http.interceptors.request.use((config) => {
   else if (/^\/billing(\/|$)/.test(originalUrl)) config.url = `${BILLING_URL}?path=${encodeURIComponent(originalUrl.replace(/^\/billing/, "") || "/status")}`;
   else if (/^\/ai(\/|$)/.test(originalUrl)) config.url = `${AI_ASSISTANT_URL}?path=${encodeURIComponent(originalUrl.replace(/^\/ai\/?/, "") || "")}`;
   else if (/^\/integrations(\/|$)/.test(originalUrl)) config.url = `${INTEGRATIONS_URL}?path=${encodeURIComponent(originalUrl.replace(/^\/integrations/, "") || "/")}`;
+  else if (/^\/marketing(\/|$)/.test(originalUrl)) config.url = `${MARKETING_URL}?path=${encodeURIComponent(originalUrl.replace(/^\/marketing/, "") || "/")}`;
   else if (/^\/commercial(\/|$)/.test(originalUrl)) config.url = `${COMMERCIAL_DOCS_URL}?path=${encodeURIComponent(originalUrl.replace(/^\/commercial/, "") || "/")}`;
   else if (/^\/files(\/|$)/.test(originalUrl)) config.url = `${FILES_URL}?path=${encodeURIComponent(originalUrl.replace(/^\/files/, "") || "/")}`;
   else if (/^\/team(\/|$)/.test(originalUrl)) config.url = `${TEAM_URL}?path=${encodeURIComponent(originalUrl.replace(/^\/team/, "") || "/")}`;
