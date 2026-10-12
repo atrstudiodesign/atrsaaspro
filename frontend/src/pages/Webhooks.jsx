@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Webhook, RefreshCw, Search, Copy, RotateCcw, Trash2, ShieldCheck } from "lucide-react";
+import { RefreshCw, Search, Copy, RotateCcw, Trash2, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
 import { http, apiError } from "@/lib/api";
 import { PageHeader } from "@/components/ui-kit";
@@ -9,7 +9,6 @@ export default function Webhooks(){
  const {user}=useAuth();const [items,setItems]=useState([]),[query,setQuery]=useState(""),[loading,setLoading]=useState(true);
  const load=async()=>{setLoading(true);try{const {data}=await http.get("/growth/webhooks");setItems(data||[])}catch(e){toast.error(apiError(e.response?.data?.error,"Não foi possível carregar webhooks."))}finally{setLoading(false)}};
  useEffect(()=>{load()},[]);
- const endpoint=user?.tenant_id?`${window.location.origin.replace("saas.atrstudio.com.br","")}`:"";
  const mpEndpoint=user?.tenant_id?`https://yieztrbgvkzfcghaqfcs.supabase.co/functions/v1/webhook-receiver?provider=mercado_pago&tenant=${user.tenant_id}`:"";
  const list=useMemo(()=>{const q=query.trim().toLowerCase();return items.filter(x=>!q||`${x.provider} ${x.event_key} ${x.external_id} ${x.status}`.toLowerCase().includes(q))},[items,query]);
  const copy=async()=>{try{await navigator.clipboard.writeText(mpEndpoint);toast.success("Endpoint copiado")}catch(_){toast.error("Não foi possível copiar.")}};
