@@ -1,14 +1,19 @@
 import { useEffect, useMemo, useState } from "react";
-import { BriefcaseBusiness, Plus, Search, Trash2, BadgeCheck, Filter } from "lucide-react";
+import { BriefcaseBusiness, Plus, Search, BadgeCheck, Filter } from "lucide-react";
 import { toast } from "sonner";
 import { http, brlFull, apiError } from "@/lib/api";
 import { Field, Modal, PageHeader, inputCls, useForm } from "@/components/ui-kit";
+import RecordActions from "@/components/RecordActions";
+import { useAuth } from "@/context/AuthContext";
+import { documentIssuerFromUser } from "@/lib/documents";
 
 export default function Servicos() {
+  const { user } = useAuth();
   const [items, setItems] = useState([]);
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState("todos");
   const [open, setOpen] = useState(false);
+  const [editingId, setEditingId] = useState(null);
   const f = useForm({ code: "", name: "", category: "Serviços", description: "", unit: "serviço", base_price: "", recurring: false, active: true, source: "manual" });
 
   const reload = async () => {
@@ -31,25 +36,29 @@ export default function Servicos() {
   }, []);
 
   const activeItems = useMemo(() => items.filter((item) => item.active !== false), [items]);
-  const categories = useMemo(() => [...new Set(activeItems.map((item) => item.category).filter(Boolean))].sort(), [activeItems]);
+  const categories = useMemo(() => [...new Set(items.map((item) => item.category).filter(Boolean))].sort(), [items]);
   const filtered = useMemo(() => {
     const term = query.toLowerCase().trim();
-    return activeItems.filter((item) => (category === "todos" || item.category === category) && (!term || `${item.name} ${item.category} ${item.description || ""}`.toLowerCase().includes(term)));
-  }, [activeItems, category, query]);
+    return items.filter((item) => (category === "todos" || item.category === category) && (!term || `${item.name} ${item.category} ${item.description || ""}`.toLowerCase().includes(term)));
+  }, [items, category, query]);
 
-  const create = async (event) => {
+  const openCreate = () => { setEditingId(null); f.reset(); setOpen(true); };
+  const openEdit = (item) => {
+    if(item.source==="atrstudio.com.br") return toast.error("Serviços oficiais da ATR Studio são somente leitura.");
+    setEditingId(item.id);
+    f.setForm({code:item.code||"",name:item.name||"",category:item.category||"Serviços",description:item.description||"",unit:item.unit||"serviço",base_price:String(item.base_price||""),recurring:Boolean(item.recurring),active:item.active!==false,source:item.source||"manual"});
+    setOpen(true);
+  };
+  const save = async (event) => {
     event.preventDefault();
     const code = f.form.code || f.form.name.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, "_").replace(/^_|_$/g, "");
     try {
-      await http.post("/services", { ...f.form, code, base_price: Number(f.form.base_price) || 0 });
-      setOpen(false);
-      f.reset();
-      await reload();
-      toast.success("Serviço cadastrado");
-    } catch (err) {
-      toast.error(apiError(err.response?.data?.error, "Não foi possível salvar o serviço."));
-    }
+      const payload={...f.form,code,base_price:Number(f.form.base_price)||0};
+      if(editingId) await http.put(`/services/${editingId}`,payload); else await http.post("/services",payload);
+      setOpen(false); setEditingId(null); f.reset(); await reload(); toast.success(editingId?"Serviço atualizado":"Serviço cadastrado");
+    } catch (err) { toast.error(apiError(err.response?.data?.error, "Não foi possível salvar o serviço.")); }
   };
+  const setActive = async (item, active) => { try { await http.put(`/services/${item.id}`,{active}); await reload(); toast.success(active?"Serviço reativado":"Serviço suspenso"); } catch(err){ toast.error(apiError(err.response?.data?.error,"Não foi possível alterar o serviço.")); } };
 
   const remove = async (id) => {
     try {
@@ -67,7 +76,7 @@ export default function Servicos() {
       <PageHeader
         title="Serviços"
         subtitle="Catálogo oficial da ATR Studio sincronizado com os serviços próprios de cada empresa."
-        action={<button type="button" onClick={() => setOpen(true)} className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:opacity-90" data-testid="new-service-button"><Plus size={15} /> Novo serviço</button>}
+        action={<button type="button" onClick={openCreate} className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:opacity-90" data-testid="new-service-button"><Plus size={15} /> Novo serviço</button>}
       />
 
       <div className="grid gap-3 sm:grid-cols-3">
@@ -83,7 +92,7 @@ export default function Servicos() {
 
       <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
         {filtered.map((item) => (
-          <article key={item.id} className="rounded-xl border border-border bg-card p-5 hover:-translate-y-0.5 hover:shadow-sm" data-testid={`service-card-${item.id}`}>
+          <article key={item.id} className={`rounded-xl border border-border bg-card p-5 hover:-translate-y-0.5 hover:shadow-sm ${item.active===false?"opacity-60":""}`} data-testid={`service-card-${item.id}`}>
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0"><div className="flex flex-wrap items-center gap-2"><p className="text-xs font-semibold uppercase tracking-[.08em] text-primary">{item.category}</p>{item.source === "atrstudio.com.br" && <span className="inline-flex items-center gap-1 rounded-full border border-[#00C853]/25 bg-[#00C853]/8 px-2 py-0.5 text-[9px] font-bold uppercase tracking-[.08em] text-[#00A844] dark:text-[#6EEB3B]"><BadgeCheck size={10} /> ATR oficial</span>}</div><h3 className="mt-2 text-base font-semibold">{item.name}</h3></div>
               <BriefcaseBusiness size={17} className="shrink-0 text-muted-foreground" />
@@ -91,15 +100,15 @@ export default function Servicos() {
             <p className="mt-3 min-h-[58px] text-sm leading-relaxed text-muted-foreground">{item.description || "Sem descrição."}</p>
             {item.metadata?.deadline && <p className="mt-2 text-[11px] text-muted-foreground">Prazo / ciclo: <span className="font-medium text-foreground">{item.metadata.deadline}</span></p>}
             <div className="mt-4 flex items-end justify-between border-t border-border pt-3">
-              <div><p className="font-mono text-sm font-semibold">{Number(item.base_price) > 0 ? brlFull(item.base_price) : "Sob consulta"}</p><p className="text-[11px] text-muted-foreground">{item.recurring ? "Recorrente" : "Pontual"} · {item.unit}</p></div>
-              {item.source !== "atrstudio.com.br" && <button type="button" onClick={() => remove(item.id)} aria-label={`Excluir ${item.name}`} className="text-muted-foreground hover:text-destructive" data-testid={`service-delete-${item.id}`}><Trash2 size={15} /></button>}
+              <div><p className="font-mono text-sm font-semibold">{Number(item.base_price) > 0 ? brlFull(item.base_price) : "Sob consulta"}</p><p className="text-[11px] text-muted-foreground">{item.recurring ? "Recorrente" : "Pontual"} · {item.unit} · {item.active===false?"Suspenso":"Ativo"}</p></div>
+              <RecordActions testIdPrefix={`service-${item.id}`} title={item.name} text={`${item.category} · ${Number(item.base_price)>0?brlFull(item.base_price):"Sob consulta"} · ${item.recurring?"Recorrente":"Pontual"}`} onEdit={item.source!=="atrstudio.com.br"?()=>openEdit(item):null} onSuspend={item.source!=="atrstudio.com.br"?()=>setActive(item,false):null} onResume={item.source!=="atrstudio.com.br"?()=>setActive(item,true):null} suspended={item.active===false} onDelete={item.source!=="atrstudio.com.br"?()=>remove(item.id):null} document={{type:"FICHA DE SERVIÇO",number:item.code||String(item.id).slice(0,8).toUpperCase(),title:item.name,subtitle:item.category,company:user?.tenant_name||"ATR Studio",issuer:documentIssuerFromUser(user),recipient:[{label:"Categoria",value:item.category},{label:"Unidade",value:item.unit},{label:"Recorrência",value:item.recurring?"Recorrente":"Pontual"},{label:"Situação",value:item.active===false?"Suspenso":"Ativo"}],rows:[{description:item.name,quantity:1,unit:Number(item.base_price||0),total:Number(item.base_price||0)}],total:Number(item.base_price||0)||null,sections:[{title:"Descrição",content:item.description||"Sem descrição."}],responsible:user?.name||"Responsável"}}/>
             </div>
           </article>
         ))}
         {filtered.length === 0 && <div className="col-span-full rounded-xl border border-dashed border-border p-10 text-center text-muted-foreground">Nenhum serviço encontrado.</div>}
       </div>
 
-      <Modal open={open} onClose={() => setOpen(false)} title="Novo serviço da empresa" onSubmit={create} testId="service-modal">
+      <Modal open={open} onClose={() => {setOpen(false);setEditingId(null)}} title={editingId?"Alterar serviço":"Novo serviço da empresa"} onSubmit={save} testId="service-modal">
         <Field label="Nome" span><input required value={f.form.name} onChange={f.set("name")} className={inputCls} data-testid="service-name" /></Field>
         <Field label="Categoria"><input value={f.form.category} onChange={f.set("category")} className={inputCls} data-testid="service-category" /></Field>
         <Field label="Unidade"><input value={f.form.unit} onChange={f.set("unit")} className={inputCls} data-testid="service-unit" /></Field>
