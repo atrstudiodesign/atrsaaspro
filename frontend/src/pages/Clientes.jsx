@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Plus, Search, Trash2, UsersRound, MapPin, SlidersHorizontal, X, Target, FileSignature, FolderKanban, Wallet } from "lucide-react";
+import { Plus, Search, Pencil, Trash2, UsersRound, MapPin, SlidersHorizontal, X, Target, FileSignature, FolderKanban, Wallet } from "lucide-react";
 import { toast } from "sonner";
 import { http, apiError } from "@/lib/api";
 import { Field, Modal, PageHeader, inputCls, useForm } from "@/components/ui-kit";
@@ -34,6 +34,8 @@ export default function Clientes() {
   const [niches, setNiches] = useState([]);
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
+  const [editingId, setEditingId] = useState(null);
+  const [saving, setSaving] = useState(false);
   const [detail, setDetail] = useState(null);
   const [detailData, setDetailData] = useState({ opportunities: [], proposals: [], projects: [], finance: [] });
   const [detailLoading, setDetailLoading] = useState(false);
@@ -74,20 +76,32 @@ export default function Clientes() {
   const setNiche = (key) => (event) => f.setForm((state) => ({ ...state, niche_data: { ...(state.niche_data || {}), [key]: event.target.value } }));
   const setAddress = (key) => (event) => f.setForm((state) => ({ ...state, address: { ...(state.address || {}), [key]: event.target.value } }));
 
-  const create = async (event) => {
+  const openCreate = () => { setEditingId(null); f.reset(); setOpen(true); };
+  const openEdit = (client) => {
+    setEditingId(client.id);
+    f.setForm({kind: client.kind || "company", name: client.name || "", legal_name: client.legal_name || "", tax_id: client.tax_id || "", email: client.email || "", phone: client.phone || "", whatsapp: client.whatsapp || "", tags: (client.tags || []).join(", "), notes: client.notes || "", address: {street:"",number:"",district:"",city:"",state:"",zip:"",country:"Brasil",...(client.address || {})}, niche_data: client.niche_data || {}});
+    setOpen(true);
+  };
+
+  const save = async (event) => {
     event.preventDefault();
+    if (saving) return;
+    setSaving(true);
     try {
-      await http.post("/clients", {
+      const payload = {
         ...f.form,
         tags: String(f.form.tags || "").split(",").map((item) => item.trim()).filter(Boolean),
-      });
+      };
+      if (editingId) await http.put(`/clients/${editingId}`, payload);
+      else await http.post("/clients", payload);
       setOpen(false);
+      setEditingId(null);
       f.reset();
       await reload();
-      toast.success("Cliente cadastrado");
+      toast.success(editingId ? "Cliente atualizado" : "Cliente cadastrado");
     } catch (err) {
-      toast.error(apiError(err.response?.data?.error, "Não foi possível cadastrar o cliente."));
-    }
+      toast.error(apiError(err.response?.data?.error, "Não foi possível salvar o cliente."));
+    } finally { setSaving(false); }
   };
 
   const open360 = async (client) => {
@@ -103,12 +117,16 @@ export default function Clientes() {
         projects: pick(2).filter((x) => String(x.client || "").trim().toLowerCase() === name),
         finance: pick(3).filter((x) => String(x.client || "").trim().toLowerCase() === name),
       });
+    } catch (err) {
+      toast.error(apiError(err.response?.data?.error, "Não foi possível carregar a visão do cliente."));
     } finally {
       setDetailLoading(false);
     }
   };
 
   const remove = async (id) => {
+    const client = items.find((item) => item.id === id);
+    if (!window.confirm(`Excluir o cliente "${client?.name || "selecionado"}"? Esta ação não pode ser desfeita.`)) return;
     try {
       await http.delete(`/clients/${id}`);
       setItems((current) => current.filter((item) => item.id !== id));
@@ -123,7 +141,7 @@ export default function Clientes() {
       <PageHeader
         title="Clientes"
         subtitle="Cadastro detalhado, isolado por empresa e com campos definidos pelo nicho da operação."
-        action={<button type="button" onClick={() => setOpen(true)} data-testid="new-client-button" className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:opacity-90"><Plus size={15} /> Novo cliente</button>}
+        action={<button type="button" onClick={openCreate} data-testid="new-client-button" className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:opacity-90"><Plus size={15} /> Novo cliente</button>}
       />
 
       <div className="grid gap-3 sm:grid-cols-3">
@@ -140,7 +158,7 @@ export default function Clientes() {
         <table className="w-full min-w-[940px] text-sm" data-testid="clients-table">
           <thead><tr className="border-b border-border bg-secondary/30 text-left text-[11px] uppercase tracking-[.06em] text-muted-foreground"><th className="px-5 py-3">Cliente</th><th className="px-5 py-3">Documento</th><th className="px-5 py-3">Contato</th><th className="px-5 py-3">Localidade</th><th className="px-5 py-3">Tags</th><th className="px-5 py-3" /></tr></thead>
           <tbody>
-            {filtered.map((item) => <tr key={item.id} className="border-b border-border/60 last:border-0 hover:bg-secondary/30"><td className="px-5 py-3.5"><button type="button" onClick={() => open360(item)} className="text-left font-semibold hover:text-primary">{item.name}</button><p className="text-xs text-muted-foreground">{item.legal_name || (item.kind === "person" ? "Pessoa física" : "Empresa")}</p></td><td className="px-5 py-3.5 font-mono text-xs text-muted-foreground">{item.tax_id || "—"}</td><td className="px-5 py-3.5"><p>{item.email || "—"}</p><p className="text-xs text-muted-foreground">{item.whatsapp || item.phone || "—"}</p></td><td className="px-5 py-3.5 text-xs text-muted-foreground">{[item.address?.city, item.address?.state].filter(Boolean).join(" / ") || "—"}</td><td className="px-5 py-3.5 text-xs text-muted-foreground">{(item.tags || []).join(", ") || "—"}</td><td className="px-5 py-3.5 text-right"><button type="button" onClick={() => remove(item.id)} aria-label={`Excluir ${item.name}`} className="text-muted-foreground hover:text-destructive" data-testid={`client-delete-${item.id}`}><Trash2 size={15} /></button></td></tr>)}
+            {filtered.map((item) => <tr key={item.id} className="border-b border-border/60 last:border-0 hover:bg-secondary/30"><td className="px-5 py-3.5"><button type="button" onClick={() => open360(item)} className="text-left font-semibold hover:text-primary">{item.name}</button><p className="text-xs text-muted-foreground">{item.legal_name || (item.kind === "person" ? "Pessoa física" : "Empresa")}</p></td><td className="px-5 py-3.5 font-mono text-xs text-muted-foreground">{item.tax_id || "—"}</td><td className="px-5 py-3.5"><p>{item.email || "—"}</p><p className="text-xs text-muted-foreground">{item.whatsapp || item.phone || "—"}</p></td><td className="px-5 py-3.5 text-xs text-muted-foreground">{[item.address?.city, item.address?.state].filter(Boolean).join(" / ") || "—"}</td><td className="px-5 py-3.5 text-xs text-muted-foreground">{(item.tags || []).join(", ") || "—"}</td><td className="px-5 py-3.5 text-right"><button type="button" onClick={() => openEdit(item)} aria-label={`Editar ${item.name}`} className="mr-3 text-muted-foreground hover:text-primary" data-testid={`client-edit-${item.id}`}><Pencil size={15} /></button><button type="button" onClick={() => remove(item.id)} aria-label={`Excluir ${item.name}`} className="text-muted-foreground hover:text-destructive" data-testid={`client-delete-${item.id}`}><Trash2 size={15} /></button></td></tr>)}
             {filtered.length === 0 && <tr><td colSpan={6} className="px-5 py-12 text-center text-muted-foreground"><UsersRound size={20} className="mx-auto mb-2" />Nenhum cliente encontrado.</td></tr>}
           </tbody>
         </table>
@@ -169,7 +187,7 @@ export default function Clientes() {
         </div>
       </div>}
 
-      <Modal open={open} onClose={() => setOpen(false)} title="Novo cliente" onSubmit={create} testId="client-modal">
+      <Modal open={open} onClose={() => { if (!saving) setOpen(false); }} title={editingId ? "Editar cliente" : "Novo cliente"} onSubmit={save} testId="client-modal">
         <Field label="Tipo"><select value={f.form.kind} onChange={f.set("kind")} className={inputCls} data-testid="client-kind"><option value="company">Empresa</option><option value="person">Pessoa física</option></select></Field>
         <Field label="Nome / nome fantasia"><input required value={f.form.name} onChange={f.set("name")} className={inputCls} data-testid="client-name" /></Field>
         <Field label="Razão social"><input value={f.form.legal_name} onChange={f.set("legal_name")} className={inputCls} data-testid="client-legal-name" /></Field>
