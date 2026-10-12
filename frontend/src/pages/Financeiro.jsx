@@ -1,8 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
-import { Plus, Trash2, Search, WalletCards, CircleDollarSign, AlertTriangle, TrendingUp } from "lucide-react";
+import { Plus, Search, WalletCards, CircleDollarSign, AlertTriangle, TrendingUp } from "lucide-react";
 import { http, brlFull, apiError } from "@/lib/api";
 import { Modal, Field, inputCls, PageHeader, useForm } from "@/components/ui-kit";
+import RecordActions from "@/components/RecordActions";
+import { useAuth } from "@/context/AuthContext";
+import { documentIssuerFromUser } from "@/lib/documents";
 
 const STATUS = ["pendente", "pago", "atrasado"];
 const STATUS_LABEL = { pendente: "Pendente", pago: "Pago", atrasado: "Atrasado" };
@@ -25,11 +28,13 @@ function Kpi({ icon: Icon, label, value, detail, tone = "" }) {
 }
 
 export default function Financeiro() {
+  const { user } = useAuth();
   const [tab, setTab] = useState("receber");
   const [items, setItems] = useState([]);
   const [projects, setProjects] = useState([]);
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
+  const [editingId, setEditingId] = useState(null);
   const f = useForm({ description: "", kind: "receber", amount: "", due_date: "", status: "pendente", category: "Geral", project_id: "", client: "" });
 
   const load = async () => {
@@ -73,16 +78,21 @@ export default function Financeiro() {
     return receivable - payable;
   }, [items]);
 
-  const create = async (e) => {
+  const openCreate = () => { setEditingId(null); f.reset(); f.setForm((state) => ({ ...state, kind: tab })); setOpen(true); };
+  const openEdit = (item) => {
+    setEditingId(item.id);
+    setTab(item.kind || "receber");
+    f.setForm({ description:item.description||"", kind:item.kind||"receber", amount:String(item.amount||""), due_date:item.due_date||"", status:item.status||"pendente", category:item.category||"Geral", project_id:item.project_id||"", client:item.client||"" });
+    setOpen(true);
+  };
+  const save = async (e) => {
     e.preventDefault();
     try {
-      await http.post("/finance", { ...f.form, kind: tab, amount: Number(f.form.amount) || 0, project_id: f.form.project_id || null });
-      setOpen(false);
-      f.reset();
-      await load();
-      toast.success("Lançamento criado");
+      const payload={ ...f.form, kind: f.form.kind || tab, amount:Number(f.form.amount)||0, project_id:f.form.project_id||null };
+      if(editingId) await http.put(`/finance/${editingId}`, payload); else await http.post("/finance", payload);
+      setOpen(false); setEditingId(null); f.reset(); await load(); toast.success(editingId ? "Lançamento atualizado" : "Lançamento criado");
     } catch (err) {
-      toast.error(apiError(err.response?.data?.detail || err.response?.data?.error, "Não foi possível criar o lançamento."));
+      toast.error(apiError(err.response?.data?.detail || err.response?.data?.error, "Não foi possível salvar o lançamento."));
     }
   };
 
@@ -111,7 +121,7 @@ export default function Financeiro() {
         title="Financeiro"
         subtitle="Recebimentos, pagamentos e posição de caixa conectados diretamente aos projetos."
         action={
-          <button onClick={() => setOpen(true)} data-testid="new-finance-button"
+          <button onClick={openCreate} data-testid="new-finance-button"
             className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:opacity-90">
             <Plus size={15} /> Novo lançamento
           </button>
@@ -175,9 +185,7 @@ export default function Financeiro() {
                     </select>
                   </td>
                   <td className="px-5 py-3.5 text-right">
-                    <button onClick={() => remove(i.id)} data-testid={`finance-delete-${i.id}`} aria-label={`Excluir ${i.description}`} className="text-muted-foreground hover:text-destructive">
-                      <Trash2 size={15} />
-                    </button>
+                    <RecordActions testIdPrefix={`finance-${i.id}`} title={i.description} text={`${i.kind==="receber"?"A receber":"A pagar"} · ${brlFull(i.amount)} · venc. ${i.due_date||"sem data"}`} onEdit={()=>openEdit(i)} onDelete={()=>remove(i.id)} document={{type:i.kind==="receber"?"CONTA A RECEBER":"CONTA A PAGAR",number:String(i.id).slice(0,8).toUpperCase(),title:i.description,subtitle:i.category||"Financeiro",company:user?.tenant_name||"ATR Studio",issuer:documentIssuerFromUser(user),recipient:[{label:"Cliente",value:i.client||"Não informado"},{label:"Projeto",value:i.project_id?projectName(i.project_id):"Sem projeto"},{label:"Vencimento",value:i.due_date?new Date(`${i.due_date}T12:00:00`).toLocaleDateString("pt-BR"):"—"},{label:"Status",value:STATUS_LABEL[i.status]||i.status}],rows:[{description:i.description,quantity:1,unit:Number(i.amount||0),total:Number(i.amount||0)}],total:Number(i.amount||0),notes:`Categoria: ${i.category||"Geral"}`,responsible:user?.name||"Responsável"}}/>
                   </td>
                 </tr>
               );
@@ -189,7 +197,7 @@ export default function Financeiro() {
         </table>
       </div>
 
-      <Modal open={open} onClose={() => setOpen(false)} title={tab === "receber" ? "Nova conta a receber" : "Nova conta a pagar"} onSubmit={create} testId="finance-modal">
+      <Modal open={open} onClose={() => {setOpen(false);setEditingId(null)}} title={editingId ? "Alterar lançamento" : (tab === "receber" ? "Nova conta a receber" : "Nova conta a pagar")} onSubmit={save} testId="finance-modal">
         <Field label="Descrição" span><input required value={f.form.description} onChange={f.set("description")} className={inputCls} data-testid="finance-description-input" /></Field>
         <Field label="Valor (R$)"><input required type="number" min="0" step="0.01" value={f.form.amount} onChange={f.set("amount")} className={inputCls} data-testid="finance-amount-input" /></Field>
         <Field label="Vencimento"><input required type="date" value={f.form.due_date} onChange={f.set("due_date")} className={inputCls} data-testid="finance-due-input" /></Field>
