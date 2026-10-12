@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
-import { Plus, Trash2, Search, CheckCircle2, AlertTriangle, Clock3, Users2, CalendarDays } from "lucide-react";
+import { Plus, Search, CheckCircle2, AlertTriangle, Clock3, Users2, CalendarDays } from "lucide-react";
 import { http, apiError } from "@/lib/api";
 import { Modal, Field, inputCls, PageHeader, useForm } from "@/components/ui-kit";
 import { NicheFieldGroup, useNicheFields } from "@/components/NicheFields";
