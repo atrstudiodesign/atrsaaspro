@@ -99,7 +99,7 @@ async function audit(ctx, threadId, action, status, input = {}, output = {}, ent
 
 async function contextData(ctx) {
   const [clients, leads, opportunities, proposals, projects, tasks, finance, products, purchases, tickets, attachments] = await Promise.all([
-    table(ctx, "clients", "clients.read", "id,name,email,phone,company,created_at"),
+    table(ctx, "clients", "clients.read", "id,name,email,phone,created_at"),
     table(ctx, "leads", "crm.read", "id,name,company,source,status,created_at"),
     table(ctx, "opportunities", "crm.read", "id,title,client,client_id,value,stage,owner,expected_close,created_at"),
     table(ctx, "proposals", "crm.read", "id,title,status,total,client_id,client_name,created_at"),
@@ -197,7 +197,7 @@ function stockReport(d) {
 
 function clientReport(prompt, d) {
   const text=norm(prompt);
-  const client=d.clients.find(c=>text.includes(norm(c.name)) || (c.company&&text.includes(norm(c.company))));
+  const client=d.clients.find(c=>text.includes(norm(c.name)) || (c.email&&text.includes(norm(c.email))));
   if(!client) return "**Cliente 360°**\nInforme o nome do cliente na pergunta para eu consolidar CRM, projetos e financeiro.";
   const name=norm(client.name), id=client.id;
   const opp=d.opportunities.filter(x=>x.client_id===id||norm(x.client)===name);
@@ -277,15 +277,49 @@ async function createProject(ctx,message){
   return {entity:rows?.[0],text:`Projeto criado: **${name}** para **${client}** · orçamento **${money(budget||0)}**.`};
 }
 
+function assistantContext(ctx, d) {
+  const available = Object.entries(d).filter(([, rows]) => Array.isArray(rows) && rows.length).map(([name, rows]) => `${name} (${rows.length})`);
+  return [
+    `**${ctx.tenant?.name || "Empresa"} · análise operacional**`,
+    available.length ? `Base consultada agora: ${available.join(" · ")}` : "Ainda não há registros acessíveis nos módulos permitidos.",
+  ].join("\n");
+}
+
+function helpReport(ctx, d) {
+  return [
+    assistantContext(ctx, d),
+    "",
+    "Posso cruzar os dados cadastrados e responder sobre:",
+    "• financeiro, contas a receber, inadimplência e prioridades de cobrança",
+    "• pipeline, leads parados, propostas e follow-ups",
+    "• projetos, tarefas vencidas, responsáveis, prazos e margens",
+    "• clientes e visão 360° pelo nome ou e-mail",
+    "• estoque, compras e itens abaixo do mínimo",
+    "",
+    "Exemplos: **quais são as 5 prioridades de hoje?**, **resuma os riscos da empresa**, **analise o financeiro** ou **cliente Nome do Cliente**.",
+  ].join("\n");
+}
+
 function answerPrompt(ctx, prompt, d) {
-  const p=norm(prompt);
-  if (p.includes("atenção") || p.includes("atencao") || p.includes("prioridade") || p.includes("p0") || p.includes("pendência") || p.includes("pendencia")) return attentionReport(d);
-  if (p.includes("finance") || p.includes("inadimpl") || p.includes("cobran")) return financeReport(d);
-  if (p.includes("lead") || p.includes("follow") || p.includes("comercial") || p.includes("pipeline") || p.includes("proposta")) return commercialReport(d);
-  if (p.includes("projeto") || p.includes("tarefa") || p.includes("opera")) return operationsReport(d);
-  if (p.includes("estoque") || p.includes("compra") || p.includes("reposi")) return stockReport(d);
-  if (p.includes("cliente")) return clientReport(prompt,d);
-  return executiveSummary(ctx,d);
+  const p = norm(prompt);
+  if (/^(oi|olá|ola|bom dia|boa tarde|boa noite|ajuda|help)\b/.test(p)) return helpReport(ctx, d);
+
+  let report = null;
+  if (p.includes("atenção") || p.includes("atencao") || p.includes("prioridade") || p.includes("p0") || p.includes("pendência") || p.includes("pendencia") || p.includes("risco")) report = attentionReport(d);
+  else if (p.includes("finance") || p.includes("inadimpl") || p.includes("cobran") || p.includes("receber") || p.includes("pagar") || p.includes("caixa")) report = financeReport(d);
+  else if (p.includes("lead") || p.includes("follow") || p.includes("comercial") || p.includes("pipeline") || p.includes("proposta") || p.includes("venda")) report = commercialReport(d);
+  else if (p.includes("projeto") || p.includes("tarefa") || p.includes("opera") || p.includes("prazo") || p.includes("entrega")) report = operationsReport(d);
+  else if (p.includes("estoque") || p.includes("compra") || p.includes("reposi") || p.includes("produto")) report = stockReport(d);
+  else if (p.includes("cliente")) report = clientReport(prompt, d);
+  else if (p.includes("resumo") || p.includes("executivo") || p.includes("empresa") || p.includes("oportunidade") || p.includes("desempenho")) report = executiveSummary(ctx, d);
+
+  if (report) return `${assistantContext(ctx, d)}\n\n${report}`;
+  return [
+    assistantContext(ctx, d),
+    "",
+    `Não identifiquei uma análise específica em **"${String(prompt).slice(0, 160)}"**. Não vou inventar uma resposta genérica.`,
+    "Peça uma análise de financeiro, comercial, projetos, tarefas, clientes, estoque ou prioridades — usando os dados reais já cadastrados.",
+  ].join("\n");
 }
 
 async function createTask(ctx, message) {
