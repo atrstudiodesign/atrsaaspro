@@ -110,3 +110,40 @@ export function printAtrDocument({ type = "DOCUMENTO", number = "", title = "", 
   popup.document.close(); popup.focus();
   if (autoPrint) window.setTimeout(() => { try { popup.print(); } catch (_) {} }, 450);
 }
+
+const isAtrStudioIssuer = (issuer) => /atr\s*studio/i.test(String(issuer?.legal_name || ""));
+
+export function printAtrServiceReport({
+  title = "Relatório de Gestão",
+  client = "Cliente",
+  period = "",
+  objective = "",
+  summary = "",
+  deliveries = [],
+  metrics = [],
+  sections = [],
+  notes = "",
+  issuer = {},
+  responsible = "ATR Studio",
+  autoPrint = false,
+}) {
+  if (!isAtrStudioIssuer(issuer)) throw new Error("O modelo de relatório timbrado é exclusivo da ATR Studio.");
+  const popup = window.open("", "_blank", "noopener,noreferrer,width=980,height=780");
+  if (!popup) throw new Error("Permita pop-ups para gerar o relatório.");
+  const primary = safeColor(issuer.primary_color || "#00C853");
+  const issuerName = issuer.legal_name || "ATR Studio";
+  const issued = new Date().toLocaleString("pt-BR");
+  const logoUrl = issuer.logo_url || defaultLogo();
+  const deliveryRows = deliveries.length ? deliveries.map((item) => `<tr><td>${esc(item.activity || item.service || "Atividade")} </td><td>${esc(item.result || item.delivery || "-")} </td><td>${esc(item.status || "Concluído")} </td></tr>`).join("") : `<tr><td colspan="3" class="empty">Nenhuma entrega informada.</td></tr>`;
+  const metricCards = metrics.filter((item) => item?.label || item?.value).map((item) => `<div class="metric"><span>${esc(item.label || "Indicador")} </span><strong>${esc(item.value || "-")} </strong></div>`).join("");
+  const sectionHtml = sections.filter((section) => section?.title || section?.content).map((section, index) => `<section><h2>${index + 4}. ${esc(section.title || "Detalhamento")} </h2><div class="copy">${esc(section.content || "").replace(/\n/g, "<br>")} </div></section>`).join("");
+  const issuerBits = [issuer.phone, issuer.email, issuer.website?.replace(/^https?:\/\//, ""), issuer.city_label].filter(Boolean).join(" · ");
+  const footerText = issuer.footer || "Estratégia · Design · Resultados · atrstudio.com.br";
+
+  popup.document.write(`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)} · ${esc(client)} </title><style>
+  :root{--brand:${primary};--ink:#090d0b;--muted:#5f6964;--line:#d9dfdc;--soft:#f4f7f5}@page{size:A4;margin:13mm 14mm 16mm}*{box-sizing:border-box}body{margin:0;background:#e9eeeb;color:var(--ink);font-family:Arial,Helvetica,sans-serif}.toolbar{position:fixed;z-index:10;top:12px;left:50%;transform:translateX(-50%);display:flex;gap:8px;padding:8px;border:1px solid var(--line);border-radius:10px;background:#fff;box-shadow:0 10px 30px rgba(0,0,0,.12)}button{border:0;border-radius:7px;background:var(--brand);padding:9px 14px;font-weight:800;cursor:pointer}.report{width:210mm;min-height:297mm;margin:68px auto 24px;background:#fff;padding:14mm 15mm 17mm;box-shadow:0 12px 34px rgba(0,0,0,.09)}header{display:flex;align-items:center;justify-content:space-between;gap:24px;border-bottom:3px solid var(--brand);padding-bottom:12px}header img{width:145px;height:52px;object-fit:contain;object-position:left center;background:#050806;border-radius:4px}header .meta{text-align:right}header .meta b{display:block;font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--brand)}header .meta span{display:block;margin-top:4px;font-size:8px;color:var(--muted)}.hero{padding:27px 0 20px}.eyebrow{font-size:9px;font-weight:800;letter-spacing:.16em;text-transform:uppercase;color:var(--brand)}h1{max-width:150mm;margin:7px 0 8px;font-size:27px;line-height:1.08}.hero p{margin:0;color:var(--muted);font-size:11px}.identity{display:grid;grid-template-columns:1.2fr .8fr;gap:8px;margin-top:14px}.identity div,.metric{border:1px solid var(--line);border-radius:8px;padding:10px 12px}.identity span,.metric span{display:block;font-size:7.5px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}.identity strong,.metric strong{display:block;margin-top:4px;font-size:11px}.metrics{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:16px 0}.metric{border-top:3px solid var(--brand)}section{margin-top:19px;break-inside:avoid}section h2{margin:0 0 7px;font-size:14px}.copy{font-size:10.5px;line-height:1.58;color:#202723}table{width:100%;border-collapse:collapse;margin-top:9px;font-size:9.5px}th{background:#2b2f2d;color:#fff;text-align:left;font-size:8px;letter-spacing:.05em;text-transform:uppercase}th,td{border:1px solid var(--line);padding:8px 9px;vertical-align:top}tbody tr:nth-child(even){background:var(--soft)}.empty{text-align:center;color:var(--muted)}.notes{border-left:4px solid var(--brand);background:var(--soft);padding:11px 12px}.sign{display:grid;grid-template-columns:1fr 1fr;gap:30px;margin-top:38px}.sign div{border-top:1px solid #69716d;padding-top:7px;text-align:center;font-size:8px;color:var(--muted)}footer{margin-top:30px;border-top:1px solid var(--line);padding-top:9px;display:flex;justify-content:space-between;gap:20px;font-size:7px;color:var(--muted)}@media print{body{background:#fff}.toolbar{display:none}.report{width:auto;min-height:auto;margin:0;padding:0;box-shadow:none}header img{print-color-adjust:exact}.metric,th,.notes{print-color-adjust:exact}}
+  </style></head><body><div class="toolbar"><button onclick="window.print()">Salvar / imprimir PDF</button></div><main class="report"><header><img src="${esc(logoUrl)}" alt="${esc(issuerName)}"><div class="meta"><b>Relatório timbrado ATR Studio</b><span>Emitido em ${esc(issued)}</span>${issuerBits ? `<span>${esc(issuerBits)}</span>` : ""}</div></header><div class="hero"><div class="eyebrow">Relatório de gestão e serviços</div><h1>${esc(title)}</h1><p>${esc(client)} · ${esc(period || "Período não informado")}</p><div class="identity"><div><span>Cliente</span><strong>${esc(client)}</strong></div><div><span>Período</span><strong>${esc(period || "-")}</strong></div></div></div>${metricCards ? `<div class="metrics">${metricCards}</div>` : ""}<section><h2>1. Objetivo</h2><div class="copy">${esc(objective || "Consolidar as atividades, entregas, resultados e próximos passos do período.").replace(/\n/g, "<br>")}</div></section><section><h2>2. Entregas realizadas</h2><table><thead><tr><th>Serviço / atividade</th><th>Entrega / resultado</th><th>Status</th></tr></thead><tbody>${deliveryRows}</tbody></table></section><section><h2>3. Resumo executivo</h2><div class="copy">${esc(summary || "Relatório consolidado com base nas informações registradas no ATR SAAS.").replace(/\n/g, "<br>")}</div></section>${sectionHtml}${notes ? `<section><h2>Observações</h2><div class="notes copy">${esc(notes).replace(/\n/g, "<br>")}</div></section>` : ""}<div class="sign"><div>${esc(responsible || issuerName)}<br>Responsável ATR Studio</div><div>${esc(client)}<br>Cliente / ciência</div></div><footer><span>${esc(footerText)}</span><span>${esc(client)} · ${esc(period || issued)}</span></footer></main></body></html>`);
+  popup.document.close();
+  popup.focus();
+  if (autoPrint) window.setTimeout(() => { try { popup.print(); } catch (_) {} }, 450);
+}
