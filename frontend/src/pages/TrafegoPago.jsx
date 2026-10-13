@@ -9,7 +9,9 @@ export default function TrafegoPago(){
  const [data,setData]=useState(null),[loading,setLoading]=useState(true);
  const load=async()=>{setLoading(true);try{const {data}=await http.get("/growth/traffic-summary");setData(data||{})}catch(e){toast.error(apiError(e.response?.data?.error,"Não foi possível carregar o tráfego pago."))}finally{setLoading(false)}};
  useEffect(()=>{load()},[]);
- const totals=data?.totals||{},campaigns=data?.campaigns||[],accounts=data?.accounts||[];
+ const totals=data?.totals||{};
+ const campaigns=useMemo(()=>data?.campaigns||[],[data?.campaigns]);
+ const accounts=useMemo(()=>data?.accounts||[],[data?.accounts]);
  const platform=useMemo(()=>{const map={};for(const a of accounts){if(!map[a.platform])map[a.platform]={accounts:0,campaigns:0,spend:0};map[a.platform].accounts++;for(const c of campaigns.filter(x=>x.ad_account_id===a.id)){map[a.platform].campaigns++;map[a.platform].spend+=Number(c.total_spent||0)}}return Object.entries(map)},[accounts,campaigns]);
  return <div className="rise space-y-6">
   <PageHeader title="Tráfego Pago" subtitle="Meta Ads + Google Ads: investimento, cliques, conversões, CPL e ROAS em uma visão única." action={<button onClick={load} disabled={loading} className="inline-flex items-center gap-2 rounded-md border border-border px-3 py-2 text-sm font-semibold"><RefreshCw size={14} className={loading?"animate-spin":""}/>Atualizar</button>}/>
