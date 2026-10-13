@@ -19,18 +19,22 @@ async function actor(req:Request):Promise<Actor|null>{
 async function storeSecret(name:string,value:string){const {error}=await admin().rpc("store_integration_secret",{secret_name:name,secret_value:value});if(error)throw error;}
 const safeAsaas=(row:any)=>({provider:"asaas",status:row?.status||"not_configured",environment:row?.config?.environment||"sandbox",base_url:row?.config?.base_url||"https://api-sandbox.asaas.com/v3",api_key_configured:Boolean(row?.secret_refs?.api_key),webhook_token_configured:Boolean(row?.secret_refs?.webhook_token),updated_at:row?.updated_at||null});
 const safeWhatsapp=(row:any)=>({provider:"whatsapp",status:row?.status||"disconnected",phone_number_id:row?.phone_number_id||"",business_account_id:row?.business_account_id||"",display_phone:row?.display_phone||"",graph_version:row?.settings?.graph_version||"v23.0",access_token_configured:Boolean(row?.token_secret_ref),verify_token_configured:Boolean(row?.webhook_verify_secret_ref),app_secret_configured:Boolean(row?.app_secret_ref),updated_at:row?.updated_at||row?.created_at||null});
+const safePlatform=(provider:string,row:any)=>({provider,status:row?.status||"not_configured",config:row?.config||{},credentials_configured:Boolean(Object.keys(row?.secret_refs||{}).length),secret_flags:Object.fromEntries(Object.keys(row?.secret_refs||{}).map((key)=>[key,true])),updated_at:row?.updated_at||null});
 
 Deno.serve(async(req)=>{
  if(req.method==="OPTIONS")return new Response("ok",{headers:cors});if(!["GET","PUT"].includes(req.method))return json({error:"Método não permitido."},405);
  try{
   const current=await actor(req);if(!current)return json({error:"Sessão expirada."},401);const service=admin(),path=pathOf(req);
   if(req.method==="GET"&&(path==="/"||path==="")){
-   const [waResult,asaasResult]=await Promise.all([
+   const [waResult,platformResult,tenantIntegrations]=await Promise.all([
     service.from("whatsapp_accounts").select("status,phone_number_id,business_account_id,display_phone,token_secret_ref,webhook_verify_secret_ref,app_secret_ref,settings,created_at").eq("tenant_id",current.tenant_id).maybeSingle(),
-    current.is_super_admin?service.from("platform_integrations").select("provider,status,config,secret_refs,updated_at").eq("provider","asaas").maybeSingle():Promise.resolve({data:null,error:null} as any)
+    current.is_super_admin?service.from("platform_integrations").select("provider,status,config,secret_refs,updated_at").in("provider",["asaas","google_oauth","mercado_pago","meta_ads"]):Promise.resolve({data:[],error:null} as any),
+    service.from("tenant_integrations").select("provider,status,config,secret_refs,updated_at").eq("tenant_id",current.tenant_id)
    ]);
-   if(waResult.error)throw waResult.error;if(asaasResult.error)throw asaasResult.error;
-   return json({asaas:current.is_super_admin?safeAsaas(asaasResult.data):null,whatsapp:safeWhatsapp(waResult.data),is_super_admin:current.is_super_admin});
+   if(waResult.error)throw waResult.error;if(platformResult.error)throw platformResult.error;if(tenantIntegrations.error)throw tenantIntegrations.error;
+   const p=Object.fromEntries((platformResult.data||[]).map((row:any)=>[row.provider,row]));
+   const tenant=(tenantIntegrations.data||[]).map((row:any)=>safePlatform(row.provider,row));
+   return json({asaas:current.is_super_admin?safeAsaas(p.asaas):null,whatsapp:safeWhatsapp(waResult.data),google:current.is_super_admin?safePlatform("google_oauth",p.google_oauth):null,mercado_pago:current.is_super_admin?safePlatform("mercado_pago",p.mercado_pago):null,meta_ads:current.is_super_admin?safePlatform("meta_ads",p.meta_ads):null,tenant_integrations:tenant,is_super_admin:current.is_super_admin});
   }
   if(req.method==="PUT"&&path==="/asaas"){
    if(!current.is_super_admin)return json({error:"A integração ASAAS da plataforma é exclusiva do Super Admin."},403);
@@ -41,6 +45,43 @@ Deno.serve(async(req)=>{
    const {data,error}=await service.from("platform_integrations").upsert({provider:"asaas",status:refs.api_key?"configured":"not_configured",config:{environment,base_url:baseUrl},secret_refs:refs,updated_at:new Date().toISOString()},{onConflict:"provider"}).select("provider,status,config,secret_refs,updated_at").single();if(error)throw error;
    await service.from("audit_logs").insert({tenant_id:current.tenant_id,actor_id:current.id,action:"platform.integration.asaas.configure",entity_type:"platform_integration",entity_id:"asaas",metadata:{environment,api_key_configured:Boolean(refs.api_key),webhook_token_configured:Boolean(refs.webhook_token)}});
    return json({asaas:safeAsaas(data)});
+  }
+  if(req.method==="PUT"&&["/google-platform","/mercado-pago","/meta-platform"].includes(path)){
+   if(!current.is_super_admin)return json({error:"Integração de plataforma exclusiva do Super Admin."},403);
+   const b=await req.json().catch(()=>({}));
+   const provider=path==="/google-platform"?"google_oauth":path==="/mercado-pago"?"mercado_pago":"meta_ads";
+   const {data:existing,error:existingError}=await service.from("platform_integrations").select("config,secret_refs").eq("provider",provider).maybeSingle();if(existingError)throw existingError;
+   const refs={...(existing?.secret_refs||{})} as Record<string,string>,config={...(existing?.config||{})} as Record<string,unknown>;
+   if(provider==="google_oauth"){
+    const clientId=String(b?.client_id||config.client_id||"").trim(),secret=String(b?.client_secret||"").trim();
+    if(clientId)config.client_id=clientId;if(b?.project_id!==undefined)config.project_id=String(b.project_id||"");if(b?.redirect_uri!==undefined)config.redirect_uri=String(b.redirect_uri||"");
+    if(secret){const ref="platform_google_oauth_client_secret";await storeSecret(ref,secret);refs.client_secret=ref;}
+   }else if(provider==="mercado_pago"){
+    if(b?.public_key!==undefined)config.public_key=String(b.public_key||"");const access=String(b?.access_token||"").trim(),hook=String(b?.webhook_secret||"").trim();
+    if(access){const ref="platform_mercado_pago_access_token";await storeSecret(ref,access);refs.access_token=ref;}
+    if(hook){const ref="platform_mercado_pago_webhook_secret";await storeSecret(ref,hook);refs.webhook_secret=ref;}
+   }else{
+    if(b?.app_id!==undefined)config.app_id=String(b.app_id||"");const appSecret=String(b?.app_secret||"").trim(),token=String(b?.access_token||"").trim();
+    if(appSecret){const ref="platform_meta_app_secret";await storeSecret(ref,appSecret);refs.app_secret=ref;}
+    if(token){const ref="platform_meta_access_token";await storeSecret(ref,token);refs.access_token=ref;}
+   }
+   const configured=provider==="google_oauth"?Boolean(config.client_id&&refs.client_secret):provider==="mercado_pago"?Boolean(refs.access_token&&refs.webhook_secret):Boolean(config.app_id&&refs.app_secret);
+   const {data,error}=await service.from("platform_integrations").upsert({provider,status:configured?"configured":"not_configured",config,secret_refs:refs,updated_at:new Date().toISOString()},{onConflict:"provider"}).select("provider,status,config,secret_refs,updated_at").single();if(error)throw error;
+   await service.from("audit_logs").insert({tenant_id:current.tenant_id,actor_id:current.id,action:`platform.integration.${provider}.configure`,entity_type:"platform_integration",entity_id:provider,metadata:{configured}});
+   return json({integration:safePlatform(provider,data)});
+  }
+  if(req.method==="PUT"&&path==="/mercado-pago-tenant"){
+   if(!current.can_manage)return json({error:"Somente administradores da empresa podem configurar o Mercado Pago."},403);
+   const b=await req.json().catch(()=>({}));const {data:existing,error:existingError}=await service.from("tenant_integrations").select("config,secret_refs").eq("tenant_id",current.tenant_id).eq("provider","mercado_pago").maybeSingle();if(existingError)throw existingError;
+   const refs={...(existing?.secret_refs||{})} as Record<string,string>,config={...(existing?.config||{})} as Record<string,unknown>;
+   if(b?.public_key!==undefined)config.public_key=String(b.public_key||"");
+   const access=String(b?.access_token||"").trim(),hook=String(b?.webhook_secret||"").trim();
+   if(access){const ref=`tenant_mp_access_${current.tenant_id}`;await storeSecret(ref,access);refs.access_token=ref;}
+   if(hook){const ref=`tenant_mp_webhook_${current.tenant_id}`;await storeSecret(ref,hook);refs.webhook_secret=ref;}
+   const configured=Boolean(refs.access_token&&refs.webhook_secret);
+   const {data,error}=await service.from("tenant_integrations").upsert({tenant_id:current.tenant_id,provider:"mercado_pago",status:configured?"configured":"not_configured",config,secret_refs:refs,updated_at:new Date().toISOString()},{onConflict:"tenant_id,provider"}).select("provider,status,config,secret_refs,updated_at").single();if(error)throw error;
+   await service.from("audit_logs").insert({tenant_id:current.tenant_id,actor_id:current.id,action:"integration.mercado_pago.configure",entity_type:"integration",entity_id:"mercado_pago",metadata:{configured,public_key_configured:Boolean(config.public_key)}});
+   return json({mercado_pago:safePlatform("mercado_pago",data)});
   }
   if(req.method==="PUT"&&path==="/whatsapp"){
    if(!current.can_manage)return json({error:"Somente administradores da empresa podem configurar o WhatsApp."},403);
