@@ -1,0 +1,5 @@
+-- Limited demo: see live Supabase migration "limited_seven_day_demo".
+-- This file documents the demo policy applied to the database.
+-- Trial: seven days from tenant creation, one active team user, CRM/projects/tasks only.
+-- To restore on a fresh database, deploy the associated tenant_demo_active,
+-- tenant_effective_modules and enforce_subscription_user_limit functions.
