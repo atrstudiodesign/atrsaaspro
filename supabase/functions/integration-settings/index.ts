@@ -54,6 +54,7 @@ Deno.serve(async(req)=>{
    const refs={...(existing?.secret_refs||{})} as Record<string,string>,config={...(existing?.config||{})} as Record<string,unknown>;
    if(provider==="google_oauth"){
     const clientId=String(b?.client_id||config.client_id||"").trim(),secret=String(b?.client_secret||"").trim();
+    if(!/^[0-9]+-[a-zA-Z0-9_-]+\.apps\.googleusercontent\.com$/.test(clientId))return json({error:"Client ID do Google inválido. Cole o ID completo terminado em .apps.googleusercontent.com."},400);
     if(clientId)config.client_id=clientId;if(b?.project_id!==undefined)config.project_id=String(b.project_id||"");if(b?.redirect_uri!==undefined)config.redirect_uri=String(b.redirect_uri||"");
     if(secret){const ref="platform_google_oauth_client_secret";await storeSecret(ref,secret);refs.client_secret=ref;}
    }else if(provider==="mercado_pago"){
