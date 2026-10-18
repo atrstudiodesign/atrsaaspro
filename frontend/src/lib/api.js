@@ -21,6 +21,7 @@ const PASSWORD_URL = `${FUNCTIONS_BASE}/settings-password`;
 const AI_ASSISTANT_URL = "/api/ai-assistant";
 const GROWTH_ADMIN_URL = `${FUNCTIONS_BASE}/growth-admin-api`;
 const GOOGLE_OAUTH_URL = `${FUNCTIONS_BASE}/google-oauth`;
+const GOOGLE_INSIGHTS_URL = `${FUNCTIONS_BASE}/google-insights`;
 let currentAccessToken = "";
 let authRecoveryHandler = null;
 let authRecoveryPromise = null;
@@ -42,6 +43,7 @@ http.interceptors.request.use((config) => {
   else if (/^\/portal(\/|$)/.test(originalUrl)) config.url = `${PORTAL_URL}?path=${encodeURIComponent(originalUrl.replace(/^\/portal/, "") || "/summary")}`;
   else if (/^\/billing(\/|$)/.test(originalUrl)) config.url = `${BILLING_URL}?path=${encodeURIComponent(originalUrl.replace(/^\/billing/, "") || "/status")}`;
   else if (/^\/ai(\/|$)/.test(originalUrl)) config.url = `${AI_ASSISTANT_URL}?path=${encodeURIComponent(originalUrl.replace(/^\/ai\/?/, "") || "")}`;
+  else if (originalUrl.startsWith("/google-insights")) config.url = `${GOOGLE_INSIGHTS_URL}${originalUrl.replace("/google-insights","")}`;
   else if (/^\/google-oauth(\/|$)/.test(originalUrl)) config.url = `${GOOGLE_OAUTH_URL}?path=${encodeURIComponent(originalUrl.replace(/^\/google-oauth\/?/, "") || "")}`;
   else if (/^\/(growth|seo-admin|traffic-admin|security-admin|webhook-admin)(\/|$)/.test(originalUrl)) config.url = `${GROWTH_ADMIN_URL}?path=${encodeURIComponent(originalUrl.replace(/^\/(growth|seo-admin|traffic-admin|security-admin|webhook-admin)\/?/, "") || "")}`;
   else if (/^\/integrations(\/|$)/.test(originalUrl)) config.url = `${INTEGRATIONS_URL}?path=${encodeURIComponent(originalUrl.replace(/^\/integrations/, "") || "/")}`;
