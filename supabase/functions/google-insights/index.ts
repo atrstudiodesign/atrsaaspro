@@ -1,0 +1,73 @@
+import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import {createClient} from "https://esm.sh/@supabase/supabase-js@2";
+const base=Deno.env.get("SUPABASE_URL")||"",key=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")||"",anon=Deno.env.get("SUPABASE_ANON_KEY")||"";
+const db=createClient(base,key,{auth:{persistSession:false,autoRefreshToken:false}});
+const cors={"Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"authorization, content-type","Access-Control-Allow-Methods":"GET,OPTIONS"};
+const json=(x:unknown,status=200)=>new Response(JSON.stringify(x),{status,headers:{...cors,"Content-Type":"application/json"}});
+async function secret(name:string){const {data,error}=await db.rpc("read_integration_secret",{secret_name:name});if(error)throw error;return String(data||"");}
+const safeId=(v:unknown)=>String(v||"").trim();
+async function googleGet(url:string,access:string,options:RequestInit={}){
+ const r=await fetch(url,{...options,headers:{Authorization:"Bearer "+access,...options.headers}});
+ const data=await r.json().catch(()=>({}));
+ if(!r.ok)throw new Error(String(data?.error?.message||data?.error_description||"Google API retornou erro").slice(0,250));
+ return data;
+}
+Deno.serve(async(req)=>{
+ if(req.method==="OPTIONS")return new Response("ok",{headers:cors});
+ if(req.method!=="GET")return json({error:"Método não permitido"},405);
+ try{
+  const token=(req.headers.get("Authorization")||"").replace(/^Bearer /,"");
+  const {data:ud,error:ue}=await db.auth.getUser(token);
+  if(ue||!ud.user)return json({error:"Faça login para consultar dados do Google."},401);
+  const usr=createClient(base,anon,{global:{headers:{Authorization:"Bearer "+token}},auth:{persistSession:false,autoRefreshToken:false}});
+  const {data:tenant,error:te}=await usr.rpc("current_tenant_id");
+  if(te||!tenant)return json({error:"Empresa não identificada."},403);
+  const {data:member}=await db.from("tenant_memberships").select("role").eq("tenant_id",tenant).eq("user_id",ud.user.id).eq("is_active",true).maybeSingle();
+  const {data:profile}=await db.from("profiles").select("is_super_admin").eq("id",ud.user.id).maybeSingle();
+  if((!member||member.role==="client")&&!profile?.is_super_admin)return json({error:"Acesso não autorizado."},403);
+  const {data:integ,error:ie}=await db.from("tenant_integrations").select("status,config,secret_refs").eq("tenant_id",tenant).eq("provider","google").maybeSingle();
+  if(ie)throw ie;
+  if(integ?.status!=="connected")return json({connected:false,message:"Conecte sua Conta Google antes de consultar as métricas."});
+  const {data:platform}=await db.from("platform_integrations").select("config,secret_refs").eq("provider","google_oauth").maybeSingle();
+  const refreshRef=integ.secret_refs?.refresh_token;
+  if(!refreshRef)return json({connected:true,requires_reconnect:true,message:"Reconecte sua conta Google para autorizar a sincronização offline."});
+  const refresh=await secret(refreshRef),clientId=safeId(platform?.config?.client_id),clientSecret=platform?.secret_refs?.client_secret?await secret(platform.secret_refs.client_secret):"";
+  if(!clientId||!clientSecret||!refresh)return json({connected:true,requires_reconnect:true,message:"Credenciais ausentes. Reconecte a Conta Google."});
+  const tr=await fetch("https://oauth2.googleapis.com/token",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:new URLSearchParams({client_id:clientId,client_secret:clientSecret,refresh_token:refresh,grant_type:"refresh_token"})});
+  const tk=await tr.json().catch(()=>({}));
+  if(!tr.ok||!tk.access_token)return json({connected:true,requires_reconnect:true,message:"A autorização Google expirou ou foi revogada. Reconecte sua conta."},409);
+  const access=String(tk.access_token);
+  const q=new URL(req.url).searchParams;
+  const property=safeId(q.get("gsc_property")),ga4=safeId(q.get("ga4_property")),adsId=safeId(q.get("ads_customer_id")).replace(/-/g,"");
+  const end=new Date(Date.now()-86400000).toISOString().slice(0,10),start=new Date(Date.now()-29*86400000).toISOString().slice(0,10);
+  const results:Record<string,unknown>={connected:true,period:{start,end},synced_at:new Date().toISOString(),sources:{}};
+  const sources=results.sources as Record<string,unknown>;
+  if(property){
+   try{
+    const rows=await googleGet("https://searchconsole.googleapis.com/webmasters/v3/sites/"+encodeURIComponent(property)+"/searchAnalytics/query",access,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({startDate:start,endDate:end,dimensions:["date"],rowLimit:40})});
+    const daily=(rows.rows||[]).map((x:any)=>({date:x.keys?.[0],clicks:x.clicks||0,impressions:x.impressions||0,ctr:x.ctr||0,position:x.position||0}));
+    const clicks=daily.reduce((n:number,x:any)=>n+x.clicks,0),impressions=daily.reduce((n:number,x:any)=>n+x.impressions,0);
+    sources.search_console={status:"ok",property,clicks,impressions,ctr:impressions?clicks/impressions:0,daily};
+   }catch(e){sources.search_console={status:"error",message:(e as Error).message};}
+  }else sources.search_console={status:"needs_property",message:"Informe a propriedade Search Console."};
+  if(ga4){
+   try{
+    if(!/^\d+$/.test(ga4))throw new Error("Informe o ID numérico da propriedade GA4.");
+    const rows=await googleGet("https://analyticsdata.googleapis.com/v1beta/properties/"+ga4+":runReport",access,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({dateRanges:[{startDate:start,endDate:end}],metrics:[{name:"activeUsers"},{name:"sessions"},{name:"screenPageViews"},{name:"conversions"}],dimensions:[{name:"date"}],limit:100})});
+    const daily=(rows.rows||[]).map((x:any)=>({date:x.dimensionValues?.[0]?.value,users:Number(x.metricValues?.[0]?.value||0),sessions:Number(x.metricValues?.[1]?.value||0),views:Number(x.metricValues?.[2]?.value||0),conversions:Number(x.metricValues?.[3]?.value||0)}));
+    sources.analytics={status:"ok",property:ga4,daily,users:daily.reduce((n:number,x:any)=>n+x.users,0),sessions:daily.reduce((n:number,x:any)=>n+x.sessions,0),views:daily.reduce((n:number,x:any)=>n+x.views,0),conversions:daily.reduce((n:number,x:any)=>n+x.conversions,0)};
+   }catch(e){sources.analytics={status:"error",message:(e as Error).message};}
+  }else sources.analytics={status:"needs_property",message:"Informe o ID numérico da propriedade GA4."};
+  const devRef=safeId(platform?.secret_refs?.developer_token);
+  if(adsId&&devRef){
+   try{
+    const developerToken=await secret(devRef);
+    const res=await googleGet("https://googleads.googleapis.com/v20/customers/"+adsId+"/googleAds:searchStream",access,{method:"POST",headers:{"Content-Type":"application/json","developer-token":developerToken},body:JSON.stringify({query:"SELECT metrics.clicks, metrics.impressions, metrics.cost_micros, metrics.conversions FROM customer WHERE segments.date BETWEEN '"+start+"' AND '"+end+"'"})});
+    const rows=(Array.isArray(res)?res:[res]).flatMap((batch:any)=>batch.results||[]);
+    const total=rows.reduce((v:any,r:any)=>({clicks:v.clicks+Number(r.metrics?.clicks||0),impressions:v.impressions+Number(r.metrics?.impressions||0),cost:v.cost+Number(r.metrics?.costMicros||0)/1000000,conversions:v.conversions+Number(r.metrics?.conversions||0)}),{clicks:0,impressions:0,cost:0,conversions:0});
+    sources.ads={status:"ok",customer_id:adsId,...total};
+   }catch(e){sources.ads={status:"error",message:(e as Error).message};}
+  }else sources.ads={status:"needs_configuration",message:adsId?"Google Ads requer developer token autorizado na plataforma.":"Informe o ID da conta Google Ads."};
+  return json(results);
+ }catch(e){console.error("google-insights",e);return json({error:"Não foi possível consultar as APIs Google. Verifique a autorização e as configurações."},500);}
+});
