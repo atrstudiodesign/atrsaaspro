@@ -111,7 +111,7 @@ Deno.serve(async(req)=>{
     for(let i=0;i<5;i++){
      const url="https://analyticsadmin.googleapis.com/v1beta/accountSummaries?pageSize=200"+(page?"&pageToken="+encodeURIComponent(page):"");
      const result=await googleGet(url,access);
-     for(const account of result.accountSummaries||[])for(const p of account.propertySummaries||[])properties.push({id:String(p.property||"").replace(/^properties\\//,""),label:String(p.displayName||p.property||""),account:String(account.displayName||"")});
+     for(const account of result.accountSummaries||[])for(const p of account.propertySummaries||[])properties.push({id:String(p.property||"").split("/").pop()||"",label:String(p.displayName||p.property||""),account:String(account.displayName||"")});
      page=String(result.nextPageToken||"");if(!page)break;
     }
     sources.analytics={status:"ok",properties};
