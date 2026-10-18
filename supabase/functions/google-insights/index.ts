@@ -100,6 +100,24 @@ Deno.serve(async(req)=>{
   const tk=await tr.json().catch(()=>({}));
   if(!tr.ok||!tk.access_token)return json({connected:true,requires_reconnect:true,message:"A autorização Google expirou ou foi revogada. Reconecte sua conta."},409);
   const access=String(tk.access_token);
+  if(q.get("mode")==="discover"){
+   const sources:Record<string,unknown>={};
+   try{
+    const list=await googleGet("https://www.googleapis.com/webmasters/v3/sites",access);
+    sources.search_console={status:"ok",properties:(list.siteEntry||[]).filter((x:any)=>x.permissionLevel!=="siteUnverifiedUser").map((x:any)=>({id:String(x.siteUrl||""),label:String(x.siteUrl||""),permission:x.permissionLevel}))};
+   }catch(e){sources.search_console={status:"error",message:(e as Error).message};}
+   try{
+    const properties:any[]=[];let page="";
+    for(let i=0;i<5;i++){
+     const url="https://analyticsadmin.googleapis.com/v1beta/accountSummaries?pageSize=200"+(page?"&pageToken="+encodeURIComponent(page):"");
+     const result=await googleGet(url,access);
+     for(const account of result.accountSummaries||[])for(const p of account.propertySummaries||[])properties.push({id:String(p.property||"").replace(/^properties\\//,""),label:String(p.displayName||p.property||""),account:String(account.displayName||"")});
+     page=String(result.nextPageToken||"");if(!page)break;
+    }
+    sources.analytics={status:"ok",properties};
+   }catch(e){sources.analytics={status:"error",message:(e as Error).message};}
+   return json({connected:true,sources});
+  }
   const property=safeId(q.get("gsc_property")),ga4=safeId(q.get("ga4_property")),adsId=safeId(q.get("ads_customer_id")).replace(/-/g,"");
   const end=new Date(Date.now()-86400000).toISOString().slice(0,10),start=new Date(Date.now()-29*86400000).toISOString().slice(0,10);
   const results:Record<string,unknown>={connected:true,period:{start,end},synced_at:new Date().toISOString(),sources:{}};
