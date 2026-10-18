@@ -22,7 +22,7 @@ export default function Register() {
     if (!payload.name || !payload.company || !payload.email || !payload.password) return setError("Preencha todos os campos para criar a empresa.");
     if (payload.password.length < 8) return setError("A senha deve ter pelo menos 8 caracteres.");
     setLoading(true); setError("");
-    try { await register(payload); navigate("/app/planos", { replace: true }); }
+    try { await register(payload); navigate("/app", { replace: true }); }
     catch (err) { setError(err?.message || "Não foi possível criar sua empresa."); }
     finally { setLoading(false); }
   };
@@ -38,8 +38,8 @@ export default function Register() {
     <label className="mt-4 block text-xs font-medium text-muted-foreground">E-mail</label><input autoComplete="email" data-testid="register-email-input" type="email" value={form.email} onChange={set("email")} required className={field}/>
     <label className="mt-4 block text-xs font-medium text-muted-foreground">Senha (mín. 8 caracteres)</label><input autoComplete="new-password" data-testid="register-password-input" type="password" value={form.password} onChange={set("password")} required minLength={8} className={field}/>
     {error&&<p data-testid="register-error" role="alert" className="mt-4 rounded-md bg-destructive/10 px-3 py-2 text-xs text-destructive">{error}</p>}
-    <button type="submit" data-testid="register-submit-button" disabled={loading} className="mt-6 w-full rounded-md bg-primary py-2.5 text-sm font-semibold text-primary-foreground hover:opacity-90 disabled:opacity-60">{loading?"Criando empresa…":"Criar empresa e escolher plano"}</button>
-    <p className="mt-3 text-center text-[11px] leading-relaxed text-muted-foreground">Após o cadastro você configura o plano, a marca e os módulos permitidos para o seu nicho.</p>
+    <button type="submit" data-testid="register-submit-button" disabled={loading} className="mt-6 w-full rounded-md bg-primary py-2.5 text-sm font-semibold text-primary-foreground hover:opacity-90 disabled:opacity-60">{loading?"Criando empresa…":"Iniciar demonstração por 7 dias"}</button>
+    <p className="mt-3 text-center text-[11px] leading-relaxed text-muted-foreground">Demo de 7 dias, para 1 usuário, com CRM, projetos e tarefas quando disponíveis no nicho. Sem cobrança automática. Após o prazo, escolha um plano para continuar.</p>
     <p className="mt-5 text-center text-xs text-muted-foreground">Já tem conta? <Link to="/login" className="font-medium text-primary">Entrar</Link></p>
   </form></div>;
 }
