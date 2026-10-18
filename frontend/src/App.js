@@ -13,7 +13,7 @@ import License from "@/pages/License"; import Subscriptions from "@/pages/Subscr
 import Pricing from "@/pages/Pricing";
 import Features from "@/pages/Features"; import Solutions from "@/pages/Solutions"; import MultiCompany from "@/pages/MultiCompany"; import Security from "@/pages/Security"; import Privacy from "@/pages/Privacy"; import Terms from "@/pages/Terms";
 function Protected({children}){const {user}=useAuth();if(user===null)return <div className="flex h-screen items-center justify-center text-sm text-muted-foreground">Carregando…</div>;if(user===false)return <Navigate to="/login" replace/>;return children}
-function SubscriptionAccess({children}){const {user}=useAuth();if(!user||user===true)return null;if(user.is_super_admin||!user.subscription_required||user.subscription_active)return children;return <Navigate to="/app/planos" replace/>}
+function SubscriptionAccess({children}){const {user}=useAuth();if(!user||user===true)return null;if(user.is_super_admin||!user.subscription_required||user.subscription_active||user.demo_active)return children;return <Navigate to="/app/planos" replace/>}
 function ModuleAccess({permission,allowClient=false,children}){const {user}=useAuth();if(!user||user===true)return null;if(user.role==="client")return allowClient?children:<Navigate to="/app/portal-cliente" replace/>;if(user.is_super_admin||!permission||user.effective_permissions?.[permission]===true)return <SubscriptionAccess>{children}</SubscriptionAccess>;return <Navigate to="/app" replace/>}
 function SuperAdminOnly({children}){const {user}=useAuth();return user?.is_super_admin?children:<Navigate to="/app" replace/>}
 function App(){return <ThemeProvider><AuthProvider><AppErrorBoundary><div className="App"><BrowserRouter><Routes>
