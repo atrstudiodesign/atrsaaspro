@@ -2,7 +2,7 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import {createClient} from "https://esm.sh/@supabase/supabase-js@2";
 const base=Deno.env.get("SUPABASE_URL")||"",key=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")||"",anon=Deno.env.get("SUPABASE_ANON_KEY")||"";
 const db=createClient(base,key,{auth:{persistSession:false,autoRefreshToken:false}});
-const cors={"Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"authorization, content-type","Access-Control-Allow-Methods":"GET,PUT,OPTIONS"};
+const cors={"Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"authorization, content-type","Access-Control-Allow-Methods":"GET,PUT,POST,OPTIONS"};
 const json=(x:unknown,status=200)=>new Response(JSON.stringify(x),{status,headers:{...cors,"Content-Type":"application/json"}});
 async function secret(name:string){const {data,error}=await db.rpc("read_integration_secret",{secret_name:name});if(error)throw error;return String(data||"");}
 const safeId=(v:unknown)=>String(v||"").trim();
@@ -14,7 +14,7 @@ async function googleGet(url:string,access:string,options:RequestInit={}){
 }
 Deno.serve(async(req)=>{
  if(req.method==="OPTIONS")return new Response("ok",{headers:cors});
- if(!["GET","PUT"].includes(req.method))return json({error:"Método não permitido"},405);
+ if(!["GET","PUT","POST"].includes(req.method))return json({error:"Método não permitido"},405);
  try{
   const token=(req.headers.get("Authorization")||"").replace(/^Bearer /,"");
   const {data:ud,error:ue}=await db.auth.getUser(token);
@@ -26,6 +26,46 @@ Deno.serve(async(req)=>{
   const {data:profile}=await db.from("profiles").select("is_super_admin").eq("id",ud.user.id).maybeSingle();
   if((!member||member.role==="client")&&!profile?.is_super_admin)return json({error:"Acesso não autorizado."},403);
   const q=new URL(req.url).searchParams;
+  if(req.method==="GET"&&q.get("mode")==="runs"){
+   const {data,error}=await db.from("google_sync_runs").select("run_date,status,message,created_at,completed_at").eq("tenant_id",tenant).order("run_date",{ascending:false}).limit(14);
+   if(error)throw error;return json({runs:data||[]});
+  }
+  if(req.method==="POST"&&q.get("mode")==="run"){
+   if((!member||!["owner","admin"].includes(member.role))&&!profile?.is_super_admin)return json({error:"Somente administradores podem iniciar sincronizações."},403);
+   const {data:target,error:targetError}=await db.from("google_sync_targets").select("*").eq("tenant_id",tenant).maybeSingle();
+   if(targetError)throw targetError;
+   if(!target?.enabled)return json({error:"Habilite e salve as propriedades antes de executar a fila."},400);
+   const runDate=new Date().toISOString().slice(0,10);
+   const {data:existing}=await db.from("google_sync_runs").select("id,status,created_at").eq("tenant_id",tenant).eq("run_date",runDate).maybeSingle();
+   if(existing?.status==="success")return json({status:"success",message:"Sincronização de hoje já concluída."});
+   if(existing?.status==="running"&&Date.now()-new Date(existing.created_at).getTime()<15*60*1000)return json({error:"Sincronização em andamento."},409);
+   if(existing){
+    const {data:locked,error:lockError}=await db.from("google_sync_runs").update({status:"running",message:null,created_at:new Date().toISOString(),completed_at:null}).eq("id",existing.id).eq("status",existing.status).select("id").maybeSingle();
+    if(lockError)throw lockError;if(!locked)return json({error:"Outra execução assumiu esta fila."},409);
+   }else{
+    const {error:insertError}=await db.from("google_sync_runs").insert({tenant_id:tenant,run_date:runDate,status:"running"});
+    if(insertError)return json({error:"Fila já assumida por outra execução."},409);
+   }
+   try{
+    const params=new URLSearchParams({gsc_property:target.gsc_property||"",ga4_property:target.ga4_property||"",ads_customer_id:target.ads_customer_id||""});
+    const response=await fetch(base+"/functions/v1/google-insights?"+params,{headers:{Authorization:"Bearer "+token,apikey:anon}});
+    const result=await response.json();
+    const sources=Object.values(result.sources||{}) as any[];
+    const ok=sources.some(x=>x?.status==="ok");
+    const errors=sources.filter(x=>x?.status==="error").map(x=>String(x.message||"Erro Google")).join("; ");
+    const status=ok&&!errors?"success":"failed";
+    const message=status==="success"?"Métricas sincronizadas":errors||result.message||"Não foi possível obter métricas das propriedades.";
+    await Promise.all([
+      db.from("google_sync_runs").update({status,message,completed_at:new Date().toISOString()}).eq("tenant_id",tenant).eq("run_date",runDate),
+      db.from("google_sync_targets").update({last_sync_at:ok?new Date().toISOString():target.last_sync_at,last_error:status==="failed"?message:null}).eq("tenant_id",tenant)
+    ]);
+    return json({status,message,history_saved:result.history_saved===true,results:result.sources||{}},status==="failed"?502:200);
+   }catch(e){
+    const message=String((e as Error).message||"Falha inesperada").slice(0,400);
+    await db.from("google_sync_runs").update({status:"failed",message,completed_at:new Date().toISOString()}).eq("tenant_id",tenant).eq("run_date",runDate);
+    return json({status:"failed",message},502);
+   }
+  }
   if(req.method==="PUT"&&q.get("mode")==="targets"){
    if(!member||!["owner","admin"].includes(member.role)&&!profile?.is_super_admin)return json({error:"Somente administradores podem configurar sincronização."},403);
    const b=await req.json().catch(()=>({}));
