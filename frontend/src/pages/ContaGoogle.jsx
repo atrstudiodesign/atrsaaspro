@@ -9,6 +9,9 @@ export default function ContaGoogle(){
  const [ids,setIds]=useState({gsc_property:"",ga4_property:"",ads_customer_id:""}),[insights,setInsights]=useState(null),[syncing,setSyncing]=useState(false);
  const [targetSaving,setTargetSaving]=useState(false),[dailyEnabled,setDailyEnabled]=useState(false);
  const [runs,setRuns]=useState([]),[processing,setProcessing]=useState(false);
+ const [discovered,setDiscovered]=useState(null),[discovering,setDiscovering]=useState(false);
+ const discover=async()=>{setDiscovering(true);try{const {data:result}=await http.get("/google-insights?mode=discover");setDiscovered(result?.sources||{});toast.success("Propriedades consultadas no Google")}catch(e){toast.error(apiError(e.response?.data?.error,"Não foi possível listar propriedades."))}finally{setDiscovering(false)}};
+
  const loadRuns=async()=>{try{const {data}=await http.get("/google-insights?mode=runs");setRuns(data?.runs||[])}catch(e){toast.error(apiError(e.response?.data?.error,"Não foi possível consultar a fila."))}};
  const processQueue=async()=>{setProcessing(true);try{const {data}=await http.post("/google-insights?mode=run");toast.success(data?.message||"Fila processada");await Promise.all([loadRuns(),loadHistory()])}catch(e){toast.error(apiError(e.response?.data?.message||e.response?.data?.error,"Falha ao executar sincronização."));await loadRuns()}finally{setProcessing(false)}};
  const [history,setHistory]=useState([]),[historyLoading,setHistoryLoading]=useState(false);
@@ -30,6 +33,10 @@ export default function ContaGoogle(){
   </section>
   <section className="rounded-xl border border-border bg-card p-5 space-y-4">
    <div><h2 className="font-display font-semibold">Análise Google integrada</h2><p className="mt-1 text-xs text-muted-foreground">Dados reais dos últimos 29 dias completos. A atualização consulta as APIs Google diretamente; resultados são isolados por empresa.</p></div>
+   <button type="button" onClick={discover} disabled={!connected||discovering} className="rounded-md border border-border px-3 py-2 text-xs font-semibold disabled:opacity-40">{discovering?"Consultando propriedades...":"Buscar minhas propriedades Google"}</button>
+   {discovered&&<div className="grid gap-3 md:grid-cols-2">
+     {[[ "search_console","gsc_property","Search Console"],["analytics","ga4_property","Analytics 4"]].map(([key,field,title])=><div key={key} className="space-y-2"><p className="text-xs font-semibold">{title}</p>{discovered[key]?.status==="error"?<p className="text-xs text-destructive">{discovered[key]?.message}</p>:<select className="w-full rounded-md border border-border bg-background p-2 text-xs" value={ids[field]} onChange={e=>setIds(x=>({...x,[field]:e.target.value}))}><option value="">Selecione uma propriedade</option>{(discovered[key]?.properties||[]).map(p=><option key={p.id} value={p.id}>{p.label} ({p.id})</option>)}</select>}</div>)}
+   </div>}
    <div className="grid gap-3 md:grid-cols-3">
     <label className="text-xs">Propriedade Search Console<input className="mt-1 w-full rounded-md border border-border bg-background p-2 text-sm" placeholder="sc-domain:exemplo.com.br" value={ids.gsc_property} onChange={e=>setIds(x=>({...x,gsc_property:e.target.value}))}/></label>
     <label className="text-xs">ID da propriedade GA4<input className="mt-1 w-full rounded-md border border-border bg-background p-2 text-sm" placeholder="123456789" value={ids.ga4_property} onChange={e=>setIds(x=>({...x,ga4_property:e.target.value}))}/></label>
