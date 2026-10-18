@@ -25,6 +25,12 @@ Deno.serve(async(req)=>{
   const {data:member}=await db.from("tenant_memberships").select("role").eq("tenant_id",tenant).eq("user_id",ud.user.id).eq("is_active",true).maybeSingle();
   const {data:profile}=await db.from("profiles").select("is_super_admin").eq("id",ud.user.id).maybeSingle();
   if((!member||member.role==="client")&&!profile?.is_super_admin)return json({error:"Acesso não autorizado."},403);
+  const q=new URL(req.url).searchParams;
+  if(q.get("mode")==="history"){
+   const {data:history,error:he}=await db.from("google_insight_snapshots").select("source,property_id,period_start,period_end,metrics,synced_at").eq("tenant_id",tenant).order("synced_at",{ascending:false}).limit(30);
+   if(he)throw he;
+   return json({history:history||[]});
+  }
   const {data:integ,error:ie}=await db.from("tenant_integrations").select("status,config,secret_refs").eq("tenant_id",tenant).eq("provider","google").maybeSingle();
   if(ie)throw ie;
   if(integ?.status!=="connected")return json({connected:false,message:"Conecte sua Conta Google antes de consultar as métricas."});
@@ -37,7 +43,6 @@ Deno.serve(async(req)=>{
   const tk=await tr.json().catch(()=>({}));
   if(!tr.ok||!tk.access_token)return json({connected:true,requires_reconnect:true,message:"A autorização Google expirou ou foi revogada. Reconecte sua conta."},409);
   const access=String(tk.access_token);
-  const q=new URL(req.url).searchParams;
   const property=safeId(q.get("gsc_property")),ga4=safeId(q.get("ga4_property")),adsId=safeId(q.get("ads_customer_id")).replace(/-/g,"");
   const end=new Date(Date.now()-86400000).toISOString().slice(0,10),start=new Date(Date.now()-29*86400000).toISOString().slice(0,10);
   const results:Record<string,unknown>={connected:true,period:{start,end},synced_at:new Date().toISOString(),sources:{}};
@@ -68,6 +73,14 @@ Deno.serve(async(req)=>{
     sources.ads={status:"ok",customer_id:adsId,...total};
    }catch(e){sources.ads={status:"error",message:(e as Error).message};}
   }else sources.ads={status:"needs_configuration",message:adsId?"Google Ads requer developer token autorizado na plataforma.":"Informe o ID da conta Google Ads."};
+  const records=Object.entries(sources).filter(([,value])=>(value as any)?.status==="ok").map(([source,value])=>({
+   tenant_id:tenant,source,property_id:String((value as any).property||(value as any).customer_id||""),period_start:start,period_end:end,metrics:value,synced_at:results.synced_at as string
+  })).filter(r=>r.property_id);
+  if(records.length){
+   const {error:saveError}=await db.from("google_insight_snapshots").upsert(records,{onConflict:"tenant_id,source,property_id,period_start,period_end"});
+   if(saveError){console.error("google-insights snapshot",saveError.message);results.history_saved=false;}
+   else results.history_saved=true;
+  }
   return json(results);
  }catch(e){console.error("google-insights",e);return json({error:"Não foi possível consultar as APIs Google. Verifique a autorização e as configurações."},500);}
 });
