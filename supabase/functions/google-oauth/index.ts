@@ -14,7 +14,9 @@ async function read(name:string){const {data,error}=await svc().rpc("read_integr
 async function platformConfig(){
  const {data,error}=await svc().from("platform_integrations").select("status,config,secret_refs").eq("provider","google_oauth").maybeSingle();if(error)throw error;
  if(!data||data.status!=="configured"||!data.config?.client_id||!data.secret_refs?.client_secret)throw new Error("Google OAuth da plataforma ainda não está configurado.");
- return{clientId:String(data.config.client_id),clientSecret:await read(String(data.secret_refs.client_secret)),redirectUri:String(data.config.redirect_uri||defaultRedirect)};
+ const clientId=String(data.config.client_id).trim();
+ if(!/^[0-9]+-[a-zA-Z0-9_-]+\.apps\.googleusercontent\.com$/.test(clientId))throw new Error("Google OAuth: Client ID inválido. Configure um ID de cliente OAuth 2.0 do tipo Aplicativo da Web no Google Cloud, em vez de um identificador de teste.");
+ return{clientId,clientSecret:await read(String(data.secret_refs.client_secret)),redirectUri:String(data.config.redirect_uri||defaultRedirect)};
 }
 async function currentActor(req:Request){
  const token=(req.headers.get("Authorization")||"").replace(/^Bearer /,"");if(!token)return null;
