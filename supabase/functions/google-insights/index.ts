@@ -53,8 +53,9 @@ Deno.serve(async(req)=>{
     const sources=Object.values(result.sources||{}) as any[];
     const ok=sources.some(x=>x?.status==="ok");
     const errors=sources.filter(x=>x?.status==="error").map(x=>String(x.message||"Erro Google")).join("; ");
-    const status=ok&&!errors?"success":"failed";
-    const message=status==="success"?"Métricas sincronizadas":errors||result.message||"Não foi possível obter métricas das propriedades.";
+    const missing=sources.filter(x=>x?.status==="needs_configuration"||x?.status==="needs_property");
+    const status=response.ok&&ok&&!errors&&!missing.length&&result.history_saved===true?"success":"failed";
+    const message=status==="success"?"Métricas coletadas e histórico salvo":errors||result.message||(missing.length?"Verifique propriedades e autorizações Google.":!result.history_saved?"A coleta não foi gravada no histórico.":"Não foi possível obter métricas das propriedades.");
     await Promise.all([
       db.from("google_sync_runs").update({status,message,completed_at:new Date().toISOString()}).eq("tenant_id",tenant).eq("run_date",runDate),
       db.from("google_sync_targets").update({last_sync_at:ok?new Date().toISOString():target.last_sync_at,last_error:status==="failed"?message:null}).eq("tenant_id",tenant)
@@ -67,7 +68,7 @@ Deno.serve(async(req)=>{
    }
   }
   if(req.method==="PUT"&&q.get("mode")==="targets"){
-   if(!member||!["owner","admin"].includes(member.role)&&!profile?.is_super_admin)return json({error:"Somente administradores podem configurar sincronização."},403);
+   if((!member||!["owner","admin"].includes(member.role))&&!profile?.is_super_admin)return json({error:"Somente administradores podem configurar sincronização."},403);
    const b=await req.json().catch(()=>({}));
    const target={tenant_id:tenant,gsc_property:safeId(b.gsc_property).slice(0,300),ga4_property:safeId(b.ga4_property).slice(0,40),ads_customer_id:safeId(b.ads_customer_id).replace(/-/g,"").slice(0,20),enabled:b.enabled===true};
    if(target.ga4_property&&!/^\d+$/.test(target.ga4_property))return json({error:"O ID da propriedade GA4 precisa ser numérico."},400);
