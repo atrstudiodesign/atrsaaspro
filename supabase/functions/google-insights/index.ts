@@ -2,7 +2,7 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import {createClient} from "https://esm.sh/@supabase/supabase-js@2";
 const base=Deno.env.get("SUPABASE_URL")||"",key=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")||"",anon=Deno.env.get("SUPABASE_ANON_KEY")||"";
 const db=createClient(base,key,{auth:{persistSession:false,autoRefreshToken:false}});
-const cors={"Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"authorization, content-type","Access-Control-Allow-Methods":"GET,OPTIONS"};
+const cors={"Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"authorization, content-type","Access-Control-Allow-Methods":"GET,PUT,OPTIONS"};
 const json=(x:unknown,status=200)=>new Response(JSON.stringify(x),{status,headers:{...cors,"Content-Type":"application/json"}});
 async function secret(name:string){const {data,error}=await db.rpc("read_integration_secret",{secret_name:name});if(error)throw error;return String(data||"");}
 const safeId=(v:unknown)=>String(v||"").trim();
@@ -14,7 +14,7 @@ async function googleGet(url:string,access:string,options:RequestInit={}){
 }
 Deno.serve(async(req)=>{
  if(req.method==="OPTIONS")return new Response("ok",{headers:cors});
- if(req.method!=="GET")return json({error:"Método não permitido"},405);
+ if(!["GET","PUT"].includes(req.method))return json({error:"Método não permitido"},405);
  try{
   const token=(req.headers.get("Authorization")||"").replace(/^Bearer /,"");
   const {data:ud,error:ue}=await db.auth.getUser(token);
@@ -26,6 +26,22 @@ Deno.serve(async(req)=>{
   const {data:profile}=await db.from("profiles").select("is_super_admin").eq("id",ud.user.id).maybeSingle();
   if((!member||member.role==="client")&&!profile?.is_super_admin)return json({error:"Acesso não autorizado."},403);
   const q=new URL(req.url).searchParams;
+  if(req.method==="PUT"&&q.get("mode")==="targets"){
+   if(!member||!["owner","admin"].includes(member.role)&&!profile?.is_super_admin)return json({error:"Somente administradores podem configurar sincronização."},403);
+   const b=await req.json().catch(()=>({}));
+   const target={tenant_id:tenant,gsc_property:safeId(b.gsc_property).slice(0,300),ga4_property:safeId(b.ga4_property).slice(0,40),ads_customer_id:safeId(b.ads_customer_id).replace(/-/g,"").slice(0,20),enabled:b.enabled===true};
+   if(target.ga4_property&&!/^\\d+$/.test(target.ga4_property))return json({error:"O ID da propriedade GA4 precisa ser numérico."},400);
+   if(target.ads_customer_id&&!/^\\d+$/.test(target.ads_customer_id))return json({error:"ID do Google Ads inválido."},400);
+   if(target.enabled&&!target.gsc_property&&!target.ga4_property&&!target.ads_customer_id)return json({error:"Informe uma propriedade Google para ativar a sincronização."},400);
+   const {data,error}=await db.from("google_sync_targets").upsert(target,{onConflict:"tenant_id"}).select("*").single();
+   if(error)throw error;return json({target:data});
+  }
+  if(req.method==="GET"&&q.get("mode")==="targets"){
+   const {data,error}=await db.from("google_sync_targets").select("*").eq("tenant_id",tenant).maybeSingle();
+   if(error)throw error;return json({target:data||null});
+  }
+  if(req.method!=="GET")return json({error:"Método não permitido"},405);
+
   if(q.get("mode")==="history"){
    const {data:history,error:he}=await db.from("google_insight_snapshots").select("source,property_id,period_start,period_end,metrics,synced_at").eq("tenant_id",tenant).order("synced_at",{ascending:false}).limit(30);
    if(he)throw he;
