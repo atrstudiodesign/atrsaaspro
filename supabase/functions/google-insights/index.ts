@@ -30,8 +30,8 @@ Deno.serve(async(req)=>{
    if(!member||!["owner","admin"].includes(member.role)&&!profile?.is_super_admin)return json({error:"Somente administradores podem configurar sincronização."},403);
    const b=await req.json().catch(()=>({}));
    const target={tenant_id:tenant,gsc_property:safeId(b.gsc_property).slice(0,300),ga4_property:safeId(b.ga4_property).slice(0,40),ads_customer_id:safeId(b.ads_customer_id).replace(/-/g,"").slice(0,20),enabled:b.enabled===true};
-   if(target.ga4_property&&!/^\\d+$/.test(target.ga4_property))return json({error:"O ID da propriedade GA4 precisa ser numérico."},400);
-   if(target.ads_customer_id&&!/^\\d+$/.test(target.ads_customer_id))return json({error:"ID do Google Ads inválido."},400);
+   if(target.ga4_property&&!/^\d+$/.test(target.ga4_property))return json({error:"O ID da propriedade GA4 precisa ser numérico."},400);
+   if(target.ads_customer_id&&!/^\d+$/.test(target.ads_customer_id))return json({error:"ID do Google Ads inválido."},400);
    if(target.enabled&&!target.gsc_property&&!target.ga4_property&&!target.ads_customer_id)return json({error:"Informe uma propriedade Google para ativar a sincronização."},400);
    const {data,error}=await db.from("google_sync_targets").upsert(target,{onConflict:"tenant_id"}).select("*").single();
    if(error)throw error;return json({target:data});
