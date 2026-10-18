@@ -1,0 +1,5 @@
+# Google OAuth uses an unauthenticated redirect callback from Google.
+# The function itself verifies the OAuth state and independently authenticates
+# requests to start/status/disconnect before accessing a tenant.
+[functions.google-oauth]
+verify_jwt = false
