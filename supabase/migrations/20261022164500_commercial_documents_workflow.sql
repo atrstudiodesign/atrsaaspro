@@ -120,7 +120,7 @@ returns public.commercial_contracts
 language plpgsql
 security definer
 set search_path=public
-as $
+as $contract$
 declare
   tid uuid := public.current_tenant_id();
   p public.proposals%rowtype;
@@ -187,7 +187,7 @@ begin
 
   return v_contract;
 end;
-$;
+$contract$;
 revoke all on function public.create_contract_snapshot(uuid) from public,anon;
 grant execute on function public.create_contract_snapshot(uuid) to authenticated;
 
