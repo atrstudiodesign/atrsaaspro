@@ -1,277 +1,274 @@
-import { useEffect, useMemo, useState } from "react";
-import { Archive, FileSignature, Plus, RotateCcw, ShieldCheck, Truck } from "lucide-react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  AlertTriangle, Archive, CalendarClock, CheckCircle2, CircleDollarSign, FileSignature,
+  Plus, RefreshCw, RotateCcw, Search, ShieldCheck, SlidersHorizontal, Truck, X
+} from "lucide-react";
 import { toast } from "sonner";
 import { http, brlFull, apiError } from "@/lib/api";
-import { PageHeader } from "@/components/ui-kit";
+import { Field, inputCls, PageHeader } from "@/components/ui-kit";
 import RecordActions from "@/components/RecordActions";
 import { useAuth } from "@/context/AuthContext";
 import { documentIssuerFromUser } from "@/lib/documents";
 
-const fmtDate = (value) => value ? new Date(String(value).slice(0, 10) + "T12:00:00").toLocaleDateString("pt-BR") : "—";
+const fmtDate=(value)=>value?new Date(String(value).slice(0,10)+"T12:00:00").toLocaleDateString("pt-BR"):"—";
+const todayIso=()=>new Date().toISOString().slice(0,10);
+const daysBetween=(date)=>{
+  if(!date)return null;
+  const start=new Date(todayIso()+"T12:00:00"),end=new Date(String(date).slice(0,10)+"T12:00:00");
+  return Math.ceil((end-start)/86400000);
+};
+const statusLabel={
+  draft:"Rascunho",signed:"Assinado",active:"Ativo",expired:"Encerrado",cancelled:"Cancelado",
+  legacy:"Aguardando contrato",rental:"Locação"
+};
+const renewalLabel={none:"Sem renovação",manual:"Renovação manual",automatic:"Renovação automática"};
+const lifecycleInitial={
+  status:"draft",effective_start:"",effective_end:"",renewal_mode:"manual",renewal_notice_days:30,
+  owner_name:"",next_action_at:"",next_action_note:""
+};
 
-export default function Contratos() {
-  const { user } = useAuth();
-  const [data, setData] = useState({ contracts: [], proposals: [], rentals: [], billing: null });
-  const [archived, setArchived] = useState([]);
-  const [showArchived, setShowArchived] = useState(false);
+function badgeClass(status){
+  if(status==="active"||status==="signed")return "border-primary/35 bg-primary/10 text-primary";
+  if(status==="expired"||status==="cancelled")return "border-destructive/30 bg-destructive/10 text-destructive";
+  if(status==="legacy")return "border-amber-500/30 bg-amber-500/10 text-amber-300";
+  return "border-border bg-secondary/30 text-muted-foreground";
+}
 
-  const load = async () => {
-    const results = await Promise.allSettled([
+export default function Contratos(){
+  const {user}=useAuth();
+  const [contracts,setContracts]=useState([]),[proposals,setProposals]=useState([]),[rentals,setRentals]=useState([]),[archived,setArchived]=useState([]);
+  const [query,setQuery]=useState(""),[statusFilter,setStatusFilter]=useState("all"),[renewalFilter,setRenewalFilter]=useState("all"),[showArchived,setShowArchived]=useState(false);
+  const [syncing,setSyncing]=useState(false),[loading,setLoading]=useState(true),[editing,setEditing]=useState(null),[lifecycle,setLifecycle]=useState(lifecycleInitial),[saving,setSaving]=useState(false);
+
+  const fetchAll=useCallback(async()=>{
+    const [c,p,r,a]=await Promise.allSettled([
       http.get("/commercial/contracts"),
       http.get("/commercial/proposals"),
       http.get("/rentals"),
-      http.get("/billing/status"),
+      http.get("/commercial/contracts/archived")
     ]);
-    const list = (index) => results[index].status === "fulfilled" && Array.isArray(results[index].value.data) ? results[index].value.data : [];
-    setData({
-      contracts: list(0),
-      proposals: list(1),
-      rentals: list(2),
-      billing: results[3].status === "fulfilled" ? results[3].value.data : null,
+    setContracts(c.status==="fulfilled"&&Array.isArray(c.value.data)?c.value.data:[]);
+    setProposals(p.status==="fulfilled"&&Array.isArray(p.value.data)?p.value.data:[]);
+    setRentals(r.status==="fulfilled"&&Array.isArray(r.value.data)?r.value.data:[]);
+    setArchived(a.status==="fulfilled"&&Array.isArray(a.value.data)?a.value.data:[]);
+  },[]);
+
+  const syncContracts=useCallback(async({silent=false}={})=>{
+    setSyncing(true);
+    try{
+      const {data}=await http.post("/commercial/contracts/sync");
+      await fetchAll();
+      const created=Array.isArray(data?.created)?data.created.length:0;
+      const failed=Array.isArray(data?.failed)?data.failed.length:0;
+      if(!silent){
+        if(created)toast.success(`${created} contrato(s) sincronizado(s) a partir de propostas aprovadas`);
+        else toast.success("Contratos já estão sincronizados");
+        if(failed)toast.error(`${failed} contrato(s) não puderam ser sincronizados`);
+      }
+    }catch(err){
+      if(!silent)toast.error(apiError(err.response?.data?.error,"Não foi possível sincronizar contratos."));
+      await fetchAll();
+    }finally{setSyncing(false)}
+  },[fetchAll]);
+
+  useEffect(()=>{
+    let active=true;
+    (async()=>{
+      setLoading(true);
+      try{await syncContracts({silent:true})}finally{if(active)setLoading(false)}
+    })();
+    return()=>{active=false};
+  },[syncContracts]);
+
+  const contractProposalIds=useMemo(()=>new Set(contracts.map(x=>x.proposal_id).filter(Boolean)),[contracts]);
+  const proposalById=useMemo(()=>new Map(proposals.map(p=>[p.id,p])),[proposals]);
+  const pendingProposals=useMemo(()=>proposals.filter(p=>
+    (p.signed_at||["approved","signed"].includes(String(p.status||"").toLowerCase()))&&!contractProposalIds.has(p.id)
+  ),[proposals,contractProposalIds]);
+
+  const normalized=useMemo(()=>{
+    const persisted=contracts.map(x=>{
+      const proposal=proposalById.get(x.proposal_id);
+      const end=x.effective_end||x.valid_until||null;
+      const remaining=daysBetween(end);
+      const visualStatus=(remaining!==null&&remaining<0&&!["cancelled","expired"].includes(String(x.status||"").toLowerCase()))?"expired":String(x.status||"draft").toLowerCase();
+      return {...x,rowType:"commercial_contract",displayId:x.contract_number,type:x.contract_type||"Contrato de prestação de serviços",name:x.title,client:x.client_name,value:Number(x.total||0),date:end,remaining,visualStatus,proposal_number:proposal?.number||null,icon:FileSignature};
     });
-    try {
-      const response = await http.get("/commercial/contracts/archived");
-      setArchived(Array.isArray(response.data) ? response.data : []);
-    } catch (_) {
-      setArchived([]);
-    }
+    const legacy=pendingProposals.map(x=>({...x,rowType:"legacy_proposal",displayId:`PROP-${x.number||String(x.id).slice(0,8)}`,type:"Proposta aprovada/assinada",name:x.title,client:x.client_name,value:Number(x.total||0),date:x.valid_until,remaining:daysBetween(x.valid_until),visualStatus:"legacy",icon:FileSignature}));
+    const rentalRows=rentals.map(x=>({...x,rowType:"rental",displayId:x.contract_number||String(x.id).slice(0,8).toUpperCase(),type:"Contrato de locação",name:x.equipment_name||x.contract_number||"Locação",client:x.client||"Cliente",value:Number(x.total||x.amount||0),date:x.end_date||x.return_due_date,remaining:daysBetween(x.end_date||x.return_due_date),visualStatus:"rental",icon:Truck}));
+    return [...persisted,...legacy,...rentalRows];
+  },[contracts,pendingProposals,rentals,proposalById]);
+
+  const archivedRows=useMemo(()=>archived.map(x=>({...x,rowType:"commercial_contract",displayId:x.contract_number,type:x.contract_type||"Contrato de prestação de serviços",name:x.title,client:x.client_name,value:Number(x.total||0),date:x.effective_end||x.valid_until,remaining:daysBetween(x.effective_end||x.valid_until),visualStatus:String(x.status||"draft").toLowerCase(),icon:FileSignature})),[archived]);
+
+  const source=showArchived?archivedRows:normalized;
+  const filtered=useMemo(()=>{
+    const q=query.trim().toLowerCase();
+    return source.filter(x=>{
+      const text=`${x.displayId||""} ${x.name||""} ${x.client||""} ${x.type||""} ${x.owner_name||""} ${x.next_action_note||""}`.toLowerCase();
+      if(q&&!text.includes(q))return false;
+      if(statusFilter!=="all"&&x.visualStatus!==statusFilter)return false;
+      if(renewalFilter!=="all"){
+        if(x.rowType!=="commercial_contract")return false;
+        if(String(x.renewal_mode||"manual")!==renewalFilter)return false;
+      }
+      return true;
+    });
+  },[source,query,statusFilter,renewalFilter]);
+
+  const activeContracts=contracts.filter(x=>["active","signed"].includes(String(x.status||"").toLowerCase()));
+  const expiring=contracts.filter(x=>{const days=daysBetween(x.effective_end||x.valid_until);return days!==null&&days>=0&&days<=30&&!["cancelled","expired"].includes(String(x.status||"").toLowerCase())});
+  const totalValue=contracts.filter(x=>!["cancelled"].includes(String(x.status||"").toLowerCase())).reduce((sum,x)=>sum+Number(x.total||0),0);
+  const nextActions=contracts.filter(x=>{const days=daysBetween(x.next_action_at);return days!==null&&days>=0&&days<=7}).length;
+
+  const createVersion=async(contract)=>{
+    try{await http.post(`/commercial/contracts/from-proposal/${contract.proposal_id}`);await fetchAll();toast.success("Nova versão do contrato criada")}
+    catch(err){toast.error(apiError(err.response?.data?.error,"Não foi possível criar nova versão."))}
+  };
+  const syncOne=async(proposal)=>{
+    try{await http.post(`/commercial/contracts/from-proposal/${proposal.id}`);await fetchAll();toast.success("Contrato gerado a partir da proposta")}
+    catch(err){toast.error(apiError(err.response?.data?.error,"Não foi possível gerar o contrato."))}
+  };
+  const archiveContract=async(contract)=>{
+    if(!window.confirm(`Arquivar ${contract.contract_number}?`))return;
+    try{await http.post(`/commercial/contracts/${contract.id}/archive`);await fetchAll();toast.success("Contrato arquivado")}
+    catch(err){toast.error(apiError(err.response?.data?.error,"Não foi possível arquivar o contrato."))}
+  };
+  const restoreContract=async(contract)=>{
+    try{await http.post(`/commercial/contracts/${contract.id}/restore`);await fetchAll();toast.success("Contrato restaurado")}
+    catch(err){toast.error(apiError(err.response?.data?.error,"Não foi possível restaurar o contrato."))}
+  };
+  const deleteContract=async(contract)=>{
+    if(!window.confirm(`Excluir definitivamente o rascunho ${contract.contract_number}?`))return;
+    try{await http.delete(`/commercial/contracts/${contract.id}`);await fetchAll();toast.success("Rascunho de contrato excluído")}
+    catch(err){toast.error(apiError(err.response?.data?.error,"Contrato com histórico deve ser arquivado, não excluído."))}
   };
 
-  useEffect(() => { load(); }, []);
-
-  const versionedProposalIds = useMemo(() => new Set(data.contracts.map((item) => item.proposal_id).filter(Boolean)), [data.contracts]);
-
-  const contracts = useMemo(() => {
-    const persisted = data.contracts.map((x) => ({
-      ...x,
-      rowType: "commercial_contract",
-      displayId: x.contract_number,
-      type: x.contract_type || "Contrato de prestação de serviços",
-      name: x.title,
-      client: x.client_name,
-      value: Number(x.total || 0),
-      date: x.valid_until,
-      icon: FileSignature,
-      to: "/app/propostas",
-    }));
-
-    const legacy = data.proposals
-      .filter((x) => ([ "approved", "signed" ].includes(String(x.status).toLowerCase()) || x.signed_at) && !versionedProposalIds.has(x.id))
-      .map((x) => ({
-        ...x,
-        rowType: "legacy_proposal",
-        displayId: `PROP-${x.number || String(x.id).slice(0, 8)}`,
-        type: "Proposta aprovada — contrato ainda não versionado",
-        name: x.title,
-        client: x.client_name,
-        value: Number(x.total || 0),
-        date: x.valid_until,
-        icon: FileSignature,
-        to: "/app/propostas",
-      }));
-
-    const rentals = data.rentals.map((x) => ({
-      ...x,
-      rowType: "rental",
-      displayId: x.contract_number || String(x.id).slice(0, 8).toUpperCase(),
-      type: "Contrato de locação",
-      name: x.equipment_name || x.contract_number || "Locação",
-      client: x.client || "Cliente",
-      value: Number(x.total || x.amount || 0),
-      date: x.end_date || x.return_due_date,
-      icon: Truck,
-      to: "/app/locacao",
-    }));
-
-    return [...persisted, ...legacy, ...rentals];
-  }, [data, versionedProposalIds]);
-
-  const today = new Date().toISOString().slice(0, 10);
-  const d30 = new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10);
-  const expiring = contracts.filter((x) => x.date && String(x.date).slice(0, 10) >= today && String(x.date).slice(0, 10) <= d30);
-
-  const createVersion = async (contract) => {
-    try {
-      await http.post(`/commercial/contracts/from-proposal/${contract.proposal_id}`);
-      await load();
-      toast.success("Nova versão do contrato criada");
-    } catch (err) {
-      toast.error(apiError(err.response?.data?.error, "Não foi possível criar nova versão."));
-    }
+  const openLifecycle=(contract)=>{
+    setEditing(contract);
+    setLifecycle({
+      status:contract.status||"draft",
+      effective_start:contract.effective_start||contract.start_forecast||"",
+      effective_end:contract.effective_end||contract.valid_until||"",
+      renewal_mode:contract.renewal_mode||"manual",
+      renewal_notice_days:Number(contract.renewal_notice_days??30),
+      owner_name:contract.owner_name||"",
+      next_action_at:contract.next_action_at||"",
+      next_action_note:contract.next_action_note||""
+    });
   };
 
-  const archiveContract = async (contract) => {
-    if (!window.confirm(`Arquivar ${contract.contract_number}?`)) return;
-    try {
-      await http.post(`/commercial/contracts/${contract.id}/archive`);
-      await load();
-      toast.success("Contrato arquivado");
-    } catch (err) {
-      toast.error(apiError(err.response?.data?.error, "Não foi possível arquivar o contrato."));
-    }
+  const saveLifecycle=async(e)=>{
+    e.preventDefault();if(!editing)return;
+    setSaving(true);
+    try{
+      await http.put(`/commercial/contracts/${editing.id}`,lifecycle);
+      setEditing(null);await fetchAll();toast.success("Gestão do contrato atualizada");
+    }catch(err){toast.error(apiError(err.response?.data?.error,"Não foi possível atualizar o contrato."))}
+    finally{setSaving(false)}
   };
 
-  const restoreContract = async (contract) => {
-    try {
-      await http.post(`/commercial/contracts/${contract.id}/restore`);
-      await load();
-      toast.success("Contrato restaurado");
-    } catch (err) {
-      toast.error(apiError(err.response?.data?.error, "Não foi possível restaurar o contrato."));
-    }
-  };
-
-  const deleteContract = async (contract) => {
-    if (!window.confirm(`Excluir definitivamente o rascunho ${contract.contract_number}?`)) return;
-    try {
-      await http.delete(`/commercial/contracts/${contract.id}`);
-      await load();
-      toast.success("Rascunho de contrato excluído");
-    } catch (err) {
-      toast.error(apiError(err.response?.data?.error, "Contrato assinado deve ser arquivado, não excluído."));
-    }
-  };
-
-  const documentFor = (contract) => {
-    const rows = Array.isArray(contract.items) ? contract.items.map((item) => ({
-      description: item.description,
-      quantity: item.quantity,
-      unit: item.unit_price,
-      total: item.total ?? Number(item.quantity || 0) * Number(item.unit_price || 0),
-    })) : [];
+  const documentFor=(contract)=>{
+    const rows=Array.isArray(contract.items)?contract.items.map(item=>({description:item.description,quantity:item.quantity,unit:item.unit_price,total:item.total??Number(item.quantity||0)*Number(item.unit_price||0)})):[];
     return {
-      type: contract.contract_type || "CONTRATO DE PRESTAÇÃO DE SERVIÇOS",
-      number: contract.contract_number,
-      title: contract.title,
-      subtitle: `Versão ${contract.version || 1} · documento versionado`,
-      company: user?.tenant_name || "ATR Studio",
-      issuer: documentIssuerFromUser(user),
-      recipient: [
-        { label: "Cliente", value: contract.client_name },
-        { label: "Contrato", value: contract.contract_number },
-        { label: "Versão", value: contract.version || 1 },
-        { label: "Pagamento", value: contract.payment_terms || contract.payment_method || "A combinar" },
-        { label: "Prazo", value: contract.delivery_days ? `${contract.delivery_days} dias úteis` : "A combinar" },
-        { label: "Status", value: contract.status },
+      type:contract.contract_type||"CONTRATO DE PRESTAÇÃO DE SERVIÇOS",number:contract.contract_number,title:contract.title,
+      subtitle:`Versão ${contract.version||1} · documento versionado`,company:user?.tenant_name||"ATR Studio",issuer:documentIssuerFromUser(user),
+      recipient:[
+        {label:"Cliente",value:contract.client_name},{label:"Contrato",value:contract.contract_number},{label:"Versão",value:contract.version||1},
+        {label:"Vigência",value:`${fmtDate(contract.effective_start||contract.start_forecast)} até ${fmtDate(contract.effective_end||contract.valid_until)}`},
+        {label:"Renovação",value:renewalLabel[contract.renewal_mode||"manual"]},{label:"Pagamento",value:contract.payment_terms||contract.payment_method||"A combinar"},
+        {label:"Status",value:statusLabel[contract.status]||contract.status}
       ],
-      rows,
-      total: contract.total,
-      sections: [
-        { title: "1. Objeto e escopo", content: contract.scope || "Escopo conforme itens deste contrato." },
-        { title: "2. Condições específicas", content: contract.contract_terms || "Condições conforme proposta aprovada." },
-        { title: "3. Pagamento", content: contract.payment_terms || contract.payment_method || "A combinar" },
-        { title: "4. Prazo e garantia", content: `Prazo: ${contract.delivery_days ? `${contract.delivery_days} dias úteis` : "a combinar"}. Garantia: ${contract.warranty_days ? `${contract.warranty_days} dias` : "conforme escopo"}.` },
-        { title: "5. Aceite", content: contract.acceptance_terms || "O aceite confirma ciência e concordância com este instrumento." },
-        { title: "6. Observações", content: contract.notes || "Sem observações adicionais." },
+      rows,total:contract.total,
+      sections:[
+        {title:"1. Objeto e escopo",content:contract.scope||"Escopo conforme itens deste contrato."},
+        {title:"2. Condições específicas",content:contract.contract_terms||"Condições conforme proposta aprovada."},
+        {title:"3. Pagamento",content:contract.payment_terms||contract.payment_method||"A combinar"},
+        {title:"4. Vigência, prazo e garantia",content:`Vigência: ${fmtDate(contract.effective_start||contract.start_forecast)} a ${fmtDate(contract.effective_end||contract.valid_until)}. Prazo operacional: ${contract.delivery_days?`${contract.delivery_days} dias úteis`:"a combinar"}. Garantia: ${contract.warranty_days?`${contract.warranty_days} dias`:"conforme escopo"}.`},
+        {title:"5. Renovação",content:`${renewalLabel[contract.renewal_mode||"manual"]}. Aviso operacional: ${contract.renewal_notice_days??30} dias antes do término.`},
+        {title:"6. Aceite",content:contract.acceptance_terms||"O aceite confirma ciência e concordância com este instrumento."},
+        {title:"7. Observações",content:contract.notes||"Sem observações adicionais."}
       ],
-      notes: `Snapshot preservado da proposta original. Criado em ${contract.created_at ? new Date(contract.created_at).toLocaleString("pt-BR") : "data não informada"}.`,
-      responsible: user?.name || "Responsável ATR Studio",
-      signature: contract.signature_data ? {
-        signer_name: contract.signer_name,
-        signer_tax_id: contract.signer_tax_id,
-        signature_data: contract.signature_data,
-        image: contract.signature_data,
-        signed_at: contract.signed_at,
-      } : null,
-      initialMode: "contract",
+      notes:`Snapshot preservado da proposta original. Criado em ${contract.created_at?new Date(contract.created_at).toLocaleString("pt-BR"):"data não informada"}.`,
+      responsible:user?.name||"Responsável ATR Studio",
+      signature:contract.signature_data?{signer_name:contract.signer_name,signer_tax_id:contract.signer_tax_id,signature_data:contract.signature_data,image:contract.signature_data,signed_at:contract.signed_at}:null,
+      initialMode:"contract"
     };
   };
 
-  const displayed = showArchived
-    ? archived.map((x) => ({
-        ...x,
-        rowType: "commercial_contract",
-        displayId: x.contract_number,
-        type: x.contract_type || "Contrato de prestação de serviços",
-        name: x.title,
-        client: x.client_name,
-        value: Number(x.total || 0),
-        date: x.valid_until,
-        icon: FileSignature,
-      }))
-    : contracts;
+  return <div className="rise space-y-6">
+    <PageHeader
+      title="Contratos & renovações"
+      subtitle="Gestão de vigência, assinatura, renovação, valores, responsáveis e histórico sincronizado com propostas."
+      action={<div className="flex flex-wrap gap-2">
+        <button type="button" onClick={()=>syncContracts()} disabled={syncing} className="inline-flex h-10 items-center gap-2 rounded-md border border-primary/30 px-4 text-sm font-semibold text-primary disabled:opacity-50"><RefreshCw size={15} className={syncing?"animate-spin":""}/> {syncing?"Sincronizando...":"Sincronizar"}</button>
+        <button type="button" onClick={()=>setShowArchived(v=>!v)} className="inline-flex h-10 items-center gap-2 rounded-md border border-border px-4 text-sm font-semibold">{showArchived?<RotateCcw size={15}/>:<Archive size={15}/>} {showArchived?"Ver ativos":`Arquivados (${archived.length})`}</button>
+      </div>}
+    />
 
-  return (
-    <div className="rise space-y-6">
-      <PageHeader
-        title="Contratos & renovações"
-        subtitle="Contratos versionados, aceites, PDFs timbrados e histórico preservado por cliente e proposta."
-        action={
-          <button type="button" onClick={() => setShowArchived((value) => !value)} className="inline-flex h-10 items-center gap-2 rounded-md border border-border px-4 text-sm font-semibold">
-            {showArchived ? <RotateCcw size={15}/> : <Archive size={15}/>}
-            {showArchived ? "Ver contratos ativos" : `Arquivados (${archived.length})`}
-          </button>
-        }
-      />
+    <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-5">
+      <div className="rounded-xl border border-border bg-card p-4"><div className="flex items-center justify-between"><p className="text-xs text-muted-foreground">Contratos</p><FileSignature size={15} className="text-primary"/></div><p className="mt-2 font-display text-2xl font-bold">{contracts.length}</p><p className="mt-1 text-[11px] text-muted-foreground">{activeContracts.length} ativos/assinados</p></div>
+      <div className="rounded-xl border border-border bg-card p-4"><div className="flex items-center justify-between"><p className="text-xs text-muted-foreground">Vencem em 30 dias</p><CalendarClock size={15} className={expiring.length?"text-amber-300":"text-primary"}/></div><p className="mt-2 font-display text-2xl font-bold">{expiring.length}</p><p className="mt-1 text-[11px] text-muted-foreground">renovação ou encerramento</p></div>
+      <div className="rounded-xl border border-border bg-card p-4"><div className="flex items-center justify-between"><p className="text-xs text-muted-foreground">Valor contratado</p><CircleDollarSign size={15} className="text-primary"/></div><p className="mt-2 font-display text-xl font-bold">{brlFull(totalValue)}</p><p className="mt-1 text-[11px] text-muted-foreground">contratos não cancelados</p></div>
+      <div className="rounded-xl border border-border bg-card p-4"><div className="flex items-center justify-between"><p className="text-xs text-muted-foreground">Aguardando sincronização</p><RefreshCw size={15} className={pendingProposals.length?"text-amber-300":"text-primary"}/></div><p className="mt-2 font-display text-2xl font-bold">{pendingProposals.length}</p><p className="mt-1 text-[11px] text-muted-foreground">propostas aprovadas/assinadas</p></div>
+      <div className="rounded-xl border border-border bg-card p-4"><div className="flex items-center justify-between"><p className="text-xs text-muted-foreground">Ações em 7 dias</p><AlertTriangle size={15} className={nextActions?"text-amber-300":"text-primary"}/></div><p className="mt-2 font-display text-2xl font-bold">{nextActions}</p><p className="mt-1 text-[11px] text-muted-foreground">follow-ups programados</p></div>
+    </div>
 
-      <div className="grid gap-3 sm:grid-cols-3">
-        <div className="rounded-xl border border-border bg-card p-4"><p className="text-xs text-muted-foreground">Contratos identificados</p><p className="mt-2 font-display text-2xl font-bold">{contracts.length}</p></div>
-        <div className="rounded-xl border border-border bg-card p-4"><p className="text-xs text-muted-foreground">Próximos 30 dias</p><p className="mt-2 font-display text-2xl font-bold text-primary">{expiring.length}</p></div>
-        <div className="rounded-xl border border-border bg-card p-4"><p className="text-xs text-muted-foreground">Assinatura SaaS</p><p className="mt-2 font-display text-lg font-bold">{data.billing?.subscription?.status || "Sem assinatura"}</p><p className="mt-1 text-[11px] text-muted-foreground">{data.billing?.subscription?.current_period_end ? "Próximo ciclo " + new Date(data.billing.subscription.current_period_end).toLocaleDateString("pt-BR") : ""}</p></div>
-      </div>
-
-      <div className="overflow-hidden rounded-xl border border-border bg-card">
-        {displayed.map((contract) => {
-          const Icon = contract.icon || FileSignature;
-          const persistent = contract.rowType === "commercial_contract";
-          return (
-            <div key={`${contract.rowType}-${contract.id}`} className="flex flex-col gap-3 border-b border-border/60 p-4 hover:bg-secondary/20 sm:flex-row sm:items-center">
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary"><Icon size={17}/></span>
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-semibold">{contract.name}</p>
-                <p className="mt-1 text-xs text-muted-foreground">{contract.client} · {contract.type}</p>
-                {persistent && <p className="mt-1 font-mono text-[10px] text-primary">{contract.contract_number} · v{contract.version}</p>}
-              </div>
-              <div className="text-left sm:text-right">
-                <p className="font-mono text-xs font-semibold">{brlFull(contract.value)}</p>
-                <p className="mt-1 text-[10px] text-muted-foreground">{fmtDate(contract.date)} · {contract.status}</p>
-              </div>
-              {showArchived && persistent ? (
-                <button type="button" onClick={() => restoreContract(contract)} className="inline-flex h-8 items-center gap-1.5 rounded-md border border-primary/30 px-3 text-xs font-semibold text-primary"><RotateCcw size={13}/> Restaurar</button>
-              ) : persistent ? (
-                <div className="flex flex-wrap justify-end gap-1.5">
-                  <button type="button" onClick={() => createVersion(contract)} title="Criar nova versão" className="inline-flex h-8 items-center gap-1.5 rounded-md border border-border px-2.5 text-xs font-semibold text-muted-foreground hover:text-primary"><Plus size={13}/> Nova versão</button>
-                  <RecordActions
-                    testIdPrefix={`contract-${contract.id}`}
-                    title={contract.title}
-                    text={`${contract.client_name} · ${contract.contract_number} · ${brlFull(contract.total)} · ${contract.status}`}
-                    onEdit={() => { window.location.href = "/app/propostas"; }}
-                    onDelete={!contract.signed_at ? () => deleteContract(contract) : undefined}
-                    document={documentFor(contract)}
-                  />
-                  <button type="button" onClick={() => archiveContract(contract)} title="Arquivar" className="flex h-8 w-8 items-center justify-center rounded-md border border-border text-muted-foreground hover:text-primary"><Archive size={13}/></button>
-                </div>
-              ) : (
-                <RecordActions
-                  testIdPrefix={`contract-${contract.id}`}
-                  title={contract.name}
-                  text={`${contract.client} · ${contract.type} · ${brlFull(contract.value)} · ${contract.status}`}
-                  onEdit={() => { window.location.href = contract.to; }}
-                  document={{
-                    type: contract.type,
-                    number: String(contract.displayId || contract.id).slice(0, 24),
-                    title: contract.name,
-                    subtitle: contract.type,
-                    company: user?.tenant_name || "ATR Studio",
-                    issuer: documentIssuerFromUser(user),
-                    recipient: [{ label: "Cliente", value: contract.client }, { label: "Status", value: contract.status }, { label: "Vencimento", value: fmtDate(contract.date) }],
-                    rows: contract.value ? [{ description: contract.name, quantity: 1, unit: contract.value, total: contract.value }] : [],
-                    total: contract.value || null,
-                    notes: contract.rowType === "legacy_proposal" ? "Registro legado ainda não convertido em contrato versionado." : "Documento consolidado a partir do registro de origem.",
-                    responsible: user?.name || "Responsável",
-                  }}
-                />
-              )}
-            </div>
-          );
-        })}
-        {!displayed.length && (
-          <div className="p-12 text-center">
-            <ShieldCheck size={24} className="mx-auto text-primary"/>
-            <p className="mt-3 text-sm text-muted-foreground">{showArchived ? "Nenhum contrato arquivado." : "Nenhum contrato identificado."}</p>
-          </div>
-        )}
+    <div className="flex flex-col gap-3 rounded-xl border border-border bg-card p-3 lg:flex-row lg:items-center">
+      <label className="relative min-w-0 flex-1"><Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Buscar contrato, cliente, serviço, responsável..." className="h-10 w-full rounded-md border border-input bg-background pl-9 pr-3 text-sm"/></label>
+      <div className="flex flex-wrap gap-2">
+        <label className="relative"><SlidersHorizontal size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"/><select value={statusFilter} onChange={e=>setStatusFilter(e.target.value)} className="h-10 rounded-md border border-input bg-background pl-9 pr-8 text-sm"><option value="all">Todos os status</option><option value="draft">Rascunho</option><option value="signed">Assinado</option><option value="active">Ativo</option><option value="expired">Encerrado/vencido</option><option value="cancelled">Cancelado</option><option value="legacy">Aguardando contrato</option><option value="rental">Locação</option></select></label>
+        <select value={renewalFilter} onChange={e=>setRenewalFilter(e.target.value)} className="h-10 rounded-md border border-input bg-background px-3 text-sm"><option value="all">Todas renovações</option><option value="manual">Manual</option><option value="automatic">Automática</option><option value="none">Sem renovação</option></select>
       </div>
     </div>
-  );
+
+    <div className="overflow-x-auto rounded-xl border border-border bg-card">
+      <table className="w-full min-w-[1320px] text-sm">
+        <thead><tr className="border-b border-border bg-secondary/30 text-left text-[10px] uppercase tracking-wide text-muted-foreground">
+          <th className="px-4 py-3">Contrato / origem</th><th className="px-4 py-3">Cliente / serviço</th><th className="px-4 py-3">Status</th>
+          <th className="px-4 py-3">Vigência</th><th className="px-4 py-3">Renovação</th><th className="px-4 py-3">Responsável / próxima ação</th>
+          <th className="px-4 py-3 text-right">Valor</th><th className="px-4 py-3 text-right">Ações</th>
+        </tr></thead>
+        <tbody>
+          {filtered.map(contract=>{
+            const Icon=contract.icon||FileSignature,persistent=contract.rowType==="commercial_contract";
+            return <tr key={`${contract.rowType}-${contract.id}`} className="border-b border-border/60 align-top hover:bg-secondary/20">
+              <td className="px-4 py-4"><div className="flex gap-3"><span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary"><Icon size={16}/></span><div><p className="font-mono text-xs font-semibold">{contract.displayId}</p>{persistent&&<p className="mt-1 text-[10px] text-muted-foreground">Versão {contract.version||1}{contract.proposal_number?` · proposta #${contract.proposal_number}`:""}</p>}<p className="mt-1 text-[10px] text-muted-foreground">{contract.type}</p></div></div></td>
+              <td className="px-4 py-4"><p className="font-semibold">{contract.client}</p><p className="mt-1 max-w-[280px] truncate text-xs text-muted-foreground">{contract.name}</p>{persistent&&contract.service_category&&<p className="mt-1 text-[10px] text-primary">{contract.service_category}</p>}</td>
+              <td className="px-4 py-4"><span className={`inline-flex rounded-full border px-2 py-1 text-[10px] font-semibold ${badgeClass(contract.visualStatus)}`}>{statusLabel[contract.visualStatus]||contract.visualStatus}</span>{persistent&&contract.signed_at&&<p className="mt-2 flex items-center gap-1 text-[10px] text-primary"><CheckCircle2 size={11}/> assinado em {fmtDate(contract.signed_at)}</p>}</td>
+              <td className="px-4 py-4 text-xs"><p>{persistent?fmtDate(contract.effective_start||contract.start_forecast):"—"} → {fmtDate(contract.date)}</p>{contract.remaining!==null&&<p className={`mt-1 text-[10px] ${contract.remaining<0?"text-destructive":contract.remaining<=30?"text-amber-300":"text-muted-foreground"}`}>{contract.remaining<0?`vencido há ${Math.abs(contract.remaining)} dias`:`${contract.remaining} dias restantes`}</p>}</td>
+              <td className="px-4 py-4 text-xs">{persistent?<><p>{renewalLabel[contract.renewal_mode||"manual"]}</p><p className="mt-1 text-[10px] text-muted-foreground">aviso {contract.renewal_notice_days??30} dias antes</p></>:<span className="text-muted-foreground">—</span>}</td>
+              <td className="px-4 py-4 text-xs">{persistent?<><p>{contract.owner_name||"Não definido"}</p><p className="mt-1 text-[10px] text-muted-foreground">{contract.next_action_at?fmtDate(contract.next_action_at):"Sem próxima ação"}{contract.next_action_note?` · ${contract.next_action_note}`:""}</p></>:<span className="text-muted-foreground">—</span>}</td>
+              <td className="px-4 py-4 text-right font-mono font-semibold">{brlFull(contract.value)}</td>
+              <td className="px-4 py-4">{showArchived&&persistent?<div className="flex justify-end"><button onClick={()=>restoreContract(contract)} className="inline-flex h-8 items-center gap-1.5 rounded-md border border-primary/30 px-3 text-xs font-semibold text-primary"><RotateCcw size={13}/> Restaurar</button></div>:persistent?<div className="flex flex-wrap justify-end gap-1.5">
+                <button onClick={()=>openLifecycle(contract)} className="h-8 rounded-md border border-primary/30 px-2.5 text-xs font-semibold text-primary">Gerenciar</button>
+                <button onClick={()=>createVersion(contract)} title="Criar nova versão" className="inline-flex h-8 items-center gap-1 rounded-md border border-border px-2 text-xs font-semibold text-muted-foreground hover:text-primary"><Plus size={13}/> Versão</button>
+                <RecordActions testIdPrefix={`contract-${contract.id}`} title={contract.title} text={`${contract.client_name} · ${contract.contract_number} · ${brlFull(contract.total)} · ${contract.status}`} onEdit={()=>openLifecycle(contract)} onDelete={!contract.signed_at&&contract.status==="draft"?()=>deleteContract(contract):undefined} document={documentFor(contract)}/>
+                <button onClick={()=>archiveContract(contract)} title="Arquivar" className="flex h-8 w-8 items-center justify-center rounded-md border border-border text-muted-foreground hover:text-primary"><Archive size={13}/></button>
+              </div>:contract.rowType==="legacy_proposal"?<div className="flex justify-end"><button onClick={()=>syncOne(contract)} className="inline-flex h-8 items-center gap-1.5 rounded-md bg-primary px-3 text-xs font-semibold text-primary-foreground"><RefreshCw size={13}/> Gerar contrato</button></div>:<RecordActions testIdPrefix={`contract-${contract.id}`} title={contract.name} text={`${contract.client} · ${contract.type} · ${brlFull(contract.value)}`} onEdit={()=>{window.location.href="/app/locacao";}}/>}</td>
+            </tr>
+          })}
+          {!filtered.length&&<tr><td colSpan={8} className="p-14 text-center"><ShieldCheck size={26} className="mx-auto text-primary"/><p className="mt-3 text-sm font-semibold">{loading?"Carregando contratos...":showArchived?"Nenhum contrato arquivado.":"Nenhum contrato encontrado com estes filtros."}</p><p className="mt-1 text-xs text-muted-foreground">Propostas aprovadas ou assinadas são sincronizadas automaticamente com contratos.</p></td></tr>}
+        </tbody>
+      </table>
+    </div>
+
+    {editing&&<div className="fixed inset-0 z-[90] grid place-items-center overflow-hidden bg-black/80 p-3 backdrop-blur-sm">
+      <form onSubmit={saveLifecycle} className="flex max-h-[calc(100dvh-2rem)] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-border bg-card shadow-2xl">
+        <div className="flex items-center justify-between border-b border-border p-5"><div><h2 className="font-display text-xl font-bold">Gerenciar contrato</h2><p className="mt-1 text-xs text-muted-foreground">{editing.contract_number} · {editing.client_name} · v{editing.version}</p></div><button type="button" onClick={()=>setEditing(null)}><X size={19}/></button></div>
+        <div className="grid min-h-0 flex-1 gap-4 overflow-y-auto p-5 md:grid-cols-2">
+          <Field label="Status operacional"><select value={lifecycle.status} onChange={e=>setLifecycle(v=>({...v,status:e.target.value}))} className={inputCls}><option value="draft">Rascunho</option><option value="signed">Assinado</option><option value="active">Ativo</option><option value="expired">Encerrado</option><option value="cancelled">Cancelado</option></select></Field>
+          <Field label="Responsável"><input value={lifecycle.owner_name} onChange={e=>setLifecycle(v=>({...v,owner_name:e.target.value}))} placeholder="Responsável pelo contrato" className={inputCls}/></Field>
+          <Field label="Início da vigência"><input type="date" value={lifecycle.effective_start||""} onChange={e=>setLifecycle(v=>({...v,effective_start:e.target.value}))} className={inputCls}/></Field>
+          <Field label="Fim / renovação"><input type="date" value={lifecycle.effective_end||""} onChange={e=>setLifecycle(v=>({...v,effective_end:e.target.value}))} className={inputCls}/></Field>
+          <Field label="Tipo de renovação"><select value={lifecycle.renewal_mode} onChange={e=>setLifecycle(v=>({...v,renewal_mode:e.target.value}))} className={inputCls}><option value="none">Sem renovação</option><option value="manual">Renovação manual</option><option value="automatic">Renovação automática</option></select></Field>
+          <Field label="Avisar antes (dias)"><input type="number" min="0" max="365" value={lifecycle.renewal_notice_days} onChange={e=>setLifecycle(v=>({...v,renewal_notice_days:e.target.value}))} className={inputCls}/></Field>
+          <Field label="Próxima ação"><input type="date" value={lifecycle.next_action_at||""} onChange={e=>setLifecycle(v=>({...v,next_action_at:e.target.value}))} className={inputCls}/></Field>
+          <Field label="Descrição da próxima ação"><input value={lifecycle.next_action_note} onChange={e=>setLifecycle(v=>({...v,next_action_note:e.target.value}))} placeholder="Ex.: confirmar renovação, reajuste, novo escopo" className={inputCls}/></Field>
+          <div className="md:col-span-2 rounded-xl border border-border bg-secondary/20 p-4 text-xs text-muted-foreground"><p><strong className="text-foreground">Valor:</strong> {brlFull(editing.total)}</p><p className="mt-1"><strong className="text-foreground">Pagamento:</strong> {editing.payment_terms||editing.payment_method||"A combinar"}</p><p className="mt-1"><strong className="text-foreground">Serviço:</strong> {editing.service_category||editing.title}</p><p className="mt-1"><strong className="text-foreground">Assinatura:</strong> {editing.signed_at?`assinada em ${fmtDate(editing.signed_at)} por ${editing.signer_name||"cliente"}`:"ainda não registrada"}</p></div>
+        </div>
+        <div className="flex justify-end gap-2 border-t border-border p-4"><button type="button" onClick={()=>setEditing(null)} className="rounded-md border border-border px-4 py-2.5 text-sm font-semibold">Cancelar</button><button type="submit" disabled={saving} className="rounded-md bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground disabled:opacity-50">{saving?"Salvando...":"Salvar gestão do contrato"}</button></div>
+      </form>
+    </div>}
+  </div>;
 }
