@@ -18,6 +18,25 @@ if(root==="contracts"){
     const {data,error}=await client.from("commercial_contracts").select("*").eq("tenant_id",tenantId).not("archived_at","is",null).order("archived_at",{ascending:false});
     if(error)throw error;return json(data||[]);
   }
+  if(req.method==="POST"&&id==="sync"){
+    if(!await allowed("crm.write"))return json({error:"Sem permissão para sincronizar contratos."},403);
+    const [{data:existing,error:existingError},{data:eligible,error:eligibleError}]=await Promise.all([
+      client.from("commercial_contracts").select("proposal_id").eq("tenant_id",tenantId),
+      client.from("proposals").select("id,status,signed_at").eq("tenant_id",tenantId).is("archived_at",null)
+    ]);
+    if(existingError||eligibleError)throw existingError||eligibleError;
+    const known=new Set((existing||[]).map((x:any)=>x.proposal_id).filter(Boolean));
+    const pending=(eligible||[]).filter((p:any)=>(p.signed_at||["approved","signed"].includes(String(p.status||"").toLowerCase()))&&!known.has(p.id));
+    const created:any[]=[];
+    const failed:any[]=[];
+    for(const proposal of pending){
+      const {data,error}=await client.rpc("create_contract_snapshot",{p_proposal_id:proposal.id});
+      if(error){failed.push({proposal_id:proposal.id,error:error.message});continue;}
+      created.push(data);
+      await client.from("audit_logs").insert({tenant_id:tenantId,actor_id:userData.user.id,action:"commercial.contract.sync",entity_type:"commercial_contract",entity_id:data.id,metadata:{proposal_id:proposal.id,contract_number:data.contract_number,version:data.version}});
+    }
+    return json({created,failed,scanned:(eligible||[]).length});
+  }
   const fromProposal=path.match(/^\/contracts\/from-proposal\/([0-9a-f-]+)$/i);
   if(fromProposal&&req.method==="POST"){
     if(!await allowed("crm.write"))return json({error:"Sem permissão para gerar contratos."},403);
@@ -38,6 +57,35 @@ if(root==="contracts"){
     const {error}=await client.from("commercial_contracts").update({archived_at:null,updated_at:new Date().toISOString()}).eq("tenant_id",tenantId).eq("id",restoreContract[1]);
     if(error)throw error;return json({ok:true});
   }
+  if(req.method==="PUT"&&id){
+    if(!await allowed("crm.write"))return json({error:"Sem permissão para atualizar contratos."},403);
+    const allowedStatus=new Set(["draft","signed","active","expired","cancelled"]);
+    const allowedRenewal=new Set(["none","manual","automatic"]);
+    const changes:any={updated_at:new Date().toISOString()};
+    if(body.status!==undefined){
+      const next=String(body.status||"").toLowerCase();
+      if(!allowedStatus.has(next))return json({error:"Status contratual inválido."},400);
+      changes.status=next;
+    }
+    if(body.effective_start!==undefined)changes.effective_start=body.effective_start||null;
+    if(body.effective_end!==undefined)changes.effective_end=body.effective_end||null;
+    if(body.renewal_mode!==undefined){
+      const mode=String(body.renewal_mode||"manual").toLowerCase();
+      if(!allowedRenewal.has(mode))return json({error:"Modo de renovação inválido."},400);
+      changes.renewal_mode=mode;
+    }
+    if(body.renewal_notice_days!==undefined){
+      const days=Math.max(0,Math.min(365,Number(body.renewal_notice_days)||0));
+      changes.renewal_notice_days=days;
+    }
+    if(body.owner_name!==undefined)changes.owner_name=String(body.owner_name||"").trim();
+    if(body.next_action_at!==undefined)changes.next_action_at=body.next_action_at||null;
+    if(body.next_action_note!==undefined)changes.next_action_note=String(body.next_action_note||"").trim();
+    const {data,error}=await client.from("commercial_contracts").update(changes).eq("tenant_id",tenantId).eq("id",id).select().single();
+    if(error)throw error;
+    await client.from("audit_logs").insert({tenant_id:tenantId,actor_id:userData.user.id,action:"commercial.contract.lifecycle.update",entity_type:"commercial_contract",entity_id:id,metadata:changes});
+    return json(data);
+  }
   if(req.method==="GET"&&id){
     if(!await allowed("crm.read"))return json({error:"Sem permissão para contratos."},403);
     const {data,error}=await client.from("commercial_contracts").select("*").eq("tenant_id",tenantId).eq("id",id).single();
@@ -47,7 +95,7 @@ if(root==="contracts"){
     if(!await allowed("crm.write"))return json({error:"Sem permissão para excluir contratos."},403);
     const {data:current,error:readError}=await client.from("commercial_contracts").select("id,status,signed_at,contract_number").eq("tenant_id",tenantId).eq("id",id).maybeSingle();
     if(readError)throw readError;if(!current)return json({error:"Contrato não encontrado."},404);
-    if(current.signed_at||String(current.status).toLowerCase()==="signed")return json({error:"Contrato assinado deve ser preservado e arquivado, não excluído."},409);
+    if(current.signed_at||["signed","active","expired","cancelled"].includes(String(current.status||"").toLowerCase()))return json({error:"Contrato com histórico operacional deve ser preservado e arquivado, não excluído."},409);
     const {error}=await client.from("commercial_contracts").delete().eq("tenant_id",tenantId).eq("id",id);
     if(error)throw error;return json({ok:true});
   }
