@@ -57,5 +57,139 @@ and not exists (
   select 1 from public.proposal_templates pt where pt.tenant_id=t.id and pt.name=v.name
 );
 
+
+create table if not exists public.commercial_contracts (
+  id uuid primary key default gen_random_uuid(),
+  tenant_id uuid not null references public.tenants(id) on delete cascade,
+  proposal_id uuid not null references public.proposals(id) on delete restrict,
+  client_id uuid references public.clients(id) on delete set null,
+  template_id uuid references public.proposal_templates(id) on delete set null,
+  contract_number text not null,
+  version integer not null check (version > 0),
+  title text not null,
+  client_name text not null,
+  contract_type text not null default 'Prestação de Serviços',
+  service_category text not null default '',
+  scope text not null default '',
+  contract_terms text not null default '',
+  acceptance_terms text not null default '',
+  payment_method text not null default '',
+  payment_terms text not null default '',
+  delivery_days integer,
+  start_forecast date,
+  warranty_days integer,
+  valid_until date,
+  items jsonb not null default '[]'::jsonb,
+  subtotal numeric not null default 0,
+  discount numeric not null default 0,
+  total numeric not null default 0,
+  notes text not null default '',
+  status text not null default 'draft',
+  signer_name text not null default '',
+  signer_tax_id text not null default '',
+  signature_data text not null default '',
+  signed_at timestamptz,
+  acceptance_source text not null default '',
+  archived_at timestamptz,
+  source_snapshot jsonb not null default '{}'::jsonb,
+  created_by uuid references auth.users(id) on delete set null,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  unique (tenant_id, proposal_id, version),
+  unique (tenant_id, contract_number)
+);
+
+alter table public.commercial_contracts enable row level security;
+drop policy if exists commercial_contracts_select on public.commercial_contracts;
+create policy commercial_contracts_select on public.commercial_contracts
+  for select to authenticated
+  using (public.user_can_access_tenant(tenant_id));
+drop policy if exists commercial_contracts_write on public.commercial_contracts;
+create policy commercial_contracts_write on public.commercial_contracts
+  for all to authenticated
+  using (public.tenant_has_permission(tenant_id,'crm.write'))
+  with check (public.tenant_has_permission(tenant_id,'crm.write'));
+
+create index if not exists commercial_contracts_tenant_status_idx
+  on public.commercial_contracts(tenant_id,status,archived_at,created_at desc);
+create index if not exists commercial_contracts_client_idx
+  on public.commercial_contracts(tenant_id,client_id,created_at desc);
+
+create or replace function public.create_contract_snapshot(p_proposal_id uuid)
+returns public.commercial_contracts
+language plpgsql
+security definer
+set search_path=public
+as $
+declare
+  tid uuid := public.current_tenant_id();
+  p public.proposals%rowtype;
+  tpl public.proposal_templates%rowtype;
+  v_version integer;
+  v_items jsonb;
+  v_contract public.commercial_contracts%rowtype;
+begin
+  if tid is null then raise exception 'Empresa ativa não encontrada.'; end if;
+  if not public.tenant_has_permission(tid,'crm.write') then
+    raise exception 'Sem permissão para gerar contrato.' using errcode='42501';
+  end if;
+
+  select * into p from public.proposals
+  where id=p_proposal_id and tenant_id=tid;
+  if p.id is null then raise exception 'Proposta não encontrada.'; end if;
+
+  if p.template_id is not null then
+    select * into tpl from public.proposal_templates
+    where id=p.template_id and tenant_id=tid;
+  end if;
+
+  perform pg_advisory_xact_lock(hashtextextended(p_proposal_id::text, 0));
+  select coalesce(max(version),0)+1 into v_version
+  from public.commercial_contracts
+  where tenant_id=tid and proposal_id=p_proposal_id;
+
+  select coalesce(jsonb_agg(
+    jsonb_build_object(
+      'service_id',pi.service_id,
+      'description',pi.description,
+      'quantity',pi.quantity,
+      'unit_price',pi.unit_price,
+      'total',pi.total,
+      'sort_order',pi.sort_order
+    ) order by pi.sort_order,pi.id
+  ),'[]'::jsonb) into v_items
+  from public.proposal_items pi
+  where pi.tenant_id=tid and pi.proposal_id=p_proposal_id;
+
+  insert into public.commercial_contracts(
+    tenant_id,proposal_id,client_id,template_id,contract_number,version,title,client_name,
+    contract_type,service_category,scope,contract_terms,acceptance_terms,payment_method,
+    payment_terms,delivery_days,start_forecast,warranty_days,valid_until,items,subtotal,
+    discount,total,notes,status,source_snapshot,created_by
+  ) values (
+    tid,p.id,p.client_id,p.template_id,
+    concat('CTR-',coalesce(p.number::text,upper(substr(replace(p.id::text,'-',''),1,8))),'-V',v_version),
+    v_version,p.title,p.client_name,
+    coalesce(nullif(tpl.contract_title,''),'Contrato de Prestação de Serviços'),
+    coalesce(tpl.category,''),p.scope,
+    coalesce(nullif(tpl.contract_terms,''),p.terms),
+    coalesce(nullif(tpl.acceptance_terms,''),'O aceite confirma ciência e concordância com o escopo, valores, prazos e condições deste instrumento.'),
+    p.payment_method,p.payment_terms,p.delivery_days,p.start_forecast,p.warranty_days,p.valid_until,
+    v_items,p.subtotal,p.discount,p.total,p.notes,'draft',
+    jsonb_build_object(
+      'proposal',to_jsonb(p),
+      'template',case when tpl.id is null then null else to_jsonb(tpl) end,
+      'captured_at',now()
+    ),
+    auth.uid()
+  )
+  returning * into v_contract;
+
+  return v_contract;
+end;
+$;
+revoke all on function public.create_contract_snapshot(uuid) from public,anon;
+grant execute on function public.create_contract_snapshot(uuid) to authenticated;
+
 comment on column public.proposals.document_kind is 'Tipo comercial de origem: proposal ou budget.';
 comment on column public.proposals.archived_at is 'Arquivamento reversível; registros assinados/aprovados devem ser preservados.';
