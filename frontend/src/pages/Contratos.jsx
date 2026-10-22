@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   AlertTriangle, Archive, CalendarClock, CheckCircle2, CircleDollarSign, FileSignature,
   Plus, RefreshCw, RotateCcw, Search, ShieldCheck, SlidersHorizontal, Truck, X
@@ -40,7 +40,7 @@ export default function Contratos(){
   const [query,setQuery]=useState(""),[statusFilter,setStatusFilter]=useState("all"),[renewalFilter,setRenewalFilter]=useState("all"),[showArchived,setShowArchived]=useState(false);
   const [syncing,setSyncing]=useState(false),[loading,setLoading]=useState(true),[editing,setEditing]=useState(null),[lifecycle,setLifecycle]=useState(lifecycleInitial),[saving,setSaving]=useState(false);
 
-  const fetchAll=async()=>{
+  const fetchAll=useCallback(async()=>{
     const [c,p,r,a]=await Promise.allSettled([
       http.get("/commercial/contracts"),
       http.get("/commercial/proposals"),
@@ -51,9 +51,9 @@ export default function Contratos(){
     setProposals(p.status==="fulfilled"&&Array.isArray(p.value.data)?p.value.data:[]);
     setRentals(r.status==="fulfilled"&&Array.isArray(r.value.data)?r.value.data:[]);
     setArchived(a.status==="fulfilled"&&Array.isArray(a.value.data)?a.value.data:[]);
-  };
+  },[]);
 
-  const syncContracts=async({silent=false}={})=>{
+  const syncContracts=useCallback(async({silent=false}={})=>{
     setSyncing(true);
     try{
       const {data}=await http.post("/commercial/contracts/sync");
@@ -69,7 +69,7 @@ export default function Contratos(){
       if(!silent)toast.error(apiError(err.response?.data?.error,"Não foi possível sincronizar contratos."));
       await fetchAll();
     }finally{setSyncing(false)}
-  };
+  },[fetchAll]);
 
   useEffect(()=>{
     let active=true;
@@ -78,7 +78,7 @@ export default function Contratos(){
       try{await syncContracts({silent:true})}finally{if(active)setLoading(false)}
     })();
     return()=>{active=false};
-  },[]);
+  },[syncContracts]);
 
   const contractProposalIds=useMemo(()=>new Set(contracts.map(x=>x.proposal_id).filter(Boolean)),[contracts]);
   const proposalById=useMemo(()=>new Map(proposals.map(p=>[p.id,p])),[proposals]);
