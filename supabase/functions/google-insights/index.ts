@@ -50,15 +50,15 @@ Deno.serve(async(req)=>{
     const params=new URLSearchParams({gsc_property:target.gsc_property||"",ga4_property:target.ga4_property||"",ads_customer_id:target.ads_customer_id||""});
     const response=await fetch(base+"/functions/v1/google-insights?"+params,{headers:{Authorization:"Bearer "+token,apikey:anon}});
     const result=await response.json();
-    const sources=Object.values(result.sources||{}) as any[];
-    const ok=sources.some(x=>x?.status==="ok");
-    const errors=sources.filter(x=>x?.status==="error").map(x=>String(x.message||"Erro Google")).join("; ");
-    const missing=sources.filter(x=>x?.status==="needs_configuration"||x?.status==="needs_property");
-    const status=response.ok&&ok&&!errors&&!missing.length&&result.history_saved===true?"success":"failed";
-    const message=status==="success"?"Métricas coletadas e histórico salvo":errors||result.message||(missing.length?"Verifique propriedades e autorizações Google.":!result.history_saved?"A coleta não foi gravada no histórico.":"Não foi possível obter métricas das propriedades.");
+    const expected=[target.gsc_property?"search_console":null,target.ga4_property?"analytics":null,target.ads_customer_id?"ads":null].filter(Boolean) as string[];
+    const actual=result.sources||{};
+    const failed=expected.filter((name)=>actual[name]?.status!=="ok");
+    const errors=failed.map((name)=>name+": "+String(actual[name]?.message||"Nenhuma métrica recebida")).join("; ");
+    const status=response.ok&&expected.length>0&&!failed.length&&result.history_saved===true?"success":"failed";
+    const message=status==="success"?"Métricas configuradas coletadas e histórico salvo":errors||result.message||(!result.history_saved?"A coleta não foi gravada no histórico.":"Não foi possível obter métricas.");
     await Promise.all([
       db.from("google_sync_runs").update({status,message,completed_at:new Date().toISOString()}).eq("tenant_id",tenant).eq("run_date",runDate),
-      db.from("google_sync_targets").update({last_sync_at:ok?new Date().toISOString():target.last_sync_at,last_error:status==="failed"?message:null}).eq("tenant_id",tenant)
+      db.from("google_sync_targets").update({last_sync_at:status==="success"?new Date().toISOString():target.last_sync_at,last_error:status==="failed"?message:null}).eq("tenant_id",tenant)
     ]);
     return json({status,message,history_saved:result.history_saved===true,results:result.sources||{}},status==="failed"?502:200);
    }catch(e){
@@ -119,7 +119,7 @@ Deno.serve(async(req)=>{
    return json({connected:true,sources});
   }
   const property=safeId(q.get("gsc_property")),ga4=safeId(q.get("ga4_property")),adsId=safeId(q.get("ads_customer_id")).replace(/-/g,"");
-  const end=new Date(Date.now()-86400000).toISOString().slice(0,10),start=new Date(Date.now()-29*86400000).toISOString().slice(0,10);
+  const end=new Date(Date.now()-86400000).toISOString().slice(0,10),start=new Date(Date.now()-30*86400000).toISOString().slice(0,10);
   const results:Record<string,unknown>={connected:true,period:{start,end},synced_at:new Date().toISOString(),sources:{}};
   const sources=results.sources as Record<string,unknown>;
   if(property){
@@ -133,7 +133,7 @@ Deno.serve(async(req)=>{
   if(ga4){
    try{
     if(!/^\d+$/.test(ga4))throw new Error("Informe o ID numérico da propriedade GA4.");
-    const rows=await googleGet("https://analyticsdata.googleapis.com/v1beta/properties/"+ga4+":runReport",access,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({dateRanges:[{startDate:start,endDate:end}],metrics:[{name:"activeUsers"},{name:"sessions"},{name:"screenPageViews"},{name:"conversions"}],dimensions:[{name:"date"}],limit:100})});
+    const rows=await googleGet("https://analyticsdata.googleapis.com/v1beta/properties/"+ga4+":runReport",access,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({dateRanges:[{startDate:start,endDate:end}],metrics:[{name:"activeUsers"},{name:"sessions"},{name:"screenPageViews"},{name:"keyEvents"}],dimensions:[{name:"date"}],limit:100})});
     const daily=(rows.rows||[]).map((x:any)=>({date:x.dimensionValues?.[0]?.value,users:Number(x.metricValues?.[0]?.value||0),sessions:Number(x.metricValues?.[1]?.value||0),views:Number(x.metricValues?.[2]?.value||0),conversions:Number(x.metricValues?.[3]?.value||0)}));
     sources.analytics={status:"ok",property:ga4,daily,users:daily.reduce((n:number,x:any)=>n+x.users,0),sessions:daily.reduce((n:number,x:any)=>n+x.sessions,0),views:daily.reduce((n:number,x:any)=>n+x.views,0),conversions:daily.reduce((n:number,x:any)=>n+x.conversions,0)};
    }catch(e){sources.analytics={status:"error",message:(e as Error).message};}
