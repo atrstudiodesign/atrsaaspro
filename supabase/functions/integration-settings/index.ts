@@ -57,6 +57,7 @@ Deno.serve(async(req)=>{
     if(!/^[0-9]+-[a-zA-Z0-9_-]+\.apps\.googleusercontent\.com$/.test(clientId))return json({error:"Client ID do Google inválido. Cole o ID completo terminado em .apps.googleusercontent.com."},400);
     if(clientId)config.client_id=clientId;if(b?.project_id!==undefined)config.project_id=String(b.project_id||"");if(b?.redirect_uri!==undefined)config.redirect_uri=String(b.redirect_uri||"");
     if(secret){const ref="platform_google_oauth_client_secret";await storeSecret(ref,secret);refs.client_secret=ref;}
+    const developerToken=String(b?.developer_token||"").trim();if(developerToken){const ref="platform_google_ads_developer_token";await storeSecret(ref,developerToken);refs.developer_token=ref;}
    }else if(provider==="mercado_pago"){
     if(b?.public_key!==undefined)config.public_key=String(b.public_key||"");const access=String(b?.access_token||"").trim(),hook=String(b?.webhook_secret||"").trim();
     if(access){const ref="platform_mercado_pago_access_token";await storeSecret(ref,access);refs.access_token=ref;}
