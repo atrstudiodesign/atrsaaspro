@@ -6,6 +6,9 @@ import { PageHeader } from "@/components/ui-kit";
 
 export default function ContaGoogle(){
  const [data,setData]=useState(null),[loading,setLoading]=useState(true),[working,setWorking]=useState(false);
+ const [diagnostics,setDiagnostics]=useState(null),[checking,setChecking]=useState(false);
+ const checkDiagnostics=async()=>{setChecking(true);try{const {data}=await http.get("/google-insights?mode=diagnostics");setDiagnostics(data)}catch(e){toast.error(apiError(e.response?.data?.error,"Não foi possível verificar a integração."))}finally{setChecking(false)}};
+
  const [ids,setIds]=useState({gsc_property:"",ga4_property:"",ads_customer_id:""}),[insights,setInsights]=useState(null),[syncing,setSyncing]=useState(false);
  const [targetSaving,setTargetSaving]=useState(false),[dailyEnabled,setDailyEnabled]=useState(false);
  const [runs,setRuns]=useState([]),[processing,setProcessing]=useState(false);
@@ -30,6 +33,15 @@ export default function ContaGoogle(){
     <div className="flex items-start gap-4"><span className="flex h-12 w-12 items-center justify-center rounded-xl bg-white text-black"><Chrome size={25}/></span><div><div className="flex items-center gap-2"><h2 className="font-display text-lg font-bold">{connected?"Google conectado":"Google não conectado"}</h2>{connected?<CheckCircle2 size={16} className="text-primary"/>:<AlertTriangle size={16} className="text-amber-500"/>}</div><p className="mt-1 text-sm text-muted-foreground">{connected?data.email||"Conta autorizada":data?.platform_ready?"A plataforma está pronta. Autorize a conta desta empresa.":"As credenciais OAuth da plataforma ainda precisam ser cadastradas em Integrações."}</p>{connected&&<p className="mt-2 text-xs text-muted-foreground">Refresh token: {data.refresh_token_configured?"configurado":"não recebido"} · validade do access token: {data.expires_at?new Date(data.expires_at).toLocaleString("pt-BR"):"—"}</p>}</div></div>
     <div className="flex gap-2">{connected?<button onClick={disconnect} disabled={working} className="inline-flex items-center gap-2 rounded-md border border-destructive/30 px-4 py-2 text-sm font-semibold text-destructive"><Link2Off size={14}/>Desconectar</button>:<button onClick={connect} disabled={working||!data?.platform_ready} className="rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-40">{working?"Abrindo Google...":"Conectar minha Conta Google"}</button>}</div>
    </div>
+  </section>
+  <section className="rounded-xl border border-border bg-card p-5 space-y-3">
+   <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="font-display font-semibold">Diagnóstico de integração</h2><p className="text-xs text-muted-foreground">Verifica configurações e autorizações reais sem mostrar tokens.</p></div><button type="button" onClick={checkDiagnostics} disabled={checking} className="rounded-md border border-border px-3 py-2 text-xs font-semibold">{checking?"Verificando...":"Verificar conexão"}</button></div>
+   {diagnostics&&<div className="space-y-2 text-xs">
+    <p>Conta conectada: <strong>{diagnostics.connected?"Sim":"Não"}</strong> · Autorização offline: <strong>{diagnostics.offline_authorized?"Ativa":"Pendente"}</strong> · Sincronização habilitada: <strong>{diagnostics.enabled?"Sim":"Não"}</strong></p>
+    <div className="grid gap-2 md:grid-cols-3">{[["Search Console",diagnostics.sources?.search_console],["Analytics 4",diagnostics.sources?.analytics],["Google Ads",diagnostics.sources?.ads]].map(([title,x])=><div key={title} className="rounded-md border border-border p-3"><strong>{title}</strong><p className="mt-1 text-muted-foreground">{x?.ready?"Pronto para consulta":x?.configured?"Configuração incompleta":"Propriedade não cadastrada"}</p></div>)}</div>
+    {diagnostics.last_error&&<p className="text-destructive">Último erro: {diagnostics.last_error}</p>}
+    <p className="text-muted-foreground">{diagnostics.message}</p>
+   </div>}
   </section>
   <section className="rounded-xl border border-border bg-card p-5 space-y-4">
    <div><h2 className="font-display font-semibold">Análise Google integrada</h2><p className="mt-1 text-xs text-muted-foreground">Dados reais dos últimos 29 dias completos. A atualização consulta as APIs Google diretamente; resultados são isolados por empresa.</p></div>
