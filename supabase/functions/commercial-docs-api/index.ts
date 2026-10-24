@@ -9,9 +9,18 @@ if(root==="contract-services"){
  if(req.method==="GET"){if(!await allowed("crm.read")||!await allowed("finance.read"))return json({error:"Sem permissão"},403);const {data,error}=await client.from("contract_services").select("*").eq("tenant_id",tenantId).order("created_at",{ascending:false});if(error)return json({error:error.message},400);return json(data||[]);}
  if(req.method==="POST"){if(!await allowed("crm.write")||!await allowed("finance.write"))return json({error:"Sem permissão"},403);
  const contractId=String(body.contract_id||""),scheduleId=String(body.schedule_id||"");
- const {data:contract}=await client.from("commercial_contracts").select("id").eq("tenant_id",tenantId).eq("id",contractId).maybeSingle();
+ const {data:contract}=await client.from("commercial_contracts").select("id,client_id,client_name").eq("tenant_id",tenantId).eq("id",contractId).maybeSingle();
  if(!contract)return json({error:"Contrato não encontrado"},404);
- let schedule=null;if(scheduleId){const {data}=await client.from("finance_schedules").select("id").eq("tenant_id",tenantId).eq("id",scheduleId).maybeSingle();schedule=data;if(!schedule)return json({error:"Mensalidade não encontrada"},404);}
+ let schedule=null;if(scheduleId){const {data}=await client.from("finance_schedules").select("id,client_id,client").eq("tenant_id",tenantId).eq("id",scheduleId).maybeSingle();schedule=data;if(!schedule)return json({error:"Mensalidade não encontrada"},404);}
+ if(schedule){
+   const contractClient=String(contract.client_name||"").trim().toLocaleLowerCase("pt-BR");
+   const billingClient=String(schedule.client||"").trim().toLocaleLowerCase("pt-BR");
+   if(contract.client_id&&schedule.client_id&&contract.client_id!==schedule.client_id)return json({error:"A cobrança pertence a outro cliente."},409);
+   if(contract.client_id&&!schedule.client_id)return json({error:"Vincule a mensalidade ao cadastro do cliente antes de associar ao contrato."},409);
+   if(!contract.client_id&&(!contractClient||!billingClient||contractClient!==billingClient))return json({error:"Nome do cliente da cobrança diferente do contrato."},409);
+   const {data:existing}=await client.from("contract_services").select("id").eq("tenant_id",tenantId).eq("contract_id",contractId).eq("schedule_id",scheduleId).limit(1).maybeSingle();
+   if(existing)return json({error:"Esta mensalidade já está vinculada ao contrato."},409);
+ }
  const payload={tenant_id:tenantId,contract_id:contractId,schedule_id:schedule?.id||null,service_name:String(body.service_name||"").trim(),service_type:String(body.service_type||"outros"),domain:String(body.domain||"").trim()||null};
  if(!payload.service_name)return json({error:"Informe o serviço"},400);
  const {data,error}=await client.from("contract_services").insert(payload).select().single();if(error)return json({error:error.message},400);return json(data,201);}
