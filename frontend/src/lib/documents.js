@@ -73,8 +73,9 @@ function renderContract({ number, title, recipient, rows, total, notes, issuer, 
 }
 
 export function printAtrDocument({ type = "DOCUMENTO", number = "", title = "", company = "ATR Studio", subtitle = "", recipient = [], rows = [], sections = [], total = null, notes = "", responsible = "", issuer = {}, signature = null, initialMode = "a4", autoPrint = false }) {
-  const popup = window.open("", "_blank", "noopener,noreferrer,width=960,height=760");
-  if (!popup) throw new Error("Permita pop-ups para gerar o documento.");
+  const popup = window.open("", "_blank", "width=960,height=760");
+  if (!popup || !popup.document) throw new Error("O navegador bloqueou a janela do documento. Habilite pop-ups deste site.");
+  try { popup.opener = null; } catch (_) {}
   const primary = safeColor(issuer.primary_color);
   const logoUrl = issuer.logo_url || defaultLogo();
   const recipientHtml = recipient.filter((item) => item?.value).map((item) => `<div><span>${esc(item.label)}</span><strong>${esc(item.value)}</strong></div>`).join("");
@@ -128,7 +129,7 @@ export function printAtrServiceReport({
   autoPrint = false,
 }) {
   if (!isAtrStudioIssuer(issuer)) throw new Error("O modelo de relatório timbrado é exclusivo da ATR Studio.");
-  const popup = window.open("", "_blank", "noopener,noreferrer,width=980,height=780");
+  const popup = window.open("", "_blank", "width=980,height=780");
   if (!popup) throw new Error("Permita pop-ups para gerar o relatório.");
   const primary = safeColor(issuer.primary_color || "#00C853");
   const issuerName = issuer.legal_name || "ATR Studio";
