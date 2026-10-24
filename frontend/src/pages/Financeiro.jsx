@@ -36,6 +36,7 @@ export default function Financeiro() {
   const [projects, setProjects] = useState([]);
   const [schedules, setSchedules] = useState([]);
   const [scheduleOpen, setScheduleOpen] = useState(false);
+  const [scheduleEditingId,setScheduleEditingId]=useState(null);
   const [scheduleMode, setScheduleMode] = useState("recorrente");
   const [scheduleForm, setScheduleForm] = useState({description:"",kind:"receber",amount:"",first_due_date:"",installment_count:"",category:"Geral",project_id:"",client:""});
   const [open, setOpen] = useState(false);
@@ -86,6 +87,7 @@ export default function Financeiro() {
   }, [items]);
 
   const openCreate = () => { setEditingId(null); f.reset(); f.setForm((state) => ({ ...state, kind: tab })); setOpen(true); };
+  const editSchedule=(item)=>{setScheduleEditingId(item.id);setScheduleMode(item.installment_count?"parcelado":"recorrente");setScheduleForm({description:item.description,kind:item.kind,amount:String(item.amount),first_due_date:item.first_due_date,installment_count:item.installment_count||"",category:item.category,project_id:item.project_id||"",client:item.client||""});setScheduleOpen(true);};
   const openEdit = (item) => {
     setEditingId(item.id);
     setTab(item.kind || "receber");
@@ -108,10 +110,10 @@ export default function Financeiro() {
     event.preventDefault();
     try {
       const payload={...scheduleForm,amount:Number(scheduleForm.amount),kind:scheduleForm.kind||tab,project_id:scheduleForm.project_id||null,installment_count:scheduleMode==="recorrente"?null:Number(scheduleForm.installment_count)};
-      await http.post("/finance-schedules",payload);
-      setScheduleOpen(false);
+      if(scheduleEditingId)await http.put(`/finance-schedules/${scheduleEditingId}`,payload);else await http.post("/finance-schedules",payload);
+      setScheduleEditingId(null);setScheduleOpen(false);
       await load();
-      toast.success(scheduleMode==="recorrente"?"Cobrança recorrente cadastrada":"Parcelamento cadastrado");
+      toast.success(scheduleEditingId?"Mensalidade atualizada":"Cobrança cadastrada");
     } catch(err){toast.error(apiError(err.response?.data?.error,"Falha ao cadastrar cobrança"));}
   };
   const changeScheduleStatus = async (item, status) => {
@@ -149,7 +151,7 @@ export default function Financeiro() {
         subtitle="Recebimentos, pagamentos e posição de caixa conectados diretamente aos projetos."
         action={
           <div className="flex flex-wrap gap-2">
-            <button onClick={()=>{setScheduleMode("recorrente");setScheduleForm({description:"",kind:tab,amount:"",first_due_date:"",installment_count:"",category:"Geral",project_id:"",client:""});setScheduleOpen(true);}} className="inline-flex items-center gap-2 rounded-md border border-border px-4 py-2 text-sm font-semibold hover:bg-secondary">+ Cobrança recorrente / parcelada</button>
+            <button onClick={()=>{setScheduleEditingId(null);setScheduleMode("recorrente");setScheduleForm({description:"",kind:tab,amount:"",first_due_date:"",installment_count:"",category:"Geral",project_id:"",client:""});setScheduleOpen(true);}} className="inline-flex items-center gap-2 rounded-md border border-border px-4 py-2 text-sm font-semibold hover:bg-secondary">+ Cobrança recorrente / parcelada</button>
             <button onClick={openCreate} data-testid="new-finance-button" className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:opacity-90">
               <Plus size={15} /> Novo lançamento
             </button>
@@ -235,6 +237,7 @@ export default function Financeiro() {
         {schedules.length===0?<p className="text-xs text-muted-foreground">Nenhuma cobrança recorrente cadastrada.</p>:<div className="grid gap-2 md:grid-cols-2">
           {schedules.map(s=><div key={s.id} className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-border p-3">
             <div><p className="text-sm font-semibold">{s.description}</p><p className="text-xs text-muted-foreground">{brlFull(s.amount)} · {s.installment_count?`${s.installment_count} parcelas`:"Mensal, sem prazo"} · 1º vencimento {new Date(s.first_due_date+"T12:00:00").toLocaleDateString("pt-BR")}</p></div>
+            <button type="button" onClick={()=>editSchedule(s)} className="rounded-md border border-border px-3 py-2 text-xs font-semibold">Editar valores e cliente</button>
             <select aria-label="Status da recorrência" value={s.status} onChange={e=>changeScheduleStatus(s,e.target.value)} className={inputCls+" w-auto text-xs"}>
               <option value="ativo">Ativo</option><option value="pausado">Pausado</option><option value="cancelado">Cancelado</option>
             </select>
@@ -245,16 +248,17 @@ export default function Financeiro() {
       <HostingManager onFinanceChange={load} />
       <SoftwarePortfolio onChange={load} />
 
-      <Modal open={scheduleOpen} onClose={()=>setScheduleOpen(false)} title="Cadastrar cobrança automática" onSubmit={createSchedule} testId="finance-schedule-modal">
-        <Field label="Tipo" span><select className={inputCls} value={scheduleMode} onChange={e=>setScheduleMode(e.target.value)}><option value="recorrente">Mensalidade recorrente</option><option value="parcelado">Parcelamento com prazo</option></select></Field>
+      <Modal open={scheduleOpen} onClose={()=>{setScheduleOpen(false);setScheduleEditingId(null)}} title={scheduleEditingId?"Editar cobrança automática":"Cadastrar cobrança automática"} onSubmit={createSchedule} testId="finance-schedule-modal">
+        <Field label="Tipo" span><select disabled={!!scheduleEditingId} className={inputCls} value={scheduleMode} onChange={e=>setScheduleMode(e.target.value)}><option value="recorrente">Mensalidade recorrente</option><option value="parcelado">Parcelamento com prazo</option></select></Field>
         <Field label="Descrição" span><input required className={inputCls} value={scheduleForm.description} onChange={e=>setScheduleForm({...scheduleForm,description:e.target.value})}/></Field>
         <Field label="Natureza"><select className={inputCls} value={scheduleForm.kind} onChange={e=>setScheduleForm({...scheduleForm,kind:e.target.value})}><option value="receber">A receber</option><option value="pagar">A pagar</option></select></Field>
         <Field label="Valor de cada cobrança (R$)"><input required type="number" min="0.01" step="0.01" className={inputCls} value={scheduleForm.amount} onChange={e=>setScheduleForm({...scheduleForm,amount:e.target.value})}/></Field>
-        <Field label="Primeiro vencimento"><input required type="date" className={inputCls} value={scheduleForm.first_due_date} onChange={e=>setScheduleForm({...scheduleForm,first_due_date:e.target.value})}/></Field>
-        {scheduleMode==="parcelado"&&<Field label="Quantidade de parcelas"><input required type="number" min="1" max="240" step="1" className={inputCls} value={scheduleForm.installment_count} onChange={e=>setScheduleForm({...scheduleForm,installment_count:e.target.value})}/></Field>}
+        <Field label="Primeiro vencimento"><input disabled={!!scheduleEditingId} required type="date" className={inputCls} value={scheduleForm.first_due_date} onChange={e=>setScheduleForm({...scheduleForm,first_due_date:e.target.value})}/></Field>
+        {scheduleMode==="parcelado"&&<Field label="Quantidade de parcelas"><input disabled={!!scheduleEditingId} required type="number" min="1" max="240" step="1" className={inputCls} value={scheduleForm.installment_count} onChange={e=>setScheduleForm({...scheduleForm,installment_count:e.target.value})}/></Field>}
         <Field label="Cliente"><input className={inputCls} value={scheduleForm.client} onChange={e=>setScheduleForm({...scheduleForm,client:e.target.value})}/></Field>
         <Field label="Categoria"><input className={inputCls} value={scheduleForm.category} onChange={e=>setScheduleForm({...scheduleForm,category:e.target.value})}/></Field>
         <Field label="Projeto" span><select className={inputCls} value={scheduleForm.project_id} onChange={e=>setScheduleForm({...scheduleForm,project_id:e.target.value})}><option value="">Sem projeto</option>{projects.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></Field>
+        {scheduleEditingId&&<p className="col-span-full text-xs text-muted-foreground">Atualiza o modelo e parcelas futuras pendentes sem boleto Asaas. Parcelas pagas ou emitidas no Asaas não são alteradas.</p>}
         <p className="col-span-full text-xs text-muted-foreground">São gerados lançamentos até 45 dias à frente, sem marcar pagamento automaticamente. Pausar ou cancelar preserva o histórico.</p>
       </Modal>
 
@@ -268,12 +272,14 @@ export default function Financeiro() {
             {STATUS.map((s) => <option key={s} value={s}>{STATUS_LABEL[s]}</option>)}
           </select>
         </Field>
+        <Field label="Cliente" span><input className={inputCls} value={f.form.client||""} onChange={f.set("client")} /></Field>
         <Field label="Projeto" span>
           <select value={f.form.project_id} onChange={f.set("project_id")} className={inputCls} data-testid="finance-project-select">
             <option value="">Sem projeto</option>
             {projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
           </select>
         </Field>
+        {editingId&&<div className="col-span-full"><button type="button" onClick={()=>{const source=items.find(x=>x.id===editingId);setOpen(false);setEditingId(null);setScheduleEditingId(null);setScheduleMode("recorrente");setScheduleForm({description:f.form.description,kind:f.form.kind,amount:String(f.form.amount),first_due_date:f.form.due_date||"",installment_count:"",category:f.form.category,project_id:f.form.project_id||"",client:f.form.client||""});setScheduleOpen(true);}} className="rounded-md border border-border px-3 py-2 text-sm">Criar nova mensalidade com estes dados</button><p className="text-xs text-muted-foreground mt-1">Cria um modelo independente; não converte nem duplica o lançamento atual automaticamente.</p></div>}
       </Modal>
     </div>
   );
