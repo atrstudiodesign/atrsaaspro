@@ -18,8 +18,9 @@ function Btn({title,onClick,danger=false,children,testId}) {
 }
 
 export default function RecordActions({title,text,onEdit,onDelete,onSuspend,onResume,suspended=false,document,testIdPrefix="record"}) {
-  const openPdf=()=>document&&printAtrDocument({...document,autoPrint:false});
-  const directPrint=()=>document&&printAtrDocument({...document,autoPrint:true});
+  const runDocument=(autoPrint)=>{if(!document)return;try{printAtrDocument({...document,autoPrint});}catch(error){toast.error(error?.message||"Não foi possível abrir o documento timbrado.");}};
+  const openPdf=()=>runDocument(false);
+  const directPrint=()=>runDocument(true);
   return <div className="flex flex-wrap justify-end gap-1.5">
     {onEdit&&<Btn title="Alterar" onClick={onEdit} testId={`${testIdPrefix}-edit`}><Pencil size={13}/></Btn>}
     {onSuspend&&!suspended&&<Btn title="Suspender" onClick={onSuspend} testId={`${testIdPrefix}-suspend`}><PauseCircle size={13}/></Btn>}
