@@ -65,6 +65,13 @@ Deno.serve(async(req)=>{
   if(scheduleRoute&&req.method==="PUT"){
     const denied=await requirePermission("finance.write");if(denied)return denied;
     const changes:Record<string,unknown>={};
+    if("description" in body||"amount" in body||"client" in body||"category" in body||"project_id" in body){
+      const {data:old,error:oldError}=await supabase.from("finance_schedules").select("*").eq("tenant_id",tid).eq("id",scheduleRoute[1]).maybeSingle();
+      if(oldError||!old)return json({error:"Recorrência não encontrada."},404);
+      const {data:updated,error:editError}=await supabase.rpc("update_finance_schedule_details",{p_schedule_id:old.id,p_description:String(body.description??old.description),p_amount:Number(body.amount??old.amount),p_category:String(body.category??old.category),p_client:String(body.client??old.client),p_project_id:body.project_id===undefined?old.project_id:(body.project_id||null)});
+      if(editError)return json({error:editError.message},400);
+      return json(updated);
+    }
     if("status" in body){if(!["ativo","pausado","cancelado"].includes(String(body.status)))return json({error:"Status inválido"},400);changes.status=body.status;}
     if(!Object.keys(changes).length)return json({error:"Nenhuma alteração válida"},400);
     changes.updated_at=new Date().toISOString();
