@@ -86,6 +86,16 @@ Deno.serve(async(req)=>{
   if(!id&&req.method==="GET"){let query=supabase.from(table).select("*").eq("tenant_id",tid).order("created_at",{ascending:false});if(resource==="measurements"&&url.searchParams.get("project_id"))query=query.eq("project_id",url.searchParams.get("project_id"));const {data,error}=await query;if(error)return json({error:"Não foi possível carregar os dados."},400);return json(data||[]);}
   if(!id&&req.method==="POST"){
    const payload:Record<string,unknown>={...clean(body as Record<string,unknown>),tenant_id:tid};for(const key of ["project_id","product_id","opportunity_id","client_id","source_task_id","source_product_id","measurement_id"])if(key in payload&&!payload[key])payload[key]=null;for(const key of ["start_date","end_date","due_date","expected_close","reference_start","reference_end"])if(key in payload&&!payload[key])payload[key]=null;if(resource==="measurements")payload.created_by=authData.user.id; if(resource==="hosting"){payload.suspension_enabled=false; payload.status="ativo"; if(!/^([a-z0-9-]+\.)+[a-z]{2,}$/i.test(String(payload.domain||"")))return json({error:"Domínio inválido"},400);}
+   if(resource==="software-sales"){
+     if(!payload.product_id||!String(payload.client_name||"").trim())return json({error:"Informe sistema e cliente."},400);
+     const {data:product}=await supabase.from("software_products").select("id").eq("tenant_id",tid).eq("id",payload.product_id).maybeSingle();
+     if(!product)return json({error:"Sistema não pertence à empresa ativa."},403);
+     if(payload.external_sale_id&&!payload.external_source)return json({error:"Informe a origem do ID externo."},400);
+     if(payload.external_source&&payload.external_sale_id){
+       const {data:exists}=await supabase.from("software_sales").select("*").eq("tenant_id",tid).eq("external_source",payload.external_source).eq("external_sale_id",payload.external_sale_id).maybeSingle();
+       if(exists)return json({record:exists,duplicate:true},200);
+     }
+   }
    if(resource==="rentals"){const {data:equipment}=await supabase.from("equipments").select("status").eq("id",payload.equipment_id).eq("tenant_id",tid).single();if(!equipment||equipment.status!=="disponivel")return json({error:"Equipamento indisponível."},400);}
    const {data,error}=await supabase.from(table).insert(payload).select("*").single();if(error)return json({error:error.message||"Não foi possível criar o registro."},400);if(resource==="rentals"){const {error:eqError}=await supabase.from("equipments").update({status:"locado"}).eq("id",payload.equipment_id).eq("tenant_id",tid);if(eqError){await supabase.from("rentals").delete().eq("id",data.id).eq("tenant_id",tid);return json({error:"Não foi possível reservar o equipamento."},400);}}
    await fire(`${entity}.created`,entity,data.id,data);return json(data,201);
