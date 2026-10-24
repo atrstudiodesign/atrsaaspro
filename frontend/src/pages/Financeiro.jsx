@@ -110,10 +110,11 @@ export default function Financeiro() {
     event.preventDefault();
     try {
       const payload={...scheduleForm,amount:Number(scheduleForm.amount),kind:scheduleForm.kind||tab,project_id:scheduleForm.project_id||null,installment_count:scheduleMode==="recorrente"?null:Number(scheduleForm.installment_count)};
-      if(scheduleEditingId)await http.put(`/finance-schedules/${scheduleEditingId}`,payload);else await http.post("/finance-schedules",payload);
+      const wasEditing=Boolean(scheduleEditingId);
+      if(wasEditing)await http.put(`/finance-schedules/${scheduleEditingId}`,payload);else await http.post("/finance-schedules",payload);
       setScheduleEditingId(null);setScheduleOpen(false);
       await load();
-      toast.success(scheduleEditingId?"Mensalidade atualizada":"Cobrança cadastrada");
+      toast.success(wasEditing?"Mensalidade atualizada":"Cobrança cadastrada");
     } catch(err){toast.error(apiError(err.response?.data?.error,"Falha ao cadastrar cobrança"));}
   };
   const changeScheduleStatus = async (item, status) => {
@@ -279,7 +280,7 @@ export default function Financeiro() {
             {projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
           </select>
         </Field>
-        {editingId&&<div className="col-span-full"><button type="button" onClick={()=>{const source=items.find(x=>x.id===editingId);setOpen(false);setEditingId(null);setScheduleEditingId(null);setScheduleMode("recorrente");setScheduleForm({description:f.form.description,kind:f.form.kind,amount:String(f.form.amount),first_due_date:f.form.due_date||"",installment_count:"",category:f.form.category,project_id:f.form.project_id||"",client:f.form.client||""});setScheduleOpen(true);}} className="rounded-md border border-border px-3 py-2 text-sm">Criar nova mensalidade com estes dados</button><p className="text-xs text-muted-foreground mt-1">Cria um modelo independente; não converte nem duplica o lançamento atual automaticamente.</p></div>}
+        {editingId&&<div className="col-span-full"><button type="button" onClick={()=>{setOpen(false);setEditingId(null);setScheduleEditingId(null);setScheduleMode("recorrente");setScheduleForm({description:f.form.description,kind:f.form.kind,amount:String(f.form.amount),first_due_date:f.form.due_date||"",installment_count:"",category:f.form.category,project_id:f.form.project_id||"",client:f.form.client||""});setScheduleOpen(true);}} className="rounded-md border border-border px-3 py-2 text-sm">Criar nova mensalidade com estes dados</button><p className="text-xs text-muted-foreground mt-1">Cria um modelo independente; não converte nem duplica o lançamento atual automaticamente.</p></div>}
       </Modal>
     </div>
   );
