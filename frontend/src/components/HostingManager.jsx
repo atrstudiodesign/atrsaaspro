@@ -1,0 +1,58 @@
+import { useEffect, useState } from "react";
+import { toast } from "sonner";
+import { http, brlFull, apiError } from "@/lib/api";
+
+const empty = {client_name:"",domain:"",provider:"vercel",monthly_amount:"",due_day:"13",notes:""};
+const cls = "rounded-md border border-input bg-background px-3 py-2 text-sm";
+export default function HostingManager({ onFinanceChange }) {
+ const [rows,setRows]=useState([]),[finance,setFinance]=useState([]),[form,setForm]=useState(empty);
+ const [adding,setAdding]=useState(false),[working,setWorking]=useState("");
+ const [paymentIds,setPaymentIds]=useState({});
+ const refresh=async()=>{try{const [a,b]=await Promise.all([http.get("/hosting"),http.get("/finance")]);setRows(Array.isArray(a.data)?a.data:[]);setFinance(Array.isArray(b.data)?b.data:[]);}catch(e){toast.error(apiError(e.response?.data?.error,"Erro ao carregar hospedagens"));}};
+ useEffect(()=>{refresh();},[]);
+ const register=async e=>{e.preventDefault();setWorking("new");try{
+  const amount=Number(form.monthly_amount),day=Number(form.due_day);
+  if(!amount||day<1||day>28)throw new Error("Informe valor e vencimento válidos.");
+  // Register the hosting record; monthly billing activation is a separate explicit action.
+  await http.post("/hosting",{...form,monthly_amount:amount,due_day:day});
+  setAdding(false);setForm(empty);await refresh();toast.success("Hospedagem cadastrada. Ative a mensalidade na ação correspondente.");
+ }catch(e){toast.error(apiError(e.response?.data?.error,e.message||"Falha ao cadastrar"));}finally{setWorking("");}};
+ const activate=async row=>{setWorking(row.id);try{
+  const now=new Date();const y=now.getFullYear(),m=now.getMonth();const day=Math.min(row.due_day,28);
+  let first=new Date(y,m,day);if(first<new Date(y,m,now.getDate()))first=new Date(y,m+1,day);
+  const iso=[first.getFullYear(),String(first.getMonth()+1).padStart(2,"0"),String(first.getDate()).padStart(2,"0")].join("-");
+  const {data:s}=await http.post("/finance-schedules",{description:"HOSPEDAGEM "+row.domain,client:row.client_name,kind:"receber",amount:Number(row.monthly_amount),category:"HOSPEDAGEM",first_due_date:iso,installment_count:null});
+  await http.put("/hosting/"+row.id,{schedule_id:s.id});
+  await refresh();onFinanceChange?.();toast.success("Mensalidade ativada");
+ }catch(e){toast.error(apiError(e.response?.data?.error,"Falha ao ativar mensalidade. Verifique cobranças antes de tentar novamente."));}finally{setWorking("");}};
+ const patch=async(row,status)=>{setWorking(row.id);try{await http.put("/hosting/"+row.id,{status});await refresh();toast.success("Hospedagem atualizada");}catch(e){toast.error(apiError(e.response?.data?.error))}finally{setWorking("");}};
+ const link=async(f,paymentId)=>{setWorking(f.id);try{await http.post("/billing/hosting/link-payment",{finance_id:f.id,asaas_payment_id:paymentId});await refresh();onFinanceChange?.();toast.success("Cobrança Asaas vinculada e conciliada");}catch(e){toast.error(apiError(e.response?.data?.error))}finally{setWorking("");}};
+ const sync=async(f)=>{setWorking(f.id);try{await http.post("/billing/hosting/sync-payment",{finance_id:f.id});await refresh();onFinanceChange?.();toast.success("Status confirmado no Asaas");}catch(e){toast.error(apiError(e.response?.data?.error))}finally{setWorking("");}};
+ return <section className="rounded-xl border border-border bg-card p-4 space-y-4" data-testid="hosting-manager">
+  <div className="flex flex-wrap justify-between items-center gap-3"><div><h2 className="font-display text-lg font-semibold">Hospedagens de clientes</h2><p className="text-xs text-muted-foreground">Mensalidades vinculadas ao financeiro e boletos Asaas. Sem suspensão automática de sites.</p></div><button onClick={()=>setAdding(!adding)} className={cls+" font-semibold"}>{adding?"Fechar":"+ Cadastrar hospedagem"}</button></div>
+  {adding&&<form onSubmit={register} className="grid gap-3 md:grid-cols-3 rounded-lg bg-secondary/20 p-3">
+   <label className="text-xs">Cliente<input required className={cls+" mt-1 w-full"} value={form.client_name} onChange={e=>setForm({...form,client_name:e.target.value})}/></label>
+   <label className="text-xs">Domínio<input required placeholder="exemplo.com.br" className={cls+" mt-1 w-full"} value={form.domain} onChange={e=>setForm({...form,domain:e.target.value.trim().toLowerCase().replace(/^https?:\/\//,"").replace(/\/$/,"")})}/></label>
+   <label className="text-xs">Plataforma<select className={cls+" mt-1 w-full"} value={form.provider} onChange={e=>setForm({...form,provider:e.target.value})}><option value="vercel">Vercel</option><option value="cloudflare">Cloudflare</option><option value="outros">Outros</option></select></label>
+   <label className="text-xs">Mensalidade (R$)<input required type="number" min="0.01" step="0.01" className={cls+" mt-1 w-full"} value={form.monthly_amount} onChange={e=>setForm({...form,monthly_amount:e.target.value})}/></label>
+   <label className="text-xs">Vencimento (dia 1 a 28)<input required type="number" min="1" max="28" className={cls+" mt-1 w-full"} value={form.due_day} onChange={e=>setForm({...form,due_day:e.target.value})}/></label>
+   <label className="text-xs">Observações<input className={cls+" mt-1 w-full"} value={form.notes} onChange={e=>setForm({...form,notes:e.target.value})}/></label>
+   <button disabled={working==="new"} type="submit" className="rounded-md bg-primary px-4 py-2 font-semibold text-sm text-primary-foreground md:col-span-3">Cadastrar hospedagem</button>
+  </form>}
+  <div className="space-y-3">{rows.length===0?<p className="text-sm text-muted-foreground">Nenhuma hospedagem cadastrada. Os sites existentes não serão adicionados automaticamente.</p>:rows.map(row=>{
+   const related=finance.filter(f=>f.schedule_id===row.schedule_id&&f.kind==="receber").sort((a,b)=>String(b.due_date).localeCompare(String(a.due_date)));
+   const open=related.filter(f=>f.status!=="pago");
+   return <div key={row.id} className="rounded-lg border border-border p-3 space-y-3">
+    <div className="flex flex-wrap items-center justify-between gap-3"><div><p className="font-semibold text-sm">{row.client_name} · {row.domain}</p><p className="text-xs text-muted-foreground">{row.provider} · {brlFull(row.monthly_amount)} por mês · dia {row.due_day} · {open.length} em aberto</p></div>
+     <div className="flex flex-wrap items-center gap-2">{!row.schedule_id&&<button disabled={!!working} onClick={()=>activate(row)} className={cls}>Ativar mensalidade</button>}
+      <select aria-label={"Status "+row.domain} value={row.status} disabled={!!working} onChange={e=>patch(row,e.target.value)} className={cls}><option value="ativo">Ativo</option><option value="aviso">Aviso enviado</option><option value="inadimplente">Inadimplente</option><option value="encerrado">Encerrado</option></select>
+     </div></div>
+    {related.slice(0,4).map(f=><div key={f.id} className="grid gap-2 items-center border-t border-border/70 pt-2 md:grid-cols-[1fr_auto_auto]">
+     <div><p className="text-xs font-medium">{f.description} · {f.due_date} · {brlFull(f.amount)}</p><p className="text-xs text-muted-foreground">{f.status} · Asaas: {f.asaas_status||"Não vinculado"}</p></div>
+     {f.asaas_payment_id?<div className="flex items-center gap-2"><button disabled={!!working} className={cls} onClick={()=>sync(f)}>Sincronizar Asaas</button>{f.asaas_invoice_url&&<a className="text-xs underline" href={f.asaas_invoice_url} target="_blank" rel="noreferrer">Abrir boleto</a>}</div>:<div className="flex gap-2"><input aria-label="ID do boleto Asaas" placeholder="ID Asaas pay_..." className={cls+" w-44"} value={paymentIds[f.id]||""} onChange={e=>setPaymentIds({...paymentIds,[f.id]:e.target.value})}/><button disabled={!!working||!paymentIds[f.id]} className={cls} onClick={()=>link(f,paymentIds[f.id])}>Vincular</button></div>}
+     <span className="text-xs">{f.status==="pago"?"Pago":f.status==="atrasado"?"Atrasado":"Pendente"}</span>
+    </div>)}
+   </div>;
+  })}</div>
+ </section>;
+}
