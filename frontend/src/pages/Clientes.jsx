@@ -1,3 +1,4 @@
+import ClientBilling from "@/components/ClientBilling";
 import { useEffect, useMemo, useState } from "react";
 import { Plus, Search, UsersRound, MapPin, SlidersHorizontal, X, Target, FileSignature, FolderKanban, Wallet } from "lucide-react";
 import { toast } from "sonner";
@@ -180,6 +181,7 @@ export default function Clientes() {
                 <div className="rounded-lg border border-border bg-background p-4"><FolderKanban size={15} className="text-primary"/><p className="mt-3 text-xs text-muted-foreground">Projetos</p><p className="mt-1 font-display text-2xl font-bold">{detailData.projects.length}</p></div>
                 <div className="rounded-lg border border-border bg-background p-4"><Wallet size={15} className="text-primary"/><p className="mt-3 text-xs text-muted-foreground">Financeiro</p><p className="mt-1 font-display text-2xl font-bold">{detailData.finance.length}</p></div>
               </div>
+              <ClientBilling client={detail} />
               <div className="mt-5 grid gap-4 lg:grid-cols-2">
                 <section className="rounded-lg border border-border bg-background"><div className="border-b border-border p-3 text-xs font-semibold">Comercial</div><div className="divide-y divide-border">{detailData.opportunities.slice(0,8).map(x => <div key={x.id} className="p-3"><div className="flex justify-between gap-3"><p className="text-sm font-semibold">{x.title}</p><span className="font-mono text-xs text-primary">R$ {Number(x.value||0).toLocaleString("pt-BR")}</span></div><p className="mt-1 text-[10px] uppercase text-muted-foreground">{x.stage}</p></div>)}{!detailData.opportunities.length && <p className="p-6 text-center text-xs text-muted-foreground">Sem oportunidades.</p>}</div></section>
                 <section className="rounded-lg border border-border bg-background"><div className="border-b border-border p-3 text-xs font-semibold">Financeiro</div><div className="divide-y divide-border">{detailData.finance.slice(0,8).map(x => <div key={x.id} className="p-3"><div className="flex justify-between gap-3"><p className="text-sm font-semibold">{x.description}</p><span className="font-mono text-xs">R$ {Number(x.amount||0).toLocaleString("pt-BR")}</span></div><p className="mt-1 text-[10px] uppercase text-muted-foreground">{x.kind} · {x.status}</p></div>)}{!detailData.finance.length && <p className="p-6 text-center text-xs text-muted-foreground">Sem lançamentos vinculados.</p>}</div></section>
