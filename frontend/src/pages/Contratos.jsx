@@ -1,3 +1,4 @@
+import ContractServices from "@/components/ContractServices";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   AlertTriangle, Archive, CalendarClock, CheckCircle2, CircleDollarSign, FileSignature,
@@ -205,6 +206,8 @@ export default function Contratos(){
         <button type="button" onClick={()=>setShowArchived(v=>!v)} className="inline-flex h-10 items-center gap-2 rounded-md border border-border px-4 text-sm font-semibold">{showArchived?<RotateCcw size={15}/>:<Archive size={15}/>} {showArchived?"Ver ativos":`Arquivados (${archived.length})`}</button>
       </div>}
     />
+
+    <ContractServices contracts={contracts.filter(c=>!c.archived_at)} />
 
     <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-5">
       <div className="rounded-xl border border-border bg-card p-4"><div className="flex items-center justify-between"><p className="text-xs text-muted-foreground">Contratos</p><FileSignature size={15} className="text-primary"/></div><p className="mt-2 font-display text-2xl font-bold">{contracts.length}</p><p className="mt-1 text-[11px] text-muted-foreground">{activeContracts.length} ativos/assinados</p></div>
