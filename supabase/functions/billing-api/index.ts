@@ -49,6 +49,22 @@ async function handleWebhook(event:any){
   }
  }else if(type.startsWith("PAYMENT_")){
   const payment=event?.payment||{},subscriptionId=String(payment?.subscription||"");
+  // Reconcile ATR Studio client-hosting invoices independently from SaaS plan subscriptions.
+  const linkedPaymentId=String(payment?.id||"").trim();
+  if(linkedPaymentId){
+   const {data:linked}=await a.from("finance").select("id,tenant_id,asaas_synced_at").eq("asaas_payment_id",linkedPaymentId).maybeSingle();
+   if(linked){
+    const mapping:Record<string,string>={PAYMENT_CREATED:"PENDING",PAYMENT_UPDATED:"PENDING",PAYMENT_OVERDUE:"OVERDUE",PAYMENT_CONFIRMED:"CONFIRMED",PAYMENT_RECEIVED:"RECEIVED",PAYMENT_REFUNDED:"REFUNDED",PAYMENT_DELETED:"DELETED",PAYMENT_CHARGEBACK_REQUESTED:"CHARGEBACK"};
+    if(mapping[type]&&isFresh(linked.asaas_synced_at,eventAt)){
+     const paid=["PAYMENT_CONFIRMED","PAYMENT_RECEIVED"].includes(type);
+     const outstanding=["PAYMENT_OVERDUE","PAYMENT_REFUNDED","PAYMENT_CHARGEBACK_REQUESTED"].includes(type);
+     const patch:any={asaas_status:mapping[type],asaas_synced_at:eventAt.toISOString()};
+     if(paid)patch.status="pago";else if(outstanding)patch.status=type==="PAYMENT_OVERDUE"?"atrasado":"pendente";
+     await a.from("finance").update(patch).eq("id",linked.id).eq("tenant_id",linked.tenant_id);
+     tenantId=linked.tenant_id;
+    }
+   }
+  }
   if(subscriptionId){
    const {data:existing}=await a.from("subscriptions").select("tenant_id,last_provider_event_at").eq("provider","asaas").eq("provider_subscription_id",subscriptionId).maybeSingle();tenantId=existing?.tenant_id||null;
    if(existing&&isFresh(existing.last_provider_event_at,eventAt)){
@@ -74,6 +90,37 @@ Deno.serve(async(req)=>{if(req.method==="OPTIONS")return new Response("ok",{head
   const result=await handleWebhook(event);return json({received:true,duplicate:result.duplicate});
  }
  const user=await actor(req);if(!user)return json({error:"Sessão expirada."},401);
+
+ if(path==="/hosting/link-payment"&&req.method==="POST"){
+  if(!user.can_write&&!user.is_super_admin)return json({error:"Sem permissão de cobrança."},403);
+  const b=await req.json().catch(()=>({}));
+  const financeId=String(b.finance_id||""),paymentId=String(b.asaas_payment_id||"").trim();
+  if(!/^[0-9a-f-]{36}$/i.test(financeId)||!/^pay_[a-zA-Z0-9]+$/.test(paymentId))return json({error:"Identificadores inválidos"},400);
+  const {data:entry}=await a.from("finance").select("id,tenant_id,kind,amount,asaas_payment_id").eq("id",financeId).eq("tenant_id",user.tenant_id).maybeSingle();
+  if(!entry||entry.kind!=="receber")return json({error:"Conta a receber não encontrada."},404);
+  if(entry.asaas_payment_id&&entry.asaas_payment_id!==paymentId)return json({error:"Lançamento já vinculado a outra cobrança."},409);
+  const remote=await asaasRequest(`/payments/${encodeURIComponent(paymentId)}`);
+  if(Math.abs(Number(remote.value)-Number(entry.amount))>0.009)return json({error:"Valor da cobrança Asaas diferente do valor no financeiro."},409);
+  const status=String(remote.status||"PENDING").toUpperCase();
+  const paid=["CONFIRMED","RECEIVED"].includes(status);
+  const patch={asaas_payment_id:paymentId,asaas_invoice_url:String(remote.invoiceUrl||""),asaas_status:status,asaas_synced_at:new Date().toISOString(),status:paid?"pago":status==="OVERDUE"?"atrasado":"pendente"};
+  const {data,error}=await a.from("finance").update(patch).eq("id",entry.id).eq("tenant_id",user.tenant_id).select("*").single();
+  if(error)return json({error:error.message},400);
+  return json(data);
+ }
+ if(path==="/hosting/sync-payment"&&req.method==="POST"){
+  if(!user.can_write&&!user.is_super_admin)return json({error:"Sem permissão de cobrança."},403);
+  const b=await req.json().catch(()=>({}));
+  const {data:entry}=await a.from("finance").select("id,asaas_payment_id,amount").eq("id",String(b.finance_id||"")).eq("tenant_id",user.tenant_id).maybeSingle();
+  if(!entry?.asaas_payment_id)return json({error:"Vincule primeiro o boleto Asaas."},400);
+  const remote=await asaasRequest(`/payments/${encodeURIComponent(entry.asaas_payment_id)}`);
+  if(Math.abs(Number(remote.value)-Number(entry.amount))>0.009)return json({error:"Divergência de valores. Revisão manual necessária."},409);
+  const status=String(remote.status||"PENDING").toUpperCase(),paid=["CONFIRMED","RECEIVED"].includes(status);
+  const patch={asaas_status:status,asaas_synced_at:new Date().toISOString(),asaas_invoice_url:String(remote.invoiceUrl||""),status:paid?"pago":status==="OVERDUE"?"atrasado":"pendente"};
+  const {data,error}=await a.from("finance").update(patch).eq("id",entry.id).eq("tenant_id",user.tenant_id).select("*").single();
+  if(error)return json({error:error.message},400);
+  return json(data);
+ }
  if(path==="/status"&&req.method==="GET"){if(!user.can_read&&!user.is_super_admin)return json({error:"Sem permissão para cobrança."},403);const [{data:plans},{data:sub},cfg]=await Promise.all([a.from("subscription_plans").select("id,code,name,price_monthly,limits,features,active").eq("active",true).order("price_monthly"),a.from("subscriptions").select("*,subscription_plans(*)").eq("tenant_id",user.tenant_id).maybeSingle(),asaasConfig()]);return json({provider:"asaas",configured:cfg.configured,environment:cfg.environment,plans:plans||[],subscription:sub||null});}
  if(path==="/checkout"&&req.method==="POST"){
   if(!user.can_write)return json({error:"Sem permissão para contratar ou alterar o plano."},403);const cfg=await asaasConfig();if(!cfg.configured)return json({error:"ASAAS ainda não configurado pelo Super Admin."},400);
