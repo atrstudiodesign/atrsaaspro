@@ -53,7 +53,7 @@ Deno.serve(async(req)=>{
   if(path==="/finance-schedules"&&req.method==="POST"){
     const denied=await requirePermission("finance.write");if(denied)return denied;
     const amount=Number(body.amount),count=body.installment_count===null||body.installment_count===""||body.installment_count===undefined?null:Number(body.installment_count);
-    if(!String(body.description||"").trim()||!Number.isFinite(amount)||amount<=0||!/^\\d{4}-\\d{2}-\\d{2}$/.test(String(body.first_due_date||""))||!["receber","pagar"].includes(String(body.kind))||(count!==null&&(!Number.isInteger(count)||count<1||count>240)))return json({error:"Informe descrição, valor positivo, vencimento e número válido de parcelas."},400);
+    if(!String(body.description||"").trim()||!Number.isFinite(amount)||amount<=0||!/^\d{4}-\d{2}-\d{2}$/.test(String(body.first_due_date||""))||!["receber","pagar"].includes(String(body.kind))||(count!==null&&(!Number.isInteger(count)||count<1||count>240)))return json({error:"Informe descrição, valor positivo, vencimento e número válido de parcelas."},400);
     const payload={tenant_id:tid,description:String(body.description).trim(),kind:body.kind,amount,first_due_date:body.first_due_date,installment_count:count,category:String(body.category||"Geral"),client:String(body.client||""),project_id:body.project_id||null,client_id:body.client_id||null};
     const {data,error}=await supabase.from("finance_schedules").insert(payload).select("*").single();
     if(error)return json({error:error.message},400);
@@ -61,7 +61,7 @@ Deno.serve(async(req)=>{
     if(generateError)return json({error:"Modelo salvo, mas as parcelas não foram geradas: "+generateError.message,schedule:data},500);
     return json(data,201);
   }
-  const scheduleRoute=path.match(/^\\/finance-schedules\\/([0-9a-f-]+)$/i);
+  const scheduleRoute=path.match(/^\/finance-schedules\/([0-9a-f-]+)$/i);
   if(scheduleRoute&&req.method==="PUT"){
     const denied=await requirePermission("finance.write");if(denied)return denied;
     const changes:Record<string,unknown>={};
