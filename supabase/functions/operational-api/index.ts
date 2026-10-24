@@ -42,6 +42,45 @@ Deno.serve(async(req)=>{
 
   if(path==="/settings/company"&&req.method==="PUT"){const {data:canManage,error:manageError}=await supabase.rpc("can_manage_tenant",{target_tenant:tid});if(manageError||canManage!==true)return json({error:"Apenas administradores podem alterar os dados da empresa."},403);const name=String(body?.name||"").trim();if(!name)return json({error:"Informe o nome da empresa."},400);const {error}=await supabase.from("tenants").update({name}).eq("id",tid);if(error)return json({error:"Não foi possível atualizar a empresa."},400);return json({id:authData.user.id,tenant_id:tid,tenant_name:name,name:profile.name,email:profile.email,role:profile.role});}
 
+
+  // Financial billing templates: tenant permissions and atomic installment generation.
+  if(path==="/finance-schedules"&&req.method==="GET"){
+    const denied=await requirePermission("finance.read");if(denied)return denied;
+    const {data,error}=await supabase.from("finance_schedules").select("*").eq("tenant_id",tid).order("created_at",{ascending:false});
+    if(error)return json({error:error.message},400);
+    return json(data||[]);
+  }
+  if(path==="/finance-schedules"&&req.method==="POST"){
+    const denied=await requirePermission("finance.write");if(denied)return denied;
+    const amount=Number(body.amount),count=body.installment_count===null||body.installment_count===""||body.installment_count===undefined?null:Number(body.installment_count);
+    if(!String(body.description||"").trim()||!Number.isFinite(amount)||amount<=0||!/^\\d{4}-\\d{2}-\\d{2}$/.test(String(body.first_due_date||""))||!["receber","pagar"].includes(String(body.kind))||(count!==null&&(!Number.isInteger(count)||count<1||count>240)))return json({error:"Informe descrição, valor positivo, vencimento e número válido de parcelas."},400);
+    const payload={tenant_id:tid,description:String(body.description).trim(),kind:body.kind,amount,first_due_date:body.first_due_date,installment_count:count,category:String(body.category||"Geral"),client:String(body.client||""),project_id:body.project_id||null,client_id:body.client_id||null};
+    const {data,error}=await supabase.from("finance_schedules").insert(payload).select("*").single();
+    if(error)return json({error:error.message},400);
+    const {error:generateError}=await supabase.rpc("generate_finance_schedule",{p_schedule_id:data.id,p_until:count===null?undefined:undefined});
+    if(generateError)return json({error:"Modelo salvo, mas as parcelas não foram geradas: "+generateError.message,schedule:data},500);
+    return json(data,201);
+  }
+  const scheduleRoute=path.match(/^\\/finance-schedules\\/([0-9a-f-]+)$/i);
+  if(scheduleRoute&&req.method==="PUT"){
+    const denied=await requirePermission("finance.write");if(denied)return denied;
+    const changes:Record<string,unknown>={};
+    if("status" in body){if(!["ativo","pausado","cancelado"].includes(String(body.status)))return json({error:"Status inválido"},400);changes.status=body.status;}
+    if(!Object.keys(changes).length)return json({error:"Nenhuma alteração válida"},400);
+    changes.updated_at=new Date().toISOString();
+    const {data,error}=await supabase.from("finance_schedules").update(changes).eq("tenant_id",tid).eq("id",scheduleRoute[1]).select("*").single();
+    if(error)return json({error:error.message},400);
+    if(data.status==="ativo"){const {error:e}=await supabase.rpc("generate_finance_schedule",{p_schedule_id:data.id});if(e)return json({error:e.message},400);}
+    return json(data);
+  }
+  if(path==="/finance-schedules/generate"&&req.method==="POST"){
+    const denied=await requirePermission("finance.write");if(denied)return denied;
+    const {data:rows,error:e}=await supabase.from("finance_schedules").select("id").eq("tenant_id",tid).eq("status","ativo");
+    if(e)return json({error:e.message},400);
+    let created=0;for(const s of rows||[]){const {data,error}=await supabase.rpc("generate_finance_schedule",{p_schedule_id:s.id});if(error)return json({error:error.message},400);created+=Number(data||0);}
+    return json({created});
+  }
+
   const parts=path.split("/").filter(Boolean),resource=parts[0],table=crud[resource];if(!table)return json({error:"Rota não encontrada"},404);const id=parts[1]||"";
   const permission=`${modules[resource]}.${req.method==="GET"?"read":"write"}`,denied=await requirePermission(permission);if(denied)return denied;const entity=entityNames[resource]||resource;
   if(!id&&req.method==="GET"){let query=supabase.from(table).select("*").eq("tenant_id",tid).order("created_at",{ascending:false});if(resource==="measurements"&&url.searchParams.get("project_id"))query=query.eq("project_id",url.searchParams.get("project_id"));const {data,error}=await query;if(error)return json({error:"Não foi possível carregar os dados."},400);return json(data||[]);}
