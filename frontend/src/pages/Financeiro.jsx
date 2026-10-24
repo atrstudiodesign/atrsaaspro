@@ -4,6 +4,7 @@ import { Plus, Search, WalletCards, CircleDollarSign, AlertTriangle, TrendingUp 
 import { http, brlFull, apiError } from "@/lib/api";
 import { Modal, Field, inputCls, PageHeader, useForm } from "@/components/ui-kit";
 import RecordActions from "@/components/RecordActions";
+import HostingManager from "@/components/HostingManager";
 import { useAuth } from "@/context/AuthContext";
 import { documentIssuerFromUser } from "@/lib/documents";
 
@@ -239,6 +240,8 @@ export default function Financeiro() {
           </div>)}
         </div>}
       </section>
+
+      <HostingManager onFinanceChange={load} />
 
       <Modal open={scheduleOpen} onClose={()=>setScheduleOpen(false)} title="Cadastrar cobrança automática" onSubmit={createSchedule} testId="finance-schedule-modal">
         <Field label="Tipo" span><select className={inputCls} value={scheduleMode} onChange={e=>setScheduleMode(e.target.value)}><option value="recorrente">Mensalidade recorrente</option><option value="parcelado">Parcelamento com prazo</option></select></Field>
