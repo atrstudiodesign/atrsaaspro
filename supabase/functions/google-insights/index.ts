@@ -156,7 +156,7 @@ Deno.serve(async(req)=>{
   if(adsId&&devRef){
    try{
     const developerToken=await secret(devRef);
-    const res=await googleGet("https://googleads.googleapis.com/v20/customers/"+adsId+"/googleAds:searchStream",access,{method:"POST",headers:{"Content-Type":"application/json","developer-token":developerToken},body:JSON.stringify({query:"SELECT metrics.clicks, metrics.impressions, metrics.cost_micros, metrics.conversions FROM customer WHERE segments.date BETWEEN '"+start+"' AND '"+end+"'"})});
+    const res=await googleGet("https://googleads.googleapis.com/v26/customers/"+adsId+"/googleAds:searchStream",access,{method:"POST",headers:{"Content-Type":"application/json","developer-token":developerToken},body:JSON.stringify({query:"SELECT metrics.clicks, metrics.impressions, metrics.cost_micros, metrics.conversions FROM customer WHERE segments.date BETWEEN '"+start+"' AND '"+end+"'"})});
     const rows=(Array.isArray(res)?res:[res]).flatMap((batch:any)=>batch.results||[]);
     const total=rows.reduce((v:any,r:any)=>({clicks:v.clicks+Number(r.metrics?.clicks||0),impressions:v.impressions+Number(r.metrics?.impressions||0),cost:v.cost+Number(r.metrics?.costMicros||0)/1000000,conversions:v.conversions+Number(r.metrics?.conversions||0)}),{clicks:0,impressions:0,cost:0,conversions:0});
     sources.ads={status:"ok",customer_id:adsId,...total};
