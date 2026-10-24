@@ -1,3 +1,4 @@
+import SoftwarePortfolio from "@/components/SoftwarePortfolio";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { Plus, Search, WalletCards, CircleDollarSign, AlertTriangle, TrendingUp } from "lucide-react";
@@ -242,6 +243,7 @@ export default function Financeiro() {
       </section>
 
       <HostingManager onFinanceChange={load} />
+      <SoftwarePortfolio onChange={load} />
 
       <Modal open={scheduleOpen} onClose={()=>setScheduleOpen(false)} title="Cadastrar cobrança automática" onSubmit={createSchedule} testId="finance-schedule-modal">
         <Field label="Tipo" span><select className={inputCls} value={scheduleMode} onChange={e=>setScheduleMode(e.target.value)}><option value="recorrente">Mensalidade recorrente</option><option value="parcelado">Parcelamento com prazo</option></select></Field>
