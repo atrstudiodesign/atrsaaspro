@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { CheckCircle2, Copy, Link2, LockKeyhole, MessageCircle, RefreshCw, Send, Settings2, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
 import { http, apiError } from "@/lib/api";
@@ -24,14 +24,14 @@ export default function WhatsApp() {
   const f = useForm({ phone_number_id: "", business_account_id: "", display_phone: "", access_token: "", verify_token: "", app_secret: "" });
   const canManage = Boolean(user?.is_super_admin || ["owner", "admin"].includes(user?.role) || user?.memberships?.some((item) => item.is_active !== false && ["owner", "admin"].includes(item.role)));
 
-  const reload = async () => {
+  const reload = useCallback(async () => {
     try {
       const [statusRes, convRes, embeddedRes] = await Promise.all([http.get("/whatsapp/status"), http.get("/whatsapp/conversations"), http.get("/whatsapp-onboarding/config")]);
       setStatus(statusRes.data || { status: "disconnected" });
       setConvs(Array.isArray(convRes.data) ? convRes.data : []);
       setEmbedded(embeddedRes.data || { enabled: false, app_id: "", configuration_id: "", graph_version: "v26.0" });
     } catch (err) { toast.error(apiError(err.response?.data?.error, "Não foi possível carregar o WhatsApp.")); }
-  };
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -83,7 +83,7 @@ export default function WhatsApp() {
     catch (_) { toast.error("Não foi possível copiar automaticamente."); }
   };
 
-  const completeEmbeddedSignup = async () => {
+  const completeEmbeddedSignup = useCallback(async () => {
     const data = signupDataRef.current;
     const code = oauthCodeRef.current;
     if (connectingRef.current || !code || !data?.waba_id || !data?.phone_number_id) return;
@@ -95,7 +95,7 @@ export default function WhatsApp() {
       toast.success("WhatsApp Business conectado pela Meta");
     } catch (err) { toast.error(apiError(err.response?.data?.error, "Não foi possível concluir o cadastro da Meta.")); }
     finally { connectingRef.current = false; setConnecting(false); }
-  };
+  }, [reload]);
 
   useEffect(() => {
     const receiveMetaMessage = (event) => {
@@ -108,7 +108,7 @@ export default function WhatsApp() {
     };
     window.addEventListener("message", receiveMetaMessage);
     return () => window.removeEventListener("message", receiveMetaMessage);
-  }, []);
+  }, [completeEmbeddedSignup]);
 
   const loadFacebookSdk = () => new Promise((resolve, reject) => {
     const init = () => {
