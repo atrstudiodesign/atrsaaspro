@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { CheckCircle2, Copy, Link2, LockKeyhole, MessageCircle, RefreshCw, Send, Settings2, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
 import { http, apiError } from "@/lib/api";
@@ -16,23 +16,30 @@ export default function WhatsApp() {
   const [open, setOpen] = useState(false);
   const [body, setBody] = useState("");
   const [testing, setTesting] = useState(false);
+  const [connecting, setConnecting] = useState(false);
+  const [embedded, setEmbedded] = useState({ enabled: false, app_id: "", configuration_id: "", graph_version: "v26.0" });
+  const signupDataRef = useRef(null);
+  const oauthCodeRef = useRef("");
+  const connectingRef = useRef(false);
   const f = useForm({ phone_number_id: "", business_account_id: "", display_phone: "", access_token: "", verify_token: "", app_secret: "" });
   const canManage = Boolean(user?.is_super_admin || ["owner", "admin"].includes(user?.role) || user?.memberships?.some((item) => item.is_active !== false && ["owner", "admin"].includes(item.role)));
 
   const reload = async () => {
     try {
-      const [statusRes, convRes] = await Promise.all([http.get("/whatsapp/status"), http.get("/whatsapp/conversations")]);
+      const [statusRes, convRes, embeddedRes] = await Promise.all([http.get("/whatsapp/status"), http.get("/whatsapp/conversations"), http.get("/whatsapp-onboarding/config")]);
       setStatus(statusRes.data || { status: "disconnected" });
       setConvs(Array.isArray(convRes.data) ? convRes.data : []);
+      setEmbedded(embeddedRes.data || { enabled: false, app_id: "", configuration_id: "", graph_version: "v26.0" });
     } catch (err) { toast.error(apiError(err.response?.data?.error, "Não foi possível carregar o WhatsApp.")); }
   };
 
   useEffect(() => {
     let active = true;
-    Promise.all([http.get("/whatsapp/status"), http.get("/whatsapp/conversations")]).then(([statusRes, convRes]) => {
+    Promise.all([http.get("/whatsapp/status"), http.get("/whatsapp/conversations"), http.get("/whatsapp-onboarding/config")]).then(([statusRes, convRes, embeddedRes]) => {
       if (!active) return;
       setStatus(statusRes.data || { status: "disconnected" });
       setConvs(Array.isArray(convRes.data) ? convRes.data : []);
+      setEmbedded(embeddedRes.data || { enabled: false, app_id: "", configuration_id: "", graph_version: "v26.0" });
     }).catch((err) => { if (active) toast.error(apiError(err.response?.data?.error, "Não foi possível carregar o WhatsApp.")); });
     return () => { active = false; };
   }, []);
@@ -76,10 +83,70 @@ export default function WhatsApp() {
     catch (_) { toast.error("Não foi possível copiar automaticamente."); }
   };
 
+  const completeEmbeddedSignup = async () => {
+    const data = signupDataRef.current;
+    const code = oauthCodeRef.current;
+    if (connectingRef.current || !code || !data?.waba_id || !data?.phone_number_id) return;
+    connectingRef.current = true; setConnecting(true);
+    try {
+      await http.post("/whatsapp-onboarding/complete", { code, waba_id: data.waba_id, phone_number_id: data.phone_number_id, business_id: data.business_id || "" });
+      signupDataRef.current = null; oauthCodeRef.current = "";
+      await reload();
+      toast.success("WhatsApp Business conectado pela Meta");
+    } catch (err) { toast.error(apiError(err.response?.data?.error, "Não foi possível concluir o cadastro da Meta.")); }
+    finally { connectingRef.current = false; setConnecting(false); }
+  };
+
+  useEffect(() => {
+    const receiveMetaMessage = (event) => {
+      if (!["https://www.facebook.com", "https://web.facebook.com"].includes(event.origin)) return;
+      let payload = event.data;
+      if (typeof payload === "string") { try { payload = JSON.parse(payload); } catch (_) { return; } }
+      if (payload?.type !== "WA_EMBEDDED_SIGNUP") return;
+      if (payload.event === "FINISH") { signupDataRef.current = payload.data || null; completeEmbeddedSignup(); }
+      else if (payload.event === "ERROR") toast.error(payload?.data?.error_message || "A Meta não concluiu o cadastro.");
+    };
+    window.addEventListener("message", receiveMetaMessage);
+    return () => window.removeEventListener("message", receiveMetaMessage);
+  }, []);
+
+  const loadFacebookSdk = () => new Promise((resolve, reject) => {
+    const init = () => {
+      if (!window.FB) return reject(new Error("SDK da Meta indisponível."));
+      window.FB.init({ appId: embedded.app_id, autoLogAppEvents: true, xfbml: false, version: embedded.graph_version || "v26.0" });
+      resolve(window.FB);
+    };
+    if (window.FB) return init();
+    const existing = document.getElementById("facebook-jssdk");
+    window.fbAsyncInit = init;
+    if (existing) return;
+    const script = document.createElement("script");
+    script.id = "facebook-jssdk"; script.async = true; script.defer = true; script.crossOrigin = "anonymous";
+    script.src = "https://connect.facebook.net/pt_BR/sdk.js";
+    script.onerror = () => reject(new Error("Não foi possível carregar o cadastro da Meta."));
+    document.body.appendChild(script);
+  });
+
+  const connectWithMeta = async () => {
+    if (!embedded.enabled || connectingRef.current) return;
+    setConnecting(true);
+    try {
+      const FB = await loadFacebookSdk();
+      setConnecting(false);
+      FB.login((response) => {
+        const code = response?.authResponse?.code || "";
+        if (!code) { toast.error("Cadastro cancelado ou não autorizado na Meta."); return; }
+        oauthCodeRef.current = code;
+        completeEmbeddedSignup();
+      }, { config_id: embedded.configuration_id, auth_type: "rerequest", response_type: "code", override_default_response_type: true });
+    } catch (err) { setConnecting(false); toast.error(err?.message || "Não foi possível abrir o cadastro da Meta."); }
+  };
   const connected = status.status === "connected";
   return (
     <div className="rise space-y-6" data-testid="whatsapp-page">
-      <PageHeader title="WhatsApp" subtitle="Meta WhatsApp Business Cloud API conectada ao CRM, clientes, Help Desk e automações da empresa ativa." action={canManage ? <div className="flex gap-2">{status.phone_number_id && <button type="button" onClick={testConnection} disabled={testing} className="inline-flex items-center gap-2 rounded-md border border-border bg-card px-3 py-2 text-sm font-semibold hover:bg-secondary disabled:opacity-50" data-testid="whatsapp-test-button"><RefreshCw size={15} className={testing ? "animate-spin" : ""} /> Testar</button>}<button type="button" onClick={() => setOpen(true)} className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:opacity-90" data-testid="whatsapp-config-button"><Settings2 size={15} />{status.phone_number_id ? "Reconfigurar" : "Conectar WhatsApp"}</button></div> : null} />
+      <PageHeader title="WhatsApp" subtitle="Meta WhatsApp Business Cloud API conectada ao CRM, clientes, Help Desk e automações da empresa ativa." action={canManage ? <div className="flex flex-wrap gap-2">{status.phone_number_id && <button type="button" onClick={testConnection} disabled={testing} className="inline-flex items-center gap-2 rounded-md border border-border bg-card px-3 py-2 text-sm font-semibold hover:bg-secondary disabled:opacity-50" data-testid="whatsapp-test-button"><RefreshCw size={15} className={testing ? "animate-spin" : ""} /> Testar</button>}{embedded.enabled && <button type="button" onClick={connectWithMeta} disabled={connecting} className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:opacity-90 disabled:opacity-50" data-testid="whatsapp-embedded-signup-button"><Link2 size={15} />{connecting ? "Conectando…" : status.phone_number_id ? "Reconectar com a Meta" : "Conectar com a Meta"}</button>}<button type="button" onClick={() => setOpen(true)} className="inline-flex items-center gap-2 rounded-md border border-border bg-card px-3 py-2 text-sm font-semibold hover:bg-secondary" data-testid="whatsapp-config-button"><Settings2 size={15} />Configuração manual</button></div> : null} />
+
+      {canManage && <div className={`rounded-xl border p-4 ${embedded.enabled ? "border-primary/25 bg-primary/5" : "border-amber-500/25 bg-amber-500/5"}`}><p className="text-sm font-semibold">{embedded.enabled ? "Cadastro oficial da Meta disponível" : "Embedded Signup ainda não habilitado"}</p><p className="mt-1 text-xs text-muted-foreground">{embedded.enabled ? "Clique em Conectar com a Meta para escolher a empresa, a conta WhatsApp Business e o número sem copiar tokens manualmente." : "O Super Admin precisa informar App ID, Configuration ID v4, App Secret e Verify Token em Integrações. A configuração manual continua disponível como contingência."}</p></div>}
 
       <div className="grid gap-3 lg:grid-cols-[1fr_1.25fr]">
         <div className="rounded-xl border border-border bg-card p-4">
@@ -94,7 +161,7 @@ export default function WhatsApp() {
         <section className="flex min-h-[560px] flex-col">{selected ? <><div className="border-b border-border p-4"><div className="flex items-center gap-2"><p className="font-semibold">{selected.contact_name || selected.wa_contact_id}</p>{selected.client_id && <span className="rounded-md border border-primary/20 bg-primary/5 px-2 py-0.5 text-[9px] font-semibold text-primary">CLIENTE VINCULADO</span>}</div><p className="text-xs text-muted-foreground">{selected.wa_contact_id}</p></div><div className="flex-1 space-y-3 overflow-y-auto bg-secondary/20 p-4">{messages.map((message) => <div key={message.id} className={`flex ${message.direction === "outbound" ? "justify-end" : "justify-start"}`}><div className={`max-w-[75%] rounded-xl border px-3 py-2 text-sm ${message.direction === "outbound" ? "border-primary/20 bg-primary/10" : "border-border bg-card"}`}><p>{message.body || `[${message.message_type}]`}</p><p className="mt-1 text-[9px] text-muted-foreground">{message.status}</p></div></div>)}</div><form onSubmit={send} className="flex gap-2 border-t border-border p-3"><input value={body} onChange={(event) => setBody(event.target.value)} placeholder={connected ? "Digite uma mensagem" : "Conecte e valide o WhatsApp para enviar"} disabled={!connected} className="h-10 flex-1 rounded-md border border-input bg-background px-3 text-sm disabled:opacity-50" data-testid="whatsapp-message-input" /><button disabled={!connected || !body.trim()} className="flex h-10 w-10 items-center justify-center rounded-md bg-primary text-primary-foreground disabled:opacity-40" aria-label="Enviar mensagem" data-testid="whatsapp-send-button"><Send size={16} /></button></form></> : <div className="flex flex-1 items-center justify-center text-sm text-muted-foreground">Selecione uma conversa para visualizar.</div>}</section>
       </div>
 
-      <Modal open={open} onClose={() => setOpen(false)} title="Conectar WhatsApp Cloud API" onSubmit={configure} testId="whatsapp-config-modal">
+      <Modal open={open} onClose={() => setOpen(false)} title="Configuração manual do WhatsApp Cloud API" onSubmit={configure} testId="whatsapp-config-modal">
         <Field label="Phone Number ID"><input required value={f.form.phone_number_id} onChange={f.set("phone_number_id")} className={inputCls} data-testid="whatsapp-phone-id" /></Field>
         <Field label="Business Account ID"><input value={f.form.business_account_id} onChange={f.set("business_account_id")} className={inputCls} data-testid="whatsapp-business-id" /></Field>
         <Field label="Telefone exibido"><input value={f.form.display_phone} onChange={f.set("display_phone")} className={inputCls} data-testid="whatsapp-display-phone" /></Field>

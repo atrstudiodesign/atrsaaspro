@@ -7,7 +7,7 @@ const supaUrl=Deno.env.get("SUPABASE_URL")||"";
 const anonKey=Deno.env.get("SUPABASE_ANON_KEY")||"";
 const serviceKey=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")||"";
 const admin=()=>createClient(supaUrl,serviceKey,{auth:{persistSession:false,autoRefreshToken:false}});
-const graphVersion=Deno.env.get("META_GRAPH_VERSION")||"v23.0";
+const graphVersion=Deno.env.get("META_GRAPH_VERSION")||"v26.0";
 const pathOf=(req:Request)=>{const u=new URL(req.url);return u.searchParams.get("path")||u.pathname.replace(/^\/whatsapp-api/,"")||"/"};
 const digits=(value:any)=>String(value||"").replace(/\D/g,"");
 const fire=async(tenantId:string,event:string,entityType:string,entityId:string|null,input:any)=>{try{await fetch(`${supaUrl}/functions/v1/workflow-api/dispatch`,{method:"POST",headers:{Authorization:`Bearer ${serviceKey}`,"Content-Type":"application/json"},body:JSON.stringify({tenant_id:tenantId,event,entity_type:entityType,entity_id:entityId,input:{...(input||{}),entity_type:entityType,entity_id:entityId,event}})});}catch(_){}};

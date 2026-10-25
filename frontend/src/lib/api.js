@@ -9,6 +9,7 @@ const MARKETING_URL = `${FUNCTIONS_BASE}/marketing-api`;
 const TENANT_ADMIN_URL = `${FUNCTIONS_BASE}/tenant-admin-api`;
 const TEAM_URL = `${FUNCTIONS_BASE}/team-api`;
 const WHATSAPP_URL = `${FUNCTIONS_BASE}/whatsapp-api`;
+const WHATSAPP_ONBOARDING_URL = `${FUNCTIONS_BASE}/whatsapp-onboarding`;
 const WORKFLOW_URL = `${FUNCTIONS_BASE}/workflow-api`;
 const PORTAL_URL = `${FUNCTIONS_BASE}/portal-api`;
 const CLIENT_PRODUCTION_URL = `${FUNCTIONS_BASE}/client-production-api`;
@@ -55,6 +56,7 @@ http.interceptors.request.use((config) => {
   else if (originalUrl === "/workflow/dispatch") config.url = `${WORKFLOW_URL}/dispatch`;
   else if (/^\/(leads|opportunities)(\/|$)/.test(originalUrl)) config.url = `${CRM_URL}?path=${encodeURIComponent(originalUrl)}`;
   else if (originalUrl === "/settings/password") config.url = PASSWORD_URL;
+  else if (/^\/whatsapp-onboarding(\/|$)/.test(originalUrl)) config.url = `${WHATSAPP_ONBOARDING_URL}?path=${encodeURIComponent(originalUrl.replace(/^\/whatsapp-onboarding/, "") || "/")}`;
   else if (/^\/whatsapp(\/|$)/.test(originalUrl)) config.url = `${WHATSAPP_URL}?path=${encodeURIComponent(originalUrl.replace(/^\/whatsapp/, "") || "/")}`;
   else if (/^\/(admin|niches|clients|services|proposals|service_orders|workflow_rules|workflow_runs|forms|submissions|plans|subscriptions|client_links|tenant-profile)(\/|$)/.test(originalUrl)) config.url = `${PLATFORM_URL}?path=${encodeURIComponent(originalUrl)}`;
   else if (originalUrl.startsWith("/")) config.url = `${OPERATIONS_URL}?path=${encodeURIComponent(originalUrl)}`;

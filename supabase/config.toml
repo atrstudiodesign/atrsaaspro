@@ -3,3 +3,8 @@
 # requests to start/status/disconnect before accessing a tenant.
 [functions.google-oauth]
 verify_jwt = false
+
+
+# Authenticated Meta Embedded Signup callback. The function also validates the tenant admin role.
+[functions.whatsapp-onboarding]
+verify_jwt = true

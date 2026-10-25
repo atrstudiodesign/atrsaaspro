@@ -2,7 +2,7 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 const cors={"Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"authorization, content-type","Access-Control-Allow-Methods":"POST,OPTIONS"};
 const json=(body:unknown,status=200)=>new Response(JSON.stringify(body),{status,headers:{...cors,"Content-Type":"application/json"}});
-const supaUrl=Deno.env.get("SUPABASE_URL")||"",serviceRole=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")||"",anonKey=Deno.env.get("SUPABASE_ANON_KEY")||"",graphVersion=Deno.env.get("META_GRAPH_VERSION")||"v23.0";
+const supaUrl=Deno.env.get("SUPABASE_URL")||"",serviceRole=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")||"",anonKey=Deno.env.get("SUPABASE_ANON_KEY")||"",graphVersion=Deno.env.get("META_GRAPH_VERSION")||"v26.0";
 const admin=()=>createClient(supaUrl,serviceRole,{auth:{persistSession:false,autoRefreshToken:false}});
 const get=(obj:any,path:string)=>String(path||"").split(".").filter(Boolean).reduce((acc,key)=>acc?.[key],obj);
 const render=(text:any,input:any)=>String(text??"").replace(/\{\{\s*([\w.]+)\s*\}\}/g,(_,key)=>String(get(input,key)??""));

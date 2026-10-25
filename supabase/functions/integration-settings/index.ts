@@ -18,7 +18,7 @@ async function actor(req:Request):Promise<Actor|null>{
 }
 async function storeSecret(name:string,value:string){const {error}=await admin().rpc("store_integration_secret",{secret_name:name,secret_value:value});if(error)throw error;}
 const safeAsaas=(row:any)=>({provider:"asaas",status:row?.status||"not_configured",environment:row?.config?.environment||"sandbox",base_url:row?.config?.base_url||"https://api-sandbox.asaas.com/v3",api_key_configured:Boolean(row?.secret_refs?.api_key),webhook_token_configured:Boolean(row?.secret_refs?.webhook_token),updated_at:row?.updated_at||null});
-const safeWhatsapp=(row:any)=>({provider:"whatsapp",status:row?.status||"disconnected",phone_number_id:row?.phone_number_id||"",business_account_id:row?.business_account_id||"",display_phone:row?.display_phone||"",graph_version:row?.settings?.graph_version||"v23.0",access_token_configured:Boolean(row?.token_secret_ref),verify_token_configured:Boolean(row?.webhook_verify_secret_ref),app_secret_configured:Boolean(row?.app_secret_ref),updated_at:row?.updated_at||row?.created_at||null});
+const safeWhatsapp=(row:any)=>({provider:"whatsapp",status:row?.status||"disconnected",phone_number_id:row?.phone_number_id||"",business_account_id:row?.business_account_id||"",display_phone:row?.display_phone||"",graph_version:row?.settings?.graph_version||"v26.0",access_token_configured:Boolean(row?.token_secret_ref),verify_token_configured:Boolean(row?.webhook_verify_secret_ref),app_secret_configured:Boolean(row?.app_secret_ref),updated_at:row?.updated_at||row?.created_at||null});
 const safePlatform=(provider:string,row:any)=>({provider,status:row?.status||"not_configured",config:row?.config||{},credentials_configured:Boolean(Object.keys(row?.secret_refs||{}).length),secret_flags:Object.fromEntries(Object.keys(row?.secret_refs||{}).map((key)=>[key,true])),updated_at:row?.updated_at||null});
 
 Deno.serve(async(req)=>{
@@ -63,9 +63,13 @@ Deno.serve(async(req)=>{
     if(access){const ref="platform_mercado_pago_access_token";await storeSecret(ref,access);refs.access_token=ref;}
     if(hook){const ref="platform_mercado_pago_webhook_secret";await storeSecret(ref,hook);refs.webhook_secret=ref;}
    }else{
-    if(b?.app_id!==undefined)config.app_id=String(b.app_id||"");const appSecret=String(b?.app_secret||"").trim(),token=String(b?.access_token||"").trim();
+    if(b?.app_id!==undefined)config.app_id=String(b.app_id||"").trim();
+    if(b?.configuration_id!==undefined)config.configuration_id=String(b.configuration_id||"").trim();
+    if(b?.graph_version!==undefined){const version=String(b.graph_version||"v26.0").trim();config.graph_version=/^v\\d+\\.\\d+$/.test(version)?version:"v26.0";}
+    const appSecret=String(b?.app_secret||"").trim(),token=String(b?.access_token||"").trim(),verifyToken=String(b?.verify_token||"").trim();
     if(appSecret){const ref="platform_meta_app_secret";await storeSecret(ref,appSecret);refs.app_secret=ref;}
     if(token){const ref="platform_meta_access_token";await storeSecret(ref,token);refs.access_token=ref;}
+    if(verifyToken){const ref="platform_meta_webhook_verify_token";await storeSecret(ref,verifyToken);refs.verify_token=ref;}
    }
    const configured=provider==="google_oauth"?Boolean(config.client_id&&refs.client_secret):provider==="mercado_pago"?Boolean(refs.access_token&&refs.webhook_secret):Boolean(config.app_id&&refs.app_secret);
    const {data,error}=await service.from("platform_integrations").upsert({provider,status:configured?"configured":"not_configured",config,secret_refs:refs,updated_at:new Date().toISOString()},{onConflict:"provider"}).select("provider,status,config,secret_refs,updated_at").single();if(error)throw error;
@@ -92,7 +96,7 @@ Deno.serve(async(req)=>{
    const tokenRef=existing?.token_secret_ref||`wa_access_${current.tenant_id}_${phone}`,verifyRef=existing?.webhook_verify_secret_ref||`wa_verify_${current.tenant_id}_${phone}`,appRef=existing?.app_secret_ref||`wa_app_${current.tenant_id}_${phone}`;
    const access=String(b?.access_token||"").trim(),verify=String(b?.verify_token||"").trim(),app=String(b?.app_secret||"").trim();if(access)await storeSecret(tokenRef,access);if(verify)await storeSecret(verifyRef,verify);if(app)await storeSecret(appRef,app);
    const hasAccess=Boolean(existing?.token_secret_ref||access),hasVerify=Boolean(existing?.webhook_verify_secret_ref||verify),hasApp=Boolean(existing?.app_secret_ref||app),status=hasAccess&&hasVerify&&hasApp?"configured":"disconnected";
-   const payload={tenant_id:current.tenant_id,provider:"meta_cloud",phone_number_id:phone,business_account_id:String(b?.business_account_id||""),display_phone:String(b?.display_phone||""),token_secret_ref:hasAccess?tokenRef:"",webhook_verify_secret_ref:hasVerify?verifyRef:"",app_secret_ref:hasApp?appRef:null,status,settings:{graph_version:String(b?.graph_version||"v23.0")}};
+   const payload={tenant_id:current.tenant_id,provider:"meta_cloud",phone_number_id:phone,business_account_id:String(b?.business_account_id||""),display_phone:String(b?.display_phone||""),token_secret_ref:hasAccess?tokenRef:"",webhook_verify_secret_ref:hasVerify?verifyRef:"",app_secret_ref:hasApp?appRef:null,status,settings:{graph_version:String(b?.graph_version||"v26.0")}};
    let result:any;if(existing?.id){const {data,error}=await service.from("whatsapp_accounts").update(payload).eq("id",existing.id).select("status,phone_number_id,business_account_id,display_phone,token_secret_ref,webhook_verify_secret_ref,app_secret_ref,settings,created_at").single();if(error)throw error;result=data;}else{const {data,error}=await service.from("whatsapp_accounts").insert(payload).select("status,phone_number_id,business_account_id,display_phone,token_secret_ref,webhook_verify_secret_ref,app_secret_ref,settings,created_at").single();if(error)throw error;result=data;}
    await service.from("audit_logs").insert({tenant_id:current.tenant_id,actor_id:current.id,action:"integration.whatsapp.configure",entity_type:"integration",entity_id:"whatsapp",metadata:{phone_number_id:phone,credentials_complete:hasAccess&&hasVerify&&hasApp}});
    return json({whatsapp:safeWhatsapp(result)});
