@@ -58,6 +58,7 @@ export default function Contratos(){
     setProposals(p.status==="fulfilled"&&Array.isArray(p.value.data)?p.value.data:[]);
     setRentals(r.status==="fulfilled"&&Array.isArray(r.value.data)?r.value.data:[]);
     setArchived(a.status==="fulfilled"&&Array.isArray(a.value.data)?a.value.data:[]);
+    if(c.status==="rejected"||p.status==="rejected")toast.error("Falha ao consultar contratos ou propostas. Atualize a página e verifique permissões.");
   },[]);
 
   const syncContracts=useCallback(async({silent=false}={})=>{
@@ -82,10 +83,10 @@ export default function Contratos(){
     let active=true;
     (async()=>{
       setLoading(true);
-      try{await syncContracts({silent:true})}finally{if(active)setLoading(false)}
+      try{await fetchAll()}finally{if(active)setLoading(false)}
     })();
     return()=>{active=false};
-  },[syncContracts]);
+  },[fetchAll]);
 
   const contractProposalIds=useMemo(()=>new Set(contracts.map(x=>x.proposal_id).filter(Boolean)),[contracts]);
   const proposalById=useMemo(()=>new Map(proposals.map(p=>[p.id,p])),[proposals]);
