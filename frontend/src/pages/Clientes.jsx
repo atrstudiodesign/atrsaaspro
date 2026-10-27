@@ -34,6 +34,8 @@ function DynamicField({ field, value, onChange }) {
 export default function Clientes() {
   const { user } = useAuth();
   const [items, setItems] = useState([]);
+  const [vercelProjects, setVercelProjects] = useState([]);
+  const [linkingProject, setLinkingProject] = useState("");
   const [niches, setNiches] = useState([]);
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
@@ -83,7 +85,20 @@ export default function Clientes() {
   const openEdit = (client) => {
     setEditingId(client.id);
     f.setForm({kind: client.kind || "company", name: client.name || "", legal_name: client.legal_name || "", tax_id: client.tax_id || "", email: client.email || "", phone: client.phone || "", whatsapp: client.whatsapp || "", tags: (client.tags || []).join(", "), notes: client.notes || "", address: {street:"",number:"",district:"",city:"",state:"",zip:"",country:"Brasil",...(client.address || {})}, niche_data: client.niche_data || {}});
+    http.get("/vercel-inventory").then(({data})=>setVercelProjects(Array.isArray(data)?data:[])).catch(()=>setVercelProjects([]));
     setOpen(true);
+  };
+
+  const assignProject = async (project,assign) => {
+    if(!editingId)return;
+    if(assign && project.client_id && project.client_id!==editingId){toast.error("Projeto já vinculado a outro cliente. Desvincule-o primeiro.");return;}
+    setLinkingProject(project.id);
+    try {
+      await http.put(`/vercel-inventory/${project.id}`,{client_id:assign?editingId:null,assignment_status:assign?"client_exclusive":"unassigned",suspension_allowed:false});
+      const {data}=await http.get("/vercel-inventory");setVercelProjects(Array.isArray(data)?data:[]);
+      toast.success(assign?"Projeto vinculado ao cliente":"Projeto desvinculado");
+    }catch(err){toast.error(apiError(err.response?.data?.error,"Falha ao atualizar vínculo do projeto"))}
+    finally{setLinkingProject("")}
   };
 
   const save = async (event) => {
@@ -212,6 +227,7 @@ export default function Clientes() {
 
         <div className="sm:col-span-2 mt-2 flex items-center gap-2 border-t border-border pt-4"><SlidersHorizontal size={14} className="text-primary" /><div><p className="text-xs font-semibold uppercase tracking-[.08em] text-muted-foreground">Campos do nicho</p><p className="mt-0.5 text-[11px] text-muted-foreground">{nicheConfig?.name || niche}</p></div></div>
         {clientFields.map((field) => <Field key={field.key} label={field.label} span={field.type === "textarea"}><DynamicField field={field} value={f.form.niche_data?.[field.key]} onChange={setNiche(field.key)} /></Field>)}
+        {editingId&&<div className="sm:col-span-2 rounded-lg border border-border p-3 space-y-3"><div><p className="text-sm font-semibold">Projetos Vercel vinculados</p><p className="text-xs text-muted-foreground">Selecione os projetos deste cliente. Nenhum site será suspenso e nenhuma cobrança será criada.</p></div><div className="max-h-56 space-y-2 overflow-y-auto">{vercelProjects.filter(p=>!p.client_id||p.client_id===editingId).map(p=><label key={p.id} className="flex items-center gap-3 rounded-md border border-border p-2 text-xs"><input type="checkbox" checked={p.client_id===editingId} disabled={!!linkingProject} onChange={e=>assignProject(p,e.target.checked)}/><span className="min-w-0 flex-1"><strong className="block truncate">{p.project_name}</strong><span className="text-muted-foreground">{p.vercel_project_id}</span></span></label>)}</div><p className="text-[11px] text-muted-foreground">Projetos já vinculados a outros clientes ficam ocultos. A classificação como exclusivo pode ser revisada antes de habilitar qualquer suspensão.</p></div>}
         <Field label="Observações" span><textarea rows="4" value={f.form.notes} onChange={f.set("notes")} className={inputCls} data-testid="client-notes" /></Field>
       </Modal>
     </div>
