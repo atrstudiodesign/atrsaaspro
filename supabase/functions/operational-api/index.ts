@@ -124,6 +124,13 @@ Deno.serve(async(req)=>{
        if(clientError||!client)return json({error:"Cliente não pertence à empresa ativa."},403);
        changes.assignment_status="client_exclusive";
      }else changes.assignment_status="unassigned";
+     if(Object.prototype.hasOwnProperty.call(changes,"assignment_status")){
+       const classification=String(changes.assignment_status||"");
+       if(!["unassigned","internal","shared","client_exclusive"].includes(classification))return json({error:"Classificação inválida."},400);
+       if(classification==="client_exclusive"&&!target)return json({error:"Associe um cliente antes de classificar como exclusivo."},400);
+       if(classification!=="client_exclusive"&&target)return json({error:"Desvincule o cliente antes de classificar como interno ou compartilhado."},409);
+     }
+     changes.assignment_status=target?"client_exclusive":(changes.assignment_status||existing.assignment_status||"unassigned");
      changes.client_id=target;
      const query=supabase.from("vercel_project_inventory").update(changes).eq("id",id).eq("tenant_id",tid).eq("suspension_allowed",false);
      const {data,error}=await (existing.client_id?query.eq("client_id",existing.client_id):query.is("client_id",null)).select("*").maybeSingle();
