@@ -90,7 +90,7 @@ Deno.serve(async(req)=>{
 
   const parts=path.split("/").filter(Boolean),resource=parts[0],table=crud[resource];if(!table)return json({error:"Rota não encontrada"},404);const id=parts[1]||"";
   const permission=`${modules[resource]}.${req.method==="GET"?"read":"write"}`,denied=await requirePermission(permission);if(denied)return denied;const entity=entityNames[resource]||resource;
-  if(!id&&req.method==="GET"){let query=supabase.from(table).select("*").eq("tenant_id",tid).order("created_at",{ascending:false});if(resource==="measurements"&&url.searchParams.get("project_id"))query=query.eq("project_id",url.searchParams.get("project_id"));const {data,error}=await query;if(error)return json({error:"Não foi possível carregar os dados."},400);return json(data||[]);}
+  if(!id&&req.method==="GET"){let query=supabase.from(table).select("*").eq("tenant_id",tid).order(resource==="vercel-inventory"?"imported_at":"created_at",{ascending:false});if(resource==="measurements"&&url.searchParams.get("project_id"))query=query.eq("project_id",url.searchParams.get("project_id"));const {data,error}=await query;if(error)return json({error:"Não foi possível carregar os dados."},400);return json(data||[]);}
   if(resource==="vercel-inventory"&&req.method==="POST")return json({error:"Inventário Vercel só pode ser importado pelo conector administrativo."},403);
   if(resource==="vercel-inventory"&&req.method==="DELETE")return json({error:"Exclusão de projetos Vercel bloqueada."},403);
   if(!id&&req.method==="POST"){
