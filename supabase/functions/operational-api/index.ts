@@ -91,6 +91,8 @@ Deno.serve(async(req)=>{
   const parts=path.split("/").filter(Boolean),resource=parts[0],table=crud[resource];if(!table)return json({error:"Rota não encontrada"},404);const id=parts[1]||"";
   const permission=`${modules[resource]}.${req.method==="GET"?"read":"write"}`,denied=await requirePermission(permission);if(denied)return denied;const entity=entityNames[resource]||resource;
   if(!id&&req.method==="GET"){let query=supabase.from(table).select("*").eq("tenant_id",tid).order("created_at",{ascending:false});if(resource==="measurements"&&url.searchParams.get("project_id"))query=query.eq("project_id",url.searchParams.get("project_id"));const {data,error}=await query;if(error)return json({error:"Não foi possível carregar os dados."},400);return json(data||[]);}
+  if(resource==="vercel-inventory"&&req.method==="POST")return json({error:"Inventário Vercel só pode ser importado pelo conector administrativo."},403);
+  if(resource==="vercel-inventory"&&req.method==="DELETE")return json({error:"Exclusão de projetos Vercel bloqueada."},403);
   if(!id&&req.method==="POST"){
    const payload:Record<string,unknown>={...clean(body as Record<string,unknown>),tenant_id:tid};for(const key of ["project_id","product_id","opportunity_id","client_id","source_task_id","source_product_id","measurement_id"])if(key in payload&&!payload[key])payload[key]=null;for(const key of ["start_date","end_date","due_date","expected_close","reference_start","reference_end"])if(key in payload&&!payload[key])payload[key]=null;if(resource==="measurements")payload.created_by=authData.user.id; if(resource==="hosting"){payload.suspension_enabled=false; payload.status="ativo"; if(!/^([a-z0-9-]+\.)+[a-z]{2,}$/i.test(String(payload.domain||"")))return json({error:"Domínio inválido"},400);}
    if(resource==="software-sales"){
@@ -108,7 +110,28 @@ Deno.serve(async(req)=>{
    await fire(`${entity}.created`,entity,data.id,data);return json(data,201);
   }
   if(id&&req.method==="PUT"){
-   const changes=clean(body as Record<string,unknown>);if(resource==="hosting"){delete changes.suspension_enabled;if(changes.status==="suspenso"||changes.status==="suspensao_autorizada")return json({error:"Suspensão exige fluxo de autorização contratual separado."},403);}for(const key of ["project_id","product_id","client_id","source_task_id","source_product_id"])if(key in changes&&!changes[key])changes[key]=null;for(const key of ["start_date","end_date","due_date","reference_start","reference_end"])if(key in changes&&!changes[key])changes[key]=null;
+   const changes=clean(body as Record<string,unknown>);
+   if(resource==="vercel-inventory"){
+     const permitted=new Set(["client_id","assignment_status"]);
+     if(Object.keys(changes).some(k=>!permitted.has(k)))return json({error:"Somente o vínculo com cliente pode ser alterado nesta tela."},403);
+     const {data:existing,error:lookupError}=await supabase.from("vercel_project_inventory").select("id,client_id,assignment_status,suspension_allowed").eq("id",id).eq("tenant_id",tid).maybeSingle();
+     if(lookupError||!existing)return json({error:"Projeto Vercel não encontrado nesta empresa."},404);
+     const target=changes.client_id?String(changes.client_id):null;
+     if(existing.client_id&&target&&existing.client_id!==target)return json({error:"Projeto vinculado a outro cliente. Desvincule antes de transferir."},409);
+     if(existing.suspension_allowed)return json({error:"Projeto com controle de suspensão habilitado exige revisão administrativa."},403);
+     if(target){
+       const {data:client,error:clientError}=await supabase.from("clients").select("id").eq("id",target).eq("tenant_id",tid).maybeSingle();
+       if(clientError||!client)return json({error:"Cliente não pertence à empresa ativa."},403);
+       changes.assignment_status="client_exclusive";
+     }else changes.assignment_status="unassigned";
+     changes.client_id=target;
+     const query=supabase.from("vercel_project_inventory").update(changes).eq("id",id).eq("tenant_id",tid).eq("suspension_allowed",false);
+     const {data,error}=await (existing.client_id?query.eq("client_id",existing.client_id):query.is("client_id",null)).select("*").maybeSingle();
+     if(error)return json({error:error.message},400);
+     if(!data)return json({error:"Vínculo alterado por outra operação; atualize a tela."},409);
+     return json(data);
+   }
+   if(resource==="hosting"){delete changes.suspension_enabled;if(changes.status==="suspenso"||changes.status==="suspensao_autorizada")return json({error:"Suspensão exige fluxo de autorização contratual separado."},403);}for(const key of ["project_id","product_id","client_id","source_task_id","source_product_id"])if(key in changes&&!changes[key])changes[key]=null;for(const key of ["start_date","end_date","due_date","reference_start","reference_end"])if(key in changes&&!changes[key])changes[key]=null;
    const statusRequested=Object.prototype.hasOwnProperty.call(changes,"status"),nextStatus=statusRequested?String(changes.status||""):"";
    if(resource==="purchases"&&nextStatus==="recebido")return json({error:"Use a ação Receber para atualizar estoque e financeiro de forma transacional."},400);
    if(resource==="rentals"&&nextStatus==="devolvido")return json({error:"Use a ação Registrar devolução para calcular cobrança e liberar o equipamento."},400);
