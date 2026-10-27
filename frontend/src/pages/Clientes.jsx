@@ -94,7 +94,7 @@ export default function Clientes() {
     if(assign && project.client_id && project.client_id!==editingId){toast.error("Projeto já vinculado a outro cliente. Desvincule-o primeiro.");return;}
     setLinkingProject(project.id);
     try {
-      await http.put(`/vercel-inventory/${project.id}`,{client_id:assign?editingId:null,assignment_status:assign?"client_exclusive":"unassigned",suspension_allowed:false});
+      await http.put(`/vercel-inventory/${project.id}`,{client_id:assign?editingId:null,assignment_status:assign?"client_exclusive":"unassigned"});
       const {data}=await http.get("/vercel-inventory");setVercelProjects(Array.isArray(data)?data:[]);
       toast.success(assign?"Projeto vinculado ao cliente":"Projeto desvinculado");
     }catch(err){toast.error(apiError(err.response?.data?.error,"Falha ao atualizar vínculo do projeto"))}
