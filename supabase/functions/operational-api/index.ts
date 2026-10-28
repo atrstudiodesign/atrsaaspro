@@ -123,7 +123,7 @@ Deno.serve(async(req)=>{
        const {data:client,error:clientError}=await supabase.from("clients").select("id").eq("id",target).eq("tenant_id",tid).maybeSingle();
        if(clientError||!client)return json({error:"Cliente não pertence à empresa ativa."},403);
        changes.assignment_status="client_exclusive";
-     }else changes.assignment_status="unassigned";
+     }
      if(Object.prototype.hasOwnProperty.call(changes,"assignment_status")){
        const classification=String(changes.assignment_status||"");
        if(!["unassigned","internal","shared","client_exclusive"].includes(classification))return json({error:"Classificação inválida."},400);
