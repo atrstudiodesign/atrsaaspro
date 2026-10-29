@@ -76,6 +76,9 @@ export function pageFacts(html) {
   return { visible, title, phones, emails, taxIds,
     viewport_observed: /<meta\b[^>]*name\s*=\s*["']viewport["']/i.test(clean),
     description_observed: /<meta\b[^>]*name\s*=\s*["']description["']/i.test(clean),
+    gtm_observed: /googletagmanager\.com\/(?:gtm\.js|ns\.html)/i.test(html),
+    meta_pixel_observed: /connect\.facebook\.net\/[^\s"']*fbevents\.js|facebook\.com\/tr\?/i.test(html),
+    structured_data_observed: /<script\b[^>]*type\s*=\s*["']application\/ld\+json["']/i.test(html),
     contact_observed: /href\s*=\s*["'](?:tel:|mailto:|https?:\/\/(?:wa\.me|api\.whatsapp\.com))|<form\b/i.test(clean),
   };
 }
@@ -116,13 +119,14 @@ export async function verifyProspect(prospect, { readPage = readPublicPage, regi
   let identity = false;
   for (const result of pages) {
     if (result.error) { check(result.original === prospect.source_url ? 'source' : 'website','unverified',result.error); continue; }
-    const p = result.page, id = evidence('public_page',p.url,{ title:p.title, phones:p.phones, emails:p.emails, tax_ids:p.taxIds, company_name_observed:nameSupported(prospect.name,p.visible), excerpt:p.visible.slice(0,1500) });
+    const p = result.page, id = evidence('public_page',p.url,{ title:p.title, phones:p.phones, emails:p.emails, tax_ids:p.taxIds, gtm_observed:p.gtm_observed,meta_pixel_observed:p.meta_pixel_observed,structured_data_observed:p.structured_data_observed,company_name_observed:nameSupported(prospect.name,p.visible), excerpt:p.visible.slice(0,1500) });
     const matched = nameSupported(prospect.name,p.visible); identity ||= matched;
     check(result.original === prospect.source_url ? 'source' : 'website',matched?'supported':'unverified',matched?'Nome da empresa observado na página consultada.':'Página acessível, mas o nome da empresa não foi corroborado no HTML recebido.',[id]);
     if (prospect.phone) check('phone',p.phones.some(n => canonicalPhone(n)===canonicalPhone(prospect.phone))?'supported':'unverified','Comparação com telefones publicados; não confirma WhatsApp nem titularidade da linha.',[id]);
     if (prospect.email) check('email_source',p.emails.includes(prospect.email.toLowerCase())?'supported':'unverified','Comparação com e-mails publicados na fonte.',[id]);
     for (const [field,values] of [['phone',p.phones],['email',p.emails],['tax_id',p.taxIds]]) if (!prospect[field]) for (const value of values) report.suggestions.push({ field,value,evidence_ids:[id],automatic:false });
     if (prospect.website && result.original === prospect.website && matched) {
+      for (const [field,observed,label] of [['gtm',p.gtm_observed,'Google Tag Manager'],['meta_pixel',p.meta_pixel_observed,'Pixel Meta'],['structured_data',p.structured_data_observed,'Dados estruturados']]) check(field,observed?'supported':'unverified',observed?`${label}: referência observada no HTML; funcionamento e configuração exigem teste específico.`:`${label}: não observado no HTML recebido; pode carregar por consentimento ou JavaScript.`,[id]);
       if (!p.title || !p.description_observed) report.opportunities.push({ code:'seo',reason:'Título ou meta description não observado no HTML recebido; conferir SEO e renderização.',evidence_ids:[id] });
       if (!p.viewport_observed) report.opportunities.push({ code:'redesign',reason:'Meta viewport não observada no HTML recebido; avaliar apresentação em dispositivos móveis.',evidence_ids:[id] });
       if (!p.contact_observed) report.opportunities.push({ code:'automation',reason:'Formulário ou links diretos de contato não observados no HTML recebido; avaliar conversão.',evidence_ids:[id] });

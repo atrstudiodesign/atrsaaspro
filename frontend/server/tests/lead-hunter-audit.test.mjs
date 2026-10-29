@@ -131,3 +131,14 @@ test('place inspection never sends Maps business data to Gemini or permanent rec
 test('place without a website requires an independent source and does not invent one',async()=>{
  await assert.rejects(inspectPlace({placeId:'ChIJfixture',key:'fixture-places',geminiKey:'fixture-gemini',fetchImpl:async()=>({ok:true,json:async()=>({})})}),/fonte independente/);
 });
+
+
+test('ZIP diagnostics distinguish observed tracking snippets from functioning integrations',async()=>{
+ const tracked=pageFacts('<title>Empresa Exemplo</title><body>Empresa Exemplo</body><script src="https://www.googletagmanager.com/gtm.js?id=GTM-EXAMPLE"></script><script src="https://connect.facebook.net/en_US/fbevents.js"></script><script type="application/ld+json">{}</script>');
+ assert.equal(tracked.gtm_observed,true);assert.equal(tracked.meta_pixel_observed,true);assert.equal(tracked.structured_data_observed,true);
+ const report=await verifyProspect(prospect,{readPage:async()=>({...tracked,url:prospect.website})});
+ assert.ok(report.checks.find(c=>c.field==='gtm').note.includes('exigem teste'));
+ const absent=await verifyProspect(prospect,{readPage:async()=>page});
+ assert.equal(absent.checks.find(c=>c.field==='meta_pixel').status,'unverified');
+ assert.equal(absent.opportunities.some(o=>o.reason.includes('não tem Pixel')),false);
+});
