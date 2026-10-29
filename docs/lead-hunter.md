@@ -11,12 +11,12 @@ Trocar a empresa ativa para uma cliente também bloqueia o super admin.
 ## Fluxo implementado
 
 1. Selecionar Adega Pro, BellaPDV, ATR SaaS, ATR OS ou ATR TEC Suite; cadastrar outros produtos e nichos.
-2. Escolher nicho e região. A busca consulta o fornecedor configurado no servidor.
+2. Escolher nicho e região. Consultar Google Places com a chave existente, ou uma fonte alternativa configurada no servidor.
 3. Exibir empresas com fonte e data; reunir duplicatas por identificador comercial/telefone/localização.
 4. Separar empresa compatível de contato com intenção confirmada.
 5. Registrar oportunidades extras com motivo verificado; site não localizado nunca significa ausência comprovada.
 6. Qualificar com necessidade, prazo, evidência, compatibilidade, preço considerado viável e pedido de proposta/demonstração/contratação.
-7. Ao receber um sinal assinado e completo, criar lead, oportunidade de software, oportunidades de extras e tarefa no follow-up da ATR Studio, em uma transação idempotente.
+7. Ao receber um sinal assinado e completo, aguardar validação técnica recente (30 dias) antes de criar lead, oportunidade de software, extras e follow-up, em transação idempotente. A auditoria concluída retoma automaticamente o sinal qualificado pendente.
 8. No atendimento manual, salvar a qualificação e usar Encaminhar ao CRM e follow-up.
 
 O módulo não envia WhatsApp/e-mail, não aciona anúncios e não inicia contratação paga de dados.
@@ -69,7 +69,7 @@ Resposta esperada (exemplo de formato; não são dados de uma empresa real):
 ```
 
 O fornecedor precisa permitir busca e uso dos registros em CRM. `storage_allowed` é um requisito
-do contrato, não substitui a verificação da licença. Este módulo não implementa raspagem ou
+do contrato, não substitui a verificação da licença. Este módulo exibe consultas Places temporariamente, sem raspagem ou
 importação permanente de dados do Google Maps: a API Places tem restrições específicas de
 armazenamento. Usar uma fonte com autorização apropriada para prospecção.
 
@@ -101,8 +101,8 @@ no banco pelo dia de São Paulo. Consultas que falham também consomem a cota. T
 
 O atendimento deve interpretar respostas reais e enviar apenas fatos confirmados. Não preencher
 campos automaticamente para conseguir pontuação. `requested_action`: `demo`, `proposal` ou
-`subscribe`. Eventos incompletos ficam em qualificação. Eventos completos são encaminhados
-automaticamente. Repetições do mesmo evento não duplicam registros. Arquivados, recusas e
+`subscribe`. Eventos incompletos ficam em qualificação. Eventos completos com dados corroborados e recentes são encaminhados
+automaticamente; os demais aguardam auditoria. Repetições do mesmo evento não duplicam registros. Arquivados, recusas e
 fichas já encaminhadas bloqueiam novos sinais de atualização.
 
 ## Persistência e isolamento
@@ -123,7 +123,7 @@ Software e extras têm oportunidades separadas, com valor a orçar, sem inventar
 
 ```bash
 cd frontend
-node --test server/tests/lead-hunter.test.mjs
+node --test server/tests/lead-hunter*.test.mjs
 npm run build
 ```
 
@@ -133,3 +133,43 @@ automático atômico para CRM/extras/follow-up. Todos os registros da prova são
 
 Busca real e conversa automática ponta a ponta dependem do fornecedor e do atendimento
 conectados. Os testes de contrato usam fixtures; elas não são inseridas na operação.
+
+
+## Conexão direta Gemini + Google Places
+
+No caçador, abrir **Busca e IA · conexões**, selecionar **Google Places + Gemini**,
+preencher as duas chaves existentes em campos protegidos, salvar e testar a conexão salva.
+Os segredos ficam no Vault já utilizado pelo SaaS, por meio das RPCs service_role existentes.
+O navegador recebe apenas indicadores de configuração, nunca valores ou referências dos segredos.
+Alternativa de servidor: `GEMINI_API_KEY`, `GOOGLE_PLACES_API_KEY` e `GEMINI_MODEL`.
+Modelo inicial `gemini-3.8-flash`, configurável; o teste verifica disponibilidade com a conta real.
+Places API (New) deve estar habilitada no projeto Google da chave. O sistema não altera
+restrições de chaves, faturamento, planos ou créditos.
+
+A busca utiliza Text Search (New), até cinco resultados por página, com field mask explícita.
+Resultados Google e atribuições são mostrados temporariamente na tela e não são enviados
+à IA nem gravados como contatos no CRM. “Validar site e cadastrar” consulta a URL de site
+informada no Places e extrai dados publicados nessa fonte independente. Nomes, contatos,
+endereços e resumos do Maps não entram no prompt nem no cadastro permanente. A ficha conserva
+a URL da fonte independente e evidências verificáveis. Sem site informado, o usuário precisa
+fornecer uma fonte empresarial independente; essa ausência não comprova que a empresa não tem site.
+
+Referências: https://developers.google.com/maps/documentation/places/web-service/policies
+https://developers.google.com/maps/documentation/places/web-service/text-search
+https://ai.google.dev/gemini-api/docs/models
+
+## Validação e auditoria
+
+- Validação de URL pública com bloqueio de redes privadas, DNS fixado e conferência de redirecionamentos.
+- HTML público limitado a 512 KB e dez segundos, sem cookies ou execução de scripts.
+- Identidade, contatos publicados, formato CNPJ e situação cadastral BrasilAPI quando informados.
+- MX comprova somente configuração do domínio; não valida entrega de e-mail ou WhatsApp.
+- Gemini produz relatório consultivo com evidências; não altera contatos, preços ou interesse comercial.
+- Sugestões incorporadas explicitamente invalidam a auditoria anterior e exigem nova conferência.
+- Auditoria em lote: cinco técnicas ou três com IA. Autoauditoria: cinco técnicas ou duas com IA por busca.
+- `atr_hunter_audits` preserva execução, snapshot, evidências e limites (100/dia por padrão), com RLS.
+
+A migração `20261029203120_hunter_data_validation_and_ai_audits.sql` deve ser aplicada antes
+de publicar esta atualização. O SQL de regressão depende dela e reverte todas as fixtures.
+A alteração não conecta sozinha o atendimento automatizado; o webhook assinado existente
+continua sendo a entrada de respostas e pedidos reais do contato.

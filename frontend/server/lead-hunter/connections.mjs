@@ -1,0 +1,58 @@
+import { DEFAULT_HUNTER_MODEL, DEFAULT_GEMINI_MODEL, geminiClient, geminiOptions, placesSearch, gatewayClient, intelligenceError } from './intelligence.mjs';
+import { fail, text } from './core.mjs';
+import { generateText } from 'ai';
+
+export async function connectionState(ctx, db, env) {
+  const rows=await db('/rest/v1/platform_integrations?provider=eq.lead_hunter&select=config,secret_refs,status,updated_at');
+  const row=rows?.[0] || {}, config=row.config || {}, refs=row.secret_refs || {};
+  const gatewayAuth=Boolean(refs.gateway_api_key || env.AI_GATEWAY_API_KEY || env.VERCEL_OIDC_TOKEN);
+  const tavilyAuth=Boolean(refs.tavily_api_key || env.TAVILY_API_KEY);
+  const geminiAuth=Boolean(refs.gemini_api_key || env.GEMINI_API_KEY);
+  const placesAuth=Boolean(refs.google_places_api_key || env.GOOGLE_PLACES_API_KEY);
+  const legacy=Boolean(env.HUNTER_DISCOVERY_URL && env.HUNTER_DISCOVERY_KEY);
+  const provider=['places','gateway','tavily','custom'].includes(config.search_provider)?config.search_provider:legacy?'custom':'places';
+  const aiProvider=config.ai_provider==='gemini'||provider==='places'?'gemini':'gateway';
+  const model=text(config.model || (aiProvider==='gemini'?env.GEMINI_MODEL || DEFAULT_GEMINI_MODEL:env.AI_GATEWAY_MODEL || DEFAULT_HUNTER_MODEL),160);
+  const ready=provider==='places'?placesAuth:provider==='custom'?legacy:provider==='gateway'?gatewayAuth:tavilyAuth&&gatewayAuth;
+  return {refs,config,provider,model,aiProvider,gemini_auth:geminiAuth,places_auth:placesAuth,gateway_auth:gatewayAuth,tavily_auth:tavilyAuth,ready,
+    safe:{search_provider:provider,ai_provider:aiProvider,model,search_ready:ready,ai_ready:aiProvider==='gemini'?geminiAuth:gatewayAuth,
+      gemini_credential_configured:geminiAuth,google_places_credential_configured:placesAuth,
+      gateway_credential_configured:Boolean(refs.gateway_api_key || env.AI_GATEWAY_API_KEY),
+      vercel_auth_available:Boolean(env.VERCEL_OIDC_TOKEN),tavily_credential_configured:tavilyAuth,custom_configured:legacy,
+      auto_validate:config.auto_validate!==false,auto_ai:config.auto_ai===true,updated_at:row.updated_at || null,
+      limits:{searches:ctx.config.daily_search_limit,audits:ctx.config.daily_audit_limit || 100},
+    }};
+}
+export async function connectionSecrets(state,rpc,env) {
+  const read=async key=>state.refs[key]?String(await rpc('read_integration_secret',{secret_name:state.refs[key]}) || ''):'';
+  return {geminiKey:(await read('gemini_api_key')) || env.GEMINI_API_KEY || '',placesKey:(await read('google_places_api_key')) || env.GOOGLE_PLACES_API_KEY || '',gatewayKey:(await read('gateway_api_key')) || env.AI_GATEWAY_API_KEY || '',tavilyKey:(await read('tavily_api_key')) || env.TAVILY_API_KEY || ''};
+}
+export function connectionPayload(body) {
+  if (!['places','gateway','tavily','custom'].includes(body.search_provider)) fail('Selecione uma fonte de busca válida.');
+  const model=text(body.model,160);
+  const aiProvider=body.search_provider==='places'||body.ai_provider==='gemini'?'gemini':'gateway';
+  if (!(aiProvider==='gemini'?/^gemini-[a-z0-9._-]+$/i:/^[a-z0-9-]+\/[a-z0-9._-]+$/i).test(model)) fail('Modelo inválido. Use o identificador completo do catálogo.');
+  const secrets={};
+  for (const key of ['gemini_api_key','google_places_api_key','gateway_api_key','tavily_api_key']) {
+    const value=String(body[key] || '').trim();
+    if (value && (value.length<12 || value.length>8192)) fail('Credencial inválida.');
+    if (value) secrets[key]=value;
+  }
+  if (typeof body.auto_validate!=='boolean' || typeof body.auto_ai!=='boolean') fail('Configuração de auditoria inválida.');
+  return {config:{search_provider:body.search_provider,ai_provider:aiProvider,model,auto_validate:body.auto_validate,auto_ai:body.auto_ai},secrets};
+}
+export async function testConnection(state,secrets,{fetchImpl=fetch,generate=generateText,client=state.aiProvider==='gemini'?geminiClient(secrets.geminiKey):gatewayClient(secrets.gatewayKey)}={}) {
+  try {
+    if (!(state.aiProvider==='gemini'?state.gemini_auth:state.gateway_auth)) fail('Configure a chave da IA selecionada no painel.',503);
+    const result=await generate({model:client(state.model),providerOptions:geminiOptions(state.model),prompt:'Responda apenas OK.',maxOutputTokens:512,maxRetries:0,abortSignal:AbortSignal.timeout(30000)});
+    if (!result.text?.trim()) fail('O modelo não retornou conteúdo no teste.',502);
+    let search='not_tested';
+    if(state.provider==='places'){await placesSearch({key:secrets.placesKey,niche:'ATR Studio',region:'São Paulo',limit:1,fetchImpl});search='responded';}
+    if (state.provider==='tavily') {
+      if (!secrets.tavilyKey) fail('Chave Tavily não configurada.',503);
+      const response=await fetchImpl('https://api.tavily.com/search',{method:'POST',redirect:'error',signal:AbortSignal.timeout(15000),headers:{Authorization:`Bearer ${secrets.tavilyKey}`,'Content-Type':'application/json'},body:JSON.stringify({query:'site:atrstudio.com.br ATR Studio',max_results:1,include_answer:false})});
+      if (!response.ok) throw Object.assign(new Error('Search test failed'),{statusCode:response.status});search='responded';
+    }
+    return {ai:'responded',search,model:state.model,checked_at:new Date().toISOString()};
+  } catch(error) { if (error.status && !error.statusCode) throw error;fail(intelligenceError(error),502); }
+}

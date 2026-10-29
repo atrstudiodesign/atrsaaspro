@@ -52,5 +52,10 @@
       "source": "/(.*)",
       "destination": "/index.html"
     }
-  ]
+  ],
+  "functions": {
+    "api/lead-hunter.mjs": {
+      "maxDuration": 300
+    }
+  }
 }

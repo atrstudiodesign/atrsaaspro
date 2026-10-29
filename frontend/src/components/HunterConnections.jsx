@@ -1,0 +1,32 @@
+import {useEffect,useState} from 'react';
+import {toast} from 'sonner';
+import {http,requestError} from '@/lib/api';
+import {Modal,Field,inputCls} from '@/components/ui-kit';
+
+export default function HunterConnections({open,onClose,onSaved}) {
+  const [state,setState]=useState(null),[form,setForm]=useState(null),[busy,setBusy]=useState(''),[error,setError]=useState(''),[test,setTest]=useState(null);
+  useEffect(()=>{if(!open)return;let active=true;setError('');http.get('/hunter/connections').then(({data})=>{if(active){setState(data);setForm({...data,gemini_api_key:'',google_places_api_key:'',gateway_api_key:'',tavily_api_key:''});}}).catch(e=>{if(active)setError(requestError(e));});return()=>{active=false;};},[open]);
+  async function save(e){e.preventDefault();if(busy)return;setBusy('save');setError('');try{const{data}=await http.put('/hunter/connections',form);setState(data);setForm({...data,gemini_api_key:'',google_places_api_key:'',gateway_api_key:'',tavily_api_key:''});setTest(null);await onSaved(data);toast.success('Conexões salvas no cofre existente.');}catch(e){setError(requestError(e));}finally{setBusy('');}}
+  async function runTest(){if(busy)return;setBusy('test');setError('');try{const{data}=await http.post('/hunter/connections/test',{}, {timeout:60000});setTest(data);}catch(e){setError(requestError(e));}finally{setBusy('');}}
+  return <Modal open={open} onClose={onClose} title="Busca, validação e IA" onSubmit={save} testId="hunter-connections">
+    {error&&<p role="alert" className="col-span-full rounded border border-destructive/40 p-3 text-sm">{error}</p>}
+    {!form&&<p role="status">Carregando conexões existentes…</p>}
+    {form&&<>
+      <div className="col-span-full space-y-2 rounded-lg border border-border p-4 text-xs"><strong>Integração com a estrutura atual da ATR Studio</strong><p>Credenciais ficam no cofre do SaaS. Chaves já salvas não são devolvidas ao navegador.</p><p>Busca: {state.search_ready?'autenticação disponível; confirmar na consulta':'configuração necessária'}. IA: {state.ai_ready?'autenticação disponível; confirmar no teste':'configuração necessária'}.</p></div>
+      <Field label="Fonte de descoberta"><select disabled={!!busy} value={form.search_provider} onChange={e=>setForm(f=>({...f,search_provider:e.target.value,ai_provider:e.target.value==='places'?'gemini':'gateway',model:e.target.value==='places'?'gemini-3.8-flash':'google/gemini-3.8-flash'}))} className={inputCls}><option value="places">Google Places + Gemini (suas chaves)</option><option value="gateway">Busca web via Vercel e Parallel</option><option value="tavily">Tavily + extração por IA</option><option value="custom">Fornecedor personalizado já configurado</option></select></Field>
+      <Field label="Modelo para extração e auditoria"><input disabled={!!busy} required value={form.model} onChange={e=>setForm(f=>({...f,model:e.target.value}))} className={inputCls} placeholder="Identificador do catálogo de modelos"/></Field>
+      {form.search_provider==='places'?<>
+      <Field label="Sua chave Gemini"><input disabled={!!busy} type="password" autoComplete="off" value={form.gemini_api_key} onChange={e=>setForm(f=>({...f,gemini_api_key:e.target.value}))} placeholder={state.gemini_credential_configured?'Salva — deixe vazio para manter':'Insira aqui sua chave Gemini'} className={inputCls}/></Field>
+      <Field label="Sua chave Google Places"><input disabled={!!busy} type="password" autoComplete="off" value={form.google_places_api_key} onChange={e=>setForm(f=>({...f,google_places_api_key:e.target.value}))} placeholder={state.google_places_credential_configured?'Salva — deixe vazio para manter':'Insira aqui sua chave Places API (New)'} className={inputCls}/></Field>
+      </>:<>
+      <Field label="Chave do AI Gateway"><input disabled={!!busy} type="password" autoComplete="off" value={form.gateway_api_key} onChange={e=>setForm(f=>({...f,gateway_api_key:e.target.value}))} placeholder={state.gateway_credential_configured?'Salva — deixe vazio para manter':'Configure apenas se necessário'} className={inputCls}/></Field>
+      <Field label="Chave Tavily"><input disabled={!!busy} type="password" autoComplete="off" value={form.tavily_api_key} onChange={e=>setForm(f=>({...f,tavily_api_key:e.target.value}))} placeholder={state.tavily_credential_configured?'Salva — deixe vazio para manter':'Somente para a fonte Tavily'} className={inputCls}/></Field>
+      </>}
+      <div className="col-span-full space-y-3 text-sm"><label className="flex items-center gap-2"><input disabled={!!busy} type="checkbox" checked={form.auto_validate} onChange={e=>setForm(f=>({...f,auto_validate:e.target.checked}))}/>Validar automaticamente as fontes após a captação (até cinco por consulta)</label><label className="flex items-center gap-2"><input disabled={!!busy} type="checkbox" checked={form.auto_ai} onChange={e=>setForm(f=>({...f,auto_ai:e.target.checked}))}/>Executar também a auditoria por IA após a captação</label></div>
+      <div className="col-span-full space-y-2 rounded-lg border border-amber-500/30 p-4 text-xs"><p>A busca e a IA utilizam os créditos e limites do provedor selecionado. Não há compra de créditos automática. A validação técnica pode ser executada sem IA.</p><p>O teste usa a configuração já salva e consome uma chamada de IA; com Google Places ou Tavily, também uma consulta de busca. Na busca via Vercel, o mecanismo de pesquisa é validado na primeira busca real.</p><p>Limites atuais: {state.limits.searches} consultas de busca e {state.limits.audits} auditorias por dia.</p></div>
+      <div className="col-span-full flex flex-wrap items-center gap-3"><button type="button" disabled={!!busy||!state.ai_ready} onClick={runTest} className="rounded border border-border px-3 py-2 text-xs disabled:opacity-40">{busy==='test'?'Testando…':'Testar conexão salva'}</button><a href={form.search_provider==='places'?'https://ai.google.dev/gemini-api/docs/models':'https://vercel.com/ai-gateway/models'} target="_blank" rel="noopener noreferrer" className="text-xs text-primary underline">Catálogo de modelos</a></div>
+      {test&&<p role="status" className="col-span-full text-sm text-primary">O modelo respondeu ao teste. {test.search==='responded'?'O provedor de busca também respondeu.':'A busca será conferida na primeira consulta real.'}</p>}
+      {busy==='save'&&<p role="status" className="col-span-full">Salvando conexão…</p>}
+    </>}
+  </Modal>;
+}

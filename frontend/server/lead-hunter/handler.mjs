@@ -1,4 +1,7 @@
 import { PRODUCTS, EXTRA_SERVICES, fail, text, isAuthorized, normalizeProspect, productCatalog, sanitizeUpdate, discover, verifySignature } from './core.mjs';
+import { verifyProspect, auditFingerprint } from './verification.mjs';
+import { sourceSearch, placesSearch, inspectPlace, auditWithAi, intelligenceError } from './intelligence.mjs';
+import { connectionState, connectionSecrets, connectionPayload, testConnection } from './connections.mjs';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const uuid = value => { if (!UUID.test(String(value))) fail('Identificador inválido.'); return value; };
@@ -17,7 +20,7 @@ async function bodyOf(req) {
   }
   return Buffer.concat(chunks).toString('utf8');
 }
-export function createHandler({ env = process.env, fetchImpl = fetch } = {}) {
+export function createHandler({ env = process.env, fetchImpl = fetch, verify = verifyProspect, aiAudit = auditWithAi, nativeSearch = sourceSearch } = {}) {
   async function db(path, method = 'GET', payload, token) {
     const base = env.SUPABASE_URL || env.NEXT_PUBLIC_SUPABASE_URL;
     const service = env.SUPABASE_SERVICE_ROLE_KEY || env.SUPABASE_SECRET_KEY;
@@ -32,6 +35,10 @@ export function createHandler({ env = process.env, fetchImpl = fetch } = {}) {
       if (path === '/auth/v1/user') fail('Sessão inválida ou expirada.', 401);
       if (['42P01', 'PGRST202', 'PGRST205'].includes(data?.code)) fail('Estrutura do caçador pendente de instalação no banco.', 503);
       if (data?.message === 'hunter_daily_limit') fail('Limite diário de buscas atingido.', 429);
+      if (data?.message === 'hunter_audit_daily_limit') fail('Limite diário de auditorias atingido.',429);
+      if (data?.message === 'hunter_audit_running') fail('Esta empresa já está em auditoria. Aguarde a conclusão.',409);
+      if (data?.message === 'hunter_audit_outdated') fail('Os dados mudaram. Execute uma nova auditoria.',409);
+      if (data?.message === 'hunter_data_not_verified') fail('Corrobore os dados em uma auditoria antes de encaminhar ao comercial.',409);
       if (data?.message === 'hunter_not_qualified') fail('Registre necessidade, prazo, preço aceito e pedido explícito antes de encaminhar.', 409);
       if (data?.message === 'hunter_not_found') fail('Empresa não encontrada.', 404);
       if (data?.message === 'hunter_signal_blocked') fail('A ficha não aceita acompanhamento automático neste estado.', 409);
@@ -64,6 +71,21 @@ export function createHandler({ env = process.env, fetchImpl = fetch } = {}) {
     if (!rows?.[0]) fail('Empresa não encontrada.', 404);
     return rows[0];
   }
+  async function auditRecord(ctx,prospect,state,useAi=false) {
+    const run=await rpc('atr_hunter_begin_audit',{p_actor:ctx.user.id,p_id:prospect.id,p_fingerprint:auditFingerprint(prospect),p_using_ai:useAi});
+    let report;
+    try {
+      report=await verify(prospect);
+      if (useAi) {
+        if (!state.safe.ai_ready) report.ai={status:'not_configured',error:'Conecte a IA no painel. As verificações técnicas foram executadas.'};
+        else {
+          try { const secrets=await connectionSecrets(state,rpc,env);report.ai=await aiAudit(prospect,report,{model:state.model,gatewayKey:secrets.gatewayKey,geminiKey:secrets.geminiKey,aiProvider:state.aiProvider}); }
+          catch(error) {report.ai={status:'failed',error:intelligenceError(error)};}
+        }
+      }
+    } catch(error) {report={version:1,fingerprint:auditFingerprint(prospect),state:'unverified',checked_at:new Date().toISOString(),checks:[],evidence:[],suggestions:[],opportunities:[],error:text(error.message,300),ai:{status:'not_executed'}};}
+    return rpc('atr_hunter_finish_audit',{p_actor:ctx.user.id,p_run:run.id,p_report:report});
+  }
   return async function handler(req, res) {
     res.setHeader('Cache-Control', 'private, no-store');
     res.setHeader('X-Robots-Tag', 'noindex, nofollow');
@@ -86,12 +108,25 @@ export function createHandler({ env = process.env, fetchImpl = fetch } = {}) {
       }
       const ctx = await context(req);
       const products = productCatalog(ctx.config.products?.length ? ctx.config.products : PRODUCTS);
-      const providerConfigured = Boolean(env.HUNTER_DISCOVERY_URL && env.HUNTER_DISCOVERY_KEY);
       if (path === '/access' && req.method === 'GET') return res.status(200).json({ allowed: true });
+      const state=await connectionState(ctx,db,env);
+      const providerConfigured=state.ready;
       if (path === '/overview' && req.method === 'GET') return res.status(200).json({
         products, extras: EXTRA_SERVICES, provider_configured: providerConfigured,
         webhook_configured: Boolean(env.HUNTER_WEBHOOK_SECRET), daily_search_limit: ctx.config.daily_search_limit,
+        connections:state.safe,audit_required:ctx.config.audit_required===true,
       });
+      if (path==='/connections' && req.method==='GET') return res.status(200).json(state.safe);
+      if (path==='/connections' && req.method==='PUT') {
+        const payload=connectionPayload(body);
+        await rpc('atr_hunter_save_connections',{p_actor:ctx.user.id,p_config:payload.config,p_secrets:payload.secrets});
+        const next=await connectionState(ctx,db,env);return res.status(200).json(next.safe);
+      }
+      if (path==='/connections/test' && req.method==='POST') {
+        await rpc('atr_hunter_claim_search',{p_actor:ctx.user.id,p_product:'connection-test',p_niche:'Teste de integração',p_region:'ATR Studio'});
+        const secrets=await connectionSecrets(state,rpc,env);
+        return res.status(200).json(await testConnection(state,secrets,{fetchImpl}));
+      }
       if (path === '/catalog' && req.method === 'PUT') {
         const catalog = productCatalog(body.products);
         await db(`/rest/v1/atr_hunter_config?singleton=eq.true&tenant_id=eq.${ctx.tid}`, 'PATCH', { products: catalog });
@@ -101,18 +136,48 @@ export function createHandler({ env = process.env, fetchImpl = fetch } = {}) {
         const product = products.find(p => p.code === body.product_code);
         const niche = text(body.niche, 100), region = text(body.region, 160);
         if (!product || !product.niches.includes(niche) || !region) fail('Selecione produto, nicho e região.');
-        if (!providerConfigured) fail('Conecte um fornecedor de dados empresariais para executar buscas reais.', 503);
+        if (!providerConfigured) fail('Conecte a busca e IA no painel de integrações do caçador.',503);
         // Claim the quota atomically before the external request; failed calls also consume quota.
         await rpc('atr_hunter_claim_search', { p_actor: ctx.user.id, p_product: product.code, p_niche: niche, p_region: region });
-        const result = await discover({ url: env.HUNTER_DISCOVERY_URL, key: env.HUNTER_DISCOVERY_KEY, product, niche, region, cursor: body.cursor, fetchImpl });
+        let result;
+        if(state.provider==='places'){const secrets=await connectionSecrets(state,rpc,env);try{result=await placesSearch({key:secrets.placesKey,niche,region,cursor:body.cursor,fetchImpl});}catch(error){fail(intelligenceError(error),502);}}
+        else if (state.provider==='custom') result=await discover({url:env.HUNTER_DISCOVERY_URL,key:env.HUNTER_DISCOVERY_KEY,product,niche,region,cursor:body.cursor,fetchImpl});
+        else {
+          const secrets=await connectionSecrets(state,rpc,env);
+          try {result=await nativeSearch({provider:state.provider,key:secrets.tavilyKey,gatewayKey:secrets.gatewayKey,model:state.model,product,niche,region,limit:5,fetchImpl});}
+          catch(error) {fail(intelligenceError(error),error.status || 502);}
+        }
         const imported = result.rows.length ? await rpc('atr_hunter_import', { p_actor: ctx.user.id, p_rows: result.rows }) : [];
-        return res.status(200).json({ results: imported, next_cursor: result.next_cursor, provider: result.provider });
+        const audits=[],auditBudget=state.safe.auto_ai?2:5;
+        if (state.safe.auto_validate) for (const p of imported.slice(0,auditBudget)) {
+          try {const updated=await auditRecord(ctx,p,state,state.safe.auto_ai);audits.push({id:p.id,state:updated.validation?.state || 'unverified'});}
+          catch(error) {audits.push({id:p.id,state:'failed',error:text(error.message,300)});}
+        }
+        return res.status(200).json({results:imported,candidates:result.candidates || [],next_cursor:result.next_cursor || '',provider:result.provider,excluded:result.excluded || 0,audits,audits_pending:state.safe.auto_validate?Math.max(0,imported.length-auditBudget):imported.length});
+      }
+      if(path==='/places/inspect' && req.method==='POST'){
+        const product=products.find(p=>p.code===body.product_code),niche=text(body.niche,100),region=text(body.region,160);
+        if(!product || !product.niches.includes(niche) || !region)fail('Selecione produto, nicho e região.');
+        await rpc('atr_hunter_claim_search',{p_actor:ctx.user.id,p_product:product.code,p_niche:niche,p_region:region});
+        const secrets=await connectionSecrets(state,rpc,env);
+        let rows;try{rows=await inspectPlace({placeId:body.place_id,key:secrets.placesKey,geminiKey:secrets.geminiKey,model:state.model,product,niche,region,fetchImpl});}catch(error){if(error.status)throw error;fail(intelligenceError(error),502);}
+        const imported=await rpc('atr_hunter_import',{p_actor:ctx.user.id,p_rows:rows});
+        const results=[];for(const p of imported){try{results.push(await auditRecord(ctx,p,state,state.safe.auto_ai));}catch{results.push({...p,audit_error:'Auditoria pendente. Abra a ficha para validar.'});}}
+        return res.status(201).json({results});
+      }
+      if (path==='/audits/batch' && req.method==='POST') {
+        const ids=Array.isArray(body.ids)?[...new Set(body.ids)]:[];
+        if (!ids.length || ids.length>(body.use_ai===true?3:5)) fail('Selecione até cinco empresas por lote técnico ou três com IA.');
+        const results=[];
+        for (const id of ids) {const p=await getProspect(ctx,uuid(id));try {const updated=await auditRecord(ctx,p,state,body.use_ai===true);results.push({id:p.id,state:updated.validation?.state || 'unverified'});}catch(error){results.push({id:p.id,state:'failed',error:text(error.message,300)});}}
+        return res.status(200).json({results});
       }
       if (path === '/prospects' && req.method === 'POST') {
         const product = products.find(p => p.code === body.product_code);
         if (!product || !product.niches.includes(body.niche)) fail('Selecione um produto e nicho válidos.');
         const row = normalizeProspect(body, product.code, body.niche, text(body.city, 160));
         const data = await rpc('atr_hunter_import', { p_actor: ctx.user.id, p_rows: [row] });
+        if(state.safe.auto_validate&&data?.[0]){try{return res.status(201).json(await auditRecord(ctx,data[0],state,state.safe.auto_ai));}catch(error){return res.status(201).json({...data[0],audit_error:text(error.message,300)});}}
         return res.status(201).json(data?.[0]);
       }
       if (path === '/prospects' && req.method === 'GET') {
@@ -122,12 +187,23 @@ export function createHandler({ env = process.env, fetchImpl = fetch } = {}) {
         if (product) { if (!products.some(p => p.code === product)) fail('Produto inválido.'); filter += `&product_codes=cs.${enc(`{${product}}`)}`; }
         const status = url.searchParams.get('status');
         if (status) { if (!['found','contacted','qualifying','qualified','discarded','handed_off'].includes(status)) fail('Situação inválida.'); filter += `&status=eq.${status}`; }
+        const quality=url.searchParams.get('quality');if(quality){if(!['pending','verified','conflict','unverified'].includes(quality))fail('Qualidade inválida.');filter+=`&data_quality=eq.${quality}`;}
         const rows = await db(`/rest/v1/atr_hunter_prospects?${filter}&select=*`);
         return res.status(200).json({ results: rows.slice(0,50), has_more: rows.length > 50, page });
       }
-      const match = path.match(/^\/prospects\/([^/]+)(?:\/(events|promote))?$/);
+      const match = path.match(/^\/prospects\/([^/]+)(?:\/(events|promote|audit|apply-suggestion))?$/);
       if (match) {
         const prospect = await getProspect(ctx, match[1]);
+        if (match[2]==='audit' && req.method==='POST') return res.status(200).json(await auditRecord(ctx,prospect,state,body.use_ai===true));
+        if (match[2]==='apply-suggestion' && req.method==='POST') {
+          const index=Number(body.index),report=prospect.validation;
+          if (!Number.isInteger(index) || index<0 || !report?.audit_id || report.audit_id!==body.audit_id || report.fingerprint!==auditFingerprint(prospect)) fail('Sugestão desatualizada. Execute uma nova auditoria.',409);
+          const suggestion=report.suggestions?.[index];
+          if (!suggestion || !['phone','email','tax_id'].includes(suggestion.field) || !suggestion.evidence_ids?.length) fail('Sugestão sem evidência válida.');
+          const normalized=normalizeProspect({...prospect,[suggestion.field]:suggestion.value},prospect.product_codes[0],prospect.niche,prospect.city,prospect.provider);
+          const data=await rpc('atr_hunter_apply_suggestion',{p_actor:ctx.user.id,p_id:prospect.id,p_audit:report.audit_id,p_index:index,p_dedupe:normalized.dedupe_key});
+          return res.status(200).json(data);
+        }
         if (!match[2] && req.method === 'GET') return res.status(200).json(prospect);
         if (!match[2] && req.method === 'PATCH') {
           const changes = sanitizeUpdate(body);
