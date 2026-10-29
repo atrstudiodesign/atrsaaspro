@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Archive, Copy, ExternalLink, FileCheck2, FileSignature, FileText, Pencil, Plus, ReceiptText, RotateCcw, Search, Sparkles, Trash2, UserPlus, X, Share2, Printer } from "lucide-react";
 import { toast } from "sonner";
+import { useSearchParams } from "react-router-dom";
 import { http, brlFull, apiError } from "@/lib/api";
 import { Field, inputCls, PageHeader } from "@/components/ui-kit";
 import { useAuth } from "@/context/AuthContext";
@@ -28,6 +29,8 @@ function SignaturePad({value,onChange}){
 
 export default function Propostas(){
   const {user}=useAuth();
+  const [searchParams,setSearchParams]=useSearchParams();
+  const hunterPrefillDone=useRef(false);
   const [templates,setTemplates]=useState([]),[proposals,setProposals]=useState([]),[archivedProposals,setArchivedProposals]=useState([]),[services,setServices]=useState([]),[siteServices,setSiteServices]=useState([]),[clients,setClients]=useState([]),[opportunities,setOpportunities]=useState([]),[query,setQuery]=useState(""),[showArchived,setShowArchived]=useState(false);
   const [open,setOpen]=useState(false),[editingId,setEditingId]=useState(null),[editingNumber,setEditingNumber]=useState(null),[signing,setSigning]=useState(null),[form,setForm]=useState(initialForm),[items,setItems]=useState([emptyItem()]),[saving,setSaving]=useState(false),[formTab,setFormTab]=useState("dados");
   const [quickClientOpen,setQuickClientOpen]=useState(false),[quickClient,setQuickClient]=useState(emptyQuickClient()),[creatingClient,setCreatingClient]=useState(false);
@@ -54,6 +57,20 @@ export default function Propostas(){
 
   const resetEditor=()=>{setOpen(false);setEditingId(null);setEditingNumber(null);setForm(initialForm);setItems([emptyItem()]);setFormTab("dados");setQuickClientOpen(false);setQuickClient(emptyQuickClient())};
   const openNew=()=>{setEditingId(null);setEditingNumber(null);setForm(initialForm);setItems([emptyItem()]);setFormTab("dados");setOpen(true)};
+  useEffect(()=>{
+    if(hunterPrefillDone.current || searchParams.get("hunter")!=="1")return;
+    hunterPrefillDone.current=true;
+    const opportunityId=searchParams.get("opportunity_id")||"";
+    const opportunity=opportunities.find(o=>o.id===opportunityId);
+    const client=clients.find(c=>c.id===opportunity?.client_id);
+    const clientName=searchParams.get("client_name")||client?.name||client?.company||opportunity?.client||"";
+    const title=searchParams.get("title")||opportunity?.title||(`Proposta · ${clientName||"Lead"}`);
+    const scope=searchParams.get("scope")||"";
+    const internalNotes=searchParams.get("internal_notes")||"Origem: Caçador ATR Studio.";
+    setEditingId(null);setEditingNumber(null);setForm({...initialForm,title,client_name:clientName,client_id:opportunity?.client_id||null,opportunity_id:opportunity?.id||null,valid_until:opportunity?.expected_close||"",scope,internal_notes:internalNotes});setItems([{...emptyItem(),description:opportunity?.title||title,unit_price:Number(opportunity?.value||0)}]);setFormTab("dados");setOpen(true);
+    setSearchParams({}, {replace:true});
+    toast.success("Proposta iniciada a partir do Caçador. Revise serviços, valores e condições antes de salvar.");
+  },[searchParams,setSearchParams,opportunities,clients]);
   const loadDetail=async p=>{const {data}=await http.get(`/commercial/proposals/${p.id}`);return data};
   const fillEditor=(x,detailItems)=>{setForm({...initialForm,document_kind:x.document_kind||"proposal",title:x.title||"",client_name:x.client_name||"",client_id:x.client_id||null,opportunity_id:x.opportunity_id||null,valid_until:x.valid_until||"",discount:Number(x.discount||0),scope:x.scope||"",payment_method:x.payment_method||"",payment_terms:x.payment_terms||"",delivery_days:Number(x.delivery_days||0),start_forecast:x.start_forecast||"",warranty_days:Number(x.warranty_days||0),terms:x.terms||"",notes:x.notes||"",internal_notes:x.internal_notes||"",template_id:x.template_id||null});const mapped=(detailItems||[]).map(i=>({service_id:i.service_id||"",source_key:i.service_id||"",description:i.description||"",quantity:Number(i.quantity||1),unit_price:Number(i.unit_price||0)}));setItems(mapped.length?mapped:[emptyItem()]);setFormTab("dados");setOpen(true)};
   const openEdit=async p=>{try{const data=await loadDetail(p),x=data.proposal||p;setEditingId(x.id);setEditingNumber(x.number);fillEditor(x,data.items)}catch(err){toast.error(apiError(err.response?.data?.error,"Não foi possível abrir a proposta."))}};
