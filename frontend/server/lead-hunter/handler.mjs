@@ -134,13 +134,14 @@ export function createHandler({ env = process.env, fetchImpl = fetch, verify = v
       }
       if (path === '/search' && req.method === 'POST') {
         const product = products.find(p => p.code === body.product_code);
-        const niche = text(body.niche, 100), region = text(body.region, 160);
+        const niche = text(body.niche, 100), region = text(body.region, 160), radiusKm = [0,5,10,25,50].includes(Number(body.radius_km)) ? Number(body.radius_km) : 0;
+        const center = body.center && Number.isFinite(Number(body.center.latitude)) && Number.isFinite(Number(body.center.longitude)) ? {latitude:Number(body.center.latitude),longitude:Number(body.center.longitude)} : null;
         if (!product || !product.niches.includes(niche) || !region) fail('Selecione produto, nicho e região.');
         if (!providerConfigured) fail('Conecte a busca e IA no painel de integrações do caçador.',503);
         // Claim the quota atomically before the external request; failed calls also consume quota.
         await rpc('atr_hunter_claim_search', { p_actor: ctx.user.id, p_product: product.code, p_niche: niche, p_region: region });
         let result;
-        if(state.provider==='places'){const secrets=await connectionSecrets(state,rpc,env);try{result=await placesSearch({key:secrets.placesKey,niche,region,cursor:body.cursor,fetchImpl});}catch(error){fail(intelligenceError(error),502);}}
+        if(state.provider==='places'){const secrets=await connectionSecrets(state,rpc,env);try{result=await placesSearch({key:secrets.placesKey,niche,region,cursor:body.cursor,radiusKm,center,fetchImpl});}catch(error){fail(intelligenceError(error),502);}}
         else if (state.provider==='custom') result=await discover({url:env.HUNTER_DISCOVERY_URL,key:env.HUNTER_DISCOVERY_KEY,product,niche,region,cursor:body.cursor,fetchImpl});
         else {
           const secrets=await connectionSecrets(state,rpc,env);
