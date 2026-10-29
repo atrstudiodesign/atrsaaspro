@@ -38,11 +38,17 @@ http.interceptors.request.use((config) => {
   config.baseURL = "";
   config.withCredentials = false;
 
-  if (originalUrl === "/dashboard") config.url = DASHBOARD_URL;
+  if (/^\/api\/lead-hunter(?:\?|$)/.test(originalUrl)) config.url = originalUrl;
+  else if (originalUrl === "/dashboard") config.url = DASHBOARD_URL;
   else if (originalUrl === "/client-production") config.url = CLIENT_PRODUCTION_URL;
   else if (originalUrl === "/branding/logo") config.url = BRANDING_URL;
   else if (/^\/portal(\/|$)/.test(originalUrl)) config.url = `${PORTAL_URL}?path=${encodeURIComponent(originalUrl.replace(/^\/portal/, "") || "/summary")}`;
   else if (/^\/billing(\/|$)/.test(originalUrl)) config.url = `${BILLING_URL}?path=${encodeURIComponent(originalUrl.replace(/^\/billing/, "") || "/status")}`;
+  else if (/^\/hunter(\/|$)/.test(originalUrl)) {
+    const hunterUrl = new URL(originalUrl, window.location.origin);
+    hunterUrl.searchParams.set("path", hunterUrl.pathname.replace(/^\/hunter/, "") || "/overview");
+    config.url = `/api/lead-hunter?${hunterUrl.searchParams.toString()}`;
+  }
   else if (/^\/ai(\/|$)/.test(originalUrl)) config.url = `${AI_ASSISTANT_URL}?path=${encodeURIComponent(originalUrl.replace(/^\/ai\/?/, "") || "")}`;
   else if (originalUrl.startsWith("/google-insights")) config.url = `${GOOGLE_INSIGHTS_URL}${originalUrl.replace("/google-insights","")}`;
   else if (/^\/google-oauth(\/|$)/.test(originalUrl)) config.url = `${GOOGLE_OAUTH_URL}?path=${encodeURIComponent(originalUrl.replace(/^\/google-oauth\/?/, "") || "")}`;
