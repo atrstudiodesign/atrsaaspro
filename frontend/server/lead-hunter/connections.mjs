@@ -42,17 +42,30 @@ export function connectionPayload(body) {
   return {config:{search_provider:body.search_provider,ai_provider:aiProvider,model,auto_validate:body.auto_validate,auto_ai:body.auto_ai},secrets};
 }
 export async function testConnection(state,secrets,{fetchImpl=fetch,generate=generateText,client=state.aiProvider==='gemini'?geminiClient(secrets.geminiKey):gatewayClient(secrets.gatewayKey)}={}) {
-  try {
-    if (!(state.aiProvider==='gemini'?state.gemini_auth:state.gateway_auth)) fail('Configure a chave da IA selecionada no painel.',503);
-    const result=await generate({model:client(state.model),providerOptions:geminiOptions(state.model),prompt:'Responda apenas OK.',maxOutputTokens:512,maxRetries:0,abortSignal:AbortSignal.timeout(30000)});
-    if (!result.text?.trim()) fail('O modelo não retornou conteúdo no teste.',502);
-    let search='not_tested';
-    if(state.provider==='places'){await placesSearch({key:secrets.placesKey,niche:'ATR Studio',region:'São Paulo',limit:1,fetchImpl});search='responded';}
+  if (!(state.aiProvider==='gemini'?state.gemini_auth:state.gateway_auth)) fail('Configure a chave da IA selecionada no painel.',503);
+  const aiTest = (async () => {
+    const result=await generate({model:client(state.model),providerOptions:geminiOptions(state.model),prompt:'Responda apenas OK.',maxOutputTokens:64,maxRetries:0,abortSignal:AbortSignal.timeout(12000)});
+    if (!result.text?.trim()) throw Object.assign(new Error('Empty AI response'),{statusCode:502});
+    return 'responded';
+  })();
+  const searchTest = (async () => {
+    if(state.provider==='places'){
+      await placesSearch({key:secrets.placesKey,niche:'ATR Studio',region:'São Paulo',limit:1,fetchImpl,timeoutMs:10000});
+      return 'responded';
+    }
     if (state.provider==='tavily') {
       if (!secrets.tavilyKey) fail('Chave Tavily não configurada.',503);
-      const response=await fetchImpl('https://api.tavily.com/search',{method:'POST',redirect:'error',signal:AbortSignal.timeout(15000),headers:{Authorization:`Bearer ${secrets.tavilyKey}`,'Content-Type':'application/json'},body:JSON.stringify({query:'site:atrstudio.com.br ATR Studio',max_results:1,include_answer:false})});
-      if (!response.ok) throw Object.assign(new Error('Search test failed'),{statusCode:response.status});search='responded';
+      const response=await fetchImpl('https://api.tavily.com/search',{method:'POST',redirect:'error',signal:AbortSignal.timeout(10000),headers:{Authorization:`Bearer ${secrets.tavilyKey}`,'Content-Type':'application/json'},body:JSON.stringify({query:'site:atrstudio.com.br ATR Studio',max_results:1,include_answer:false})});
+      if (!response.ok) throw Object.assign(new Error('Search test failed'),{statusCode:response.status});
+      return 'responded';
     }
-    return {ai:'responded',search,model:state.model,checked_at:new Date().toISOString()};
-  } catch(error) { if (error.status && !error.statusCode) throw error;fail(intelligenceError(error),502); }
+    return 'not_tested';
+  })();
+  try {
+    const [ai,search]=await Promise.all([aiTest,searchTest]);
+    return {ai,search,model:state.model,checked_at:new Date().toISOString()};
+  } catch(error) {
+    if (error.status && !error.statusCode) throw error;
+    fail(intelligenceError(error),502);
+  }
 }
