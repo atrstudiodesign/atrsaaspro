@@ -1,4 +1,4 @@
-import {useEffect,useRef,useState} from 'react';
+import {useEffect,useMemo,useRef,useState} from 'react';
 
 const CSS='https://unpkg.com/leaflet@1.9.4/dist/leaflet.css';
 const JS='https://unpkg.com/leaflet@1.9.4/dist/leaflet.js';
@@ -18,7 +18,7 @@ function loadLeaflet(){
 export default function HunterLeadMap({rows=[]}){
   const ref=useRef(null), mapRef=useRef(null), layerRef=useRef(null);
   const [error,setError]=useState('');
-  const points=rows.filter(r=>Number.isFinite(Number(r.latitude))&&Number.isFinite(Number(r.longitude)));
+  const points=useMemo(()=>rows.filter(r=>Number.isFinite(Number(r.latitude))&&Number.isFinite(Number(r.longitude))),[rows]);
   useEffect(()=>{
     let active=true;
     if(!ref.current||!points.length)return;
@@ -36,7 +36,7 @@ export default function HunterLeadMap({rows=[]}){
       setTimeout(()=>map.invalidateSize(),0);
     }).catch(()=>active&&setError('Não foi possível carregar o mapa interativo.'));
     return()=>{active=false;};
-  },[points.map(p=>`${p.id}:${p.latitude}:${p.longitude}`).join('|')]);
+  },[points]);
   useEffect(()=>()=>{if(mapRef.current){mapRef.current.remove();mapRef.current=null;}},[]);
   if(!points.length)return <div className="rounded-xl border border-border bg-card p-4 text-xs text-muted-foreground">Mapa regional: nenhum lead desta página possui coordenadas publicadas por fonte empresarial verificável.</div>;
   return <section className="space-y-2 rounded-xl border border-border bg-card p-4"><div className="flex flex-wrap items-center justify-between gap-2"><div><h2 className="font-semibold">Mapa regional dos leads salvos</h2><p className="text-xs text-muted-foreground">{points.length} pin(s) com coordenadas verificáveis nesta página.</p></div><span className="text-[11px] text-muted-foreground">OpenStreetMap · chave Google não exposta</span></div>{error&&<p role="alert" className="text-xs text-destructive">{error}</p>}<div ref={ref} className="h-[420px] w-full overflow-hidden rounded-lg border border-border" aria-label="Mapa interativo dos leads salvos"/></section>;
