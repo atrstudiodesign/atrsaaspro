@@ -49,7 +49,8 @@ export function normalizeProspect(raw, productCode, niche, region, provider = 'm
   if ([10, 11].includes(phoneDigits.length)) phoneDigits = `55${phoneDigits}`;
   const email = text(raw.email, 200).toLowerCase();
   if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) fail('E-mail comercial inválido.');
-  const taxId = text(raw.tax_id, 30).replace(/\D/g, '');
+  const taxId = text(raw.tax_id, 30).toUpperCase().replace(/[^0-9A-Z]/g, '');
+  if (taxId && !/^[0-9A-Z]{12}\d{2}$/.test(taxId)) fail('Informe o CNPJ completo, com 14 caracteres.');
   const domain = website ? new URL(website).hostname.replace(/^www\./, '').toLowerCase() : '';
   const city = text(raw.city || region, 160), address = text(raw.address, 500);
   if (!city) fail('Cidade ou região é obrigatória.');

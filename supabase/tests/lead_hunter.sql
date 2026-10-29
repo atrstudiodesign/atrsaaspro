@@ -2,7 +2,7 @@
 begin;
 do $$
 declare actor uuid; tid uuid; other_actor uuid; r public.atr_hunter_prospects;
- payload jsonb; result jsonb; first_result jsonb; checked integer; denied boolean;
+ payload jsonb; result jsonb; first_result jsonb; checked integer; denied boolean; audit_run public.atr_hunter_audits;
 begin
  select tenant_id into tid from public.atr_hunter_config where singleton;
  if tid is null then raise exception 'Owner config missing';end if;
@@ -45,8 +45,19 @@ begin
  payload:=jsonb_build_object('qualification',jsonb_build_object('need','Fixture need','timeframe','Fixture timeframe','evidence','Synthetic test evidence','requested_action','demo','price_accepted',true,'product_fit',true,'score',100,'qualified',true));
  r:=public.atr_hunter_update(actor,r.id,'{"extras":[{"code":"website","reason":"Synthetic test extra","evidence_url":"https://example.com/fixture"}]}'::jsonb);
  result:=public.atr_hunter_apply_signal(r.id,'rollback-fixture-signal',payload);
- if result->>'status'<>'handed_off' then raise exception 'Qualified signal did not automatically reach CRM';end if;
- first_result:=result->'handoff';
+ if result->>'status'<>'qualified' or result->>'awaiting_audit'<>'true' then raise exception 'Unverified signal was not held for audit';end if;
+ denied:=false;begin perform public.atr_hunter_promote(actor,r.id);exception when others then if sqlerrm='hunter_data_not_verified' then denied:=true;else raise;end if;end;
+ if not denied then raise exception 'Unverified data reached CRM';end if;
+ audit_run:=public.atr_hunter_begin_audit(actor,r.id,repeat('b',64),false);
+ denied:=false;begin perform public.atr_hunter_begin_audit(actor,r.id,repeat('b',64),false);exception when others then if sqlerrm='hunter_audit_running' then denied:=true;else raise;end if;end;
+ if not denied then raise exception 'Concurrent audit accepted';end if;
+ denied:=false;begin perform public.atr_hunter_finish_audit(actor,audit_run.id,jsonb_build_object('fingerprint',repeat('c',64),'state','verified'));exception when others then if sqlerrm='hunter_audit_outdated' then denied:=true;else raise;end if;end;
+ if not denied then raise exception 'Mismatched fingerprint accepted';end if;
+ r:=public.atr_hunter_finish_audit(actor,audit_run.id,jsonb_build_object('fingerprint',repeat('b',64),'state','verified','checks','[]'::jsonb,'evidence','[]'::jsonb,'suggestions','[]'::jsonb));
+ if r.status<>'handed_off' then raise exception 'Audit did not resume qualified handoff';end if;
+ denied:=false;begin perform public.atr_hunter_finish_audit(actor,audit_run.id,jsonb_build_object('fingerprint',repeat('b',64),'state','verified'));exception when others then if sqlerrm='hunter_audit_outdated' then denied:=true;else raise;end if;end;
+ if not denied then raise exception 'Completed audit overwritten';end if;
+ first_result:=public.atr_hunter_promote(actor,r.id);
  result:=public.atr_hunter_apply_signal(r.id,'rollback-fixture-signal',payload);
  if result->>'duplicate'<>'true' then raise exception 'Webhook replay is not idempotent';end if;
  result:=public.atr_hunter_promote(actor,r.id);
@@ -62,6 +73,8 @@ begin
  execute 'set local role authenticated';
  select count(*) into checked from public.atr_hunter_prospects;
  if checked<>0 then raise exception 'Fixture leaked to tenant admin';end if;
+ select count(*) into checked from public.atr_hunter_audits;
+ if checked<>0 then raise exception 'Audit leaked to tenant admin';end if;
  execute 'reset role';
 end $$;
 rollback;

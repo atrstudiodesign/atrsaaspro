@@ -24,7 +24,7 @@ jobs:
       - name: Build frontend
         run: npm run build
       - name: Test private lead hunter
-        run: node --test server/tests/lead-hunter.test.mjs
+        run: node --test server/tests/lead-hunter*.test.mjs
 
   backend:
     runs-on: ubuntu-latest

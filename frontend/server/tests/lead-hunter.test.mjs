@@ -86,6 +86,7 @@ function mockServer(overrides = {}) {
     if (url.endsWith('/auth/v1/user')) return Response.json({ id: actor });
     if (url.includes('/profiles?')) return Response.json([overrides.profile || profile]);
     if (url.includes('/atr_hunter_config?')) return Response.json([config]);
+    if (url.includes('/platform_integrations?')) return Response.json([]);
     if (url.includes('/atr_hunter_prospects?')) return Response.json([]);
     if (overrides.fetchImpl) return overrides.fetchImpl(url, init);
     throw new Error(`Unexpected test request ${url}`);
