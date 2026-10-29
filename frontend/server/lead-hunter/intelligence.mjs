@@ -160,5 +160,5 @@ export async function inspectPlace({placeId,key,geminiKey,model,product,niche,re
   const result=await sourceSearch({provider:'tavily',key:'independent-page',gatewayKey:'',model,product,niche,region,limit:1,client,generate,
     fetchImpl:async()=>({ok:true,json:async()=>({results:sources.map(s=>({url:s.url,title:s.title,content:s.excerpts.join(' ')}))})})});
   if(!result.rows.length)fail('O site não forneceu uma identidade empresarial verificável. Confira uma fonte independente.',422);
-  return result.rows.map(row=>({...row,provider:'company_website'}));
+  return result.rows.map(row=>({...row,provider:'company_website',...(page.geo?{latitude:page.geo.latitude,longitude:page.geo.longitude}:{})}));
 }
