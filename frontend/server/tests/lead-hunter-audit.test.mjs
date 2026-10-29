@@ -121,6 +121,25 @@ test('Places search is transient, bounded, paginated and uses header-only creden
  }});
  assert.deepEqual(result.rows,[]);assert.equal(result.candidates.length,1);assert.equal(result.next_cursor,'page2');assert.equal(result.candidates[0].attributions[0].provider,'Fornecedor');
 });
+test('Places radius reuses the city center and enforces the requested distance server-side',async()=>{
+ let calls=0;
+ const result=await placesSearch({key:'secret-places-fixture',niche:'Adegas',region:'São Paulo',radiusKm:10,fetchImpl:async(_url,options)=>{
+  calls++;const body=JSON.parse(options.body);
+  if(calls===1){assert.equal(body.textQuery,'São Paulo');return{ok:true,json:async()=>({places:[{location:{latitude:-23.55052,longitude:-46.633308}}]})};}
+  assert.equal(body.textQuery,'Adegas');assert.equal(body.locationBias.circle.radius,10000);
+  return{ok:true,json:async()=>({places:[
+   {id:'inside',displayName:{text:'Dentro'},formattedAddress:'Centro',location:{latitude:-23.56,longitude:-46.64}},
+   {id:'outside',displayName:{text:'Fora'},formattedAddress:'Longe',location:{latitude:-23.75,longitude:-46.85}}
+  ]})};
+ }});
+ assert.equal(calls,2);assert.equal(result.radius_km,10);assert.deepEqual(result.center,{latitude:-23.55052,longitude:-46.633308});
+ assert.equal(result.candidates.length,1);assert.equal(result.candidates[0].place_id,'inside');assert.ok(result.candidates[0].distance_km<10);
+});
+test('structured business geo is extracted for persistent map pins',()=>{
+ const facts=pageFacts('<script type="application/ld+json">{"@type":"LocalBusiness","name":"Empresa Exemplo","geo":{"@type":"GeoCoordinates","latitude":-23.55,"longitude":-46.63}}</script><body>Empresa Exemplo</body>');
+ assert.deepEqual(facts.geo,{latitude:-23.55,longitude:-46.63});
+});
+
 test('place inspection never sends Maps business data to Gemini or permanent records',async()=>{
  const rows=await inspectPlace({placeId:'ChIJfixture',key:'fixture-places',geminiKey:'fixture-gemini',model:'gemini-3.8-flash',product:{code:'adegapro',name:'Adega Pro'},niche:'Adegas',region:'São Paulo',client,
   fetchImpl:async()=>({ok:true,json:async()=>({websiteUri:'https://example.com/',displayName:{text:'Nome exclusivo do Maps'},formattedAddress:'Endereço exclusivo do Maps'})}),readPage:async()=>page,

@@ -11,16 +11,17 @@ Trocar a empresa ativa para uma cliente também bloqueia o super admin.
 ## Fluxo implementado
 
 1. Selecionar Adega Pro, BellaPDV, ATR SaaS, ATR OS ou ATR TEC Suite; cadastrar outros produtos e nichos.
-2. Escolher nicho e região. Consultar Google Places com a chave existente, ou uma fonte alternativa configurada no servidor.
+2. Escolher nicho, região e raio de alcance (Cidade toda / 5 / 10 / 25 / 50 km). No Google Places, o servidor localiza o centro da cidade, aplica o viés circular e descarta por distância Haversine qualquer resultado fora do limite solicitado.
 3. Exibir empresas com fonte e data; reunir duplicatas por identificador comercial/telefone/localização.
 4. Separar empresa compatível de contato com intenção confirmada.
 5. Registrar oportunidades extras com motivo verificado; site não localizado nunca significa ausência comprovada.
 6. Qualificar com necessidade, prazo, evidência, compatibilidade, preço considerado viável e pedido de proposta/demonstração/contratação.
 7. Ao receber um sinal assinado e completo, aguardar validação técnica recente (30 dias) antes de criar lead, oportunidade de software, extras e follow-up, em transação idempotente. A auditoria concluída retoma automaticamente o sinal qualificado pendente.
 8. No atendimento manual, salvar a qualificação e usar Encaminhar ao CRM e follow-up.
+9. Visualizar no mapa regional os leads salvos que possuem coordenadas corroboradas por fonte empresarial independente; o mapa respeita os filtros e consulta até 1.000 registros georreferenciados mais recentes, sem limitar-se à página atual.
+10. Após encaminhamento e permissão de contato comprovada, registrar WhatsApp somente quando a Meta Cloud API confirmar a mensagem e enviar e-mail somente quando o Resend aceitar a mensagem. Os IDs dos provedores ficam no histórico auditável.
 
-O módulo não envia WhatsApp/e-mail, não aciona anúncios e não inicia contratação paga de dados.
-O telefone não é marcado como WhatsApp. A pontuação mede critérios preenchidos, não probabilidade de venda.
+O módulo não aciona anúncios e não inicia contratação paga de dados. O telefone não é marcado como WhatsApp apenas por existir: a disponibilidade/entrega depende do provedor oficial. A pontuação mede critérios preenchidos, não probabilidade de venda.
 Recusas bloqueiam qualificação e encaminhamento. Arquivar preserva histórico e permite restauração.
 
 ## Conexões necessárias para a operação automática
@@ -34,6 +35,8 @@ Configurar **somente no servidor**, no projeto Vercel `atrsaaspro`:
 | `HUNTER_DISCOVERY_URL` | Endpoint HTTPS do fornecedor de dados empresariais |
 | `HUNTER_DISCOVERY_KEY` | Credencial do fornecedor |
 | `HUNTER_WEBHOOK_SECRET` | Segredo exclusivo compartilhado com o atendimento/qualificação automático |
+| `RESEND_API_KEY` (opcional) | Envio de e-mail comercial quando não salvo no Vault do Caçador |
+| `RESEND_FROM_EMAIL` (opcional) | Remetente autorizado no Resend quando não salvo na configuração |
 
 Nunca usar prefixo `REACT_APP_` ou `NEXT_PUBLIC_` para as credenciais novas.
 Na ausência dessas conexões, a interface informa a pendência; não retorna listas fictícias.
@@ -146,7 +149,7 @@ Modelo inicial `gemini-3.8-flash`, configurável; o teste verifica disponibilida
 Places API (New) deve estar habilitada no projeto Google da chave. O sistema não altera
 restrições de chaves, faturamento, planos ou créditos.
 
-A busca utiliza Text Search (New), até cinco resultados por página, com field mask explícita.
+A busca utiliza Text Search (New), até cinco resultados por página, com field mask explícita. Para 5/10/25/50 km, o centro retornado na primeira consulta é reutilizado na paginação e o backend aplica filtro Haversine antes de devolver os candidatos. “Cidade toda” não aplica círculo.
 Resultados Google e atribuições são mostrados temporariamente na tela e não são enviados
 à IA nem gravados como contatos no CRM. “Validar site e cadastrar” consulta a URL de site
 informada no Places e extrai dados publicados nessa fonte independente. Nomes, contatos,
@@ -173,3 +176,12 @@ A migração `20261029203120_hunter_data_validation_and_ai_audits.sql` deve ser 
 de publicar esta atualização. O SQL de regressão depende dela e reverte todas as fixtures.
 A alteração não conecta sozinha o atendimento automatizado; o webhook assinado existente
 continua sendo a entrada de respostas e pedidos reais do contato.
+
+
+## Mapa regional e contatos oficiais
+
+- O mapa usa OpenStreetMap para renderização e recebe somente coordenadas persistidas na ficha.
+- As coordenadas permanentes são aceitas quando publicadas por fonte empresarial independente estruturada (por exemplo, JSON-LD do site da empresa); conteúdo transitório do Google Maps não é gravado silenciosamente como dado do CRM.
+- O endpoint do mapa retorna apenas os campos necessários para os pins e mantém o mesmo isolamento do Caçador.
+- O envio de e-mail exige lead encaminhado, permissão de contato `granted`, e-mail existente e conexão Resend válida; o evento só é registrado depois de o provedor devolver um identificador.
+- O WhatsApp segue o mesmo princípio: registro apenas após confirmação da integração oficial, sem popup simulado marcado como “enviado”.
