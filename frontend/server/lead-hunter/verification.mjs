@@ -66,14 +66,28 @@ const decode = value => String(value || '').replace(/&#(x[0-9a-f]+|\d+);/gi, (_m
   const point = n[0].toLowerCase() === 'x' ? parseInt(n.slice(1),16) : Number(n);
   return point > 0 && point <= 0x10ffff ? String.fromCodePoint(point) : '';
 }).replace(/&amp;/g,'&').replace(/&nbsp;/g,' ').replace(/&quot;/g,'"').replace(/&#39;/g,"'");
+function structuredGeo(html){
+  const candidates=[];
+  for(const match of html.matchAll(/<script\b[^>]*type\s*=\s*["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script\s*>/gi)){
+    try{
+      const root=JSON.parse(decode(match[1])),stack=Array.isArray(root)?[...root]:[root];
+      while(stack.length){const node=stack.pop();if(!node||typeof node!=='object')continue;if(Array.isArray(node)){stack.push(...node);continue;}if(node['@graph'])stack.push(node['@graph']);if(node.geo)stack.push(node.geo);const lat=Number(node.latitude),lng=Number(node.longitude);if(Number.isFinite(lat)&&Number.isFinite(lng)&&Math.abs(lat)<=90&&Math.abs(lng)<=180)candidates.push({latitude:lat,longitude:lng});for(const value of Object.values(node))if(value&&typeof value==='object'&&value!==node.geo&&value!==node['@graph'])stack.push(value);}
+    }catch{/* malformed structured data is ignored */}
+  }
+  if(candidates.length)return candidates[0];
+  const lat=Number((html.match(/(?:itemprop|property)\s*=\s*["'](?:latitude|place:location:latitude)["'][^>]*content\s*=\s*["']([^"']+)/i)||[])[1]);
+  const lng=Number((html.match(/(?:itemprop|property)\s*=\s*["'](?:longitude|place:location:longitude)["'][^>]*content\s*=\s*["']([^"']+)/i)||[])[1]);
+  return Number.isFinite(lat)&&Number.isFinite(lng)&&Math.abs(lat)<=90&&Math.abs(lng)<=180?{latitude:lat,longitude:lng}:null;
+}
 export function pageFacts(html) {
+  const geo=structuredGeo(html);
   const clean = html.replace(/<(script|style|noscript|template)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, ' ');
   const visible = decode(clean.replace(/<[^>]*>/g,' ')).replace(/\s+/g,' ').trim().slice(0,100000);
   const title = decode((clean.match(/<title\b[^>]*>([\s\S]*?)<\/title>/i) || [])[1] || '').trim().slice(0,300);
   const phones = [...new Set([...(clean.matchAll(/href\s*=\s*["']tel:([^"']+)/gi))].map(m => decode(m[1])).concat(visible.match(/(?:\+?55\s*)?\(?[1-9]\d\)?[\s.-]+(?:9[\s.-]*)?[2-9]\d{3}[\s.-]?\d{4}/g) || []))].slice(0,15);
   const emails = [...new Set((decode(clean).match(/[a-z0-9.!#$%&'*+/=?^_`{|}~-]+@[a-z0-9.-]+\.[a-z]{2,}/gi) || []).map(e => e.toLowerCase()).filter(e => !/\.(png|jpe?g|webp|svg)$/i.test(e)))].slice(0,15);
   const taxIds = [...new Set((visible.match(/\b\d{2}\.?\d{3}\.?\d{3}\/?\d{4}-?\d{2}\b/g) || []).map(v => v.replace(/\D/g,'')))].slice(0,5);
-  return { visible, title, phones, emails, taxIds,
+  return { visible, title, phones, emails, taxIds, geo,
     viewport_observed: /<meta\b[^>]*name\s*=\s*["']viewport["']/i.test(clean),
     description_observed: /<meta\b[^>]*name\s*=\s*["']description["']/i.test(clean),
     gtm_observed: /googletagmanager\.com\/(?:gtm\.js|ns\.html)/i.test(html),

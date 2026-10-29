@@ -134,13 +134,14 @@ export function createHandler({ env = process.env, fetchImpl = fetch, verify = v
       }
       if (path === '/search' && req.method === 'POST') {
         const product = products.find(p => p.code === body.product_code);
-        const niche = text(body.niche, 100), region = text(body.region, 160);
+        const niche = text(body.niche, 100), region = text(body.region, 160), radiusKm = [0,5,10,25,50].includes(Number(body.radius_km)) ? Number(body.radius_km) : 0;
+        const center = body.center && Number.isFinite(Number(body.center.latitude)) && Number.isFinite(Number(body.center.longitude)) ? {latitude:Number(body.center.latitude),longitude:Number(body.center.longitude)} : null;
         if (!product || !product.niches.includes(niche) || !region) fail('Selecione produto, nicho e região.');
         if (!providerConfigured) fail('Conecte a busca e IA no painel de integrações do caçador.',503);
         // Claim the quota atomically before the external request; failed calls also consume quota.
         await rpc('atr_hunter_claim_search', { p_actor: ctx.user.id, p_product: product.code, p_niche: niche, p_region: region });
         let result;
-        if(state.provider==='places'){const secrets=await connectionSecrets(state,rpc,env);try{result=await placesSearch({key:secrets.placesKey,niche,region,cursor:body.cursor,fetchImpl});}catch(error){fail(intelligenceError(error),502);}}
+        if(state.provider==='places'){const secrets=await connectionSecrets(state,rpc,env);try{result=await placesSearch({key:secrets.placesKey,niche,region,cursor:body.cursor,radiusKm,center,fetchImpl});}catch(error){fail(intelligenceError(error),502);}}
         else if (state.provider==='custom') result=await discover({url:env.HUNTER_DISCOVERY_URL,key:env.HUNTER_DISCOVERY_KEY,product,niche,region,cursor:body.cursor,fetchImpl});
         else {
           const secrets=await connectionSecrets(state,rpc,env);
@@ -191,7 +192,7 @@ export function createHandler({ env = process.env, fetchImpl = fetch, verify = v
         const rows = await db(`/rest/v1/atr_hunter_prospects?${filter}&select=*`);
         return res.status(200).json({ results: rows.slice(0,50), has_more: rows.length > 50, page });
       }
-      const match = path.match(/^\/prospects\/([^/]+)(?:\/(events|promote|audit|apply-suggestion|contact-event))?$/);
+      const match = path.match(/^\/prospects\/([^/]+)(?:\/(events|promote|audit|apply-suggestion|contact-event|email-send))?$/);
       if (match) {
         const prospect = await getProspect(ctx, match[1]);
         if (match[2]==='audit' && req.method==='POST') return res.status(200).json(await auditRecord(ctx,prospect,state,body.use_ai===true));
@@ -226,6 +227,30 @@ export function createHandler({ env = process.env, fetchImpl = fetch, verify = v
             throw error;
           }
           return res.status(201).json({ok:true,duplicate:false});
+        }
+        if (match[2] === 'email-send' && req.method === 'POST') {
+          if (prospect.archived || prospect.status !== 'handed_off' || prospect.contact_permission !== 'granted') fail('O e-mail só pode ser enviado após encaminhamento e autorização comprovada.',409);
+          if (!prospect.email) fail('Esta empresa não possui e-mail comercial validado na ficha.',409);
+          const subject=text(body.subject,180), message=text(body.message,8000);
+          if (!subject || !message) fail('Informe assunto e mensagem.');
+          if (!state.safe.email_ready) fail('Configure o provedor de e-mail do Caçador antes do envio.',503);
+          const secrets=await connectionSecrets(state,rpc,env);
+          if(!secrets.resendKey) fail('Credencial de e-mail não configurada.',503);
+          const fromName=text(state.safe.resend_from_name || 'ATR Studio',120).replace(/[<>\r\n]/g,'');
+          const fromEmail=text(state.safe.resend_from_email,254);
+          const response=await fetchImpl('https://api.resend.com/emails',{
+            method:'POST',redirect:'error',signal:AbortSignal.timeout(15000),
+            headers:{Authorization:`Bearer ${secrets.resendKey}`,'Content-Type':'application/json'},
+            body:JSON.stringify({from:`${fromName} <${fromEmail}>`,to:[prospect.email],subject,text:message})
+          });
+          const result=await response.json().catch(()=>({}));
+          if(!response.ok) fail(text(result?.message || result?.error || 'O provedor recusou o envio do e-mail.',300), response.status>=400&&response.status<600?response.status:502);
+          const providerId=text(result?.id,300);
+          if(!providerId) fail('O provedor não confirmou o identificador do envio.',502);
+          try{
+            await db('/rest/v1/atr_hunter_events','POST',{tenant_id:ctx.tid,prospect_id:prospect.id,actor_id:ctx.user.id,event_type:'E-mail aceito pelo provedor',external_event_id:`resend:${providerId}`,details:{channel:'email',provider:'resend',provider_message_id:providerId,to:prospect.email,subject,status:'accepted'}});
+          }catch(error){if(Number(error.status)===409)return res.status(200).json({ok:true,duplicate:true,message_id:providerId});throw error;}
+          return res.status(201).json({ok:true,duplicate:false,message_id:providerId});
         }
         if (match[2] === 'promote' && req.method === 'POST') {
           const result = await rpc('atr_hunter_promote', { p_actor: ctx.user.id, p_id: prospect.id });

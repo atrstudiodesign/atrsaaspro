@@ -9,6 +9,7 @@ export async function connectionState(ctx, db, env) {
   const tavilyAuth=Boolean(refs.tavily_api_key || env.TAVILY_API_KEY);
   const geminiAuth=Boolean(refs.gemini_api_key || env.GEMINI_API_KEY);
   const placesAuth=Boolean(refs.google_places_api_key || env.GOOGLE_PLACES_API_KEY);
+  const resendAuth=Boolean(refs.resend_api_key || env.RESEND_API_KEY);
   const legacy=Boolean(env.HUNTER_DISCOVERY_URL && env.HUNTER_DISCOVERY_KEY);
   const provider=['places','gateway','tavily','custom'].includes(config.search_provider)?config.search_provider:legacy?'custom':'places';
   const aiProvider=config.ai_provider==='gemini'||provider==='places'?'gemini':'gateway';
@@ -16,7 +17,7 @@ export async function connectionState(ctx, db, env) {
   const ready=provider==='places'?placesAuth:provider==='custom'?legacy:provider==='gateway'?gatewayAuth:tavilyAuth&&gatewayAuth;
   return {refs,config,provider,model,aiProvider,gemini_auth:geminiAuth,places_auth:placesAuth,gateway_auth:gatewayAuth,tavily_auth:tavilyAuth,ready,
     safe:{search_provider:provider,ai_provider:aiProvider,model,search_ready:ready,ai_ready:aiProvider==='gemini'?geminiAuth:gatewayAuth,
-      gemini_credential_configured:geminiAuth,google_places_credential_configured:placesAuth,
+      gemini_credential_configured:geminiAuth,google_places_credential_configured:placesAuth,resend_credential_configured:resendAuth,email_ready:resendAuth&&Boolean(config.resend_from_email),resend_from_email:text(config.resend_from_email || env.RESEND_FROM_EMAIL,254),resend_from_name:text(config.resend_from_name || 'ATR Studio',120),
       gateway_credential_configured:Boolean(refs.gateway_api_key || env.AI_GATEWAY_API_KEY),
       vercel_auth_available:Boolean(env.VERCEL_OIDC_TOKEN),tavily_credential_configured:tavilyAuth,custom_configured:legacy,
       auto_validate:config.auto_validate!==false,auto_ai:config.auto_ai===true,updated_at:row.updated_at || null,
@@ -25,7 +26,7 @@ export async function connectionState(ctx, db, env) {
 }
 export async function connectionSecrets(state,rpc,env) {
   const read=async key=>state.refs[key]?String(await rpc('read_integration_secret',{secret_name:state.refs[key]}) || ''):'';
-  return {geminiKey:(await read('gemini_api_key')) || env.GEMINI_API_KEY || '',placesKey:(await read('google_places_api_key')) || env.GOOGLE_PLACES_API_KEY || '',gatewayKey:(await read('gateway_api_key')) || env.AI_GATEWAY_API_KEY || '',tavilyKey:(await read('tavily_api_key')) || env.TAVILY_API_KEY || ''};
+  return {geminiKey:(await read('gemini_api_key')) || env.GEMINI_API_KEY || '',placesKey:(await read('google_places_api_key')) || env.GOOGLE_PLACES_API_KEY || '',gatewayKey:(await read('gateway_api_key')) || env.AI_GATEWAY_API_KEY || '',tavilyKey:(await read('tavily_api_key')) || env.TAVILY_API_KEY || '',resendKey:(await read('resend_api_key')) || env.RESEND_API_KEY || ''};
 }
 export function connectionPayload(body) {
   if (!['places','gateway','tavily','custom'].includes(body.search_provider)) fail('Selecione uma fonte de busca válida.');
@@ -33,13 +34,15 @@ export function connectionPayload(body) {
   const aiProvider=body.search_provider==='places'||body.ai_provider==='gemini'?'gemini':'gateway';
   if (!(aiProvider==='gemini'?/^gemini-[a-z0-9._-]+$/i:/^[a-z0-9-]+\/[a-z0-9._-]+$/i).test(model)) fail('Modelo inválido. Use o identificador completo do catálogo.');
   const secrets={};
-  for (const key of ['gemini_api_key','google_places_api_key','gateway_api_key','tavily_api_key']) {
+  for (const key of ['gemini_api_key','google_places_api_key','gateway_api_key','tavily_api_key','resend_api_key']) {
     const value=String(body[key] || '').trim();
     if (value && (value.length<12 || value.length>8192)) fail('Credencial inválida.');
     if (value) secrets[key]=value;
   }
   if (typeof body.auto_validate!=='boolean' || typeof body.auto_ai!=='boolean') fail('Configuração de auditoria inválida.');
-  return {config:{search_provider:body.search_provider,ai_provider:aiProvider,model,auto_validate:body.auto_validate,auto_ai:body.auto_ai},secrets};
+  const resendFromEmail=text(body.resend_from_email,254), resendFromName=text(body.resend_from_name || 'ATR Studio',120);
+  if (resendFromEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(resendFromEmail)) fail('E-mail remetente inválido.');
+  return {config:{search_provider:body.search_provider,ai_provider:aiProvider,model,auto_validate:body.auto_validate,auto_ai:body.auto_ai,resend_from_email:resendFromEmail,resend_from_name:resendFromName},secrets};
 }
 export async function testConnection(state,secrets,{fetchImpl=fetch,generate=generateText,client=state.aiProvider==='gemini'?geminiClient(secrets.geminiKey):gatewayClient(secrets.gatewayKey)}={}) {
   if (!(state.aiProvider==='gemini'?state.gemini_auth:state.gateway_auth)) fail('Configure a chave da IA selecionada no painel.',503);

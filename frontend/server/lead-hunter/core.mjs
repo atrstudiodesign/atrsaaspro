@@ -54,12 +54,15 @@ export function normalizeProspect(raw, productCode, niche, region, provider = 'm
   const domain = website ? new URL(website).hostname.replace(/^www\./, '').toLowerCase() : '';
   const city = text(raw.city || region, 160), address = text(raw.address, 500);
   if (!city) fail('Cidade ou região é obrigatória.');
+  const latitude = raw.latitude === '' || raw.latitude == null ? null : Number(raw.latitude);
+  const longitude = raw.longitude === '' || raw.longitude == null ? null : Number(raw.longitude);
+  if ((latitude != null || longitude != null) && (!Number.isFinite(latitude) || !Number.isFinite(longitude) || Math.abs(latitude) > 90 || Math.abs(longitude) > 180)) fail('Coordenadas geográficas inválidas.');
   // Prefer business identifiers. Names are only a fallback, always scoped to location.
   const identity = taxId ? `tax:${taxId}` : phoneDigits.length >= 10 ? `phone:${phoneDigits}`
     : domain ? `domain:${domain}|${city.toLowerCase()}|${address.toLowerCase()}`
       : `name:${name.toLowerCase()}|${city.toLowerCase()}|${address.toLowerCase()}`;
   return {
-    name, phone, email, website, tax_id: taxId, city, address, niche: text(niche, 100),
+    name, phone, email, website, tax_id: taxId, city, address, latitude, longitude, niche: text(niche, 100),
     product_codes: [productCode], provider, source_url,
     source_id: text(raw.source_id, 200), checked_at: new Date().toISOString(),
     website_status: website ? 'found' : 'not_located',
