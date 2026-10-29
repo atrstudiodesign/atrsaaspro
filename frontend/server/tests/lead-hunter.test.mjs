@@ -4,6 +4,14 @@ import { createHmac } from 'node:crypto';
 import { isAuthorized, normalizeProspect, qualification, sanitizeUpdate, discover, verifySignature, productCatalog, PRODUCTS } from '../lead-hunter/core.mjs';
 import { createHandler } from '../lead-hunter/handler.mjs';
 
+test('Vercel entry loads as native ESM and rejects anonymous requests', async () => {
+  const entry = await import('../../api/lead-hunter.mjs');
+  assert.equal(entry.config.api.bodyParser, false);
+  const res = response();
+  await entry.default({ method: 'GET', url: '/api/lead-hunter?path=/access', headers: {} }, res);
+  assert.equal(res.code, 401);
+});
+
 const tenant = '11111111-1111-4111-8111-111111111111';
 const actor = '22222222-2222-4222-8222-222222222222';
 const profile = { id: actor, tenant_id: tenant, active_tenant_id: tenant, role: 'admin', is_super_admin: true };
