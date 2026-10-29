@@ -154,7 +154,7 @@ export function createHandler({ env = process.env, fetchImpl = fetch, verify = v
           try {const updated=await auditRecord(ctx,p,state,state.safe.auto_ai);audits.push({id:p.id,state:updated.validation?.state || 'unverified'});}
           catch(error) {audits.push({id:p.id,state:'failed',error:text(error.message,300)});}
         }
-        return res.status(200).json({results:imported,candidates:result.candidates || [],next_cursor:result.next_cursor || '',provider:result.provider,excluded:result.excluded || 0,audits,audits_pending:state.safe.auto_validate?Math.max(0,imported.length-auditBudget):imported.length});
+        return res.status(200).json({results:imported,candidates:result.candidates || [],next_cursor:result.next_cursor || '',provider:result.provider,excluded:result.excluded || 0,audits,audits_pending:state.safe.auto_validate?Math.max(0,imported.length-auditBudget):imported.length,center:result.center || null,radius_km:result.radius_km || radiusKm});
       }
       if(path==='/places/inspect' && req.method==='POST'){
         const product=products.find(p=>p.code===body.product_code),niche=text(body.niche,100),region=text(body.region,160);
@@ -180,6 +180,16 @@ export function createHandler({ env = process.env, fetchImpl = fetch, verify = v
         const data = await rpc('atr_hunter_import', { p_actor: ctx.user.id, p_rows: [row] });
         if(state.safe.auto_validate&&data?.[0]){try{return res.status(201).json(await auditRecord(ctx,data[0],state,state.safe.auto_ai));}catch(error){return res.status(201).json({...data[0],audit_error:text(error.message,300)});}}
         return res.status(201).json(data?.[0]);
+      }
+      if (path === '/prospects/map' && req.method === 'GET') {
+        let filter = `tenant_id=eq.${ctx.tid}&archived=eq.${url.searchParams.get('archived') === 'true'}&latitude=not.is.null&longitude=not.is.null&order=updated_at.desc&limit=1000`;
+        const product = url.searchParams.get('product');
+        if (product) { if (!products.some(p => p.code === product)) fail('Produto inválido.'); filter += `&product_codes=cs.${enc(`{${product}}`)}`; }
+        const status = url.searchParams.get('status');
+        if (status) { if (!['found','contacted','qualifying','qualified','discarded','handed_off'].includes(status)) fail('Situação inválida.'); filter += `&status=eq.${status}`; }
+        const quality=url.searchParams.get('quality');if(quality){if(!['pending','verified','conflict','unverified'].includes(quality))fail('Qualidade inválida.');filter+=`&data_quality=eq.${quality}`;}
+        const rows = await db(`/rest/v1/atr_hunter_prospects?${filter}&select=id,name,city,niche,latitude,longitude,status,data_quality,product_codes,updated_at`);
+        return res.status(200).json({ results: rows, truncated: rows.length >= 1000 });
       }
       if (path === '/prospects' && req.method === 'GET') {
         const page = Math.min(1000, Math.max(0, Math.trunc(Number(url.searchParams.get('page')) || 0)));
