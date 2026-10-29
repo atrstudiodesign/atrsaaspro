@@ -120,18 +120,32 @@ export async function auditWithAi(prospect, report, { model, gatewayKey, geminiK
   return {...supportedAiReport(result.output,report),model,usage:result.totalUsage || result.usage || null};
 }
 
+const earthKm=6371;
+function distanceKm(a,b){const rad=x=>x*Math.PI/180,dLat=rad(b.latitude-a.latitude),dLon=rad(b.longitude-a.longitude),lat1=rad(a.latitude),lat2=rad(b.latitude);const h=Math.sin(dLat/2)**2+Math.cos(lat1)*Math.cos(lat2)*Math.sin(dLon/2)**2;return 2*earthKm*Math.asin(Math.sqrt(h));}
+async function placesCenter({key,region,fetchImpl,timeoutMs}){
+  const response=await fetchImpl('https://places.googleapis.com/v1/places:searchText',{method:'POST',redirect:'error',signal:AbortSignal.timeout(timeoutMs),headers:{'Content-Type':'application/json','X-Goog-Api-Key':key,'X-Goog-FieldMask':'places.location'},body:JSON.stringify({textQuery:region,languageCode:'pt-BR',regionCode:'BR',pageSize:1})});
+  if(!response.ok)throw Object.assign(new Error('City center request failed'),{statusCode:response.status});
+  const data=await response.json(),loc=data.places?.[0]?.location;
+  if(!Number.isFinite(loc?.latitude)||!Number.isFinite(loc?.longitude)) fail('Não foi possível localizar o centro da cidade informada.',422);
+  return {latitude:loc.latitude,longitude:loc.longitude};
+}
 // Places results are transient UI data, never passed to atr_hunter_import or the model.
-export async function placesSearch({key,niche,region,cursor='',limit=5,fetchImpl=fetch,timeoutMs=20000}) {
+export async function placesSearch({key,niche,region,cursor='',limit=5,radiusKm=0,center=null,fetchImpl=fetch,timeoutMs=20000}) {
   if(!key)fail('Configure sua chave do Google Places no painel de conexões.',503);
+  const radius=[0,5,10,25,50].includes(Number(radiusKm))?Number(radiusKm):0;
+  const searchCenter=radius?(center&&Number.isFinite(center.latitude)&&Number.isFinite(center.longitude)?center:await placesCenter({key,region,fetchImpl,timeoutMs})):null;
+  const payload={textQuery:radius?niche:(niche+' em '+region),languageCode:'pt-BR',regionCode:'BR',pageSize:Math.min(5,limit),...(cursor?{pageToken:text(cursor,2048)}:{}),...(radius?{locationBias:{circle:{center:searchCenter,radius:radius*1000}}}:{})};
   const response=await fetchImpl('https://places.googleapis.com/v1/places:searchText',{
     method:'POST',redirect:'error',signal:AbortSignal.timeout(timeoutMs),
-    headers:{'Content-Type':'application/json','X-Goog-Api-Key':key,'X-Goog-FieldMask':'places.id,places.displayName,places.formattedAddress,places.googleMapsUri,places.websiteUri,places.businessStatus,places.attributions,nextPageToken'},
-    body:JSON.stringify({textQuery:`${niche} em ${region}`,languageCode:'pt-BR',regionCode:'BR',pageSize:Math.min(5,limit),...(cursor?{pageToken:text(cursor,2048)}:{})}),
+    headers:{'Content-Type':'application/json','X-Goog-Api-Key':key,'X-Goog-FieldMask':'places.id,places.displayName,places.formattedAddress,places.googleMapsUri,places.websiteUri,places.businessStatus,places.attributions,places.location,nextPageToken'},
+    body:JSON.stringify(payload),
   });
   if(!response.ok)throw Object.assign(new Error('Places request failed'),{statusCode:response.status});
   const data=await response.json();
-  const candidates=(data.places || []).slice(0,limit).map(p=>({place_id:p.id,name:text(p.displayName?.text,200),address:text(p.formattedAddress,500),website:p.websiteUri || '',maps_url:p.googleMapsUri || '',business_status:p.businessStatus,attributions:(p.attributions || []).map(a=>({provider:text(a.provider,200),providerUri:a.providerUri || ''}))}));
-  return {rows:[],candidates,next_cursor:data.nextPageToken || '',provider:'places',excluded:0};
+  let raw=(data.places || []).slice(0,limit);
+  if(radius)raw=raw.filter(p=>Number.isFinite(p.location?.latitude)&&Number.isFinite(p.location?.longitude)&&distanceKm(searchCenter,p.location)<=radius+0.05);
+  const candidates=raw.map(p=>({place_id:p.id,name:text(p.displayName?.text,200),address:text(p.formattedAddress,500),website:p.websiteUri || '',maps_url:p.googleMapsUri || '',business_status:p.businessStatus,latitude:p.location?.latitude ?? null,longitude:p.location?.longitude ?? null,distance_km:radius?Number(distanceKm(searchCenter,p.location).toFixed(2)):null,attributions:(p.attributions || []).map(a=>({provider:text(a.provider,200),providerUri:a.providerUri || ''}))}));
+  return {rows:[],candidates,next_cursor:data.nextPageToken || '',provider:'places',excluded:0,center:searchCenter,radius_km:radius};
 }
 // A selected business is independently read from its own public website.
 // Do not feed Maps-derived names, addresses or contacts into extraction/audit/storage.
