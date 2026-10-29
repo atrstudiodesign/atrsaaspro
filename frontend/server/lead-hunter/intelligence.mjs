@@ -121,10 +121,10 @@ export async function auditWithAi(prospect, report, { model, gatewayKey, geminiK
 }
 
 // Places results are transient UI data, never passed to atr_hunter_import or the model.
-export async function placesSearch({key,niche,region,cursor='',limit=5,fetchImpl=fetch}) {
+export async function placesSearch({key,niche,region,cursor='',limit=5,fetchImpl=fetch,timeoutMs=20000}) {
   if(!key)fail('Configure sua chave do Google Places no painel de conexões.',503);
   const response=await fetchImpl('https://places.googleapis.com/v1/places:searchText',{
-    method:'POST',redirect:'error',signal:AbortSignal.timeout(20000),
+    method:'POST',redirect:'error',signal:AbortSignal.timeout(timeoutMs),
     headers:{'Content-Type':'application/json','X-Goog-Api-Key':key,'X-Goog-FieldMask':'places.id,places.displayName,places.formattedAddress,places.googleMapsUri,places.websiteUri,places.businessStatus,places.attributions,nextPageToken'},
     body:JSON.stringify({textQuery:`${niche} em ${region}`,languageCode:'pt-BR',regionCode:'BR',pageSize:Math.min(5,limit),...(cursor?{pageToken:text(cursor,2048)}:{})}),
   });
