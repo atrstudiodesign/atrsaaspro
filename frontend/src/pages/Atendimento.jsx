@@ -10,7 +10,7 @@ import { documentIssuerFromUser } from "@/lib/documents";
 import RecordActions from "@/components/RecordActions";
 
 const COLS=[{id:"aberto",label:"Aberto"},{id:"andamento",label:"Em atendimento"},{id:"aguardando",label:"Aguardando cliente"},{id:"resolvido",label:"Resolvido"}];
-const OS_STATUS=[{id:"open",label:"Aberta"},{id:"scheduled",label:"Agendada"},{id:"in_progress",label:"Em execução"},{id:"completed",label:"Concluída"},{id:"cancelled",label:"Cancelada"}];
+const OS_STATUS=[{id:"open",label:"Aberta"},{id:"scheduled",label:"Agendada"},{id:"in_progress",label:"Em execução"},{id:"done",label:"Concluída"},{id:"cancelled",label:"Cancelada"}];
 const PRIOS={baixa:"border-border text-muted-foreground",media:"border-primary/30 bg-primary/5 text-primary",alta:"border-amber-500/30 bg-amber-500/5 text-amber-600 dark:text-amber-400",critica:"border-destructive/30 bg-destructive/5 text-destructive"};
 function Kpi({icon:Icon,label,value,detail,tone=""}){return <div className="rounded-xl border border-border bg-card p-4"><div className="flex items-start justify-between gap-3"><div><p className="text-xs font-medium text-muted-foreground">{label}</p><p className={`mt-2 font-display text-xl font-bold ${tone}`}>{value}</p><p className="mt-1 text-[11px] text-muted-foreground">{detail}</p></div><div className="flex h-9 w-9 items-center justify-center rounded-lg border border-primary/15 bg-primary/5 text-primary"><Icon size={16}/></div></div></div>}
 export default function Atendimento(){
