@@ -1,0 +1,125 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createHmac } from 'node:crypto';
+import { isAuthorized, normalizeProspect, qualification, sanitizeUpdate, discover, verifySignature, productCatalog, PRODUCTS } from '../lead-hunter/core.mjs';
+import { createHandler } from '../lead-hunter/handler.mjs';
+
+const tenant = '11111111-1111-4111-8111-111111111111';
+const actor = '22222222-2222-4222-8222-222222222222';
+const profile = { id: actor, tenant_id: tenant, active_tenant_id: tenant, role: 'admin', is_super_admin: true };
+const config = { tenant_id: tenant, products: PRODUCTS, daily_search_limit: 30 };
+const raw = { name: 'Fixture business', city: 'São Paulo', source_url: 'https://example.com/business', phone: '(11) 99999-1234' };
+const goodQualification = { need: 'Organizar estoque', timeframe: 'Este mês', evidence: 'Contato solicitou demonstração e confirmou preço viável.', requested_action: 'demo', product_fit: true, price_accepted: true };
+test('tenant admins, client roles and super admins of other companies are denied', () => {
+  assert.equal(isAuthorized(profile, config, tenant), true);
+  for (const p of [{ ...profile, is_super_admin: false }, { ...profile, role: 'client' }, { ...profile, tenant_id: 'other' }]) assert.equal(isAuthorized(p, config, tenant), false);
+  assert.equal(isAuthorized(profile, config, 'another-active-company'), false);
+  assert.equal(isAuthorized(profile, {}, tenant), false);
+});
+test('provider cannot assert consent, WhatsApp verification or purchase intent', () => {
+  const row = normalizeProspect({ ...raw, status: 'qualified', whatsapp: true, contact_permission: 'granted', qualification: goodQualification }, 'adegapro', 'Adegas', 'São Paulo');
+  assert.equal(row.website_status, 'not_located');
+  for (const key of ['status', 'whatsapp', 'contact_permission', 'qualification']) assert.equal(key in row, false);
+});
+test('phone formatting, country prefix and repeated discovery preserve identity', () => {
+  const a = normalizeProspect(raw, 'adegapro', 'Adegas', 'SP');
+  const b = normalizeProspect({ ...raw, phone: '+55 11 99999-1234' }, 'atr-saas', 'Varejo', 'SP');
+  assert.equal(a.dedupe_key, b.dedupe_key);
+});
+test('reject missing provenance, javascript URLs, invalid email and missing region', () => {
+  for (const row of [{ ...raw, source_url: '' }, { ...raw, website: 'javascript:alert(1)' }, { ...raw, email: 'bad' }, { ...raw, city: '' }]) assert.throws(() => normalizeProspect(row, 'adegapro', 'Adegas', ''));
+});
+test('every qualification criterion is required; a score is never probability', () => {
+  assert.equal(qualification(goodQualification).qualified, true);
+  assert.equal(qualification(goodQualification).score, 100);
+  for (const key of Object.keys(goodQualification)) assert.equal(qualification({ ...goodQualification, [key]: typeof goodQualification[key] === 'boolean' ? false : '' }).qualified, false);
+  assert.equal(qualification({ qualified: true, score: 100 }).qualified, false);
+});
+test('updates reject privilege, ownership and direct qualified-status injection', () => {
+  assert.throws(() => sanitizeUpdate({ tenant_id: 'other', is_super_admin: true }));
+  assert.throws(() => sanitizeUpdate({ status: 'qualified' }));
+  assert.throws(() => sanitizeUpdate({ contact_permission: 'granted' }));
+  assert.throws(() => sanitizeUpdate({ qualification: null }));
+  assert.throws(() => sanitizeUpdate({ extras: [{ code: 'website', reason: '' }] }));
+  assert.deepEqual(sanitizeUpdate({ notes: 'hello', tenant_id: 'other' }), { notes: 'hello' });
+});
+test('catalog validates identifiers, duplicates and niches', () => {
+  assert.equal(productCatalog(PRODUCTS).length, 5);
+  assert.throws(() => productCatalog([...PRODUCTS, PRODUCTS[0]]));
+  assert.throws(() => productCatalog([{ code: '../admin', name: 'bad', niches: ['x'] }]));
+});
+test('discovery requires a configured provider and explicit storage permission', async () => {
+  const args = { product: PRODUCTS[0], niche: 'Adegas', region: 'São Paulo', url: 'https://provider.example/search', key: 'test-key' };
+  await assert.rejects(discover({ ...args, key: '' }), { status: 503 });
+  await assert.rejects(discover({ ...args, fetchImpl: async () => Response.json({ provider: 'fixture', results: [raw] }) }), { status: 502 });
+  const result = await discover({ ...args, fetchImpl: async (_url, init) => {
+    assert.equal(init.redirect, 'error'); assert.equal(JSON.parse(init.body).limit, 20);
+    return Response.json({ provider: 'fixture', storage_allowed: true, results: [raw], next_cursor: 'opaque' });
+  } });
+  assert.equal(result.rows.length, 1); assert.equal(result.next_cursor, 'opaque');
+});
+test('oversized streamed provider responses are rejected', async () => {
+  await assert.rejects(discover({ url: 'https://provider.example/search', key: 'x', product: PRODUCTS[0], niche: 'Adegas', region: 'SP', fetchImpl: async () => new Response('x'.repeat(1_000_001)) }), { status: 502 });
+});
+test('webhook signatures bind timestamp and exact payload and reject expired requests', () => {
+  const secret = 'test-secret', timestamp = String(Math.floor(Date.now() / 1000)), body = '{"event_id":"signal-1"}';
+  const signature = createHmac('sha256', secret).update(`${timestamp}.${body}`).digest('hex');
+  assert.equal(verifySignature(body, timestamp, signature, secret), true);
+  assert.equal(verifySignature(body + ' ', timestamp, signature, secret), false);
+  assert.equal(verifySignature(body, timestamp, signature, secret, Date.now() + 360000), false);
+  assert.equal(verifySignature(body, timestamp, signature, ''), false);
+});
+
+function response() { return { code: 200, headers: {}, setHeader(k,v) { this.headers[k] = v; }, status(n) { this.code = n; return this; }, json(v) { this.data = v; return this; } }; }
+function mockServer(overrides = {}) {
+  const calls = [];
+  const fetchImpl = async (url, init) => {
+    calls.push({ url, init });
+    if (url.endsWith('/auth/v1/user')) return Response.json({ id: actor });
+    if (url.includes('/profiles?')) return Response.json([overrides.profile || profile]);
+    if (url.includes('/atr_hunter_config?')) return Response.json([config]);
+    if (url.includes('/atr_hunter_prospects?')) return Response.json([]);
+    if (overrides.fetchImpl) return overrides.fetchImpl(url, init);
+    throw new Error(`Unexpected test request ${url}`);
+  };
+  return { calls, handler: createHandler({ env: { SUPABASE_URL: 'https://database.example', SUPABASE_SERVICE_ROLE_KEY: 'test-service' }, fetchImpl }) };
+}
+test('anonymous API callers are denied before database configuration is consulted', async () => {
+  const res = response(); await createHandler({ env: {}, fetchImpl: () => { throw new Error('Must not fetch'); } })({ method: 'GET', url: '/api/lead-hunter?path=/prospects', headers: {} }, res);
+  assert.equal(res.code, 401); assert.equal(res.headers['Cache-Control'], 'private, no-store');
+});
+test('authenticated tenant admins cannot list data or trigger paid discovery', async () => {
+  for (const path of ['/prospects','/search','/catalog']) {
+    const { handler, calls } = mockServer({ profile: { ...profile, is_super_admin: false } });
+    const res = response(); await handler({ method: 'GET', url: `/api/lead-hunter?path=${path}`, headers: { authorization: 'Bearer test' } }, res);
+    assert.equal(res.code, 403); assert.equal(calls.length, 2);
+  }
+});
+test('super admin switched to another company is denied server-side', async () => {
+  const { handler } = mockServer({ profile: { ...profile, active_tenant_id: 'another-company' } }), res = response();
+  await handler({ method: 'GET', url: '/api/lead-hunter?path=/access', headers: { authorization: 'Bearer test' } }, res);
+  assert.equal(res.code, 403);
+});
+test('product filtering uses PostgREST array containment and fixed owner scope', async () => {
+  const { handler, calls } = mockServer(), res = response();
+  await handler({ method: 'GET', url: '/api/lead-hunter?path=/prospects&product=adegapro', headers: { authorization: 'Bearer test' } }, res);
+  assert.equal(res.code, 200); const url = decodeURIComponent(calls.at(-1).url);
+  assert.ok(url.includes('product_codes=cs.{adegapro}')); assert.ok(url.includes(`tenant_id=eq.${tenant}`));
+});
+test('unconfigured provider reports unavailable rather than an empty successful search', async () => {
+  const { handler } = mockServer(), res = response();
+  await handler({ method: 'POST', url: '/api/lead-hunter?path=/search', headers: { authorization: 'Bearer test' }, body: JSON.stringify({ product_code: 'adegapro', niche: 'Adegas', region: 'SP' }) }, res);
+  assert.equal(res.code, 503);
+});
+test('signed streamed callbacks preserve UTF-8 split across chunk boundaries', async () => {
+  const raw = JSON.stringify({ event_id: 'event-fixture-01', prospect_id: actor, qualification: { ...goodQualification, need: 'Gestão de estoque' } });
+  const bytes = Buffer.from(raw), split = bytes.indexOf(Buffer.from('ã')) + 1;
+  const timestamp = String(Math.floor(Date.now() / 1000)), secret = 'fixture-secret';
+  const signature = createHmac('sha256', secret).update(`${timestamp}.${raw}`).digest('hex');
+  const req = { method: 'POST', url: '/api/lead-hunter?path=/webhook', headers: { 'x-hunter-timestamp': timestamp, 'x-hunter-signature': signature },
+    async *[Symbol.asyncIterator]() { yield bytes.subarray(0,split); yield bytes.subarray(split); } };
+  let saved;
+  const handler = createHandler({ env: { SUPABASE_URL: 'https://database.example', SUPABASE_SERVICE_ROLE_KEY: 'fixture-key', HUNTER_WEBHOOK_SECRET: secret }, fetchImpl: async (_u, init) => { saved = JSON.parse(init.body); return Response.json({ ok: true, status: 'handed_off' }); } });
+  const res = response(); await handler(req,res);
+  assert.equal(res.code,200); assert.equal(saved.p_changes.qualification.need,'Gestão de estoque');
+});

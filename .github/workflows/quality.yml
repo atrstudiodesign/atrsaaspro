@@ -23,6 +23,8 @@ jobs:
         run: npm install --legacy-peer-deps --no-audit --no-fund
       - name: Build frontend
         run: npm run build
+      - name: Test private lead hunter
+        run: node --test server/tests/lead-hunter.test.mjs
 
   backend:
     runs-on: ubuntu-latest
