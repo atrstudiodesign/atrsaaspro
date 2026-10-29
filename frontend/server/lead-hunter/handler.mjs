@@ -191,7 +191,7 @@ export function createHandler({ env = process.env, fetchImpl = fetch, verify = v
         const rows = await db(`/rest/v1/atr_hunter_prospects?${filter}&select=*`);
         return res.status(200).json({ results: rows.slice(0,50), has_more: rows.length > 50, page });
       }
-      const match = path.match(/^\/prospects\/([^/]+)(?:\/(events|promote|audit|apply-suggestion))?$/);
+      const match = path.match(/^\/prospects\/([^/]+)(?:\/(events|promote|audit|apply-suggestion|contact-event))?$/);
       if (match) {
         const prospect = await getProspect(ctx, match[1]);
         if (match[2]==='audit' && req.method==='POST') return res.status(200).json(await auditRecord(ctx,prospect,state,body.use_ai===true));
@@ -213,6 +213,19 @@ export function createHandler({ env = process.env, fetchImpl = fetch, verify = v
         if (match[2] === 'events' && req.method === 'GET') {
           const rows = await db(`/rest/v1/atr_hunter_events?tenant_id=eq.${ctx.tid}&prospect_id=eq.${prospect.id}&order=created_at.desc&limit=100&select=id,event_type,created_at,details`);
           return res.status(200).json(rows);
+        }
+        if (match[2] === 'contact-event' && req.method === 'POST') {
+          if (prospect.archived || prospect.status !== 'handed_off' || prospect.contact_permission !== 'granted') fail('O contato só pode ser registrado após encaminhamento e autorização comprovada.',409);
+          const channel=text(body.channel,40), providerMessageId=text(body.provider_message_id,300), conversationId=text(body.conversation_id,200);
+          if (channel !== 'whatsapp' || !providerMessageId || !conversationId) fail('Confirmação do provedor incompleta.');
+          const externalEventId=`whatsapp:${providerMessageId}`;
+          try {
+            await db('/rest/v1/atr_hunter_events','POST',{tenant_id:ctx.tid,prospect_id:prospect.id,actor_id:ctx.user.id,event_type:'WhatsApp aceito pelo provedor',external_event_id:externalEventId,details:{channel:'whatsapp',provider_message_id:providerMessageId,conversation_id:conversationId,status:'sent',confirmed_by:'meta_cloud'}});
+          } catch(error) {
+            if (Number(error.status)===409) return res.status(200).json({ok:true,duplicate:true});
+            throw error;
+          }
+          return res.status(201).json({ok:true,duplicate:false});
         }
         if (match[2] === 'promote' && req.method === 'POST') {
           const result = await rpc('atr_hunter_promote', { p_actor: ctx.user.id, p_id: prospect.id });

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Search, Target, ShieldCheck, Building2, Plus, ExternalLink, RefreshCw, Archive, CheckCircle2, FileSignature, Radar } from 'lucide-react';
+import { Search, Target, ShieldCheck, Building2, Plus, ExternalLink, RefreshCw, Archive, CheckCircle2, FileSignature, Radar, MessageCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { http, requestError } from '@/lib/api';
 import { PageHeader, Field, Modal, inputCls } from '@/components/ui-kit';
@@ -145,10 +145,12 @@ function proposalUrl(prospect) {
 function ProspectDetails({ prospect, catalog, onClose, onSaved }) {
   const [form, setForm] = useState({ notes: prospect.notes, qualification: { ...prospect.qualification }, contact_permission: prospect.contact_permission, permission_evidence: prospect.permission_evidence, extras: prospect.extras });
   const [events, setEvents] = useState([]), [busy, setBusy] = useState(false), [historyError, setHistoryError] = useState('');
+  const [waState,setWaState]=useState(null),[waMessage,setWaMessage]=useState(`Olá! Aqui é da ATR Studio. Estou entrando em contato sobre ${catalog.products.filter(p=>prospect.product_codes.includes(p.code)).map(p=>p.name).join(', ') || 'uma solução para sua operação'}. Posso te explicar rapidamente como funciona?`);
   const q = form.qualification, frozen = prospect.status === 'handed_off', readiness = commercialReadiness({ ...prospect, qualification: q, contact_permission: form.contact_permission });
   const setQ = (key, value) => setForm(f => ({ ...f, qualification: { ...f.qualification, [key]: value } }));
   const history = useCallback(() => http.get(`/hunter/prospects/${prospect.id}/events`).then(({ data }) => { setEvents(data); setHistoryError(''); }).catch(e => setHistoryError(requestError(e))), [prospect.id]);
   useEffect(() => { history(); }, [history]);
+  useEffect(()=>{let active=true;http.get('/whatsapp/status').then(({data})=>{if(active)setWaState(data);}).catch(()=>{if(active)setWaState({status:'disconnected'});});return()=>{active=false;};},[]);
   async function save(e) {
     e.preventDefault(); if (busy) return; setBusy(true);
     try {
@@ -169,6 +171,18 @@ function ProspectDetails({ prospect, catalog, onClose, onSaved }) {
       const { data } = await http.get(`/hunter/prospects/${prospect.id}`); await onSaved(data); await history();
     } catch (e) { toast.error(requestError(e)); } finally { setBusy(false); }
   }
+  async function sendWhatsApp(){
+    if(busy)return;
+    if(prospect.status!=='handed_off'||prospect.contact_permission!=='granted'||!prospect.phone||waState?.status!=='connected'){toast.error('WhatsApp exige encaminhamento comercial, autorização registrada, telefone e conexão ativa.');return;}
+    if(!waMessage.trim()){toast.error('Escreva a mensagem antes de enviar.');return;}
+    setBusy(true);
+    try{
+      const {data}=await http.post('/whatsapp/send',{to:prospect.phone,body:waMessage.trim(),contact_name:prospect.name});
+      await http.post(`/hunter/prospects/${prospect.id}/contact-event`,{channel:'whatsapp',provider_message_id:data.message_id,conversation_id:data.conversation_id});
+      await history();
+      toast.success('Mensagem aceita pela Meta e registrada no histórico.');
+    }catch(e){toast.error(requestError(e));}finally{setBusy(false);}
+  }
   return <Modal open onClose={onClose} title={prospect.name} onSubmit={save} testId="hunter-prospect-detail">
     <div className="col-span-full space-y-2 rounded-md border border-border p-3 text-xs"><p>{prospect.niche} · {prospect.city} · {prospect.address || 'Endereço não localizado'}</p><p>{prospect.phone || 'Telefone não localizado'} · {prospect.email || 'E-mail não localizado'}</p><p><SourceLink url={prospect.source_url}>Fonte dos dados</SourceLink> · Verificado em {stamp(prospect.checked_at)}</p><p>Site: <SourceLink url={prospect.website}>Abrir site</SourceLink></p><div className="flex flex-wrap items-center gap-2"><strong>{STATUS[prospect.status]}</strong><span className="inline-flex items-center gap-1 rounded border border-primary/25 px-2 py-1 text-primary"><Radar size={12}/> Prontidão comercial {readiness}/100</span></div><p>A prontidão mede evidências e avanço preenchidos; não estima probabilidade de compra nem receita.</p></div>
     <HunterAudit prospect={prospect} aiReady={catalog.connections?.ai_ready} onUpdated={async data=>{await onSaved(data);await history();}} onExtra={(o,report)=>{if(!form.extras.some(e=>e.code===o.code))setForm(f=>({...f,extras:[...f.extras,{code:o.code,reason:o.reason,evidence_url:report.evidence?.find(e=>e.id===o.evidence_ids?.[0])?.url || ''}]}));}}/>
@@ -178,6 +192,11 @@ function ProspectDetails({ prospect, catalog, onClose, onSaved }) {
     <Field label="Permissão para acompanhamento"><select disabled={frozen || busy} value={form.contact_permission} onChange={e => setForm(f => ({ ...f, contact_permission: e.target.value }))} className={inputCls}><option value="unknown">Não registrada</option><option value="granted">Autorizado</option><option value="denied">Recusado / não contatar</option></select></Field><Field label="Evidência da autorização ou recusa"><input disabled={frozen || busy} value={form.permission_evidence || ''} onChange={e => setForm(f => ({ ...f, permission_evidence: e.target.value }))} className={inputCls}/></Field>
     <div className="col-span-full space-y-3 rounded-md border border-border p-3"><h3 className="text-sm font-semibold">Serviços extras · oportunidades separadas</h3>{!prospect.website && <p className="text-xs text-amber-500">Site não localizado na fonte: verificar antes de oferecer criação de site.</p>}{catalog.extras.map(extra => { const selected = form.extras.find(e => e.code === extra.code); return <div key={extra.code} className="space-y-2"><label className="text-xs"><input type="checkbox" disabled={frozen || busy} checked={Boolean(selected)} onChange={e => setForm(f => ({ ...f, extras: e.target.checked ? [...f.extras, { code: extra.code, reason: '', evidence_url: '' }] : f.extras.filter(x => x.code !== extra.code) }))}/> {extra.name}</label>{selected && <div className="grid gap-2 sm:grid-cols-2"><input required disabled={frozen || busy} aria-label={`Motivo para ${extra.name}`} placeholder="Motivo verificado" value={selected.reason} onChange={e => setForm(f => ({ ...f, extras: f.extras.map(x => x.code === extra.code ? { ...x, reason: e.target.value } : x) }))} className={inputCls}/><input disabled={frozen || busy} type="url" aria-label={`Fonte para ${extra.name}`} placeholder="URL da evidência (se houver)" value={selected.evidence_url} onChange={e => setForm(f => ({ ...f, extras: f.extras.map(x => x.code === extra.code ? { ...x, evidence_url: e.target.value } : x) }))} className={inputCls}/></div>}</div>; })}<p className="text-xs text-muted-foreground">Os extras não são incluídos no preço do sistema. Valores são definidos na proposta.</p></div>
     <Field label="Observações internas" span><textarea disabled={busy} rows={3} value={form.notes || ''} onChange={e => setForm(f => ({ ...f, notes: e.target.value }))} className={inputCls}/></Field>
+    <section className="col-span-full space-y-3 rounded-md border border-emerald-500/25 bg-emerald-500/[0.03] p-3">
+      <div className="flex flex-wrap items-center justify-between gap-2"><div><h3 className="text-sm font-semibold">Contato oficial · WhatsApp Cloud API</h3><p className="text-xs text-muted-foreground">Só registra envio depois que a Meta aceita a mensagem. Entrega e leitura continuam sendo atualizadas pelo webhook do módulo WhatsApp.</p></div><span className={`rounded border px-2 py-1 text-[11px] ${waState?.status==='connected'?'border-primary/30 text-primary':'border-amber-500/30 text-amber-500'}`}>{waState?.status==='connected'?'Conectado':'Não conectado'}</span></div>
+      <textarea rows={4} disabled={busy||prospect.status!=='handed_off'||prospect.contact_permission!=='granted'} value={waMessage} onChange={e=>setWaMessage(e.target.value)} className={inputCls} placeholder="Mensagem comercial"/>
+      <div className="flex flex-wrap items-center gap-2"><button type="button" onClick={sendWhatsApp} disabled={busy||waState?.status!=='connected'||prospect.status!=='handed_off'||prospect.contact_permission!=='granted'||!prospect.phone||!waMessage.trim()} className={`${BUTTON} border-emerald-500/40 text-emerald-400`}><MessageCircle size={14}/> Enviar pelo WhatsApp oficial</button><Link to="/app/whatsapp" className={BUTTON}>Abrir central WhatsApp</Link>{prospect.contact_permission!=='granted'&&<span className="text-[11px] text-amber-500">Registre a autorização antes de habilitar o envio.</span>}</div>
+    </section>
     <div className="col-span-full flex flex-wrap gap-2"><button type="button" disabled={busy} onClick={() => action('archive')} className={BUTTON}><Archive size={14}/>{prospect.archived ? 'Restaurar' : 'Arquivar'}</button><button type="button" disabled={busy || prospect.archived || !['qualified','handed_off'].includes(prospect.status) || prospect.contact_permission === 'denied' || (!frozen&&prospect.data_quality!=='verified')} onClick={() => action('promote')} className={`${BUTTON} border-primary/40 text-primary`}><CheckCircle2 size={14}/>{frozen ? 'Conferir encaminhamento' : 'Encaminhar ao CRM e follow-up'}</button>{frozen && <><Link to="/app/crm" className={BUTTON}>Abrir CRM</Link><Link to="/app/follow-up" className={BUTTON}>Abrir follow-up</Link><Link to={proposalUrl(prospect)} className={`${BUTTON} border-cyan-500/40 text-cyan-400`}><FileSignature size={14}/> Criar proposta</Link></>}</div>
     <div className="col-span-full space-y-2 border-t border-border pt-3"><h3 className="text-sm font-semibold">Histórico</h3>{historyError && <p role="alert" className="text-xs text-destructive">{historyError}</p>}{events.map(event => <p key={event.id} className="text-xs text-muted-foreground">{stamp(event.created_at)} · {event.event_type}</p>)}{!events.length && !historyError && <p className="text-xs text-muted-foreground">Sem eventos registrados.</p>}</div>
     {busy && <p role="status" className="col-span-full text-xs">Processando…</p>}
