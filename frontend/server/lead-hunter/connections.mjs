@@ -1,4 +1,4 @@
-import { DEFAULT_HUNTER_MODEL, DEFAULT_GEMINI_MODEL, geminiClient, geminiOptions, placesSearch, gatewayClient, intelligenceError } from './intelligence.mjs';
+import { DEFAULT_HUNTER_MODEL, DEFAULT_GEMINI_MODEL, geminiClient, geminiOptions, placesSearch, gatewayClient, intelligenceError, generateGeminiCompat } from './intelligence.mjs';
 import { fail, text } from './core.mjs';
 import { generateText } from 'ai';
 
@@ -48,7 +48,8 @@ export function connectionPayload(body) {
 export async function testConnection(state,secrets,{fetchImpl=fetch,generate=generateText,client=state.aiProvider==='gemini'?geminiClient(secrets.geminiKey):gatewayClient(secrets.gatewayKey)}={}) {
   if (!(state.aiProvider==='gemini'?state.gemini_auth:state.gateway_auth)) fail('Configure a chave da IA selecionada no painel.',503);
   const aiTest = (async () => {
-    const result=await generate({model:client(state.model),providerOptions:geminiOptions(state.model),prompt:'Responda apenas OK.',maxOutputTokens:64,maxRetries:0,abortSignal:AbortSignal.timeout(12000)});
+    const options={model:client(state.model),providerOptions:geminiOptions(state.model),prompt:'Responda apenas OK.',maxOutputTokens:64,maxRetries:0,abortSignal:AbortSignal.timeout(12000)};
+    const result=state.aiProvider==='gemini'?await generateGeminiCompat(generate,options):await generate(options);
     if (!result.text?.trim()) throw Object.assign(new Error('Empty AI response'),{statusCode:502});
     return 'responded';
   })();
@@ -65,11 +66,14 @@ export async function testConnection(state,secrets,{fetchImpl=fetch,generate=gen
     }
     return 'not_tested';
   })();
-  try {
-    const [ai,search]=await Promise.all([aiTest,searchTest]);
-    return {ai,search,model:state.model,checked_at:new Date().toISOString()};
-  } catch(error) {
-    if (error.status && !error.statusCode) throw error;
-    fail(intelligenceError(error),502);
+  const [aiResult,searchResult]=await Promise.allSettled([aiTest,searchTest]);
+  const ai=aiResult.status==='fulfilled'?{ok:true,status:aiResult.value}:{ok:false,error:intelligenceError(aiResult.reason),status_code:aiResult.reason?.statusCode || aiResult.reason?.status || null};
+  const search=searchResult.status==='fulfilled'?{ok:true,status:searchResult.value}:{ok:false,error:intelligenceError(searchResult.reason),status_code:searchResult.reason?.statusCode || searchResult.reason?.status || null};
+  if(!ai.ok || !search.ok) {
+    const parts=[];
+    if(!ai.ok)parts.push(`Gemini: ${ai.error}`);
+    if(!search.ok)parts.push(`Google Places: ${search.error}`);
+    return {ok:false,ai,search,model:state.model,checked_at:new Date().toISOString(),message:parts.join(' | ')};
   }
+  return {ok:true,ai,search,model:state.model,checked_at:new Date().toISOString()};
 }
