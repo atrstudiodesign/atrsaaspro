@@ -122,9 +122,10 @@ export function createHandler({ env = process.env, fetchImpl = fetch, verify = v
         if(!verifyResendWebhook(raw,req.headers,webhookSecret)) fail('Assinatura Resend inválida.',401);
         const eventType=text(body.type,80),emailId=text(body?.data?.email_id,300),svixId=text(req.headers['svix-id'],200);
         if(!eventType.startsWith('email.')||!emailId||!svixId) return res.status(200).json({ok:true,ignored:true});
-        const origin=await db(`/rest/v1/atr_hunter_events?external_event_id=eq.${enc(`resend:${emailId}`)}&select=tenant_id,prospect_id&limit=1`);
+        let origin=await db(`/rest/v1/atr_hunter_events?external_event_id=eq.${enc(`resend:${emailId}`)}&select=tenant_id,prospect_id&limit=1`);
+        if(!origin?.[0]) origin=await db(`/rest/v1/atr_hunter_events?external_event_id=eq.${enc(`resend-test:${emailId}`)}&select=tenant_id,prospect_id&limit=1`);
         const base=origin?.[0];
-        if(!base?.prospect_id) return res.status(200).json({ok:true,ignored:true});
+        if(!base?.tenant_id) return res.status(200).json({ok:true,ignored:true});
         const labels={
           'email.sent':'E-mail enviado pelo provedor',
           'email.delivered':'E-mail entregue',
