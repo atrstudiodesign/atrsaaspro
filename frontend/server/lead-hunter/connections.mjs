@@ -81,7 +81,7 @@ export async function testConnection(state,secrets,{fetchImpl=fetch,generate=gen
     return 'not_tested';
   })();
   const [aiResult,searchResult]=await Promise.allSettled([aiTest,searchTest]);
-  const ai=aiResult.status==='fulfilled'?{ok:true,status:aiResult.value}:{ok:false,error:intelligenceError(aiResult.reason),status_code:aiResult.reason?.statusCode || aiResult.reason?.status || null};
+  const ai=aiResult.status==='fulfilled'?{ok:true,status:aiResult.value}:{ok:false,error:(aiResult.reason?.statusCode===400?text(aiResult.reason?.message||'Requisição inválida do Gemini.',500):intelligenceError(aiResult.reason)),status_code:aiResult.reason?.statusCode || aiResult.reason?.status || null};
   const search=searchResult.status==='fulfilled'?{ok:true,status:searchResult.value}:{ok:false,error:intelligenceError(searchResult.reason),status_code:searchResult.reason?.statusCode || searchResult.reason?.status || null};
   if(!ai.ok || !search.ok) {
     const parts=[];
