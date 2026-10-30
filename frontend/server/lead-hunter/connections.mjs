@@ -48,8 +48,22 @@ export function connectionPayload(body) {
 export async function testConnection(state,secrets,{fetchImpl=fetch,generate=generateText,client=state.aiProvider==='gemini'?geminiClient(secrets.geminiKey):gatewayClient(secrets.gatewayKey)}={}) {
   if (!(state.aiProvider==='gemini'?state.gemini_auth:state.gateway_auth)) fail('Configure a chave da IA selecionada no painel.',503);
   const aiTest = (async () => {
-    const options={model:client(state.model),providerOptions:geminiOptions(state.model),prompt:'Responda apenas OK.',maxOutputTokens:64,maxRetries:0,abortSignal:AbortSignal.timeout(12000)};
-    const result=state.aiProvider==='gemini'?await generateGeminiCompat(generate,options):await generate(options);
+    if(state.aiProvider==='gemini'){
+      const response=await fetchImpl(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(state.model)}:generateContent`,{
+        method:'POST',redirect:'error',signal:AbortSignal.timeout(12000),
+        headers:{'Content-Type':'application/json','x-goog-api-key':secrets.geminiKey},
+        body:JSON.stringify({contents:[{role:'user',parts:[{text:'Responda apenas OK.'}]}],generationConfig:{maxOutputTokens:64}})
+      });
+      const payload=await response.json().catch(()=>({}));
+      if(!response.ok){
+        const message=String(payload?.error?.message || payload?.message || 'Gemini REST request failed').slice(0,500);
+        throw Object.assign(new Error(message),{statusCode:response.status});
+      }
+      const txt=(payload?.candidates?.[0]?.content?.parts || []).map(p=>p?.text||'').join('').trim();
+      if(!txt) throw Object.assign(new Error('Empty AI response'),{statusCode:502});
+      return 'responded';
+    }
+    const result=await generate({model:client(state.model),prompt:'Responda apenas OK.',maxOutputTokens:64,maxRetries:0,abortSignal:AbortSignal.timeout(12000)});
     if (!result.text?.trim()) throw Object.assign(new Error('Empty AI response'),{statusCode:502});
     return 'responded';
   })();
