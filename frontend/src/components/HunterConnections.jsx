@@ -36,7 +36,9 @@ export default function HunterConnections({open,onClose,onSaved}) {
       </div>
       <div className="col-span-full space-y-2 rounded-lg border border-amber-500/30 p-4 text-xs"><p>A busca e a IA utilizam os créditos e limites do provedor selecionado. Não há compra de créditos automática. A validação técnica pode ser executada sem IA.</p><p>O teste usa a configuração já salva e consome uma chamada de IA; com Google Places ou Tavily, também uma consulta de busca. Na busca via Vercel, o mecanismo de pesquisa é validado na primeira busca real.</p><p>Limites atuais: {state.limits.searches} consultas de busca e {state.limits.audits} auditorias por dia.</p></div>
       <div className="col-span-full flex flex-wrap items-center gap-3"><button type="button" disabled={!!busy||!state.ai_ready} onClick={runTest} className="rounded border border-border px-3 py-2 text-xs disabled:opacity-40">{busy==='test'?'Testando…':'Testar conexão salva'}</button><a href={form.search_provider==='places'?'https://ai.google.dev/gemini-api/docs/models':'https://vercel.com/ai-gateway/models'} target="_blank" rel="noopener noreferrer" className="text-xs text-primary underline">Catálogo de modelos</a></div>
-      {test&&<p role="status" className="col-span-full text-sm text-primary">O modelo respondeu ao teste. {test.search==='responded'?'O provedor de busca também respondeu.':'A busca será conferida na primeira consulta real.'}</p>}
+      {test&&<div role="status" className={`col-span-full rounded border p-3 text-sm ${test.ok?'border-emerald-500/30 text-emerald-700':'border-destructive/40 text-destructive'}`}>
+        {test.ok?<p>Gemini respondeu. Google Places também respondeu.</p>:<div className="space-y-1"><p className="font-semibold">Falha identificada por provedor:</p>{test.ai&&!test.ai.ok&&<p>Gemini: {test.ai.error}{test.ai.status_code?` (HTTP ${test.ai.status_code})`:''}</p>}{test.search&&!test.search.ok&&<p>Google Places: {test.search.error}{test.search.status_code?` (HTTP ${test.search.status_code})`:''}</p>}</div>}
+      </div>}
       {busy==='save'&&<p role="status" className="col-span-full">Salvando conexão…</p>}
     </>}
   </Modal>;
