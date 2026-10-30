@@ -1,4 +1,4 @@
-import { DEFAULT_HUNTER_MODEL, DEFAULT_GEMINI_MODEL, geminiClient, geminiOptions, placesSearch, gatewayClient, intelligenceError, generateGeminiCompat } from './intelligence.mjs';
+import { DEFAULT_HUNTER_MODEL, DEFAULT_GEMINI_MODEL, FALLBACK_GATEWAY_MODEL, geminiClient, geminiOptions, placesSearch, gatewayClient, intelligenceError, generateGeminiCompat } from './intelligence.mjs';
 import { fail, text } from './core.mjs';
 import { generateText } from 'ai';
 
@@ -55,13 +55,17 @@ export async function testConnection(state,secrets,{fetchImpl=fetch,generate=gen
         body:JSON.stringify({contents:[{role:'user',parts:[{text:'Responda apenas OK.'}]}],generationConfig:{maxOutputTokens:64}})
       });
       const payload=await response.json().catch(()=>({}));
-      if(!response.ok){
-        const message=String(payload?.error?.message || payload?.message || 'Gemini REST request failed').slice(0,500);
-        throw Object.assign(new Error(message),{statusCode:response.status});
+      if(response.ok){
+        const txt=(payload?.candidates?.[0]?.content?.parts || []).map(p=>p?.text||'').join('').trim();
+        if(txt)return 'responded';
       }
-      const txt=(payload?.candidates?.[0]?.content?.parts || []).map(p=>p?.text||'').join('').trim();
-      if(!txt) throw Object.assign(new Error('Empty AI response'),{statusCode:502});
-      return 'responded';
+      if(state.gateway_auth){
+        const gateway=gatewayClient(secrets.gatewayKey);
+        const result=await generate({model:gateway(FALLBACK_GATEWAY_MODEL),prompt:'Responda apenas OK.',maxOutputTokens:64,maxRetries:0,abortSignal:AbortSignal.timeout(12000)});
+        if(result.text?.trim())return 'fallback_responded';
+      }
+      const message=String(payload?.error?.message || payload?.message || 'Gemini REST request failed').slice(0,500);
+      throw Object.assign(new Error(message),{statusCode:response.status || 502});
     }
     const result=await generate({model:client(state.model),prompt:'Responda apenas OK.',maxOutputTokens:64,maxRetries:0,abortSignal:AbortSignal.timeout(12000)});
     if (!result.text?.trim()) throw Object.assign(new Error('Empty AI response'),{statusCode:502});
