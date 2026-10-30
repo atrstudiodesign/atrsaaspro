@@ -2,7 +2,17 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHmac } from 'node:crypto';
 import { isAuthorized, normalizeProspect, qualification, sanitizeUpdate, discover, verifySignature, productCatalog, PRODUCTS } from '../lead-hunter/core.mjs';
-import { createHandler } from '../lead-hunter/handler.mjs';
+import { createHandler, verifyResendWebhook } from '../lead-hunter/handler.mjs';
+
+test('Resend webhook verifier accepts a valid Svix signature and rejects tampering',()=>{
+  const raw='{"type":"email.delivered","data":{"email_id":"email_123"}}';
+  const id='msg_123456789',timestamp=String(Math.floor(Date.now()/1000));
+  const secretBytes=Buffer.from('01234567890123456789012345678901');
+  const secret='whsec_'+secretBytes.toString('base64');
+  const signature=createHmac('sha256',secretBytes).update(`${id}.${timestamp}.${raw}`).digest('base64');
+  assert.equal(verifyResendWebhook(raw,{'svix-id':id,'svix-timestamp':timestamp,'svix-signature':`v1,${signature}`},secret),true);
+  assert.equal(verifyResendWebhook(raw+'x',{'svix-id':id,'svix-timestamp':timestamp,'svix-signature':`v1,${signature}`},secret),false);
+});
 
 test('Vercel entry loads as native ESM and rejects anonymous requests', async () => {
   const entry = await import('../../api/lead-hunter.mjs');
