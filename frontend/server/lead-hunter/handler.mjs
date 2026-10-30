@@ -2,7 +2,23 @@ import { PRODUCTS, EXTRA_SERVICES, fail, text, isAuthorized, normalizeProspect, 
 import { verifyProspect, auditFingerprint } from './verification.mjs';
 import { sourceSearch, placesSearch, inspectPlace, auditWithAi, intelligenceError } from './intelligence.mjs';
 import { connectionState, connectionSecrets, connectionPayload, testConnection } from './connections.mjs';
+import { createHmac, timingSafeEqual } from 'node:crypto';
 
+function verifyResendWebhook(raw,headers,secret){
+  const id=String(headers['svix-id']||''),timestamp=String(headers['svix-timestamp']||''),signature=String(headers['svix-signature']||'');
+  if(!id||!/^[0-9]{10,13}$/.test(timestamp)||!signature||!String(secret||'').startsWith('whsec_'))return false;
+  const ts=Number(timestamp),now=Math.floor(Date.now()/1000);
+  if(!Number.isFinite(ts)||Math.abs(now-ts)>300)return false;
+  let key;try{key=Buffer.from(String(secret).slice(6),'base64');}catch{return false;}
+  if(!key.length)return false;
+  const expected=createHmac('sha256',key).update(`${id}.${timestamp}.${raw}`).digest('base64');
+  return signature.split(/\s+/).some(part=>{
+    const value=part.startsWith('v1,')?part.slice(3):'';
+    if(!value)return false;
+    const a=Buffer.from(value),b=Buffer.from(expected);
+    return a.length===b.length&&timingSafeEqual(a,b);
+  });
+}
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const uuid = value => { if (!UUID.test(String(value))) fail('Identificador inválido.'); return value; };
 const enc = encodeURIComponent;
@@ -98,6 +114,40 @@ export function createHandler({ env = process.env, fetchImpl = fetch, verify = v
         try { body = JSON.parse(raw || '{}'); } catch { fail('JSON inválido.'); }
         if (!body || typeof body !== 'object' || Array.isArray(body)) fail('Corpo da solicitação inválido.');
       }
+      if (path === '/resend-webhook' && req.method === 'POST') {
+        const integrations=await db('/rest/v1/platform_integrations?provider=eq.lead_hunter&select=secret_refs');
+        const secretRef=integrations?.[0]?.secret_refs?.resend_webhook_secret;
+        if(!secretRef) fail('Webhook Resend ainda não configurado.',503);
+        const webhookSecret=String(await rpc('read_integration_secret',{secret_name:secretRef}) || '');
+        if(!verifyResendWebhook(raw,req.headers,webhookSecret)) fail('Assinatura Resend inválida.',401);
+        const eventType=text(body.type,80),emailId=text(body?.data?.email_id,300),svixId=text(req.headers['svix-id'],200);
+        if(!eventType.startsWith('email.')||!emailId||!svixId) return res.status(200).json({ok:true,ignored:true});
+        const origin=await db(`/rest/v1/atr_hunter_events?external_event_id=eq.${enc(`resend:${emailId}`)}&select=tenant_id,prospect_id&limit=1`);
+        const base=origin?.[0];
+        if(!base?.prospect_id) return res.status(200).json({ok:true,ignored:true});
+        const labels={
+          'email.sent':'E-mail enviado pelo provedor',
+          'email.delivered':'E-mail entregue',
+          'email.delivery_delayed':'E-mail com entrega atrasada',
+          'email.bounced':'E-mail rejeitado / bounce',
+          'email.complained':'E-mail marcado como spam',
+          'email.failed':'Falha no envio de e-mail',
+          'email.suppressed':'E-mail suprimido pelo provedor',
+          'email.opened':'E-mail aberto',
+          'email.clicked':'Link do e-mail clicado'
+        };
+        const eventLabel=labels[eventType] || `Evento Resend · ${eventType}`;
+        const details={
+          channel:'email',provider:'resend',provider_message_id:emailId,status:eventType.replace(/^email\./,''),
+          recipient:Array.isArray(body?.data?.to)?body.data.to[0]||'':'',
+          subject:text(body?.data?.subject,180),message_id:text(body?.data?.message_id,300),
+          bounce:body?.data?.bounce || null,created_at:text(body.created_at,80)
+        };
+        try{
+          await db('/rest/v1/atr_hunter_events','POST',{tenant_id:base.tenant_id,prospect_id:base.prospect_id,actor_id:null,event_type:eventLabel,external_event_id:`resend-webhook:${svixId}`,details});
+        }catch(error){if(Number(error.status)===409)return res.status(200).json({ok:true,duplicate:true});throw error;}
+        return res.status(200).json({ok:true});
+      }
       if (path === '/webhook' && req.method === 'POST') {
         if (!verifySignature(raw, req.headers['x-hunter-timestamp'], req.headers['x-hunter-signature'], env.HUNTER_WEBHOOK_SECRET)) fail('Assinatura de integração inválida.', 401);
         const eventId = text(body.event_id, 160);
@@ -121,6 +171,40 @@ export function createHandler({ env = process.env, fetchImpl = fetch, verify = v
         const payload=connectionPayload(body);
         await rpc('atr_hunter_save_connections',{p_actor:ctx.user.id,p_config:payload.config,p_secrets:payload.secrets});
         const next=await connectionState(ctx,db,env);return res.status(200).json(next.safe);
+      }
+      if (path==='/connections/resend-test' && req.method==='POST') {
+        if(!state.safe.email_ready) fail('Configure a chave e o remetente do Resend antes do teste.',503);
+        const secrets=await connectionSecrets(state,rpc,env);
+        const fromName=text(state.safe.resend_from_name || 'ATR Studio',120).replace(/[<>\r\n]/g,'');
+        const fromEmail=text(state.safe.resend_from_email,254);
+        const response=await fetchImpl('https://api.resend.com/emails',{
+          method:'POST',redirect:'error',signal:AbortSignal.timeout(15000),
+          headers:{Authorization:`Bearer ${secrets.resendKey}`,'Content-Type':'application/json','Idempotency-Key':`hunter-resend-test-${new Date().toISOString().slice(0,13)}`},
+          body:JSON.stringify({from:`${fromName} <${fromEmail}>`,to:['delivered@resend.dev'],subject:'Teste Resend · ATR Studio',text:'Teste automático do Caçador de Leads ATR Studio.'})
+        });
+        const result=await response.json().catch(()=>({}));
+        if(!response.ok) fail(text(result?.message || result?.error || 'O Resend recusou o teste.',300),response.status>=400&&response.status<600?response.status:502);
+        const providerId=text(result?.id,300);
+        if(!providerId) fail('O Resend não confirmou o teste.',502);
+        await db('/rest/v1/atr_hunter_events','POST',{tenant_id:ctx.tid,prospect_id:null,actor_id:ctx.user.id,event_type:'Teste Resend aceito pelo provedor',external_event_id:`resend-test:${providerId}`,details:{channel:'email',provider:'resend',provider_message_id:providerId,to:'delivered@resend.dev',from:fromEmail,status:'accepted'}});
+        return res.status(200).json({ok:true,message_id:providerId,to:'delivered@resend.dev'});
+      }
+      if (path==='/connections/resend-webhook' && req.method==='POST') {
+        const secrets=await connectionSecrets(state,rpc,env);
+        if(!secrets.resendKey) fail('Credencial Resend não configurada.',503);
+        if(state.safe.resend_webhook_configured) return res.status(200).json({ok:true,already_configured:true,webhook_id:state.safe.resend_webhook_id});
+        const endpoint='https://saas.atrstudio.com.br/api/lead-hunter?path=/resend-webhook';
+        const response=await fetchImpl('https://api.resend.com/webhooks',{
+          method:'POST',redirect:'error',signal:AbortSignal.timeout(15000),
+          headers:{Authorization:`Bearer ${secrets.resendKey}`,'Content-Type':'application/json'},
+          body:JSON.stringify({endpoint,events:['email.sent','email.delivered','email.delivery_delayed','email.bounced','email.complained','email.failed','email.suppressed','email.opened','email.clicked']})
+        });
+        const result=await response.json().catch(()=>({}));
+        if(!response.ok) fail(text(result?.message || result?.error || 'O Resend recusou a criação do webhook. Se a API Key for apenas de envio, crie o webhook no painel e salve o signing secret.',400),response.status>=400&&response.status<600?response.status:502);
+        const webhookId=text(result?.id,160),signingSecret=String(result?.signing_secret || '');
+        if(!webhookId||!signingSecret.startsWith('whsec_')) fail('O Resend não retornou os dados completos do webhook.',502);
+        await rpc('atr_hunter_save_connections',{p_actor:ctx.user.id,p_config:{search_provider:state.provider,ai_provider:state.aiProvider,model:state.model,auto_validate:state.safe.auto_validate,auto_ai:state.safe.auto_ai,resend_from_email:state.safe.resend_from_email,resend_from_name:state.safe.resend_from_name,resend_webhook_id:webhookId},p_secrets:{resend_webhook_secret:signingSecret}});
+        return res.status(201).json({ok:true,webhook_id:webhookId,endpoint});
       }
       if (path==='/connections/test' && req.method==='POST') {
         await rpc('atr_hunter_claim_search',{p_actor:ctx.user.id,p_product:'connection-test',p_niche:'Teste de integração',p_region:'ATR Studio'});
