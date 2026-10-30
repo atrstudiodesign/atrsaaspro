@@ -25,3 +25,18 @@
 .light .auma-system>aside,.light .auma-system>div>header{color:hsl(var(--foreground))}
 @media(max-width:767px){.auma-system :is(th,td){padding:9px 10px}.auma-system .app-main{padding-left:14px;padding-right:14px}}
 @media(prefers-reduced-motion:reduce){.auma-system *{transition:none!important}}
+
+/* Consistent dashboard components across CRM, finance, SEO, reports and settings. */
+.auma-system .app-page :is([class*="rounded-xl"][class*="border"],[class*="rounded-2xl"][class*="border"]){border-color:var(--auma-border);background-clip:padding-box;box-shadow:0 5px 22px rgba(0,0,0,.06)}
+.auma-system .app-page :is(h1,.font-display){text-wrap:balance}
+.auma-system .app-page :is(button,a,[role="tab"]){-webkit-tap-highlight-color:transparent}
+.auma-system .app-page :is(button,[role="tab"]):disabled{cursor:not-allowed;opacity:.55}
+.auma-system .app-page :is(input,select,textarea):disabled{cursor:not-allowed;opacity:.6}
+.auma-system .app-page :is(input,select,textarea)::placeholder{color:hsl(var(--muted-foreground));opacity:.8}
+.auma-system .app-page :is(table,[role="table"]){font-variant-numeric:tabular-nums}
+.auma-system .app-page :is(th,[role="columnheader"]){font-size:.72rem;font-weight:700;letter-spacing:.045em;text-transform:uppercase;color:hsl(var(--muted-foreground))}
+.auma-system .app-page :is([role="dialog"],[role="alertdialog"]){max-width:min(95vw,720px)}
+.auma-system .app-page :is([role="tabpanel"]){min-width:0}
+.auma-system :is([data-testid="mobile-menu-overlay"]){backdrop-filter:blur(3px)}
+.auma-system :is([data-testid^="nav-"]):focus-visible{outline:2px solid hsl(var(--ring));outline-offset:2px}
+@media(max-width:639px){.auma-system .app-page :is(table,[role="table"]){font-size:.78rem}.auma-system .app-page :is(th,td){padding:9px 8px}.auma-system .app-page :is(button,a){touch-action:manipulation}}
