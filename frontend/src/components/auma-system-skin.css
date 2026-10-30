@@ -1,0 +1,27 @@
+/* Original AumaUI-inspired system styling, scoped to authenticated AppLayout.
+ * Uses inherited theme tokens for functional light and dark appearance.
+ */
+.auma-system{--auma-radius:14px;--auma-panel:hsl(var(--card));--auma-border:hsl(var(--border));--auma-ink:hsl(var(--foreground));font-family:'IBM Plex Sans',sans-serif;min-height:100vh}
+.auma-system>aside{background:hsl(var(--card))!important;border-right:1px solid var(--auma-border)!important;box-shadow:6px 0 25px rgba(0,0,0,.12)}
+.auma-system>div>header{background:hsl(var(--card)/.96)!important;border-bottom:1px solid var(--auma-border)!important;box-shadow:0 3px 14px rgba(0,0,0,.06)}
+.auma-system .app-main{background:hsl(var(--background));min-height:calc(100vh - 72px)}
+.auma-system .app-page{max-width:1680px;margin:0 auto}
+.auma-system :is(h1,h2,h3){letter-spacing:-.025em}
+.auma-system :is(.rounded-xl,.rounded-2xl,[class*="rounded-xl"],[class*="rounded-2xl"]){border-radius:var(--auma-radius)}
+.auma-system :is([class*="bg-card"],[class*="bg-muted/"]){border-color:var(--auma-border)}
+.auma-system :is(input,select,textarea){border-radius:9px;border-color:hsl(var(--input));min-height:38px}
+.auma-system :is(button,[role="tab"],a){transition:background-color .16s ease,border-color .16s ease,color .16s ease}
+.auma-system :is(input,select,textarea,button,a):focus-visible{outline:2px solid hsl(var(--ring));outline-offset:2px}
+.auma-system :is(table){width:100%;border-collapse:separate;border-spacing:0}
+.auma-system :is(thead){background:hsl(var(--muted)/.6)}
+.auma-system :is(th,td){padding:12px 14px;border-bottom:1px solid var(--auma-border)}
+.auma-system :is(tbody tr:hover){background:hsl(var(--muted)/.5)}
+.auma-system [role="tablist"]{height:auto;max-width:100%;flex-wrap:wrap;gap:4px;border:1px solid var(--auma-border);border-radius:12px;padding:5px}
+.auma-system [role="tab"]{min-height:36px;border-radius:8px}
+.auma-system :is([role="dialog"],[role="alertdialog"]){border-radius:var(--auma-radius)}
+.auma-system [data-testid^="nav-"]{border-radius:9px;min-height:40px}
+.auma-system [data-testid="theme-toggle"]{border-radius:10px}
+.auma-system .app-page :is(section,[class*="shadow-sm"]){box-shadow:0 3px 16px rgba(0,0,0,.045)}
+.light .auma-system>aside,.light .auma-system>div>header{color:hsl(var(--foreground))}
+@media(max-width:767px){.auma-system :is(th,td){padding:9px 10px}.auma-system .app-main{padding-left:14px;padding-right:14px}}
+@media(prefers-reduced-motion:reduce){.auma-system *{transition:none!important}}
