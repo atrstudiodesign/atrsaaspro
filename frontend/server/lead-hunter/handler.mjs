@@ -4,7 +4,7 @@ import { sourceSearch, placesSearch, inspectPlace, auditWithAi, intelligenceErro
 import { connectionState, connectionSecrets, connectionPayload, testConnection } from './connections.mjs';
 import { createHmac, timingSafeEqual } from 'node:crypto';
 
-function verifyResendWebhook(raw,headers,secret){
+export function verifyResendWebhook(raw,headers,secret){
   const id=String(headers['svix-id']||''),timestamp=String(headers['svix-timestamp']||''),signature=String(headers['svix-signature']||'');
   if(!id||!/^[0-9]{10,13}$/.test(timestamp)||!signature||!String(secret||'').startsWith('whsec_'))return false;
   const ts=Number(timestamp),now=Math.floor(Date.now()/1000);
