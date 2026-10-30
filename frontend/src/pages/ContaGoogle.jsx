@@ -27,6 +27,12 @@ export default function ContaGoogle(){
  const sync=async()=>{setSyncing(true);try{const params=new URLSearchParams(ids);const {data:result}=await http.get("/google-insights?"+params.toString());setInsights(result);if(result?.requires_reconnect)toast.error(result.message||"Reconecte a conta Google");else {toast.success("Consulta das APIs Google concluída");await loadHistory();}}catch(e){toast.error(apiError(e.response?.data?.error,"Falha ao sincronizar as métricas."))}finally{setSyncing(false)}};
  const connected=data?.status==="connected";
  return <div className="rise space-y-6">
+  <section className="rounded-xl border border-border bg-card p-4 md:p-5" aria-label="Integração ATR Studio">
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <div><h2 className="font-semibold">Operações ATR Studio</h2><p className="mt-1 text-xs text-muted-foreground">Gerenciamento técnico no ATR Admin. Esta conta mantém as autorizações Google e os relatórios do SaaS. A sincronização automática entre sistemas ainda não foi homologada.</p></div>
+      <a href="https://atrstudio.com.br/admin/dashboard" target="_blank" rel="noopener noreferrer" className="inline-flex items-center rounded-lg border border-border px-4 py-2 text-sm font-semibold hover:bg-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">Abrir ATR Admin ↗</a>
+    </div>
+  </section>
   <PageHeader title="Conta Google" subtitle="OAuth seguro para Google Ads, Analytics 4 e Search Console, isolado por empresa." action={<button onClick={load} disabled={loading} className="inline-flex items-center gap-2 rounded-md border border-border px-3 py-2 text-sm font-semibold"><RefreshCw size={14} className={loading?"animate-spin":""}/>Atualizar</button>}/>
   <section className={`rounded-xl border p-6 ${connected?"border-primary/30 bg-primary/5":"border-border bg-card"}`}>
    <div className="flex flex-col gap-5 md:flex-row md:items-center md:justify-between">
