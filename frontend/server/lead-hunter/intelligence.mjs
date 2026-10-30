@@ -27,7 +27,7 @@ export function intelligenceError(error) {
   return 'O provedor não concluiu a busca/IA. Os dados existentes foram preservados.';
 }
 export const DEFAULT_GEMINI_MODEL = 'gemini-3.8-flash';
-export function geminiOptions(model) { return /^gemini-3[.\w-]*flash/i.test(model)?{google:{thinkingConfig:{thinkingLevel:'minimal'}}}:/^gemini-2\.5-flash(?:$|-)/i.test(model)?{google:{thinkingConfig:{thinkingBudget:0}}}:{}; }
+export function geminiOptions(model) { return /^gemini-3[.\w-]*flash/i.test(model)?{google:{thinkingConfig:{thinkingLevel:'low'}}}:/^gemini-2\.5-flash(?:$|-)/i.test(model)?{google:{thinkingConfig:{thinkingBudget:0}}}:{}; }
 export function geminiClient(key) { return createGoogleGenerativeAI({apiKey:key}); }
 export function gatewayClient(key = '') { return createGateway(key ? { apiKey:key } : {}); }
 

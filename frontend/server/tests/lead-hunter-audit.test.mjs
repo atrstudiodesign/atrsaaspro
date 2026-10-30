@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {EventEmitter} from 'node:events';
 import {publicAddress,publicTarget,readPublicPage,pageFacts,nameSupported,validNumericCnpj,verifyProspect,auditFingerprint} from '../lead-hunter/verification.mjs';
-import {supportedAiReport,sourceSearch,placesSearch,inspectPlace,auditWithAi,intelligenceError} from '../lead-hunter/intelligence.mjs';
+import {supportedAiReport,sourceSearch,placesSearch,inspectPlace,auditWithAi,intelligenceError,geminiOptions} from '../lead-hunter/intelligence.mjs';
 import {connectionState,connectionPayload,connectionSecrets} from '../lead-hunter/connections.mjs';
 import {normalizeProspect} from '../lead-hunter/core.mjs';
 
@@ -69,6 +69,10 @@ test('AI conclusions without known evidence are rejected and never mutate the pr
  const result=supportedAiReport({summary:'Resumo',findings:[{field:'phone',assessment:'supported',explanation:'Número inventado',evidence_ids:['fake']},{field:'source',assessment:'supported',explanation:'Fonte conhecida',evidence_ids:['e1']}],recommendations:[{code:'ads',reason:'Inventada',evidence_ids:['fake']}],limitations:[]},report);
  assert.equal(result.findings.length,1);assert.equal(result.recommendations.length,0);assert.equal(result.rejected_claims,2);assert.equal(result.advisory_only,true);
  assert.equal(prospect.phone,'(11) 99999-1234');
+});
+test('Gemini 3.8 uses a supported thinking level',()=>{
+ assert.equal(geminiOptions('gemini-3.8-flash').google.thinkingConfig.thinkingLevel,'low');
+ assert.notEqual(geminiOptions('gemini-3.8-flash').google.thinkingConfig.thinkingLevel,'minimal');
 });
 const client=Object.assign(model=>({model}),{tools:{parallelSearch:config=>({config})}});
 test('native search admits only businesses supported by actual tool sources',async()=>{
