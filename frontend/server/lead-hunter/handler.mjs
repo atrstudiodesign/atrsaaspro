@@ -246,7 +246,7 @@ export function createHandler({ env = process.env, fetchImpl = fetch, verify = v
         if(!product || !product.niches.includes(niche) || !region)fail('Selecione produto, nicho e região.');
         await rpc('atr_hunter_claim_search',{p_actor:ctx.user.id,p_product:product.code,p_niche:niche,p_region:region});
         const secrets=await connectionSecrets(state,rpc,env);
-        let rows;try{rows=await inspectPlace({placeId:body.place_id,key:secrets.placesKey,geminiKey:secrets.geminiKey,model:state.model,product,niche,region,fetchImpl});}catch(error){if(error.status)throw error;fail(intelligenceError(error),502);}
+        let rows;try{rows=await inspectPlace({placeId:body.place_id,key:secrets.placesKey,geminiKey:secrets.geminiKey,gatewayKey:secrets.gatewayKey,model:state.model,product,niche,region,fetchImpl});}catch(error){if(error.status)throw error;fail(intelligenceError(error),502);}
         const imported=await rpc('atr_hunter_import',{p_actor:ctx.user.id,p_rows:rows});
         const results=[];for(const p of imported){try{results.push(await auditRecord(ctx,p,state,state.safe.auto_ai));}catch{results.push({...p,audit_error:'Auditoria pendente. Abra a ficha para validar.'});}}
         return res.status(201).json({results});
