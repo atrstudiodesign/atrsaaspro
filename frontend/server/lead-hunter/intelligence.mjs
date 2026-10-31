@@ -182,6 +182,23 @@ export async function inspectPlace({placeId,key,geminiKey,gatewayKey='',model,pr
   if(!response.ok)throw Object.assign(new Error('Place details failed'),{statusCode:response.status});
   const place=await response.json();if(!place.websiteUri)fail('Site não informado no Google. Cadastre uma fonte independente, como o cadastro empresarial.',422);
   const page=await readPage(place.websiteUri);
+  const titleName=text(page.title,200).split(/\s+[|–—]\s+|\s+-\s+/)[0].trim();
+  const independentName=text(page.businessName || titleName,200);
+  if(independentName && !/^(home|início|inicio|página inicial|pagina inicial)$/i.test(independentName)){
+    try{
+      return [normalizeProspect({
+        name:independentName,
+        source_url:page.url,
+        website:page.url,
+        phone:page.phones?.[0] || '',
+        email:page.emails?.[0] || '',
+        tax_id:page.taxIds?.[0] || '',
+        city:region,
+        address:'',
+        ...(page.geo?{latitude:page.geo.latitude,longitude:page.geo.longitude}:{})
+      },product.code,niche,region,'company_website')];
+    }catch{/* fall through to AI extraction only when deterministic source facts are insufficient */}
+  }
   const sources=[{url:page.url,title:page.title,excerpts:[page.visible.slice(0,20000)]}];
   const fakeFetch=async()=>({ok:true,json:async()=>({results:sources.map(s=>({url:s.url,title:s.title,content:s.excerpts.join(' ')}))})});
   let result;
