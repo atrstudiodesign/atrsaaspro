@@ -42,9 +42,10 @@ export default function FollowUp(){
  const createAction=async(e)=>{
   e.preventDefault();if(!selected)return;
   if(!form.due_date||!form.assignee.trim()){toast.error("Informe responsável e prazo.");return;}
+  if(data?.tasks?.some(task=>task.status!=="done"&&task.niche_data?.follow_up===true&&task.niche_data?.source_type===selected.source&&String(task.niche_data?.source_id)===String(selected.id)&&task.niche_data?.action_kind===form.kind)){toast.error("Já existe uma ação aberta deste tipo para este registro. Conclua ou reabra a ação existente antes de duplicar.");return;}
   setBusy("create");
   try{
-   await http.post("/tasks",{title:labels[form.kind]+" — "+selected.title,description:form.description||selected.detail,assignee:form.assignee.trim(),priority:form.priority,status:"todo",due_date:form.due_date,niche_data:{follow_up:true,source_type:selected.source,source_id:selected.id,source_title:selected.title,channel:form.channel,action_kind:form.kind}});
+   await http.post("/tasks",{title:labels[form.kind]+" — "+selected.title,description:form.description||selected.detail,assignee:form.assignee.trim(),priority:form.priority,status:"todo",due_date:form.due_date,niche_data:{follow_up:true,source_type:selected.source,source_id:selected.id,source_title:selected.title,channel:form.channel,action_kind:form.kind,...(selected.hunter?{hunter_id:selected.id}:{})}});
    setSelected(null);setForm(emptyAction);await load();toast.success("Acompanhamento registrado na agenda de tarefas.");
   }catch(err){toast.error(apiError(err.response?.data?.error,"Não foi possível registrar o acompanhamento."))}finally{setBusy("")}
  };
