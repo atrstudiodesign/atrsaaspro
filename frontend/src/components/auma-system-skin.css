@@ -51,3 +51,14 @@
 .dark .auma-system .app-main{background:var(--theme-dark-surface)}
 .dark .auma-system [data-testid^="nav-"][aria-current="page"]{color:rgb(var(--theme-primary-rgb))}
 .dark .auma-system .app-page :is([class*="bg-card"],[class*="bg-muted/"]){background-color:var(--theme-dark-panel)}
+
+
+/* AumaUI original HTML structural references: topbar, sidenav-menu,
+ * sidenav-navigation, and card custom-card. Applied to existing React shell. */
+.auma-system>aside{box-shadow:4px 0 20px rgba(0,0,0,.13)}
+.auma-system>div>header{min-height:64px;box-shadow:0 2px 12px rgba(0,0,0,.11)}
+.auma-system [data-testid^="nav-"]{position:relative;transition:background-color .16s,color .16s,border-color .16s}
+.auma-system [data-testid^="nav-"][aria-current="page"]::before{content:"";position:absolute;inset:9px auto 9px 0;width:3px;border-radius:3px;background:rgb(var(--theme-primary-rgb))}
+.auma-system .app-page :is([class*="rounded-xl"][class*="border"],[class*="rounded-2xl"][class*="border"]){box-shadow:0 3px 14px rgba(0,0,0,.08)}
+.auma-system .app-page :is(input,select,textarea):focus{border-color:rgb(var(--theme-primary-rgb));box-shadow:0 0 0 3px rgba(147,241,38,.10)}
+@media(max-width:1023px){.auma-system>aside{box-shadow:8px 0 32px rgba(0,0,0,.24)}}
