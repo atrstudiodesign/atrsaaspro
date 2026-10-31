@@ -161,6 +161,17 @@ test('place without a website requires an independent source and does not invent
 });
 
 
+test('product playbook reports only source-observed signals and qualification questions',async()=>{
+ const bella={...prospect,product_codes:['bellapdv']};
+ const facts=pageFacts('<title>Empresa Exemplo</title><body>Empresa Exemplo. Agendamento online com profissionais e serviços.</body>');
+ const report=await verifyProspect(bella,{readPage:async()=>({...facts,url:bella.website})});
+ assert.equal(report.playbook.code,'bellapdv');
+ assert.ok(report.product_signals.some(s=>s.code==='agendamento'));
+ assert.ok(report.product_signals.some(s=>s.code==='profissionais'));
+ assert.ok(report.qualification_questions.some(q=>q.includes('agenda')));
+ assert.equal(report.product_signals.some(s=>s.code==='portfolio'),false);
+});
+
 test('ZIP diagnostics distinguish observed tracking snippets from functioning integrations',async()=>{
  const tracked=pageFacts('<title>Empresa Exemplo</title><body>Empresa Exemplo</body><script src="https://www.googletagmanager.com/gtm.js?id=GTM-EXAMPLE"></script><script src="https://connect.facebook.net/en_US/fbevents.js"></script><script type="application/ld+json">{}</script>');
  assert.equal(tracked.gtm_observed,true);assert.equal(tracked.meta_pixel_observed,true);assert.equal(tracked.structured_data_observed,true);
