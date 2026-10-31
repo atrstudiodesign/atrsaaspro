@@ -3,7 +3,7 @@ import https from 'node:https';
 import { lookup, resolveMx } from 'node:dns/promises';
 import { isIP } from 'node:net';
 import { createHash } from 'node:crypto';
-import { fail, text } from './core.mjs';
+import { fail, text, productPlaybook } from './core.mjs';
 
 export const normalizeText = value => String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 async function bounded(promise, milliseconds=3000) {
@@ -142,7 +142,8 @@ export async function companyRegistry(taxId, fetchImpl = fetch) {
 }
 export const auditFingerprint = p => createHash('sha256').update(JSON.stringify([p.name,p.source_url,p.website,p.tax_id,p.phone,p.email,p.city])).digest('hex');
 export async function verifyProspect(prospect, { readPage = readPublicPage, registry = companyRegistry, mx = resolveMx, validateDomain=publicTarget } = {}) {
-  const report = { version: 1, fingerprint: auditFingerprint(prospect), checked_at: new Date().toISOString(), checks: [], evidence: [], suggestions: [], opportunities: [], ai: { status: 'not_requested' } };
+  const playbook=productPlaybook(prospect.product_codes);
+  const report = { version: 1, fingerprint: auditFingerprint(prospect), checked_at: new Date().toISOString(), checks: [], evidence: [], suggestions: [], opportunities: [], product_signals:[], qualification_questions:playbook?.questions || [], playbook:playbook?{code:playbook.code,name:playbook.name}:null, ai: { status: 'not_requested' } };
   const evidence = (kind, url, value) => { const id = `e${report.evidence.length+1}`; report.evidence.push({ id, kind, url, value, checked_at: report.checked_at }); return id; };
   const check = (field,status,note,ids=[]) => report.checks.push({ field,status,note,evidence_ids:ids });
   const urls = [...new Set([prospect.source_url,prospect.website].filter(Boolean))];
@@ -153,6 +154,14 @@ export async function verifyProspect(prospect, { readPage = readPublicPage, regi
   for (const result of pages) {
     if (result.error) { check(result.original === prospect.source_url ? 'source' : 'website','unverified',result.error); continue; }
     const p = result.page, id = evidence('public_page',p.url,{ title:p.title, phones:p.phones, emails:p.emails, tax_ids:p.taxIds, gtm_observed:p.gtm_observed,meta_pixel_observed:p.meta_pixel_observed,structured_data_observed:p.structured_data_observed,company_name_observed:nameSupported(prospect.name,p.visible), excerpt:p.visible.slice(0,1500) });
+    if(playbook){
+      const normalized=normalizeText(p.visible);
+      for(const [code,pattern] of playbook.signals){
+        const alternatives=pattern.split('|').map(normalizeText).filter(Boolean);
+        const matched=alternatives.find(term=>normalized.includes(term));
+        if(matched && !report.product_signals.some(s=>s.code===code)) report.product_signals.push({code,label:matched,evidence_ids:[id]});
+      }
+    }
     const matched = nameSupported(prospect.name,p.visible); identity ||= matched;
     check(result.original === prospect.source_url ? 'source' : 'website',matched?'supported':'unverified',matched?'Nome da empresa observado na página consultada.':'Página acessível, mas o nome da empresa não foi corroborado no HTML recebido.',[id]);
     if (prospect.phone) check('phone',p.phones.some(n => canonicalPhone(n)===canonicalPhone(prospect.phone))?'supported':'unverified','Comparação com telefones publicados; não confirma WhatsApp nem titularidade da linha.',[id]);
