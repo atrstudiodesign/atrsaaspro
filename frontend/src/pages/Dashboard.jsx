@@ -37,6 +37,7 @@ import {
 } from "lucide-react";
 import { http, brl, requestError } from "@/lib/api";
 import { useAuth } from "@/context/AuthContext";
+import { calendarMonth } from "@/lib/calendar-month";
 
 const PIPELINE_STAGES = [
   { id: "lead", label: "Lead" },
@@ -126,9 +127,9 @@ const KPI = ({ label, value, icon: Icon, helper, tone = "", onClick }) => (
   >
     <div className="flex items-start justify-between gap-3">
       <div className="min-w-0">
-        <p className="truncate text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">{label}</p>
+        <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">{label}</p>
         <p className={`mt-2 truncate font-display text-2xl font-bold tracking-tight ${tone || "text-foreground"}`}>{value}</p>
-        {helper && <p className="mt-2 truncate text-[11px] text-muted-foreground">{helper}</p>}
+        {helper && <p className="mt-2 text-[11px] leading-relaxed text-muted-foreground">{helper}</p>}
       </div>
       <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-border/80 bg-background text-muted-foreground transition-colors group-hover:border-primary/25 group-hover:text-primary">
         <Icon size={15} />
@@ -331,8 +332,7 @@ export default function Dashboard() {
       .sort((a, b) => b.lucro - a.lucro);
 
     const cashflow = Array.from({ length: 6 }).map((_, index) => {
-      const d = new Date();
-      d.setMonth(d.getMonth() - (5 - index));
+      const d = calendarMonth(new Date(), index - 5);
       const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
       return {
         mes: d.toLocaleDateString("pt-BR", { month: "short" }).replace(".", ""),
@@ -341,8 +341,7 @@ export default function Dashboard() {
       };
     });
     const projectedCashflow = Array.from({ length: 3 }).map((_, index) => {
-      const d = new Date();
-      d.setMonth(d.getMonth() + index);
+      const d = calendarMonth(new Date(), index);
       const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}`;
       return {
         mes: d.toLocaleDateString("pt-BR", { month: "short" }).replace(".", ""),
@@ -541,7 +540,7 @@ export default function Dashboard() {
 
       <section>
         <SectionTitle eyebrow="Topo executivo" title="Números que movem a operação" description="Valores calculados a partir dos lançamentos, oportunidades e vencimentos reais cadastrados." />
-        <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4 2xl:grid-cols-8">
+        <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <KPI label="Faturamento realizado" value={brl(metrics.faturamento)} icon={TrendingUp} helper="Receitas efetivamente pagas" onClick={() => navigate("/app/financeiro")} />
           <KPI label="Resultado realizado" value={brl(metrics.lucroReal)} icon={CircleDollarSign} helper="Receitas pagas menos despesas pagas" tone={metrics.lucroReal < 0 ? "text-destructive" : "text-emerald-600 dark:text-emerald-400"} onClick={() => navigate("/app/financeiro")} />
           <KPI label="A receber" value={brl(metrics.aReceber)} icon={Wallet} helper="Contas ainda não liquidadas" onClick={() => navigate("/app/financeiro")} />
