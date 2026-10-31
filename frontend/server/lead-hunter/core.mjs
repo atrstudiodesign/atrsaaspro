@@ -7,6 +7,38 @@ export const PRODUCTS = [
   { code: 'atr-os', name: 'ATR OS', niches: ['Assistências técnicas', 'Oficinas', 'Manutenção de equipamentos', 'Climatização'] },
   { code: 'atr-tec', name: 'ATR TEC Suite', niches: ['Assistências de informática', 'Assistências de celulares', 'Serviços técnicos'] },
 ];
+export const PRODUCT_PLAYBOOKS = {
+  adegapro: {
+    name:'Adega Pro',
+    signals:[['pedido-online','pedido online|compre online|delivery|entrega'],['catalogo','catálogo|catalogo|produtos'],['whatsapp','whatsapp|wa.me'],['estoque','estoque|disponibilidade']],
+    questions:['Como controla estoque e inventário hoje?','Como registra vendas, caixa e operadores?','Existe controle de validade, compras e fechamento por turno?']
+  },
+  bellapdv: {
+    name:'BellaPDV',
+    signals:[['agendamento','agendamento|agende|agenda online|marque seu horário|marque seu horario'],['profissionais','profissionais|equipe|especialistas'],['servicos','serviços|servicos|procedimentos'],['portfolio','portfólio|portfolio|galeria']],
+    questions:['Como controla agenda e conflitos de horários?','Como calcula comissão por profissional?','Clientes conseguem agendar online sem intervenção manual?']
+  },
+  'atr-saas': {
+    name:'ATR SaaS',
+    signals:[['propostas','proposta|orçamento|orcamento'],['clientes','clientes|crm|relacionamento'],['projetos','projetos|tarefas|entregas'],['contratos','contratos|assinatura|renovação|renovacao'],['cobranca','cobrança|cobranca|fatura|financeiro']],
+    questions:['Cliente, proposta, contrato e cobrança estão conectados no mesmo fluxo?','Como acompanha follow-up e oportunidades paradas?','Como controla projetos, entregas e financeiro por cliente?']
+  },
+  'atr-os': {
+    name:'ATR OS',
+    signals:[['assistencia','assistência técnica|assistencia tecnica|manutenção|manutencao|reparo'],['orcamento','orçamento|orcamento'],['ordem-servico','ordem de serviço|ordem de servico|os nº|os n'],['equipamentos','equipamentos|máquinas|maquinas|aparelhos']],
+    questions:['Como abre e acompanha ordens de serviço hoje?','Cliente consegue acompanhar status, orçamento e aprovação?','Como controla peças, estoque, técnicos e histórico do equipamento?']
+  },
+  'atr-tec': {
+    name:'ATR TEC Suite',
+    signals:[['diagnostico','diagnóstico|diagnostico'],['reparo','reparo|conserto|assistência técnica|assistencia tecnica'],['pecas','peças|pecas|componentes'],['orcamento','orçamento|orcamento']],
+    questions:['Como registra diagnóstico e histórico técnico?','Como controla orçamento, peças e aprovação do cliente?','Existe acompanhamento de bancada, técnico responsável e prazo?']
+  }
+};
+export function productPlaybook(productCodes=[]){
+  for(const code of Array.isArray(productCodes)?productCodes:[]) if(PRODUCT_PLAYBOOKS[code]) return {code,...PRODUCT_PLAYBOOKS[code]};
+  return null;
+}
+
 export const EXTRA_SERVICES = [
   { code: 'website', name: 'Criação de site' }, { code: 'redesign', name: 'Reformulação de site' },
   { code: 'seo', name: 'SEO' }, { code: 'google-business', name: 'Perfil da Empresa no Google' },
