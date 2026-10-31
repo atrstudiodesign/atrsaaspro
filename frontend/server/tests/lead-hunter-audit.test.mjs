@@ -139,17 +139,22 @@ test('Places radius reuses the city center and enforces the requested distance s
  assert.equal(calls,2);assert.equal(result.radius_km,10);assert.deepEqual(result.center,{latitude:-23.55052,longitude:-46.633308});
  assert.equal(result.candidates.length,1);assert.equal(result.candidates[0].place_id,'inside');assert.ok(result.candidates[0].distance_km<10);
 });
-test('structured business geo is extracted for persistent map pins',()=>{
+test('structured business identity and geo are extracted for persistent leads',()=>{
  const facts=pageFacts('<script type="application/ld+json">{"@type":"LocalBusiness","name":"Empresa Exemplo","geo":{"@type":"GeoCoordinates","latitude":-23.55,"longitude":-46.63}}</script><body>Empresa Exemplo</body>');
+ assert.equal(facts.businessName,'Empresa Exemplo');
  assert.deepEqual(facts.geo,{latitude:-23.55,longitude:-46.63});
 });
 
-test('place inspection never sends Maps business data to Gemini or permanent records',async()=>{
- const rows=await inspectPlace({placeId:'ChIJfixture',key:'fixture-places',geminiKey:'fixture-gemini',model:'gemini-3.8-flash',product:{code:'adegapro',name:'Adega Pro'},niche:'Adegas',region:'São Paulo',client,
-  fetchImpl:async()=>({ok:true,json:async()=>({websiteUri:'https://example.com/',displayName:{text:'Nome exclusivo do Maps'},formattedAddress:'Endereço exclusivo do Maps'})}),readPage:async()=>page,
-  generate:async options=>{assert.equal(options.prompt.includes('exclusivo do Maps'),false);return{output:{companies:[{...prospect,source_url:page.url}]}};}
+test('place inspection persists independent website facts without invoking AI',async()=>{
+ let generated=false;
+ const independentPage={...page,businessName:'Empresa Exemplo',geo:{latitude:-23.55,longitude:-46.63}};
+ const rows=await inspectPlace({placeId:'ChIJfixture',key:'fixture-places',geminiKey:'fixture-gemini',model:'gemini-3.8-flash',product:{code:'adegapro',name:'Adega Pro'},niche:'Adegas',region:'São Paulo',
+  fetchImpl:async()=>({ok:true,json:async()=>({websiteUri:'https://example.com/',displayName:{text:'Nome exclusivo do Maps'},formattedAddress:'Endereço exclusivo do Maps'})}),readPage:async()=>independentPage,
+  generate:async()=>{generated=true;throw new Error('AI should not run for deterministic website facts');}
  });
- assert.equal(rows.length,1);assert.equal(rows[0].name,'Empresa Exemplo');assert.equal(rows[0].provider,'company_website');assert.equal(rows[0].source_url,'https://example.com/');assert.equal(JSON.stringify(rows).includes('exclusivo do Maps'),false);
+ assert.equal(generated,false);
+ assert.equal(rows.length,1);assert.equal(rows[0].name,'Empresa Exemplo');assert.equal(rows[0].provider,'company_website');assert.equal(rows[0].source_url,'https://example.com/');
+ assert.equal(rows[0].email,'contato@example.com');assert.deepEqual([rows[0].latitude,rows[0].longitude],[-23.55,-46.63]);assert.equal(JSON.stringify(rows).includes('exclusivo do Maps'),false);
 });
 test('place without a website requires an independent source and does not invent one',async()=>{
  await assert.rejects(inspectPlace({placeId:'ChIJfixture',key:'fixture-places',geminiKey:'fixture-gemini',fetchImpl:async()=>({ok:true,json:async()=>({})})}),/fonte independente/);
