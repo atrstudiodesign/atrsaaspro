@@ -40,3 +40,14 @@
 .auma-system :is([data-testid="mobile-menu-overlay"]){backdrop-filter:blur(3px)}
 .auma-system :is([data-testid^="nav-"]):focus-visible{outline:2px solid hsl(var(--ring));outline-offset:2px}
 @media(max-width:639px){.auma-system .app-page :is(table,[role="table"]){font-size:.78rem}.auma-system .app-page :is(th,td){padding:9px 8px}.auma-system .app-page :is(button,a){touch-action:manipulation}}
+
+
+/* AumaUI original palette and typography from provided assets/css/demo.css. */
+@import url('https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700;800&display=swap');
+.auma-system{--theme-primary-rgb:147,241,38;--theme-secondary-rgb:94,120,253;--theme-dark-panel:#161623;--theme-dark-surface:#262634;--theme-original-border:rgba(255,255,255,.10);font-family:"Geist",ui-sans-serif,sans-serif}
+.dark .auma-system{--background:240 20% 10%;--card:240 16% 18%;--primary:83 86% 52%;--border:240 12% 28%;--ring:83 86% 52%}
+.auma-system :is(h1,h2,h3,h4,.font-display){font-family:"Geist",ui-sans-serif,sans-serif}
+.dark .auma-system>aside,.dark .auma-system>div>header{background:var(--theme-dark-panel)!important;border-color:var(--theme-original-border)!important}
+.dark .auma-system .app-main{background:var(--theme-dark-surface)}
+.dark .auma-system [data-testid^="nav-"][aria-current="page"]{color:rgb(var(--theme-primary-rgb))}
+.dark .auma-system .app-page :is([class*="bg-card"],[class*="bg-muted/"]){background-color:var(--theme-dark-panel)}
