@@ -2,7 +2,7 @@ import { PRODUCTS, EXTRA_SERVICES, fail, text, isAuthorized, normalizeProspect, 
 import { verifyProspect, auditFingerprint } from './verification.mjs';
 import { sourceSearch, placesSearch, inspectPlace, auditWithAi, intelligenceError } from './intelligence.mjs';
 import { connectionState, connectionSecrets, connectionPayload, testConnection } from './connections.mjs';
-import { createHmac, timingSafeEqual } from 'node:crypto';
+import { createHmac, createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 
 export function verifyResendWebhook(raw,headers,secret){
   const id=String(headers['svix-id']||''),timestamp=String(headers['svix-timestamp']||''),signature=String(headers['svix-signature']||'');
@@ -22,6 +22,7 @@ export function verifyResendWebhook(raw,headers,secret){
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const uuid = value => { if (!UUID.test(String(value))) fail('Identificador inválido.'); return value; };
 const enc = encodeURIComponent;
+const unsubscribeHash = token => createHash('sha256').update(String(token || '')).digest('hex');
 async function bodyOf(req) {
   if (typeof req.body === 'string') {
     if (Buffer.byteLength(req.body) > 65536) fail('Solicitação muito grande.', 413);
@@ -113,6 +114,21 @@ export function createHandler({ env = process.env, fetchImpl = fetch, verify = v
         raw = await bodyOf(req);
         try { body = JSON.parse(raw || '{}'); } catch { fail('JSON inválido.'); }
         if (!body || typeof body !== 'object' || Array.isArray(body)) fail('Corpo da solicitação inválido.');
+      }
+      if (path === '/unsubscribe' && ['GET','POST'].includes(req.method)) {
+        const token=text(url.searchParams.get('token') || body.token,200);
+        if(!/^[A-Za-z0-9_-]{30,200}$/.test(token)) fail('Link de descadastro inválido.',400);
+        const hash=unsubscribeHash(token);
+        const rows=await db(`/rest/v1/atr_hunter_events?external_event_id=eq.${enc(`unsubscribe:${hash}`)}&select=tenant_id,prospect_id&limit=1`);
+        const origin=rows?.[0];
+        if(!origin?.tenant_id || !origin?.prospect_id) fail('Link de descadastro inválido ou expirado.',404);
+        const evidence=`Opt-out solicitado pelo destinatário em ${new Date().toISOString()} via link one-click.`;
+        await db(`/rest/v1/atr_hunter_prospects?id=eq.${enc(origin.prospect_id)}&tenant_id=eq.${enc(origin.tenant_id)}`,'PATCH',{contact_permission:'denied',permission_evidence:evidence});
+        try{
+          await db('/rest/v1/atr_hunter_events','POST',{tenant_id:origin.tenant_id,prospect_id:origin.prospect_id,actor_id:null,event_type:'Opt-out de e-mail solicitado',external_event_id:`unsubscribe-confirmed:${hash}`,details:{channel:'email',status:'unsubscribed',source:'one-click'}});
+        }catch(error){if(Number(error.status)!==409)throw error;}
+        res.setHeader('Content-Type','text/plain; charset=utf-8');
+        return res.status(200).send('Descadastro confirmado. Este contato não receberá novos e-mails comerciais pelo Caçador ATR Studio.');
       }
       if (path === '/resend-webhook' && req.method === 'POST') {
         const integrations=await db('/rest/v1/platform_integrations?provider=eq.lead_hunter&select=secret_refs');
@@ -333,10 +349,14 @@ export function createHandler({ env = process.env, fetchImpl = fetch, verify = v
           if(!secrets.resendKey) fail('Credencial de e-mail não configurada.',503);
           const fromName=text(state.safe.resend_from_name || 'ATR Studio',120).replace(/[<>\r\n]/g,'');
           const fromEmail=text(state.safe.resend_from_email,254);
+          const unsubscribeToken=randomBytes(32).toString('base64url'),unsubscribeDigest=unsubscribeHash(unsubscribeToken);
+          const unsubscribeUrl=`https://saas.atrstudio.com.br/api/lead-hunter?path=/unsubscribe&token=${encodeURIComponent(unsubscribeToken)}`;
+          await db('/rest/v1/atr_hunter_events','POST',{tenant_id:ctx.tid,prospect_id:prospect.id,actor_id:ctx.user.id,event_type:'Opt-out de e-mail preparado',external_event_id:`unsubscribe:${unsubscribeDigest}`,details:{channel:'email',status:'prepared'}});
+          const outbound=`${message}\n\n---\nNão deseja receber novos e-mails comerciais? Descadastre-se: ${unsubscribeUrl}`;
           const response=await fetchImpl('https://api.resend.com/emails',{
             method:'POST',redirect:'error',signal:AbortSignal.timeout(15000),
             headers:{Authorization:`Bearer ${secrets.resendKey}`,'Content-Type':'application/json'},
-            body:JSON.stringify({from:`${fromName} <${fromEmail}>`,to:[prospect.email],subject,text:message})
+            body:JSON.stringify({from:`${fromName} <${fromEmail}>`,to:[prospect.email],subject,text:outbound,headers:{'List-Unsubscribe':`<${unsubscribeUrl}>`,'List-Unsubscribe-Post':'List-Unsubscribe=One-Click'}})
           });
           const result=await response.json().catch(()=>({}));
           if(!response.ok) fail(text(result?.message || result?.error || 'O provedor recusou o envio do e-mail.',300), response.status>=400&&response.status<600?response.status:502);
