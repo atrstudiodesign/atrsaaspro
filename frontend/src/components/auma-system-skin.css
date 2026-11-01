@@ -77,7 +77,7 @@
 /* Scoped extracts from AumaUI assets/css/demo.css in the supplied archive. */
 @font-face {
   font-family: "Auma Geist";
-  src: url("/fonts/auma-geist-latin.woff2") format("woff2");
+  src: url("./auma-geist-latin.woff2") format("woff2");
   font-style: normal;
   font-weight: 100 900;
   font-display: swap;
