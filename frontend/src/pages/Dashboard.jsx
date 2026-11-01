@@ -13,7 +13,6 @@ import {
   Cell,
 } from "recharts";
 import {
-  TrendingUp,
   TrendingDown,
   Wallet,
   AlertTriangle,
@@ -514,7 +513,7 @@ export default function Dashboard() {
       <section className="flex flex-col gap-5 border-b border-border pb-6 lg:flex-row lg:items-end lg:justify-between">
         <div>
           <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-primary">Comando executivo · operação em tempo real</p>
-          <h1 className="mt-2 font-display text-3xl font-bold tracking-tight sm:text-4xl">Olá, {firstName}</h1>
+          <h1 className="mt-2 font-display text-3xl font-bold tracking-tight sm:text-4xl">Visão executiva</h1>
           <p className="mt-2 max-w-3xl text-sm text-muted-foreground">Financeiro, comercial, operação, clientes e equipe em uma única visão de decisão.</p>
         </div>
         <div className="relative flex items-center gap-2">
@@ -541,7 +540,7 @@ export default function Dashboard() {
       <section>
         <SectionTitle eyebrow="Topo executivo" title="Números que movem a operação" description="Valores calculados a partir dos lançamentos, oportunidades e vencimentos reais cadastrados." />
         <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <KPI label="Faturamento realizado" value={brl(metrics.faturamento)} icon={TrendingUp} helper="Receitas efetivamente pagas" onClick={() => navigate("/app/financeiro")} />
+          <article className="sales-main-card"><div className="sales-card-intro"><strong>Olá, {firstName}</strong><p>Resumo financeiro</p></div><div className="sales-updates-card"><span>Faturamento realizado</span><strong>{brl(metrics.faturamento)}</strong><button type="button" onClick={() => navigate("/app/financeiro")}>Ver financeiro →</button></div></article>
           <KPI label="Resultado realizado" value={brl(metrics.lucroReal)} icon={CircleDollarSign} helper="Receitas pagas menos despesas pagas" tone={metrics.lucroReal < 0 ? "text-destructive" : "text-emerald-600 dark:text-emerald-400"} onClick={() => navigate("/app/financeiro")} />
           <KPI label="A receber" value={brl(metrics.aReceber)} icon={Wallet} helper="Contas ainda não liquidadas" onClick={() => navigate("/app/financeiro")} />
           <KPI label="Despesas do mês" value={brl(metrics.despesasMes)} icon={TrendingDown} helper="Contas a pagar com vencimento no mês" onClick={() => navigate("/app/financeiro")} />

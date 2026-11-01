@@ -156,3 +156,63 @@
 }
 .auma-system .auma-breadcrumb a { color: var(--theme-menu-prime-color); }
 .auma-system .auma-breadcrumb a:hover { text-decoration: underline; }
+
+/* Geometry from the archive: sidenav-menu, topbar, page-header-breadcrumb and sales-main-card. */
+.auma-system .sidenav-menu .sidenav-link {
+  padding: .65rem 1.25rem;
+  display: flex;
+  align-items: center;
+  font-size: .95rem;
+  font-weight: 400;
+  border-radius: 50px;
+  color: var(--theme-menu-prime-color);
+}
+.auma-system .sidenav-menu .sidenav-link:is([aria-current="page"], [data-state="active"]) {
+  color: #162000;
+  background: rgb(var(--theme-primary-rgb));
+}
+.auma-system .topbar, .auma-system .sidenav-menu-header { height: 4.25rem; min-height: 4.25rem; }
+.auma-system .page-header-breadcrumb {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .65rem 1rem;
+  margin-bottom: 1.5rem;
+  padding: .65rem 1.5rem;
+  background-color: var(--theme-custom-white);
+  box-shadow: 0 3px 3px rgba(56, 65, 74, .05);
+}
+.auma-system .page-header-breadcrumb .page-title {
+  font-size: 1rem;
+  font-weight: 600;
+  line-height: 1.3;
+  letter-spacing: -.02em;
+  color: var(--theme-default-text-color);
+}
+.auma-system .page-header-breadcrumb .auma-breadcrumb { margin: 0; min-height: 0; }
+.auma-system .sales-main-card {
+  background: linear-gradient(to bottom, #050505 65%, transparent 65%);
+  border-radius: .7rem;
+  padding: .5rem;
+  align-self: start;
+}
+.auma-system .sales-card-intro { padding: 1rem; color: white; }
+.auma-system .sales-card-intro strong { font-size: 1.125rem; }
+.auma-system .sales-card-intro p { font-size: .875rem; margin-top: .25rem; }
+.auma-system .sales-updates-card {
+  display: grid;
+  gap: .4rem;
+  margin: 0 auto;
+  width: 93%;
+  padding: 1.25rem;
+  border-radius: .5rem;
+  background: rgb(var(--theme-primary-rgb));
+  color: #101010;
+}
+.auma-system .sales-updates-card strong { font-size: 1.5rem; }
+.auma-system .sales-updates-card button { background: #101010; color: white; padding: .5rem; border-radius: .3rem; }
+@media (min-width: 1024px) {
+  .auma-system .sidenav-menu { width: 260px; }
+  .auma-system .auma-workspace { padding-left: 260px; }
+}
