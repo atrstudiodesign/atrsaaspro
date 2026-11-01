@@ -216,3 +216,27 @@
   .auma-system .sidenav-menu { width: 260px; }
   .auma-system .auma-workspace { padding-left: 260px; }
 }
+
+/* Sales dashboard columns and original bg-color-1 through bg-color-4 from demo.css. */
+.auma-sales-grid, .auma-sales-metrics { display: grid; gap: 1.5rem; min-width: 0; }
+.auma-sales-grid .sales-main-card > .relative { margin: 1rem auto 0; width: 93%; }
+.auma-system .app-page .auma-sales-metric {
+  background: var(--metric-surface);
+  color: #011a42;
+  border-radius: .7rem;
+  padding: 1.25rem;
+  box-shadow: none;
+}
+.auma-sales-metric:nth-child(4n+1) { --metric-surface: #d4dffc; }
+.auma-sales-metric:nth-child(4n+2) { --metric-surface: #c1e8cf; }
+.auma-sales-metric:nth-child(4n+3) { --metric-surface: #ffeaac; }
+.auma-sales-metric:nth-child(4n) { --metric-surface: #ddd9d6; }
+.auma-sales-metric > div { flex-direction: column-reverse; align-items: flex-start; }
+.auma-sales-metric > div > span { width: 3rem; height: 3rem; border-radius: 50%; background: white; color: #011a42; }
+.auma-sales-metric p { color: #182b44; }
+.auma-sales-metric p:first-child { text-transform: none; letter-spacing: normal; font-size: .875rem; }
+@media (min-width: 640px) { .auma-sales-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 1200px) {
+  .auma-sales-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 3fr); align-items: start; }
+  .auma-sales-metrics { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
