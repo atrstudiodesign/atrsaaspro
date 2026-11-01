@@ -13,7 +13,6 @@ import {
   Cell,
 } from "recharts";
 import {
-  TrendingUp,
   TrendingDown,
   Wallet,
   AlertTriangle,
@@ -123,7 +122,7 @@ const KPI = ({ label, value, icon: Icon, helper, tone = "", onClick }) => (
   <button
     type="button"
     onClick={onClick}
-    className="group min-w-0 rounded-xl border border-border/70 bg-card p-4 text-left transition-[transform,box-shadow,border-color] duration-200 hover:-translate-y-0.5 hover:border-primary/25 hover:shadow-sm"
+    className="auma-sales-metric group min-w-0 rounded-xl border border-border/70 bg-card p-4 text-left transition-[transform,box-shadow,border-color] duration-200 hover:-translate-y-0.5 hover:border-primary/25 hover:shadow-sm"
   >
     <div className="flex items-start justify-between gap-3">
       <div className="min-w-0">
@@ -511,12 +510,12 @@ export default function Dashboard() {
 
   return (
     <div data-testid="dashboard-page" className="rise mx-auto max-w-[1600px] space-y-7">
-      <section className="flex flex-col gap-5 border-b border-border pb-6 lg:flex-row lg:items-end lg:justify-between">
-        <div>
-          <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-primary">Comando executivo · operação em tempo real</p>
-          <h1 className="mt-2 font-display text-3xl font-bold tracking-tight sm:text-4xl">Olá, {firstName}</h1>
-          <p className="mt-2 max-w-3xl text-sm text-muted-foreground">Financeiro, comercial, operação, clientes e equipe em uma única visão de decisão.</p>
-        </div>
+
+
+      {data.failedSources?.length > 0 && <div className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-4 text-sm"><div className="flex items-start gap-3"><AlertTriangle size={17} className="mt-0.5 shrink-0 text-amber-500"/><div><p className="font-semibold text-amber-500">Dashboard com dados parciais</p><p className="mt-1 text-xs text-muted-foreground">Falha ao carregar: {data.failedSources.join(", ")}. Valores dependentes dessas fontes podem aparecer como zero e não devem ser tratados como confirmados.</p></div></div></div>}
+
+      <section aria-label="Resumo executivo" className="auma-sales-grid">
+          <article className="sales-main-card"><div className="sales-card-intro"><strong>Olá, {firstName}</strong><p>Resumo financeiro</p></div><div className="sales-updates-card"><span>Faturamento realizado</span><strong>{brl(metrics.faturamento)}</strong><button type="button" onClick={() => navigate("/app/financeiro")}>Ver financeiro →</button></div>
         <div className="relative flex items-center gap-2">
           <button type="button" onClick={load} className="hidden items-center gap-2 rounded-md border border-border bg-card px-3 py-2 text-[11px] text-muted-foreground sm:flex">
             <Activity size={13} className="text-emerald-500" /> Atualizar dados
@@ -534,14 +533,9 @@ export default function Dashboard() {
             </div>
           )}
         </div>
-      </section>
 
-      {data.failedSources?.length > 0 && <div className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-4 text-sm"><div className="flex items-start gap-3"><AlertTriangle size={17} className="mt-0.5 shrink-0 text-amber-500"/><div><p className="font-semibold text-amber-500">Dashboard com dados parciais</p><p className="mt-1 text-xs text-muted-foreground">Falha ao carregar: {data.failedSources.join(", ")}. Valores dependentes dessas fontes podem aparecer como zero e não devem ser tratados como confirmados.</p></div></div></div>}
-
-      <section>
-        <SectionTitle eyebrow="Topo executivo" title="Números que movem a operação" description="Valores calculados a partir dos lançamentos, oportunidades e vencimentos reais cadastrados." />
-        <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <KPI label="Faturamento realizado" value={brl(metrics.faturamento)} icon={TrendingUp} helper="Receitas efetivamente pagas" onClick={() => navigate("/app/financeiro")} />
+          </article>
+          <div className="auma-sales-metrics">
           <KPI label="Resultado realizado" value={brl(metrics.lucroReal)} icon={CircleDollarSign} helper="Receitas pagas menos despesas pagas" tone={metrics.lucroReal < 0 ? "text-destructive" : "text-emerald-600 dark:text-emerald-400"} onClick={() => navigate("/app/financeiro")} />
           <KPI label="A receber" value={brl(metrics.aReceber)} icon={Wallet} helper="Contas ainda não liquidadas" onClick={() => navigate("/app/financeiro")} />
           <KPI label="Despesas do mês" value={brl(metrics.despesasMes)} icon={TrendingDown} helper="Contas a pagar com vencimento no mês" onClick={() => navigate("/app/financeiro")} />
