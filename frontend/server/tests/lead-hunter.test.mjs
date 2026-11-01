@@ -88,7 +88,7 @@ test('webhook signatures bind timestamp and exact payload and reject expired req
   assert.equal(verifySignature(body, timestamp, signature, ''), false);
 });
 
-function response() { return { code: 200, headers: {}, setHeader(k,v) { this.headers[k] = v; }, status(n) { this.code = n; return this; }, json(v) { this.data = v; return this; } }; }
+function response() { return { code: 200, headers: {}, setHeader(k,v) { this.headers[k] = v; }, status(n) { this.code = n; return this; }, json(v) { this.data = v; return this; }, send(v) { this.data = v; return this; } }; }
 function mockServer(overrides = {}) {
   const calls = [];
   const fetchImpl = async (url, init) => {
@@ -130,15 +130,38 @@ test('unconfigured provider reports unavailable rather than an empty successful 
   await handler({ method: 'POST', url: '/api/lead-hunter?path=/search', headers: { authorization: 'Bearer test' }, body: JSON.stringify({ product_code: 'adegapro', niche: 'Adegas', region: 'SP' }) }, res);
   assert.equal(res.code, 503);
 });
-test('signed streamed callbacks preserve UTF-8 split across chunk boundaries', async () => {
+test('signed streamed callbacks use database signature verification and preserve UTF-8 split boundaries', async () => {
   const raw = JSON.stringify({ event_id: 'event-fixture-01', prospect_id: actor, qualification: { ...goodQualification, need: 'Gestão de estoque' } });
   const bytes = Buffer.from(raw), split = bytes.indexOf(Buffer.from('ã')) + 1;
-  const timestamp = String(Math.floor(Date.now() / 1000)), secret = 'fixture-secret';
-  const signature = createHmac('sha256', secret).update(`${timestamp}.${raw}`).digest('hex');
+  const timestamp = String(Math.floor(Date.now() / 1000)), signature = 'a'.repeat(64);
   const req = { method: 'POST', url: '/api/lead-hunter?path=/webhook', headers: { 'x-hunter-timestamp': timestamp, 'x-hunter-signature': signature },
     async *[Symbol.asyncIterator]() { yield bytes.subarray(0,split); yield bytes.subarray(split); } };
-  let saved;
-  const handler = createHandler({ env: { SUPABASE_URL: 'https://database.example', SUPABASE_SERVICE_ROLE_KEY: 'fixture-key', HUNTER_WEBHOOK_SECRET: secret }, fetchImpl: async (_u, init) => { saved = JSON.parse(init.body); return Response.json({ ok: true, status: 'handed_off' }); } });
+  let applied;
+  const handler = createHandler({ env: { SUPABASE_URL: 'https://database.example', SUPABASE_SERVICE_ROLE_KEY: 'fixture-key' }, fetchImpl: async (url, init) => {
+    if(url.includes('/rpc/atr_hunter_verify_webhook_signature')) { const payload=JSON.parse(init.body); assert.equal(payload.p_raw,raw); return Response.json(true); }
+    if(url.includes('/rpc/atr_hunter_apply_signal')) { applied=JSON.parse(init.body); return Response.json({ ok: true, status: 'handed_off' }); }
+    throw new Error(`Unexpected test request ${url}`);
+  } });
   const res = response(); await handler(req,res);
-  assert.equal(res.code,200); assert.equal(saved.p_changes.qualification.need,'Gestão de estoque');
+  assert.equal(res.code,200); assert.equal(applied.p_changes.qualification.need,'Gestão de estoque');
+});
+
+test('public one-click unsubscribe denies future contact and records an event', async()=>{
+  const token='A'.repeat(43);
+  const calls=[];
+  const handler=createHandler({env:{SUPABASE_URL:'https://database.example',SUPABASE_SERVICE_ROLE_KEY:'fixture-key'},fetchImpl:async(url,init={})=>{
+    calls.push({url,init});
+    if(url.includes('/atr_hunter_events?external_event_id=eq.')) return Response.json([{tenant_id:tenant,prospect_id:actor}]);
+    if(url.includes('/atr_hunter_prospects?')) return Response.json([{id:actor,contact_permission:'denied'}]);
+    if(url.endsWith('/rest/v1/atr_hunter_events')) return Response.json([{id:'event'}],{status:201});
+    throw new Error(`Unexpected test request ${url}`);
+  }});
+  const res=response();
+  await handler({method:'GET',url:`/api/lead-hunter?path=/unsubscribe&token=${token}`,headers:{}},res);
+  assert.equal(res.code,200);
+  const patch=calls.find(x=>x.url.includes('/atr_hunter_prospects?'));
+  assert.equal(patch.init.method,'PATCH');
+  const payload=JSON.parse(patch.init.body);
+  assert.equal(payload.contact_permission,'denied');
+  assert.match(payload.permission_evidence,/Opt-out solicitado/);
 });
