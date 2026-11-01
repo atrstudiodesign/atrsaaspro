@@ -240,3 +240,37 @@
   .auma-sales-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 3fr); align-items: start; }
   .auma-sales-metrics { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 }
+
+
+/* index.html: col-xxl-3 / col-xxl-9, then col-xl-7 / col-xl-5. */
+.archive-sales-layout, .archive-sales-column, .archive-sales-detail {
+  display: grid;
+  gap: 1.5rem;
+  min-width: 0;
+  align-content: start;
+}
+.archive-sales-layout > *, .archive-sales-detail > * { min-width: 0; }
+.archive-sales-column .sales-main-card > .relative { margin: 1rem auto 0; width: 93%; }
+.archive-card {
+  min-width: 0;
+  border: 1px solid var(--theme-default-border);
+  border-radius: .7rem;
+  background: var(--theme-custom-white);
+}
+.archive-card-header {
+  padding: 1.125rem 1.25rem;
+  border-block-end: 1px solid var(--theme-default-border);
+  font-weight: 600;
+}
+.archive-card-body { padding: 1.25rem; }
+.auma-sales-metric p.font-display { color: #011a42; }
+@media (min-width: 576px) {
+  .archive-sales-column > .auma-sales-metrics { grid-template-columns: repeat(2,minmax(0,1fr)); }
+}
+@media (min-width: 1200px) {
+  .archive-sales-column > .auma-sales-metrics { grid-template-columns: repeat(4,minmax(0,1fr)); }
+  .archive-sales-detail { grid-template-columns: minmax(0,7fr) minmax(0,5fr); }
+}
+@media (min-width: 1400px) {
+  .archive-sales-layout { grid-template-columns: minmax(0,1fr) minmax(0,3fr); }
+}
