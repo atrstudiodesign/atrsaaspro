@@ -514,7 +514,9 @@ export default function Dashboard() {
 
       {data.failedSources?.length > 0 && <div className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-4 text-sm"><div className="flex items-start gap-3"><AlertTriangle size={17} className="mt-0.5 shrink-0 text-amber-500"/><div><p className="font-semibold text-amber-500">Dashboard com dados parciais</p><p className="mt-1 text-xs text-muted-foreground">Falha ao carregar: {data.failedSources.join(", ")}. Valores dependentes dessas fontes podem aparecer como zero e não devem ser tratados como confirmados.</p></div></div></div>}
 
-      <section aria-label="Resumo executivo" className="auma-sales-grid">
+      
+      <div className="archive-sales-layout">
+        <div className="archive-sales-column">
           <article className="sales-main-card"><div className="sales-card-intro"><strong>Olá, {firstName}</strong><p>Resumo financeiro</p></div><div className="sales-updates-card"><span>Faturamento realizado</span><strong>{brl(metrics.faturamento)}</strong><button type="button" onClick={() => navigate("/app/financeiro")}>Ver financeiro →</button></div>
         <div className="relative flex items-center gap-2">
           <button type="button" onClick={load} className="hidden items-center gap-2 rounded-md border border-border bg-card px-3 py-2 text-[11px] text-muted-foreground sm:flex">
@@ -535,23 +537,11 @@ export default function Dashboard() {
         </div>
 
           </article>
-          <div className="auma-sales-metrics">
-          <KPI label="Resultado realizado" value={brl(metrics.lucroReal)} icon={CircleDollarSign} helper="Receitas pagas menos despesas pagas" tone={metrics.lucroReal < 0 ? "text-destructive" : "text-emerald-600 dark:text-emerald-400"} onClick={() => navigate("/app/financeiro")} />
-          <KPI label="A receber" value={brl(metrics.aReceber)} icon={Wallet} helper="Contas ainda não liquidadas" onClick={() => navigate("/app/financeiro")} />
-          <KPI label="Despesas do mês" value={brl(metrics.despesasMes)} icon={TrendingDown} helper="Contas a pagar com vencimento no mês" onClick={() => navigate("/app/financeiro")} />
-          <KPI label="Saldo realizado" value={brl(metrics.caixa)} icon={Banknote} helper="Entradas pagas menos saídas pagas; não é saldo bancário conciliado" tone={metrics.caixa < 0 ? "text-destructive" : ""} onClick={() => navigate("/app/financeiro")} />
-          <KPI label="Pipeline" value={brl(metrics.pipeline)} icon={Target} helper="Oportunidades ainda abertas" tone="text-primary" onClick={() => navigate("/app/crm")} />
-          <KPI label="Inadimplência" value={brl(metrics.inadimplencia)} icon={AlertTriangle} helper="Recebíveis vencidos" tone={metrics.inadimplencia > 0 ? "text-destructive" : ""} onClick={() => navigate("/app/financeiro")} />
-          <KPI label="Previsão 30d" value={brl(metrics.previsao)} icon={CalendarDays} helper="Recebimentos com vencimento em 30 dias" onClick={() => navigate("/app/financeiro")} />
-        </div>
-      </section>
-
-      <section className="grid gap-5 xl:grid-cols-[1.2fr_.8fr]">
-        <div className="overflow-hidden rounded-xl border border-border/70 bg-card">
+          <div className="overflow-hidden rounded-xl border border-border/70 bg-card">
           <div className="border-b border-border/70 px-5 py-4">
             <SectionTitle eyebrow="Centro de atenção" title="O que precisa de ação agora" description="Pendências objetivas, sem espalhar avisos pelo painel." />
           </div>
-          <div className="grid md:grid-cols-2">
+          <div className="grid">
             <AttentionRow tone="p1" title="Propostas sem avanço" value={metrics.pendingProposals.length} helper="Pendentes há mais de 3 dias" onClick={() => navigate("/app/propostas")} />
             <AttentionRow tone="p0" title="Clientes com pagamento atrasado" value={metrics.overdueReceivables.length} helper={brl(metrics.inadimplencia)} onClick={() => navigate("/app/financeiro")} />
             <AttentionRow tone="p0" title="Projetos atrasados" value={metrics.lateProjects.length} helper="Prazo final vencido" onClick={() => navigate("/app/projetos")} />
@@ -560,23 +550,82 @@ export default function Dashboard() {
             <AttentionRow tone="p1" title="Leads sem retorno" value={metrics.staleLeads.length} helper="Novo/contato há mais de 7 dias" onClick={() => navigate("/app/crm")} />
           </div>
         </div>
-
-        <div className="rounded-xl border border-border/70 bg-card p-5">
-          <SectionTitle eyebrow="Alertas" title="Prioridade P0 / P1 / P2" description="Uma fila única para decisão." />
-          <div className="mt-4 space-y-2">
-            {metrics.alerts.slice(0, 7).map((alert, index) => (
-              <button key={`${alert.level}-${index}`} type="button" onClick={() => navigate(alert.to)} className="flex w-full items-start gap-3 rounded-lg border border-border/60 bg-background/50 p-3 text-left hover:border-primary/25">
-                <span className={`rounded px-2 py-1 font-mono text-[10px] font-bold ${alert.level === "P0" ? "bg-destructive/10 text-destructive" : alert.level === "P1" ? "bg-amber-500/10 text-amber-600 dark:text-amber-400" : "bg-primary/10 text-primary"}`}>{alert.level}</span>
-                <div className="min-w-0 flex-1"><p className="text-xs font-semibold">{alert.title}</p><p className="mt-1 text-[10px] leading-4 text-muted-foreground">{alert.detail}</p></div>
-                <ChevronRight size={13} className="mt-1 text-muted-foreground" />
-              </button>
-            ))}
-            {!metrics.alerts.length && <div className="rounded-lg border border-dashed border-border p-8 text-center text-xs text-muted-foreground">Nenhum alerta crítico neste momento.</div>}
-          </div>
+        </div>
+        <div className="archive-sales-column">
+          <section className="auma-sales-metrics" aria-label="Indicadores financeiros">
+            <KPI label="Resultado realizado" value={brl(metrics.lucroReal)} icon={CircleDollarSign} helper="Receitas pagas menos despesas pagas" tone={metrics.lucroReal < 0 ? "text-destructive" : "text-emerald-600 dark:text-emerald-400"} onClick={() => navigate("/app/financeiro")} />
+            <KPI label="A receber" value={brl(metrics.aReceber)} icon={Wallet} helper="Contas ainda não liquidadas" onClick={() => navigate("/app/financeiro")} />
+            <KPI label="Despesas do mês" value={brl(metrics.despesasMes)} icon={TrendingDown} helper="Contas a pagar com vencimento no mês" onClick={() => navigate("/app/financeiro")} />
+            <KPI label="Saldo realizado" value={brl(metrics.caixa)} icon={Banknote} helper="Entradas pagas menos saídas pagas; não é saldo bancário conciliado" tone={metrics.caixa < 0 ? "text-destructive" : ""} onClick={() => navigate("/app/financeiro")} />
+          </section>
+          <section className="archive-card"><header className="archive-card-header"><SectionTitle eyebrow="Financeiro" title="Receitas x despesas" description="Evolução dos últimos 6 meses." action={<span className="text-[11px] text-muted-foreground">Valores em R$</span>} /></header><div className="archive-card-body"><div className="h-[260px]">
+            <ResponsiveContainer width="100%" height="100%">
+              <AreaChart data={metrics.cashflow} margin={{ top: 8, right: 8, left: -18, bottom: 0 }}>
+                <CartesianGrid strokeDasharray="2 5" stroke="hsl(var(--border))" vertical={false} />
+                <XAxis dataKey="mes" tick={{ fontSize: 10 }} tickLine={false} axisLine={false} stroke="hsl(var(--muted-foreground))" />
+                <YAxis tick={{ fontSize: 10 }} tickLine={false} axisLine={false} stroke="hsl(var(--muted-foreground))" tickFormatter={(v) => `${v / 1000}k`} />
+                <Tooltip content={<ChartTooltip />} />
+                <Area type="monotone" dataKey="receita" stroke="hsl(var(--primary))" fill="hsl(var(--primary) / 0.12)" strokeWidth={2.5} name="Receita" />
+                <Area type="monotone" dataKey="despesa" stroke="hsl(var(--destructive))" fill="transparent" strokeWidth={2} name="Despesa" />
+              </AreaChart>
+            </ResponsiveContainer>
+          </div></div></section>
+          <div className="archive-sales-detail">
+            <section className="rounded-xl border border-border/70 bg-card">
+        <div className="flex items-center justify-between border-b border-border/70 px-5 py-4 sm:px-6">
+          <div><p className="text-[10px] font-semibold uppercase tracking-[.14em] text-primary">Operação</p><p className="mt-1 font-display text-sm font-semibold">Projetos em andamento</p><p className="mt-1 text-[10px] text-muted-foreground">Execução, responsáveis, prazo, horas estimadas concluídas, custo e rentabilidade.</p></div>
+          <button type="button" onClick={() => navigate("/app/projetos")} className="text-[11px] font-medium text-muted-foreground hover:text-primary">Ver projetos →</button>
+        </div>
+        <div className="overflow-x-auto">
+          <table className="w-full min-w-[1050px] text-sm">
+            <thead><tr className="border-b border-border/60 bg-secondary/25 text-left text-[10px] uppercase tracking-[.06em] text-muted-foreground"><th className="px-5 py-3">Projeto</th><th className="px-5 py-3">Execução</th><th className="px-5 py-3">Responsáveis</th><th className="px-5 py-3">Prazo</th><th className="px-5 py-3 text-right">Horas</th><th className="px-5 py-3 text-right">Custo</th><th className="px-5 py-3 text-right">Rentabilidade</th></tr></thead>
+            <tbody>
+              {metrics.operations.slice(0, 7).map((project) => <tr key={project.id} className="border-b border-border/60 last:border-0"><td className="px-5 py-3.5"><p className="font-medium">{project.name}</p><p className="mt-0.5 text-[10px] text-muted-foreground">{project.client}</p></td><td className="px-5 py-3.5"><div className="flex items-center gap-3"><div className="h-1.5 w-24 overflow-hidden rounded-full bg-secondary"><div className="h-full bg-primary" style={{ width: `${project.progress}%` }} /></div><span className="font-mono text-[10px]">{project.progress}%</span></div></td><td className="px-5 py-3.5 text-xs text-muted-foreground">{project.assignees.join(", ") || "Sem responsável"}</td><td className={`px-5 py-3.5 font-mono text-xs ${project.late ? "font-semibold text-destructive" : "text-muted-foreground"}`}>{fmtDate(project.end_date)}</td><td className="px-5 py-3.5 text-right font-mono text-xs">{project.doneHours.toFixed(1)}h / {project.openHours.toFixed(1)}h</td><td className="px-5 py-3.5 text-right font-mono text-xs">{brl(project.cost)}</td><td className={`px-5 py-3.5 text-right font-mono text-xs font-semibold ${project.margin < 0 ? "text-destructive" : "text-primary"}`}>{project.margin.toFixed(1)}%</td></tr>)}
+              {!metrics.operations.length && <tr><td colSpan={7} className="px-5 py-10 text-center text-xs text-muted-foreground">Nenhum projeto em andamento.</td></tr>}
+            </tbody>
+          </table>
         </div>
       </section>
-
-      <section className="grid gap-5 xl:grid-cols-[1.15fr_.85fr]">
+            <div className="rounded-xl border border-border/70 bg-card p-5 sm:p-6">
+          <SectionTitle eyebrow="Aquisição" title="Origem dos leads" description="Fontes com maior volume cadastrado." />
+          <div className="mt-5 space-y-3">
+            {metrics.leadSources.map((row) => {
+              const max = Math.max(1, ...metrics.leadSources.map((item) => item.count));
+              return <div key={row.source}><div className="mb-1.5 flex items-center justify-between text-xs"><span className="font-medium">{row.source}</span><span className="font-mono text-muted-foreground">{row.count}</span></div><div className="h-2 overflow-hidden rounded-full bg-secondary"><div className="h-full rounded-full bg-primary" style={{ width: `${Math.max(5, (row.count / max) * 100)}%` }} /></div></div>;
+            })}
+            {!metrics.leadSources.length && <p className="py-10 text-center text-xs text-muted-foreground">Nenhuma origem de lead registrada.</p>}
+          </div>
+        </div>
+          </div>
+        </div>
+      </div>
+      <section className="grid gap-5 sm:grid-cols-3" aria-label="Indicadores complementares">
+        <KPI label="Pipeline" value={brl(metrics.pipeline)} icon={Target} helper="Oportunidades ainda abertas" tone="text-primary" onClick={() => navigate("/app/crm")} />
+        <KPI label="Inadimplência" value={brl(metrics.inadimplencia)} icon={AlertTriangle} helper="Recebíveis vencidos" tone={metrics.inadimplencia > 0 ? "text-destructive" : ""} onClick={() => navigate("/app/financeiro")} />
+        <KPI label="Previsão 30d" value={brl(metrics.previsao)} icon={CalendarDays} helper="Recebimentos com vencimento em 30 dias" onClick={() => navigate("/app/financeiro")} />
+      </section>
+      <section className="grid gap-5 xl:grid-cols-2">
+        <div className="rounded-xl border border-border/70 bg-card p-5 sm:p-6">
+          <SectionTitle eyebrow="Fluxo projetado" title="Próximos 3 meses" description="Contas abertas por vencimento." />
+          <div className="mt-5 space-y-4">
+            {metrics.projectedCashflow.map((row) => {
+              const net = row.receber - row.pagar;
+              return <div key={row.mes} className="rounded-lg border border-border/60 bg-background/40 p-3"><div className="flex items-center justify-between"><span className="text-xs font-semibold uppercase">{row.mes}</span><span className={`font-mono text-sm font-bold ${net < 0 ? "text-destructive" : "text-primary"}`}>{brl(net)}</span></div><div className="mt-2 grid grid-cols-2 gap-2 text-[10px] text-muted-foreground"><span>Receber <strong className="ml-1 text-foreground">{brl(row.receber)}</strong></span><span className="text-right">Pagar <strong className="ml-1 text-foreground">{brl(row.pagar)}</strong></span></div></div>;
+            })}
+          </div>
+          <div className="mt-5 border-t border-border pt-4">
+            <p className="mb-3 text-[10px] font-semibold uppercase tracking-[.08em] text-muted-foreground">Rentabilidade por projeto</p>
+            <div className="space-y-2">
+              {metrics.profitability.slice(0, 4).map((project) => <button key={project.id} type="button" onClick={() => navigate("/app/projetos")} className="flex w-full items-center justify-between gap-3 rounded-md px-2 py-2 text-left hover:bg-secondary"><span className="truncate text-xs">{project.name}</span><span className={`font-mono text-xs font-semibold ${project.margem < 0 ? "text-destructive" : "text-primary"}`}>{project.margem.toFixed(1)}%</span></button>)}
+            </div>
+          </div>
+        </div>
+        <section className="archive-card"><header className="archive-card-header"><h2>Posição financeira</h2></header><div className="archive-card-body"><div className="mt-5 grid gap-3 sm:grid-cols-4">
+            <Stat label="Recorrência identificada" value={brl(metrics.recurringMonthly)} helper="Lançamentos marcados por descrição/categoria; não representa MRR contratual" />
+            <Stat label="A pagar" value={brl(metrics.aPagar)} helper="Obrigações em aberto" />
+            <Stat label="A receber" value={brl(metrics.aReceber)} helper="Recebíveis em aberto" />
+            <Stat label="Margem real" value={metrics.faturamento ? `${((metrics.lucroReal / metrics.faturamento) * 100).toFixed(1)}%` : "0.0%"} helper="Lucro real ÷ faturamento" />
+          </div></div></section>
         <div className="rounded-xl border border-border/70 bg-card p-5 sm:p-6">
           <SectionTitle eyebrow="Comercial" title="Funil real por etapa" description="Volume e valor potencial das oportunidades." action={<button type="button" onClick={() => navigate("/app/crm")} className="text-[11px] font-medium text-muted-foreground hover:text-primary">Abrir CRM →</button>} />
           <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
@@ -599,75 +648,20 @@ export default function Dashboard() {
             </ResponsiveContainer>
           </div>
         </div>
-
-        <div className="rounded-xl border border-border/70 bg-card p-5 sm:p-6">
-          <SectionTitle eyebrow="Aquisição" title="Origem dos leads" description="Fontes com maior volume cadastrado." />
-          <div className="mt-5 space-y-3">
-            {metrics.leadSources.map((row) => {
-              const max = Math.max(1, ...metrics.leadSources.map((item) => item.count));
-              return <div key={row.source}><div className="mb-1.5 flex items-center justify-between text-xs"><span className="font-medium">{row.source}</span><span className="font-mono text-muted-foreground">{row.count}</span></div><div className="h-2 overflow-hidden rounded-full bg-secondary"><div className="h-full rounded-full bg-primary" style={{ width: `${Math.max(5, (row.count / max) * 100)}%` }} /></div></div>;
-            })}
-            {!metrics.leadSources.length && <p className="py-10 text-center text-xs text-muted-foreground">Nenhuma origem de lead registrada.</p>}
+        <div className="rounded-xl border border-border/70 bg-card p-5">
+          <SectionTitle eyebrow="Alertas" title="Prioridade P0 / P1 / P2" description="Uma fila única para decisão." />
+          <div className="mt-4 space-y-2">
+            {metrics.alerts.slice(0, 7).map((alert, index) => (
+              <button key={`${alert.level}-${index}`} type="button" onClick={() => navigate(alert.to)} className="flex w-full items-start gap-3 rounded-lg border border-border/60 bg-background/50 p-3 text-left hover:border-primary/25">
+                <span className={`rounded px-2 py-1 font-mono text-[10px] font-bold ${alert.level === "P0" ? "bg-destructive/10 text-destructive" : alert.level === "P1" ? "bg-amber-500/10 text-amber-600 dark:text-amber-400" : "bg-primary/10 text-primary"}`}>{alert.level}</span>
+                <div className="min-w-0 flex-1"><p className="text-xs font-semibold">{alert.title}</p><p className="mt-1 text-[10px] leading-4 text-muted-foreground">{alert.detail}</p></div>
+                <ChevronRight size={13} className="mt-1 text-muted-foreground" />
+              </button>
+            ))}
+            {!metrics.alerts.length && <div className="rounded-lg border border-dashed border-border p-8 text-center text-xs text-muted-foreground">Nenhum alerta crítico neste momento.</div>}
           </div>
         </div>
       </section>
-
-      <section className="grid gap-5 xl:grid-cols-[1.15fr_.85fr]">
-        <div className="rounded-xl border border-border/70 bg-card p-5 sm:p-6">
-          <SectionTitle eyebrow="Financeiro" title="Receitas x despesas" description="Evolução dos últimos 6 meses." action={<span className="text-[11px] text-muted-foreground">Valores em R$</span>} />
-          <div className="mt-5 grid gap-3 sm:grid-cols-4">
-            <Stat label="Recorrência identificada" value={brl(metrics.recurringMonthly)} helper="Lançamentos marcados por descrição/categoria; não representa MRR contratual" />
-            <Stat label="A pagar" value={brl(metrics.aPagar)} helper="Obrigações em aberto" />
-            <Stat label="A receber" value={brl(metrics.aReceber)} helper="Recebíveis em aberto" />
-            <Stat label="Margem real" value={metrics.faturamento ? `${((metrics.lucroReal / metrics.faturamento) * 100).toFixed(1)}%` : "0.0%"} helper="Lucro real ÷ faturamento" />
-          </div>
-          <div className="mt-6 h-[260px]">
-            <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={metrics.cashflow} margin={{ top: 8, right: 8, left: -18, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="2 5" stroke="hsl(var(--border))" vertical={false} />
-                <XAxis dataKey="mes" tick={{ fontSize: 10 }} tickLine={false} axisLine={false} stroke="hsl(var(--muted-foreground))" />
-                <YAxis tick={{ fontSize: 10 }} tickLine={false} axisLine={false} stroke="hsl(var(--muted-foreground))" tickFormatter={(v) => `${v / 1000}k`} />
-                <Tooltip content={<ChartTooltip />} />
-                <Area type="monotone" dataKey="receita" stroke="hsl(var(--primary))" fill="hsl(var(--primary) / 0.12)" strokeWidth={2.5} name="Receita" />
-                <Area type="monotone" dataKey="despesa" stroke="hsl(var(--destructive))" fill="transparent" strokeWidth={2} name="Despesa" />
-              </AreaChart>
-            </ResponsiveContainer>
-          </div>
-        </div>
-
-        <div className="rounded-xl border border-border/70 bg-card p-5 sm:p-6">
-          <SectionTitle eyebrow="Fluxo projetado" title="Próximos 3 meses" description="Contas abertas por vencimento." />
-          <div className="mt-5 space-y-4">
-            {metrics.projectedCashflow.map((row) => {
-              const net = row.receber - row.pagar;
-              return <div key={row.mes} className="rounded-lg border border-border/60 bg-background/40 p-3"><div className="flex items-center justify-between"><span className="text-xs font-semibold uppercase">{row.mes}</span><span className={`font-mono text-sm font-bold ${net < 0 ? "text-destructive" : "text-primary"}`}>{brl(net)}</span></div><div className="mt-2 grid grid-cols-2 gap-2 text-[10px] text-muted-foreground"><span>Receber <strong className="ml-1 text-foreground">{brl(row.receber)}</strong></span><span className="text-right">Pagar <strong className="ml-1 text-foreground">{brl(row.pagar)}</strong></span></div></div>;
-            })}
-          </div>
-          <div className="mt-5 border-t border-border pt-4">
-            <p className="mb-3 text-[10px] font-semibold uppercase tracking-[.08em] text-muted-foreground">Rentabilidade por projeto</p>
-            <div className="space-y-2">
-              {metrics.profitability.slice(0, 4).map((project) => <button key={project.id} type="button" onClick={() => navigate("/app/projetos")} className="flex w-full items-center justify-between gap-3 rounded-md px-2 py-2 text-left hover:bg-secondary"><span className="truncate text-xs">{project.name}</span><span className={`font-mono text-xs font-semibold ${project.margem < 0 ? "text-destructive" : "text-primary"}`}>{project.margem.toFixed(1)}%</span></button>)}
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <section className="rounded-xl border border-border/70 bg-card">
-        <div className="flex items-center justify-between border-b border-border/70 px-5 py-4 sm:px-6">
-          <div><p className="text-[10px] font-semibold uppercase tracking-[.14em] text-primary">Operação</p><p className="mt-1 font-display text-sm font-semibold">Projetos em andamento</p><p className="mt-1 text-[10px] text-muted-foreground">Execução, responsáveis, prazo, horas estimadas concluídas, custo e rentabilidade.</p></div>
-          <button type="button" onClick={() => navigate("/app/projetos")} className="text-[11px] font-medium text-muted-foreground hover:text-primary">Ver projetos →</button>
-        </div>
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[1050px] text-sm">
-            <thead><tr className="border-b border-border/60 bg-secondary/25 text-left text-[10px] uppercase tracking-[.06em] text-muted-foreground"><th className="px-5 py-3">Projeto</th><th className="px-5 py-3">Execução</th><th className="px-5 py-3">Responsáveis</th><th className="px-5 py-3">Prazo</th><th className="px-5 py-3 text-right">Horas</th><th className="px-5 py-3 text-right">Custo</th><th className="px-5 py-3 text-right">Rentabilidade</th></tr></thead>
-            <tbody>
-              {metrics.operations.slice(0, 7).map((project) => <tr key={project.id} className="border-b border-border/60 last:border-0"><td className="px-5 py-3.5"><p className="font-medium">{project.name}</p><p className="mt-0.5 text-[10px] text-muted-foreground">{project.client}</p></td><td className="px-5 py-3.5"><div className="flex items-center gap-3"><div className="h-1.5 w-24 overflow-hidden rounded-full bg-secondary"><div className="h-full bg-primary" style={{ width: `${project.progress}%` }} /></div><span className="font-mono text-[10px]">{project.progress}%</span></div></td><td className="px-5 py-3.5 text-xs text-muted-foreground">{project.assignees.join(", ") || "Sem responsável"}</td><td className={`px-5 py-3.5 font-mono text-xs ${project.late ? "font-semibold text-destructive" : "text-muted-foreground"}`}>{fmtDate(project.end_date)}</td><td className="px-5 py-3.5 text-right font-mono text-xs">{project.doneHours.toFixed(1)}h / {project.openHours.toFixed(1)}h</td><td className="px-5 py-3.5 text-right font-mono text-xs">{brl(project.cost)}</td><td className={`px-5 py-3.5 text-right font-mono text-xs font-semibold ${project.margin < 0 ? "text-destructive" : "text-primary"}`}>{project.margin.toFixed(1)}%</td></tr>)}
-              {!metrics.operations.length && <tr><td colSpan={7} className="px-5 py-10 text-center text-xs text-muted-foreground">Nenhum projeto em andamento.</td></tr>}
-            </tbody>
-          </table>
-        </div>
-      </section>
-
       <section className="grid gap-5 xl:grid-cols-2">
         <div className="rounded-xl border border-border/70 bg-card p-5">
           <SectionTitle eyebrow="Clientes" title="Saúde da carteira" description="Atividade, recorrência, cobrança e oportunidades." action={<button type="button" onClick={() => navigate("/app/clientes")} className="text-[11px] text-muted-foreground hover:text-primary">Abrir clientes →</button>} />
@@ -697,3 +691,4 @@ export default function Dashboard() {
     </div>
   );
 }
+
