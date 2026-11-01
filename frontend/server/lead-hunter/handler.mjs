@@ -166,7 +166,8 @@ export function createHandler({ env = process.env, fetchImpl = fetch, verify = v
         return res.status(200).json({ok:true});
       }
       if (path === '/webhook' && req.method === 'POST') {
-        if (!verifySignature(raw, req.headers['x-hunter-timestamp'], req.headers['x-hunter-signature'], env.HUNTER_WEBHOOK_SECRET)) fail('Assinatura de integração inválida.', 401);
+        const valid=await rpc('atr_hunter_verify_webhook_signature',{p_raw:raw,p_timestamp:String(req.headers['x-hunter-timestamp']||''),p_signature:String(req.headers['x-hunter-signature']||'')});
+        if (valid!==true) fail('Assinatura de integração inválida.', 401);
         const eventId = text(body.event_id, 160);
         if (!/^[a-zA-Z0-9:_-]{8,160}$/.test(eventId)) fail('Identificador único do evento obrigatório.');
         const changes = sanitizeUpdate({ qualification: body.qualification });
@@ -180,7 +181,7 @@ export function createHandler({ env = process.env, fetchImpl = fetch, verify = v
       const providerConfigured=state.ready;
       if (path === '/overview' && req.method === 'GET') return res.status(200).json({
         products, extras: EXTRA_SERVICES, provider_configured: providerConfigured,
-        webhook_configured: Boolean(env.HUNTER_WEBHOOK_SECRET), daily_search_limit: ctx.config.daily_search_limit,
+        webhook_configured: state.safe.hunter_webhook_configured===true, daily_search_limit: ctx.config.daily_search_limit,
         connections:state.safe,audit_required:ctx.config.audit_required===true,
       });
       if (path==='/connections' && req.method==='GET') return res.status(200).json(state.safe);
