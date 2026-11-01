@@ -122,12 +122,39 @@ Deno.serve(async(req)=>{if(req.method==="OPTIONS")return new Response("ok",{head
   return json(data);
  }
  if(path==="/status"&&req.method==="GET"){if(!user.can_read&&!user.is_super_admin)return json({error:"Sem permissão para cobrança."},403);const [{data:plans},{data:sub},cfg]=await Promise.all([a.from("subscription_plans").select("id,code,name,price_monthly,limits,features,active").eq("active",true).order("price_monthly"),a.from("subscriptions").select("*,subscription_plans(*)").eq("tenant_id",user.tenant_id).maybeSingle(),asaasConfig()]);return json({provider:"asaas",configured:cfg.configured,environment:cfg.environment,plans:plans||[],subscription:sub||null});}
+ if(path==="/change-plan"&&req.method==="POST"){
+  if(!user.can_write)return json({error:"Sem permissão para alterar o plano."},403);
+  const b=await req.json().catch(()=>({}));const {data:plan}=await a.from("subscription_plans").select("*").eq("id",b.plan_id).eq("active",true).single();if(!plan)return json({error:"Plano não encontrado."},404);
+  const {data:sub}=await a.from("subscriptions").select("provider_subscription_id,status,plan_id").eq("tenant_id",user.tenant_id).maybeSingle();if(!sub?.provider_subscription_id)return json({error:"Assinatura remota não encontrada. Inicie um novo checkout."},409);
+  if(sub.plan_id===plan.id&&sub.status==="active")return json({ok:true,unchanged:true,status:"active"});
+  const reactivating=["cancelled","suspended"].includes(String(sub.status||""));
+  const payload:any={value:Number(plan.price_monthly),cycle:"MONTHLY",description:`Assinatura mensal do plano ${plan.name}`,externalReference:refFor(user.tenant_id,plan.id),updatePendingPayments:false};
+  if(reactivating){payload.status="ACTIVE";payload.nextDueDate=nextDue();}
+  const remote=await asaasRequest(`/subscriptions/${encodeURIComponent(sub.provider_subscription_id)}`,{method:"PUT",body:JSON.stringify(payload)});
+  const status=subscriptionStatus(remote?.status),syncedAt=new Date().toISOString();
+  await a.from("subscriptions").update({plan_id:plan.id,status,provider_customer_id:String(remote?.customer||""),current_period_end:asIso(remote?.nextDueDate),last_invoice_status:"subscription_updated",last_provider_event_at:syncedAt,updated_at:syncedAt}).eq("tenant_id",user.tenant_id);
+  await a.from("tenants").update({status}).eq("id",user.tenant_id);
+  await a.from("audit_logs").insert({tenant_id:user.tenant_id,actor_id:user.id,action:"billing.subscription.change_plan",entity_type:"subscription",entity_id:String(sub.provider_subscription_id),metadata:{provider:"asaas",previous_plan_id:sub.plan_id,plan_id:plan.id,status}});
+  return json({ok:true,changed:true,status,plan_id:plan.id});
+ }
+ if(path==="/cancel"&&req.method==="POST"){
+  if(!user.can_write)return json({error:"Sem permissão para cancelar a assinatura."},403);
+  const {data:sub}=await a.from("subscriptions").select("provider_subscription_id,status").eq("tenant_id",user.tenant_id).maybeSingle();if(!sub?.provider_subscription_id)return json({error:"Assinatura remota não encontrada."},404);
+  if(sub.status==="cancelled")return json({ok:true,unchanged:true,status:"cancelled"});
+  await asaasRequest(`/subscriptions/${encodeURIComponent(sub.provider_subscription_id)}`,{method:"PUT",body:JSON.stringify({status:"INACTIVE"})});
+  const syncedAt=new Date().toISOString();
+  await a.from("subscriptions").update({status:"cancelled",last_invoice_status:"subscription_inactive",last_provider_event_at:syncedAt,updated_at:syncedAt}).eq("tenant_id",user.tenant_id);
+  await a.from("tenants").update({status:"cancelled"}).eq("id",user.tenant_id);
+  await a.from("audit_logs").insert({tenant_id:user.tenant_id,actor_id:user.id,action:"billing.subscription.cancel",entity_type:"subscription",entity_id:String(sub.provider_subscription_id),metadata:{provider:"asaas"}});
+  return json({ok:true,status:"cancelled"});
+ }
  if(path==="/checkout"&&req.method==="POST"){
   if(!user.can_write)return json({error:"Sem permissão para contratar ou alterar o plano."},403);const cfg=await asaasConfig();if(!cfg.configured)return json({error:"ASAAS ainda não configurado pelo Super Admin."},400);
   const b=await req.json().catch(()=>({}));const {data:plan}=await a.from("subscription_plans").select("*").eq("id",b.plan_id).eq("active",true).single();if(!plan)return json({error:"Plano não encontrado."},404);
+  const {data:current}=await a.from("subscriptions").select("provider_subscription_id").eq("tenant_id",user.tenant_id).maybeSingle();if(current?.provider_subscription_id)return json({error:"Já existe uma assinatura no ASAAS. Use a alteração de plano para evitar cobrança duplicada."},409);
   const {data:tenant}=await a.from("tenants").select("name,legal_name,tax_id,phone,email,address").eq("id",user.tenant_id).single();const externalReference=refFor(user.tenant_id,plan.id),callbackBase=`${appUrl}/app/planos`;
   const customerData:any={name:tenant?.legal_name||tenant?.name||"Cliente ATR SAAS"};if(tenant?.tax_id)customerData.cpfCnpj=String(tenant.tax_id).replace(/\D/g,"");if(tenant?.email)customerData.email=tenant.email;if(tenant?.phone)customerData.phone=String(tenant.phone).replace(/\D/g,"");if(tenant?.address?.zip)customerData.postalCode=String(tenant.address.zip).replace(/\D/g,"");
-  const payload={billingTypes:["PIX","CREDIT_CARD"],chargeTypes:["RECURRENT"],minutesToExpire:60,externalReference,callback:{successUrl:`${callbackBase}?checkout=success`,cancelUrl:`${callbackBase}?checkout=cancelled`,expiredUrl:`${callbackBase}?checkout=expired`},items:[{externalReference:plan.id,name:`ATR SAAS ${plan.name}`,description:`Assinatura mensal do plano ${plan.name}`,quantity:1,value:Number(plan.price_monthly)}],customerData,subscription:{cycle:"MONTHLY",nextDueDate:nextDue()}};
+  const payload={billingTypes:["CREDIT_CARD"],chargeTypes:["RECURRENT"],minutesToExpire:60,externalReference,callback:{successUrl:`${callbackBase}?checkout=success`,cancelUrl:`${callbackBase}?checkout=cancelled`,expiredUrl:`${callbackBase}?checkout=expired`},items:[{externalReference:plan.id,name:`ATR SAAS ${plan.name}`,description:`Assinatura mensal do plano ${plan.name}`,quantity:1,value:Number(plan.price_monthly)}],customerData,subscription:{cycle:"MONTHLY",nextDueDate:nextDue()}};
   const checkout=await asaasRequest("/checkouts",{method:"POST",body:JSON.stringify(payload)});const checkoutId=String(checkout?.id||"");if(!checkoutId)return json({error:"ASAAS não retornou o identificador do checkout."},502);
   const url=checkout?.link||(cfg.environment==="production"?`https://asaas.com/checkoutSession/show?id=${encodeURIComponent(checkoutId)}`:`https://sandbox.asaas.com/checkoutSession/show?id=${encodeURIComponent(checkoutId)}`);
   const {data:existing}=await a.from("subscriptions").select("status").eq("tenant_id",user.tenant_id).maybeSingle();await a.from("subscriptions").upsert({tenant_id:user.tenant_id,plan_id:plan.id,provider:"asaas",provider_checkout_id:checkoutId,status:existing?.status||"trial",last_invoice_status:"checkout_created",updated_at:new Date().toISOString()},{onConflict:"tenant_id"});
