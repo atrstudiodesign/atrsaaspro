@@ -17,17 +17,21 @@ export function Modal({ open, onClose, title, children, onSubmit, submitLabel = 
   const widths = {
     compact: "sm:max-w-2xl",
     normal: "sm:max-w-5xl",
-    wide: "sm:max-w-[min(96vw,1500px)]",
+    wide: "sm:max-w-[min(96vw,1140px)]",
     full: "sm:max-w-[min(97vw,1680px)]",
   };
   return (
-    <div className="fixed inset-0 z-50 grid place-items-end overflow-hidden bg-black/72 p-0 backdrop-blur-[3px] sm:place-items-center sm:p-3" role="dialog" aria-modal="true" aria-label={title}>
+    <div className="fixed inset-0 z-50 grid place-items-end overflow-hidden bg-black/72 p-0 backdrop-blur-[3px] sm:place-items-center sm:p-3">
       <form
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+        style={{ "--auma-dialog-width": ({ compact: "42rem", normal: "64rem", wide: "1140px", full: "min(97vw, 1680px)" })[size] }}
         data-testid={testId}
         onSubmit={onSubmit}
-        className={`rise flex h-[100dvh] w-full min-w-0 flex-col overflow-hidden border border-border bg-[#060908] shadow-2xl sm:h-[min(94dvh,980px)] sm:rounded-xl ${widths[size] || widths.wide}`}
+        className={`auma-workspace-form rise flex h-[100dvh] w-full min-w-0 flex-col overflow-hidden border border-border bg-card shadow-2xl sm:h-[min(94dvh,980px)] sm:rounded-xl ${widths[size] || widths.wide}`}
       >
-        <div className="flex shrink-0 items-center justify-between gap-4 border-b border-[#253029] bg-[#070a08]/98 px-4 py-3.5 backdrop-blur sm:px-6 sm:py-4">
+        <div className="auma-workspace-form-header flex shrink-0 items-center justify-between gap-4 border-b border-border bg-card px-4 py-3.5 backdrop-blur sm:px-6 sm:py-4">
           <div className="min-w-0">
             <p className="truncate font-display text-lg font-bold tracking-tight sm:text-xl">{title}</p>
             <p className="mt-0.5 hidden text-xs text-muted-foreground sm:block">Use toda a área de trabalho para revisar e editar os dados.</p>
@@ -39,7 +43,7 @@ export function Modal({ open, onClose, title, children, onSubmit, submitLabel = 
           <div className="modal-workspace-grid grid gap-3 sm:grid-cols-2">{children}</div>
         </div>
 
-        <div className="flex shrink-0 items-center justify-between gap-2 border-t border-[#253029] bg-[#070a08]/98 px-4 py-3 backdrop-blur sm:px-6 sm:py-4">
+        <div className="auma-workspace-form-footer flex shrink-0 items-center justify-between gap-2 border-t border-border bg-card px-4 py-3 backdrop-blur sm:px-6 sm:py-4">
           <button type="button" onClick={onClose} data-testid="modal-cancel"
             className="min-w-[108px] rounded-md border border-border px-4 py-2.5 text-sm font-semibold transition-colors hover:bg-secondary">
             Cancelar
@@ -57,7 +61,7 @@ export function Modal({ open, onClose, title, children, onSubmit, submitLabel = 
 export function Field({ label, span, children }) {
   return (
     <label className={`block min-w-0 ${span ? "sm:col-span-2" : ""}`}>
-      <span className="text-xs font-medium text-muted-foreground">{label}</span>
+      <span className="auma-field-label">{label}</span>
       {children}
     </label>
   );
