@@ -274,3 +274,63 @@
 @media (min-width: 1400px) {
   .archive-sales-layout { grid-template-columns: minmax(0,1fr) minmax(0,3fr); }
 }
+
+/* Component rules from assets/css/demo.css; selectors follow the React primitives. */
+.auma-system .auma-card-body {
+  padding: 1.25rem;
+  color: var(--theme-default-text-color);
+}
+.auma-system .auma-card-footer {
+  background-color: transparent !important;
+  border-block-start: 1px solid var(--theme-default-border);
+  padding: 1.25rem;
+  font-size: 0.875rem;
+}
+.auma-system .auma-card-header {
+  padding: 1.125rem 1.25rem;
+  border-block-end: 1px solid var(--theme-default-border);
+}
+.auma-system label {
+  font-size: 0.8rem;
+  font-weight: 500;
+  color: var(--theme-default-text-color);
+}
+.auma-system table tbody td {
+  padding: 1rem 1.25rem;
+  vertical-align: middle;
+  line-height: 1.462;
+  font-size: 0.875rem;
+  font-weight: 400;
+}
+.auma-system table thead tr th {
+  font-weight: 500;
+  font-size: 0.85rem;
+}
+body:has(.auma-system) .auma-modal-content {
+  --theme-default-text-color: #011a42;
+  --theme-custom-white: #fff;
+  --theme-default-border: #e2e8ee;
+  max-height: calc(100dvh - 2rem);
+  width: min(calc(100% - 2rem), 100%);
+  overflow-y: auto;
+  font-family: "Auma Geist", sans-serif;
+  color: var(--theme-default-text-color);
+  background-color: var(--theme-custom-white);
+  border: 1px solid var(--theme-default-border);
+  border-radius: 0.35rem;
+}
+body:has(.auma-system[data-theme-color="dark"]) .auma-modal-content {
+  --theme-default-text-color: rgba(255,255,255,.8);
+  --theme-custom-white: rgb(22,22,35);
+  --theme-default-border: rgba(255,255,255,.1);
+}
+body:has(.auma-system) .auma-modal-content .auma-modal-header {
+  padding: 1rem 1.25rem;
+  border-block-end: 1px solid var(--theme-default-border);
+  border-top-left-radius: 0.35rem;
+  border-top-right-radius: 0.35rem;
+}
+body:has(.auma-system) .auma-modal-content .auma-modal-footer {
+  padding: 1rem 1.25rem;
+  border-block-start: 1px solid var(--theme-default-border);
+}
