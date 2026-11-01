@@ -25,6 +25,15 @@ begin
    'resend_webhook_id',left(coalesce(p_config->>'resend_webhook_id',''),160)
  ),refs)
  on conflict(provider) do update set config=excluded.config,secret_refs=excluded.secret_refs,status='configured',updated_at=now();
-end $$;
+ insert into public.atr_hunter_events(tenant_id,actor_id,event_type,details)
+ values(tid,p_actor,'Conexões de busca, IA e contato atualizadas',jsonb_build_object(
+   'search_provider',p_config->>'search_provider',
+   'ai_provider',p_config->>'ai_provider',
+   'model',p_config->>'model',
+   'email_configured',coalesce(p_config->>'resend_from_email','')<>'',
+   'resend_webhook_configured',coalesce(p_config->>'resend_webhook_id','')<>'',
+   'hunter_webhook_configured',refs ? 'hunter_webhook_secret'
+ ));
+end $;
 revoke all on function public.atr_hunter_save_connections(uuid,jsonb,jsonb) from public,anon,authenticated;
 grant execute on function public.atr_hunter_save_connections(uuid,jsonb,jsonb) to service_role;
