@@ -27,13 +27,20 @@ const actor = '22222222-2222-4222-8222-222222222222';
 const profile = { id: actor, tenant_id: tenant, active_tenant_id: tenant, role: 'admin', is_super_admin: true };
 const config = { tenant_id: tenant, products: PRODUCTS, daily_search_limit: 30 };
 const raw = { name: 'Fixture business', city: 'São Paulo', source_url: 'https://example.com/business', phone: '(11) 99999-1234' };
-const goodQualification = { need: 'Organizar estoque', timeframe: 'Este mês', evidence: 'Contato solicitou demonstração e confirmou preço viável.', requested_action: 'demo', product_fit: true, price_accepted: true };
+const goodQualification = { need: 'Organizar estoque', timeframe: 'Este mês', evidence: 'Contato solicitou demonstração e confirmou preço viável.', requested_action: 'demo', product_fit: true, price_accepted: true, quoted_price: 149 };
 test('tenant admins, client roles and super admins of other companies are denied', () => {
   assert.equal(isAuthorized(profile, config, tenant), true);
   for (const p of [{ ...profile, is_super_admin: false }, { ...profile, role: 'client' }, { ...profile, tenant_id: 'other' }]) assert.equal(isAuthorized(p, config, tenant), false);
   assert.equal(isAuthorized(profile, config, 'another-active-company'), false);
   assert.equal(isAuthorized(profile, {}, tenant), false);
 });
+test('qualification requires a positive quoted price when price was accepted', () => {
+  assert.equal(qualification(goodQualification).qualified,true);
+  assert.equal(qualification(goodQualification).quoted_price,149);
+  assert.equal(qualification({...goodQualification,quoted_price:0}).qualified,false);
+  assert.equal(qualification({...goodQualification,quoted_price:'abc'}).qualified,false);
+});
+
 test('provider cannot assert consent, WhatsApp verification or purchase intent', () => {
   const row = normalizeProspect({ ...raw, status: 'qualified', whatsapp: true, contact_permission: 'granted', qualification: goodQualification }, 'adegapro', 'Adegas', 'São Paulo');
   assert.equal(row.website_status, 'not_located');

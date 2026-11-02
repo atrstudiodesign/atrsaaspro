@@ -42,7 +42,7 @@ begin
  denied:=false;
  begin perform public.atr_hunter_promote(actor,r.id);exception when others then if sqlerrm='hunter_not_qualified' then denied:=true;else raise;end if;end;
  if not denied then raise exception 'Unqualified prospect can be promoted';end if;
- payload:=jsonb_build_object('qualification',jsonb_build_object('need','Fixture need','timeframe','Fixture timeframe','evidence','Synthetic test evidence','requested_action','demo','price_accepted',true,'product_fit',true,'score',100,'qualified',true));
+ payload:=jsonb_build_object('qualification',jsonb_build_object('need','Fixture need','timeframe','Fixture timeframe','evidence','Synthetic test evidence','requested_action','demo','price_accepted',true,'quoted_price',149,'product_fit',true,'score',100,'qualified',true));
  r:=public.atr_hunter_update(actor,r.id,'{"extras":[{"code":"website","reason":"Synthetic test extra","evidence_url":"https://example.com/fixture"}]}'::jsonb);
  result:=public.atr_hunter_apply_signal(r.id,'rollback-fixture-signal',payload);
  if result->>'status'<>'qualified' or result->>'awaiting_audit'<>'true' then raise exception 'Unverified signal was not held for audit';end if;
