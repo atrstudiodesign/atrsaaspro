@@ -106,9 +106,11 @@ export function qualification(raw = {}) {
   const evidence = text(raw.evidence, 3000), need = text(raw.need, 1000), timeframe = text(raw.timeframe, 200);
   const action = ['proposal', 'demo', 'subscribe'].includes(raw.requested_action) ? raw.requested_action : '';
   const priceAccepted = raw.price_accepted === true, fit = raw.product_fit === true;
-  const qualified = Boolean(need && timeframe && evidence && action && priceAccepted && fit);
-  return { need, timeframe, evidence, requested_action: action, price_accepted: priceAccepted,
-    product_fit: fit, qualified, score: [Boolean(need), Boolean(timeframe), Boolean(evidence && action), priceAccepted, fit].filter(Boolean).length * 20 };
+  const quotedPriceRaw=Number(raw.quoted_price);
+  const quotedPrice=Number.isFinite(quotedPriceRaw)&&quotedPriceRaw>0&&quotedPriceRaw<=10000000?Math.round(quotedPriceRaw*100)/100:0;
+  const qualified = Boolean(need && timeframe && evidence && action && priceAccepted && quotedPrice>0 && fit);
+  return { need, timeframe, evidence, requested_action: action, price_accepted: priceAccepted, quoted_price: quotedPrice,
+    product_fit: fit, qualified, score: [Boolean(need), Boolean(timeframe), Boolean(evidence && action), priceAccepted&&quotedPrice>0, fit].filter(Boolean).length * 20 };
 }
 export function sanitizeUpdate(body = {}) {
   const out = {};
