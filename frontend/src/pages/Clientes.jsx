@@ -1,9 +1,10 @@
+import "@/components/archive-directory.css";
 import ClientBilling from "@/components/ClientBilling";
 import { useEffect, useMemo, useState } from "react";
 import { Plus, Search, UsersRound, MapPin, SlidersHorizontal, X, Target, FileSignature, FolderKanban, Wallet } from "lucide-react";
 import { toast } from "sonner";
 import { http, apiError } from "@/lib/api";
-import { Field, Modal, PageHeader, inputCls, useForm } from "@/components/ui-kit";
+import { Field, Modal, inputCls, useForm } from "@/components/ui-kit";
 import { useAuth } from "@/context/AuthContext";
 import RecordActions from "@/components/RecordActions";
 import { documentIssuerFromUser } from "@/lib/documents";
@@ -158,20 +159,19 @@ export default function Clientes() {
   };
 
   return (
-    <div className="rise space-y-6" data-testid="clientes-page">
-      <PageHeader
-        title="Clientes"
-        subtitle="Cadastro detalhado, isolado por empresa e com campos definidos pelo nicho da operação."
-        action={<button type="button" onClick={openCreate} data-testid="new-client-button" className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:opacity-90"><Plus size={15} /> Novo cliente</button>}
-      />
-
-      <section className="rounded-xl border border-primary/30 bg-card p-4" data-testid="vercel-projects-summary"><div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-lg font-bold">Projetos Vercel dos clientes</h2><p className="text-sm text-muted-foreground">{vercelProjects.length} projetos no inventário · {vercelProjects.filter(p=>p.client_id).length} vinculados. Para vincular: escolha um cliente e clique em Editar.</p></div><button type="button" onClick={loadVercelProjects} className="rounded-md border border-border px-3 py-2 text-sm font-semibold">Atualizar projetos</button></div>{vercelLoadError&&<p role="alert" className="mt-3 text-sm text-destructive">Erro ao consultar a Vercel: {vercelLoadError}</p>}</section>
-      <div className="grid gap-3 sm:grid-cols-3">
-        <div className="rounded-xl border border-border bg-card p-4"><p className="text-xs text-muted-foreground">Clientes</p><p className="mt-2 font-display text-2xl font-bold">{items.length}</p></div>
-        <div className="rounded-xl border border-border bg-card p-4"><p className="text-xs text-muted-foreground">Com WhatsApp</p><p className="mt-2 font-display text-2xl font-bold">{items.filter((item) => item.whatsapp).length}</p></div>
-        <div className="rounded-xl border border-border bg-card p-4"><p className="flex items-center gap-1.5 text-xs text-muted-foreground"><SlidersHorizontal size={13} /> Perfil operacional</p><p className="mt-2 text-sm font-semibold">{nicheConfig?.name || niche}</p><p className="mt-1 text-[11px] text-muted-foreground">{clientFields.length} campos específicos ativos</p></div>
+    <div className="rise customers-management-page space-y-6" data-testid="clientes-page">
+      <div className="customer-metrics-grid">
+        {[
+          { label: "Clientes", value: items.length, Icon: UsersRound },
+          { label: "Com WhatsApp", value: items.filter(item => item.whatsapp).length, Icon: Target },
+          { label: "Projetos vinculados", value: vercelProjects.filter(project => project.client_id).length, Icon: FolderKanban },
+          { label: "Perfil operacional", value: nicheConfig?.name || niche, Icon: SlidersHorizontal },
+        ].map(({ label, value, Icon }) => (
+          <article className="customer-summary-card" key={label}><span className="customer-metric-icon"><Icon size={20} /></span><p>{label}</p><strong>{value}</strong></article>
+        ))}
       </div>
-
+      <section className="archive-directory-list">
+        <header className="archive-directory-toolbar"><div><h2>Clientes cadastrados</h2><span>{filtered.length} na seleção</span></div><button type="button" onClick={openCreate} data-testid="new-client-button" className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:opacity-90"><Plus size={15} /> Novo cliente</button></header>
       <div className="rounded-xl border border-border bg-card p-3">
         <div className="relative max-w-md"><Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Buscar nome, documento, e-mail, telefone ou WhatsApp" className="h-9 w-full rounded-md border border-input bg-background pl-9 pr-3 text-sm" data-testid="clients-search" /></div>
       </div>
@@ -185,6 +185,9 @@ export default function Clientes() {
           </tbody>
         </table>
       </div>
+
+      </section>
+      <section className="rounded-xl border border-primary/30 bg-card p-4" data-testid="vercel-projects-summary"><div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-lg font-bold">Projetos Vercel dos clientes</h2><p className="text-sm text-muted-foreground">{vercelProjects.length} projetos no inventário · {vercelProjects.filter(p=>p.client_id).length} vinculados. Para vincular: escolha um cliente e clique em Editar.</p></div><button type="button" onClick={loadVercelProjects} className="rounded-md border border-border px-3 py-2 text-sm font-semibold">Atualizar projetos</button></div>{vercelLoadError&&<p role="alert" className="mt-3 text-sm text-destructive">Erro ao consultar a Vercel: {vercelLoadError}</p>}</section>
 
       {detail && <div className="fixed inset-0 z-[90] bg-black/70 p-2 backdrop-blur-sm sm:p-4" onMouseDown={(e) => { if (e.target === e.currentTarget) setDetail(null); }}>
         <div className="mx-auto flex max-h-[calc(100dvh-1rem)] w-full max-w-5xl flex-col overflow-hidden rounded-xl border border-border bg-card shadow-2xl sm:mt-6">
@@ -237,3 +240,4 @@ export default function Clientes() {
     </div>
   );
 }
+

@@ -1,0 +1,10 @@
+.archive-nav-toggle { display: none; }
+@media(min-width: 1024px) {
+  .archive-nav-toggle {
+    display: inline-grid; width: 2.25rem; height: 2.25rem; place-items: center;
+    margin-inline-end: .5rem; flex-shrink: 0; border: 1px solid var(--theme-default-border);
+    border-radius: .3rem; color: var(--theme-default-text-color); background: var(--theme-custom-white);
+  }
+  .auma-system[data-sidebar-expanded="false"] > #workspace-navigation { display: none; }
+  .auma-system[data-sidebar-expanded="false"] > .auma-workspace { padding-left: 0; }
+}
