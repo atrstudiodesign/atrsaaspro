@@ -8,6 +8,15 @@ Deno.serve(async(req)=>{
  const urlObj=new URL(req.url);const path=decodeURIComponent(urlObj.searchParams.get("path")||"/");const base=Deno.env.get("SUPABASE_URL")||"";const serviceRole=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")||"";
  try{
   const supabase=createClient(base,Deno.env.get("SUPABASE_ANON_KEY")??"",{global:{headers:{Authorization:auth}},auth:{persistSession:false,autoRefreshToken:false}});const {data:authData,error:authError}=await supabase.auth.getUser();if(authError||!authData.user)return json({error:"Sessão inválida ou expirada"},401);
+  // Atomic, shared database bucket. Service key is confined to this Edge Function.
+  // A database failure fails closed rather than silently disabling rate limiting.
+  if(!serviceRole)return json({error:"Proteção de requisições indisponível"},503);
+  const limiter=createClient(base,serviceRole,{auth:{persistSession:false,autoRefreshToken:false}});
+  const {data:rateAllowed,error:rateError}=await limiter.rpc("api_rate_allow",{p_bucket_key:"crm:"+authData.user.id,p_max_hits:120,p_window_seconds:60});
+  if(rateError||rateAllowed!==true){
+    if(rateError)return json({error:"Não foi possível validar o limite de requisições"},503);
+    return new Response(JSON.stringify({error:"Limite de requisições excedido. Tente novamente em até 60 segundos."}),{status:429,headers:{...cors,"Content-Type":"application/json","Retry-After":"60"}});
+  }
   const {data:profile,error:profileError}=await supabase.from("profiles").select("name").eq("id",authData.user.id).single();if(profileError||!profile)return json({error:"Perfil do usuário não encontrado"},403);
   const {data:tid,error:tenantError}=await supabase.rpc("current_tenant_id");if(tenantError||!tid)return json({error:"Empresa ativa do usuário não encontrada"},403);const body=["POST","PUT","PATCH"].includes(req.method)?await req.json().catch(()=>({})):{};
   const fire=async(event:string,entity_type:string,entity_id:string|null,input:any)=>{try{await fetch(`${base}/functions/v1/workflow-api/dispatch`,{method:"POST",headers:{Authorization:`Bearer ${serviceRole}`,"Content-Type":"application/json"},body:JSON.stringify({tenant_id:tid,event,entity_type,entity_id,input:{...input,entity_type,entity_id}})});}catch(_){}};

@@ -3,8 +3,19 @@ import { Chrome, CheckCircle2, AlertTriangle, RefreshCw, Link2Off, ShieldCheck, 
 import { toast } from "sonner";
 import { http, apiError } from "@/lib/api";
 import { PageHeader } from "@/components/ui-kit";
+import { useAuth } from "@/context/AuthContext";
 
 export default function ContaGoogle(){
+ const {user}=useAuth();
+ const isAtrStudioTenant=user?.tenant_id==="d400a7f3-caa7-49f8-821d-0ead9302612b";
+ const [adminMirror,setAdminMirror]=useState(null);
+ const [adminMirrorError,setAdminMirrorError]=useState("");
+ const loadAdminMirror=async()=>{
+   try{const {data:result}=await http.get("/atr-admin-sync");setAdminMirror(result||null);setAdminMirrorError("")}
+   catch(e){setAdminMirrorError(apiError(e.response?.data?.error,"Espelho indisponível"))}
+ };
+ useEffect(()=>{if(isAtrStudioTenant)loadAdminMirror()},[isAtrStudioTenant]);
+
  const [data,setData]=useState(null),[loading,setLoading]=useState(true),[working,setWorking]=useState(false);
  const [diagnostics,setDiagnostics]=useState(null),[checking,setChecking]=useState(false);
  const checkDiagnostics=async()=>{setChecking(true);try{const {data}=await http.get("/google-insights?mode=diagnostics");setDiagnostics(data)}catch(e){toast.error(apiError(e.response?.data?.error,"Não foi possível verificar a integração."))}finally{setChecking(false)}};
@@ -33,6 +44,16 @@ export default function ContaGoogle(){
       <a href="https://atrstudio.com.br/admin/dashboard" target="_blank" rel="noopener noreferrer" className="inline-flex items-center rounded-lg border border-border px-4 py-2 text-sm font-semibold hover:bg-muted focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">Abrir ATR Admin ↗</a>
     </div>
   </section>
+  {isAtrStudioTenant&&<section className="rounded-xl border border-border bg-card p-4" aria-label="Inventário sincronizado do ATR Admin">
+    <div className="flex flex-wrap items-center justify-between gap-3">
+      <div><h2 className="font-semibold">Inventário ATR Admin ↔ SaaS</h2>
+      {adminMirror?.synced?
+        <p className="mt-1 text-xs text-muted-foreground">{adminMirror.snapshot.client_count} clientes · {adminMirror.snapshot.project_count} projetos · Última sincronização: {new Date(adminMirror.snapshot.synced_at).toLocaleString("pt-BR")}</p>:
+        <p className="mt-1 text-xs text-muted-foreground">{adminMirrorError||"Aguardando primeira sincronização autenticada"}</p>}
+      </div>
+      <button type="button" onClick={loadAdminMirror} className="rounded-md border border-border px-3 py-2 text-xs font-semibold hover:bg-muted">Atualizar estado</button>
+    </div>
+  </section>}
   <PageHeader title="Conta Google" subtitle="OAuth seguro para Google Ads, Analytics 4 e Search Console, isolado por empresa." action={<button onClick={load} disabled={loading} className="inline-flex items-center gap-2 rounded-md border border-border px-3 py-2 text-sm font-semibold"><RefreshCw size={14} className={loading?"animate-spin":""}/>Atualizar</button>}/>
   <section className={`rounded-xl border p-6 ${connected?"border-primary/30 bg-primary/5":"border-border bg-card"}`}>
    <div className="flex flex-col gap-5 md:flex-row md:items-center md:justify-between">

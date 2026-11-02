@@ -23,6 +23,7 @@ const AI_ASSISTANT_URL = "/api/ai-assistant";
 const GROWTH_ADMIN_URL = `${FUNCTIONS_BASE}/growth-admin-api`;
 const GOOGLE_OAUTH_URL = `${FUNCTIONS_BASE}/google-oauth`;
 const GOOGLE_INSIGHTS_URL = `${FUNCTIONS_BASE}/google-insights`;
+const ATR_ADMIN_SYNC_URL = `${FUNCTIONS_BASE}/atr-admin-sync`;
 let currentAccessToken = "";
 let authRecoveryHandler = null;
 let authRecoveryPromise = null;
@@ -50,6 +51,7 @@ http.interceptors.request.use((config) => {
     config.url = `/api/lead-hunter?${hunterUrl.searchParams.toString()}`;
   }
   else if (/^\/ai(\/|$)/.test(originalUrl)) config.url = `${AI_ASSISTANT_URL}?path=${encodeURIComponent(originalUrl.replace(/^\/ai\/?/, "") || "")}`;
+  else if (originalUrl.startsWith("/atr-admin-sync")) config.url = `${ATR_ADMIN_SYNC_URL}${originalUrl.replace("/atr-admin-sync","")}`;
   else if (originalUrl.startsWith("/google-insights")) config.url = `${GOOGLE_INSIGHTS_URL}${originalUrl.replace("/google-insights","")}`;
   else if (/^\/google-oauth(\/|$)/.test(originalUrl)) config.url = `${GOOGLE_OAUTH_URL}?path=${encodeURIComponent(originalUrl.replace(/^\/google-oauth\/?/, "") || "")}`;
   else if (/^\/(growth|seo-admin|traffic-admin|security-admin|webhook-admin)(\/|$)/.test(originalUrl)) config.url = `${GROWTH_ADMIN_URL}?path=${encodeURIComponent(originalUrl.replace(/^\/(growth|seo-admin|traffic-admin|security-admin|webhook-admin)\/?/, "") || "")}`;
