@@ -36,14 +36,30 @@ Deno.serve(async(req)=>{
     const token=Deno.env.get("VERCEL_API_TOKEN");
     const team=Deno.env.get("VERCEL_TEAM_ID");
     if(!token||!team)return json({error:"Integração Vercel não configurada."},503);
+    // Persist an attempt before any external side effect. Fail closed if audit storage is unavailable.
+    const auditClient=createClient(base,serviceRole,{auth:{persistSession:false,autoRefreshToken:false}});
+    const auditBase={tenant_id:tid,actor_id:authData.user.id,entity_type:"vercel_project",entity_id:project.id};
+    const {error:auditStartError}=await auditClient.from("audit_logs").insert({...auditBase,action:"vercel."+action+".requested",metadata:{vercel_project_id:project.vercel_project_id,client_id:project.client_id}});
+    if(auditStartError)return json({error:"Auditoria indisponível. Operação bloqueada."},503);
+    const auditResult=async(status:string,details:Record<string,unknown>)=>{
+      const {error}=await auditClient.from("audit_logs").insert({...auditBase,action:"vercel."+action+"."+status,metadata:{vercel_project_id:project.vercel_project_id,...details}});
+      return !error;
+    };
     const route=action==="pause"?"pause":"unpause";
     const endpoint=`https://api.vercel.com/v1/projects/${encodeURIComponent(project.vercel_project_id)}/${route}?teamId=${encodeURIComponent(team)}`;
     try{
       const response=await fetch(endpoint,{method:"POST",headers:{Authorization:`Bearer ${token}`,"Content-Type":"application/json"},body:"{}"});
-      if(!response.ok)return json({error:"A Vercel recusou a operação.",provider_status:response.status},502);
+      if(!response.ok){
+        await auditResult("rejected",{provider_status:response.status});
+        return json({error:"A Vercel recusou a operação.",provider_status:response.status},502);
+      }
+      const audited=await auditResult("accepted",{provider_status:response.status});
       await fire("vercel.project_"+(action==="pause"?"paused":"resumed"),"vercel_project",project.id,{client_id:project.client_id,action,project_id:project.vercel_project_id});
-      return json({ok:true,action,project_id:project.vercel_project_id});
-    }catch(_){return json({error:"Falha na conexão com a Vercel."},502);}
+      return json({ok:true,action,project_id:project.vercel_project_id,audit_persisted:audited,provider_accepted:true,verified_state:false});
+    }catch(_){
+      await auditResult("network_error",{});
+      return json({error:"Falha na conexão com a Vercel."},502);
+    }
   }
 
   if(path==="/gantt"&&req.method==="GET"){const denied=(await requirePermission("projects.read"))||(await requirePermission("tasks.read"));if(denied)return denied;const [{data:projects,error:pe},{data:tasks,error:te}]=await Promise.all([supabase.from("projects").select("*").eq("tenant_id",tid).order("created_at",{ascending:false}),supabase.from("tasks").select("*").eq("tenant_id",tid).order("created_at",{ascending:false})]);if(pe||te)return json({error:"Não foi possível carregar o Gantt."},400);return json({projects:projects||[],tasks:tasks||[]});}
