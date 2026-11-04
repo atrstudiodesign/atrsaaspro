@@ -21,7 +21,7 @@ Deno.serve(async(req)=>{
   const crud:Record<string,string>={projects:"projects",tasks:"tasks",finance:"finance",products:"products",tickets:"tickets",purchases:"purchases",equipments:"equipments",rentals:"rentals",automations:"automations",measurements:"project_measurements","measurement-items":"measurement_items",hosting:"hosting_services","vercel-inventory":"vercel_project_inventory","software-products":"software_products","software-sales":"software_sales"};
   const modules:Record<string,string>={projects:"projects",tasks:"tasks",finance:"finance",products:"inventory",tickets:"support",purchases:"purchases",equipments:"rentals",rentals:"rentals",automations:"automation",measurements:"projects","measurement-items":"projects",hosting:"finance","vercel-inventory":"finance","software-products":"finance","software-sales":"finance"};
 
-  const vercelApproval=path.match(/^\\/vercel-inventory\\/([0-9a-f-]+)\\/authorization$/);
+  const vercelApproval=path.match(/^\/vercel-inventory\/([0-9a-f-]+)\/authorization$/);
   if(vercelApproval&&req.method==="POST"){
     const {data:operator,error:operatorError}=await supabase.from("profiles").select("is_super_admin,email").eq("id",authData.user.id).single();
     if(operatorError||operator?.is_super_admin!==true||String(operator.email||"").trim().toLowerCase()!=="tramposshop@gmail.com")return json({error:"Acesso restrito ao Super Admin autorizado."},403);
