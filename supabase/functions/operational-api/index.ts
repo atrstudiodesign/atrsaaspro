@@ -21,6 +21,32 @@ Deno.serve(async(req)=>{
   const crud:Record<string,string>={projects:"projects",tasks:"tasks",finance:"finance",products:"products",tickets:"tickets",purchases:"purchases",equipments:"equipments",rentals:"rentals",automations:"automations",measurements:"project_measurements","measurement-items":"measurement_items",hosting:"hosting_services","vercel-inventory":"vercel_project_inventory","software-products":"software_products","software-sales":"software_sales"};
   const modules:Record<string,string>={projects:"projects",tasks:"tasks",finance:"finance",products:"inventory",tickets:"support",purchases:"purchases",equipments:"rentals",rentals:"rentals",automations:"automation",measurements:"projects","measurement-items":"projects",hosting:"finance","vercel-inventory":"finance","software-products":"finance","software-sales":"finance"};
 
+  const vercelControl=path.match(/^\\/vercel-inventory\\/([0-9a-f-]+)\\/(pause|resume)$/);
+  if(vercelControl&&req.method==="POST"){
+    const denied=await requirePermission("finance.write");if(denied)return denied;
+    const {data:admin}=await supabase.rpc("can_manage_tenant",{target_tenant:tid});
+    if(admin!==true)return json({error:"Acesso administrativo obrigatório."},403);
+    const [,inventoryId,action]=vercelControl;
+    const {data:project}=await supabase.from("vercel_project_inventory")
+      .select("id,project_name,vercel_project_id,client_id,assignment_status,suspension_allowed")
+      .eq("tenant_id",tid).eq("id",inventoryId).maybeSingle();
+    if(!project||!project.client_id||project.assignment_status!=="client_exclusive"||project.suspension_allowed!==true)
+      return json({error:"Projeto não autorizado para suspensão."},403);
+    if(body.action!==action||body.confirm_project_name!==project.project_name)
+      return json({error:"Confirmação inválida."},400);
+    const token=Deno.env.get("VERCEL_API_TOKEN");
+    const team=Deno.env.get("VERCEL_TEAM_ID");
+    if(!token||!team)return json({error:"Integração Vercel não configurada."},503);
+    const route=action==="pause"?"pause":"unpause";
+    const endpoint=`https://api.vercel.com/v1/projects/${encodeURIComponent(project.vercel_project_id)}/${route}?teamId=${encodeURIComponent(team)}`;
+    try{
+      const response=await fetch(endpoint,{method:"POST",headers:{Authorization:`Bearer ${token}`,"Content-Type":"application/json"},body:"{}"});
+      if(!response.ok)return json({error:"A Vercel recusou a operação.",provider_status:response.status},502);
+      await fire("vercel.project_"+(action==="pause"?"paused":"resumed"),"vercel_project",project.id,{client_id:project.client_id,action,project_id:project.vercel_project_id});
+      return json({ok:true,action,project_id:project.vercel_project_id});
+    }catch(_){return json({error:"Falha na conexão com a Vercel."},502);}
+  }
+
   if(path==="/gantt"&&req.method==="GET"){const denied=(await requirePermission("projects.read"))||(await requirePermission("tasks.read"));if(denied)return denied;const [{data:projects,error:pe},{data:tasks,error:te}]=await Promise.all([supabase.from("projects").select("*").eq("tenant_id",tid).order("created_at",{ascending:false}),supabase.from("tasks").select("*").eq("tenant_id",tid).order("created_at",{ascending:false})]);if(pe||te)return json({error:"Não foi possível carregar o Gantt."},400);return json({projects:projects||[],tasks:tasks||[]});}
 
   if(path==="/stock/moves"&&req.method==="GET"){const denied=await requirePermission("inventory.read");if(denied)return denied;const {data,error}=await supabase.from("stock_moves").select("*").eq("tenant_id",tid).order("created_at",{ascending:false});if(error)return json({error:"Não foi possível carregar os movimentos."},400);return json(data||[]);}
