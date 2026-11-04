@@ -21,6 +21,27 @@ Deno.serve(async(req)=>{
   const crud:Record<string,string>={projects:"projects",tasks:"tasks",finance:"finance",products:"products",tickets:"tickets",purchases:"purchases",equipments:"equipments",rentals:"rentals",automations:"automations",measurements:"project_measurements","measurement-items":"measurement_items",hosting:"hosting_services","vercel-inventory":"vercel_project_inventory","software-products":"software_products","software-sales":"software_sales"};
   const modules:Record<string,string>={projects:"projects",tasks:"tasks",finance:"finance",products:"inventory",tickets:"support",purchases:"purchases",equipments:"rentals",rentals:"rentals",automations:"automation",measurements:"projects","measurement-items":"projects",hosting:"finance","vercel-inventory":"finance","software-products":"finance","software-sales":"finance"};
 
+  const vercelApproval=path.match(/^\\/vercel-inventory\\/([0-9a-f-]+)\\/authorization$/);
+  if(vercelApproval&&req.method==="POST"){
+    const {data:operator,error:operatorError}=await supabase.from("profiles").select("is_super_admin,email").eq("id",authData.user.id).single();
+    if(operatorError||operator?.is_super_admin!==true||String(operator.email||"").trim().toLowerCase()!=="tramposshop@gmail.com")return json({error:"Acesso restrito ao Super Admin autorizado."},403);
+    const admin=createClient(base,serviceRole,{auth:{persistSession:false,autoRefreshToken:false}});
+    const {data:project,error:lookupError}=await admin.from("vercel_project_inventory").select("id,tenant_id,project_name,vercel_project_id,client_id,assignment_status,suspension_allowed").eq("id",vercelApproval[1]).eq("tenant_id",tid).maybeSingle();
+    if(lookupError||!project)return json({error:"Projeto não encontrado."},404);
+    if(!project.client_id||project.assignment_status!=="client_exclusive")return json({error:"Somente projetos exclusivos vinculados a clientes podem receber autorização."},403);
+    const {data:client}=await admin.from("clients").select("id").eq("id",project.client_id).eq("tenant_id",tid).maybeSingle();
+    if(!client)return json({error:"Vínculo com cliente inválido."},403);
+    const allowed=body.enabled===true;
+    if(body.enabled!==true&&body.enabled!==false)return json({error:"Estado de autorização inválido."},400);
+    if(body.confirm_project_name!==project.project_name)return json({error:"Digite exatamente o nome do projeto."},400);
+    const auditBase={tenant_id:tid,actor_id:authData.user.id,entity_type:"vercel_project",entity_id:project.id};
+    const {error:auditError}=await admin.from("audit_logs").insert({...auditBase,action:allowed?"vercel.authorization.requested":"vercel.authorization.revoke_requested",metadata:{vercel_project_id:project.vercel_project_id,client_id:project.client_id,previous_allowed:project.suspension_allowed}});
+    if(auditError)return json({error:"Auditoria indisponível. Autorização não alterada."},503);
+    const {data:updated,error:updateError}=await admin.from("vercel_project_inventory").update({suspension_allowed:allowed}).eq("id",project.id).eq("tenant_id",tid).eq("assignment_status","client_exclusive").eq("client_id",project.client_id).select("id,suspension_allowed").single();
+    if(updateError||!updated)return json({error:"Não foi possível atualizar a autorização."},409);
+    await admin.from("audit_logs").insert({...auditBase,action:allowed?"vercel.authorization.enabled":"vercel.authorization.disabled",metadata:{vercel_project_id:project.vercel_project_id,client_id:project.client_id}});
+    return json({ok:true,id:project.id,suspension_allowed:updated.suspension_allowed});
+  }
   const vercelControl=path.match(/^\/vercel-inventory\/([0-9a-f-]+)\/(pause|resume)$/);
   if(vercelControl&&req.method==="POST"){
     const {data:operator,error:operatorError}=await supabase.from("profiles").select("is_super_admin,email").eq("id",authData.user.id).single();
