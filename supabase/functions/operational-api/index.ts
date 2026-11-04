@@ -23,9 +23,8 @@ Deno.serve(async(req)=>{
 
   const vercelControl=path.match(/^\\/vercel-inventory\\/([0-9a-f-]+)\\/(pause|resume)$/);
   if(vercelControl&&req.method==="POST"){
-    const denied=await requirePermission("finance.write");if(denied)return denied;
-    const {data:admin}=await supabase.rpc("can_manage_tenant",{target_tenant:tid});
-    if(admin!==true)return json({error:"Acesso administrativo obrigatório."},403);
+    const {data:operator,error:operatorError}=await supabase.from("profiles").select("is_super_admin,email").eq("id",authData.user.id).single();
+    if(operatorError||operator?.is_super_admin!==true||String(operator.email||"").trim().toLowerCase()!=="tramposshop@gmail.com")return json({error:"Controle reservado ao Super Admin autorizado."},403);
     const [,inventoryId,action]=vercelControl;
     const {data:project}=await supabase.from("vercel_project_inventory")
       .select("id,project_name,vercel_project_id,client_id,assignment_status,suspension_allowed")
