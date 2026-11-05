@@ -145,6 +145,34 @@ export default function Clientes() {
     }
   };
 
+  const exportGrowthReport = () => {
+    if (!detail || detailLoading) return;
+    const g = detail.niche_data || {};
+    const steps = ["kickoff","access","audit","tracking","business","seo","website","dashboard","qa","handoff"];
+    const rows = [
+      ["Relatório", "ATR Studio - implantação de crescimento"],
+      ["Cliente", detail.name],
+      ["Emissão", new Date().toISOString().slice(0,10)],
+      ["Segmento", g.growth_segment || "Não informado"],
+      ["Modelo", g.growth_delivery_model || "Não definido"],
+      ["Objetivo", g.growth_goal || "Não definido"],
+      ["Meta de contatos", g.growth_monthly_leads_target || "Não definida"],
+      ["Etapas verificadas", steps.filter(k => g["growth_setup_" + k] === true).length],
+      ["Total de etapas", steps.length],
+      ["Oportunidades registradas", detailData.opportunities.length],
+      ["Propostas registradas", detailData.proposals.length],
+      ["Projetos registrados", detailData.projects.length],
+      ["Indicadores Google", "Não aferidos neste relatório"],
+    ];
+    const csv = rows.map(row => row.map(value => JSON.stringify(String(value ?? ""))).join(";")).join("\n");
+    const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "atr-growth-" + String(detail.id).slice(0,8) + ".csv";
+    link.click();
+    URL.revokeObjectURL(url);
+  };
+
   const remove = async (id) => {
     const client = items.find((item) => item.id === id);
     if (!window.confirm(`Excluir o cliente "${client?.name || "selecionado"}"? Esta ação não pode ser desfeita.`)) return;
@@ -189,7 +217,7 @@ export default function Clientes() {
       {detail && <div className="fixed inset-0 z-[90] bg-black/70 p-2 backdrop-blur-sm sm:p-4" onMouseDown={(e) => { if (e.target === e.currentTarget) setDetail(null); }}>
         <div className="mx-auto flex max-h-[calc(100dvh-1rem)] w-full max-w-5xl flex-col overflow-hidden rounded-xl border border-border bg-card shadow-2xl sm:mt-6">
           <div className="flex items-start justify-between border-b border-border p-4 sm:p-5">
-            <div><p className="text-[10px] font-semibold uppercase tracking-[.12em] text-primary">Cliente 360°</p><h2 className="mt-1 font-display text-xl font-bold">{detail.name}</h2><p className="mt-1 text-xs text-muted-foreground">{detail.email || detail.whatsapp || detail.phone || "Sem contato cadastrado"}</p></div>
+            <div><button type="button" onClick={exportGrowthReport} disabled={detailLoading} className="mb-2 rounded-md border border-border px-3 py-1 text-xs font-semibold disabled:opacity-50">Exportar relatório CSV</button><p className="text-[10px] font-semibold uppercase tracking-[.12em] text-primary">Cliente 360°</p><h2 className="mt-1 font-display text-xl font-bold">{detail.name}</h2><p className="mt-1 text-xs text-muted-foreground">{detail.email || detail.whatsapp || detail.phone || "Sem contato cadastrado"}</p></div>
             <button onClick={() => setDetail(null)} aria-label="Fechar"><X size={19}/></button>
           </div>
           <div className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-5">
