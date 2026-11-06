@@ -110,9 +110,9 @@ function compactContext(ctx, d) {
     projects: trimRows(d.projects, ["id","name","client","status","budget","material_cost","labor_cost","expenses","end_date"], 12),
     tasks: trimRows(d.tasks, ["id","project_id","title","assignee","priority","status","due_date","hours"], 16),
     finance: trimRows(d.finance, ["id","description","kind","amount","due_date","status","category","client"], 20),
-    products: trimRows(d.products, ["id","name","sku","quantity","min_quantity","cost","price"], 12),
-    purchases: trimRows(d.purchases, ["id","supplier","description","status","amount","due_date"], 12),
-    tickets: trimRows(d.tickets, ["id","title","status","priority","created_at"], 10),
+    products: trimRows(d.products, ["id","name","sku","stock","min_stock","cost","price"], 12),
+    purchases: trimRows(d.purchases, ["id","supplier","description","status","quantity","unit_cost","received_at"], 12),
+    tickets: trimRows(d.tickets, ["id","subject","status","priority","created_at"], 10),
   };
 }
 
@@ -161,9 +161,9 @@ async function contextData(ctx) {
     table(ctx, "projects", "projects.read", "id,name,client,client_id,status,budget,material_cost,labor_cost,expenses,end_date,created_at"),
     table(ctx, "tasks", "tasks.read", "id,project_id,title,assignee,priority,status,due_date,hours,created_at"),
     table(ctx, "finance", "finance.read", "id,project_id,description,kind,amount,due_date,status,category,client,created_at"),
-    table(ctx, "products", "inventory.read", "id,name,sku,quantity,min_quantity,cost,price,created_at"),
-    table(ctx, "purchases", "purchases.read", "id,project_id,supplier,description,status,amount,due_date,created_at"),
-    table(ctx, "tickets", "support.read", "id,client_id,title,status,priority,created_at"),
+    table(ctx, "products", "inventory.read", "id,name,sku,stock,min_stock,cost,price,created_at"),
+    table(ctx, "purchases", "purchases.read", "id,project_id,supplier,description,status,quantity,unit_cost,received_at,created_at"),
+    table(ctx, "tickets", "support.read", "id,client_id,subject,status,priority,created_at"),
     table(ctx, "entity_attachments", "projects.read", "id,entity_type,entity_id,file_name,mime_type,size_bytes,created_at"),
   ]);
   return { clients, leads, opportunities, proposals, projects, tasks, finance, products, purchases, tickets, attachments };
@@ -180,7 +180,7 @@ function executiveSummary(ctx, d) {
   const pipeline = d.opportunities.filter(x => !["venda","perdido"].includes(norm(x.stage)));
   const lateProjects = d.projects.filter(x => norm(x.status) !== "concluido" && x.end_date && x.end_date < td);
   const lateTasks = d.tasks.filter(x => !["done","concluido","completed"].includes(norm(x.status)) && x.due_date && x.due_date < td);
-  const lowStock = d.products.filter(x => Number(x.quantity || 0) <= Number(x.min_quantity || 0));
+  const lowStock = d.products.filter(x => Number(x.stock || 0) <= Number(x.min_stock || 0));
   return [
     `**${ctx.tenant?.name || "Empresa"} — resumo executivo**`,
     `• Faturamento realizado: **${money(revenue)}**`,
@@ -240,13 +240,13 @@ function operationsReport(d) {
 }
 
 function stockReport(d) {
-  const low=d.products.filter(x=>Number(x.quantity||0)<=Number(x.min_quantity||0)).sort((a,b)=>Number(a.quantity)-Number(b.quantity));
+  const low=d.products.filter(x=>Number(x.stock||0)<=Number(x.min_stock||0)).sort((a,b)=>Number(a.stock)-Number(b.stock));
   const openPurchases=d.purchases.filter(x=>!["recebido","received","concluido"].includes(norm(x.status)));
   return [
     "**Estoque e compras**",
     `• Itens cadastrados: **${d.products.length}** · críticos: **${low.length}**`,
-    `• Compras em aberto: **${openPurchases.length}** · ${money(sum(openPurchases,"amount"))}`,
-    low.length ? "\n**Reposição sugerida**\n"+low.slice(0,8).map(x=>`• ${x.name}: atual ${Number(x.quantity||0)} · mínimo ${Number(x.min_quantity||0)}`).join("\n") : "\nNenhum item abaixo do mínimo.",
+    `• Compras em aberto: **${openPurchases.length}** · ${money(sum(openPurchases, x => Number(x.quantity || 0) * Number(x.unit_cost || 0)))}`,
+    low.length ? "\n**Reposição sugerida**\n"+low.slice(0,8).map(x=>`• ${x.name}: atual ${Number(x.stock||0)} · mínimo ${Number(x.min_stock||0)}`).join("\n") : "\nNenhum item abaixo do mínimo.",
   ].join("\n");
 }
 
@@ -280,7 +280,7 @@ function attentionCenter(d) {
   for(const x of d.opportunities.filter(x=>!["venda","perdido"].includes(norm(x.stage))&&x.expected_close&&x.expected_close<td)) items.push({priority:"P0",type:"opportunity",title:x.title,detail:`Previsão de fechamento vencida · ${money(x.value)}`,entity_id:x.id});
   for(const x of d.leads.filter(x=>["novo","contato"].includes(norm(x.status))&&ageDays(x.created_at)>=7)) items.push({priority:ageDays(x.created_at)>=14?"P0":"P1",type:"lead",title:x.name,detail:`Lead sem avanço há ${ageDays(x.created_at)} dias`,entity_id:x.id});
   for(const x of d.proposals.filter(x=>!["approved","signed","rejected","cancelled","canceled"].includes(norm(x.status))&&ageDays(x.created_at)>=3)) items.push({priority:ageDays(x.created_at)>=10?"P0":"P1",type:"proposal",title:x.title,detail:`Proposta sem avanço há ${ageDays(x.created_at)} dias · ${money(x.total)}`,entity_id:x.id});
-  for(const x of d.products.filter(x=>Number(x.quantity||0)<=Number(x.min_quantity||0))) items.push({priority:"P1",type:"stock",title:x.name,detail:`Estoque crítico · atual ${Number(x.quantity||0)} · mínimo ${Number(x.min_quantity||0)}`,entity_id:x.id});
+  for(const x of d.products.filter(x=>Number(x.stock||0)<=Number(x.min_stock||0))) items.push({priority:"P1",type:"stock",title:x.name,detail:`Estoque crítico · atual ${Number(x.stock||0)} · mínimo ${Number(x.min_stock||0)}`,entity_id:x.id});
   for(const x of d.finance.filter(x=>!done(x)&&x.due_date>=td&&x.due_date<=plus7)) items.push({priority:"P2",type:"finance",title:x.client||x.description,detail:`${x.kind==="receber"?"Recebimento":"Pagamento"} em até 7 dias · ${money(x.amount)} · ${x.due_date}`,entity_id:x.id});
   for(const x of d.projects.filter(x=>norm(x.status)!=="concluido"&&x.end_date>=td&&x.end_date<=plus7)) items.push({priority:"P2",type:"project",title:x.name,detail:`Prazo do projeto em até 7 dias · ${x.end_date}`,entity_id:x.id});
   const rank={P0:0,P1:1,P2:2}; items.sort((a,b)=>rank[a.priority]-rank[b.priority]);
