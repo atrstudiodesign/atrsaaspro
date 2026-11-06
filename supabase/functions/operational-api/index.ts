@@ -75,8 +75,31 @@ Deno.serve(async(req)=>{
         return json({error:"A Vercel recusou a operação.",provider_status:response.status},502);
       }
       const audited=await auditResult("accepted",{provider_status:response.status});
+      // Notification is sent only after the provider accepts the operation.
+      // Do not confuse provider acceptance with verified website state.
+      let notification:{status:string;provider_id?:string}={status:"not_sent"};
+      const {data:recipient,error:recipientError}=await auditClient.from("clients").select("id,name,email").eq("id",project.client_id).eq("tenant_id",tid).maybeSingle();
+      const email=String(recipient?.email||"").trim();
+      const resendKey=Deno.env.get("RESEND_API_KEY");
+      const from=Deno.env.get("RESEND_FROM_EMAIL");
+      if(recipientError||!recipient||!email||!email.includes("@")){
+        notification={status:"missing_recipient"};
+      }else if(!resendKey||!from){
+        notification={status:"provider_not_configured"};
+      }else{
+        const subject=action==="pause"?"Aviso importante sobre a hospedagem do seu site":"Atualização sobre a hospedagem do seu site";
+        const message=action==="pause"
+          ? "A ATR Studio solicitou a suspensão da hospedagem do seu site. A indisponibilidade pode impedir que visitantes acessem seus serviços. Para consultar a situação e solicitar a regularização, entre em contato com nossos canais oficiais. Se você já efetuou o pagamento, envie o comprovante para conferência."
+          : "A ATR Studio solicitou a reativação da hospedagem do seu site. A solicitação foi aceita pelo provedor, mas a disponibilidade do endereço ainda deve ser verificada.";
+        try{
+          const sent=await fetch("https://api.resend.com/emails",{method:"POST",headers:{"Authorization":`Bearer ${resendKey}`,"Content-Type":"application/json"},body:JSON.stringify({from,to:[email],subject,text:`Olá, ${recipient.name||"responsável pelo site"}.\n\n${message}\n\nATR Studio`})});
+          const result=await sent.json().catch(()=>({}));
+          notification=sent.ok&&result.id?{status:"accepted",provider_id:String(result.id)}:{status:"rejected"};
+        }catch(_){notification={status:"network_error"};}
+      }
+      await auditResult("notification_"+notification.status,{client_id:project.client_id,recipient_email:email||null,provider_id:notification.provider_id||null});
       await fire("vercel.project_"+(action==="pause"?"paused":"resumed"),"vercel_project",project.id,{client_id:project.client_id,action,project_id:project.vercel_project_id});
-      return json({ok:true,action,project_id:project.vercel_project_id,audit_persisted:audited,provider_accepted:true,verified_state:false});
+      return json({ok:true,action,project_id:project.vercel_project_id,audit_persisted:audited,provider_accepted:true,verified_state:false,notification});
     }catch(_){
       await auditResult("network_error",{});
       return json({error:"Falha na conexão com a Vercel."},502);
