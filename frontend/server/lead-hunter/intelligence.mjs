@@ -7,7 +7,6 @@ import { nameSupported, normalizeText, readPublicPage } from './verification.mjs
 // Confirmed against the live Gateway catalog when this integration was implemented.
 export const DEFAULT_HUNTER_MODEL = 'google/gemini-3.8-flash';
 export const FALLBACK_GATEWAY_MODEL = 'openai/gpt-5.4-nano';
-export const FALLBACK_GEMINI_MODEL = 'gemini-3.6-flash';
 const companySchema = z.object({ companies: z.array(z.object({
   name:z.string(), source_url:z.string(), website:z.string(), phone:z.string(), email:z.string(),
   tax_id:z.string(), city:z.string(), address:z.string(),
@@ -23,8 +22,10 @@ const auditSchema = z.object({
 export function intelligenceError(error) {
   const status = error?.statusCode || error?.status;
   if (status === 401 || status === 403) {
-    const raw=String(error?.providerMessage || error?.message || '').slice(0,300);
-    return raw ? `Autenticação/permissão recusada pelo provedor: ${raw}` : 'Autenticação da busca/IA recusada. Confira a conexão no painel.';
+    const raw=String(error?.providerMessage || error?.message || '');
+    if (/caller does not have permission|permission_denied/i.test(raw)) return 'Google recusou a permissão desta chave para a API solicitada (PERMISSION_DENIED). Verifique a API habilitada e as restrições da chave.';
+    if (/api key not valid|invalid api key/i.test(raw)) return 'A chave informada foi recusada pelo provedor.';
+    return 'Autenticação da busca/IA recusada. Confira a conexão no painel.';
   }
   if (status === 402 || /credit|budget|balance/i.test(error?.message || '')) return 'Consulta não executada: créditos ou orçamento da busca/IA indisponíveis.';
   if (status === 429) return 'Limite do provedor atingido. Aguarde antes de repetir.';
