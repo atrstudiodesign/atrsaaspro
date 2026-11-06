@@ -141,7 +141,7 @@ Deno.serve(async(req)=>{
     if(!String(body.description||"").trim()||!Number.isFinite(amount)||amount<=0||!/^\d{4}-\d{2}-\d{2}$/.test(String(body.first_due_date||""))||!["receber","pagar"].includes(String(body.kind))||(count!==null&&(!Number.isInteger(count)||count<1||count>240)))return json({error:"Informe descrição, valor positivo, vencimento e número válido de parcelas."},400);
     const payload={tenant_id:tid,description:String(body.description).trim(),kind:body.kind,amount,first_due_date:body.first_due_date,installment_count:count,category:String(body.category||"Geral"),client:String(body.client||""),project_id:body.project_id||null,client_id:body.client_id||null};
     const {data,error}=await supabase.from("finance_schedules").insert(payload).select("*").single();
-    if(error)return json({error:error.message},400);
+    if(error){if(error.code==="23505"&&String(body.category||"").toUpperCase()==="HOSPEDAGEM")return json({error:"Já existe uma cobrança de hospedagem para este domínio e primeiro vencimento."},409);return json({error:error.message},400);}
     const {error:generateError}=await supabase.rpc("generate_finance_schedule",{p_schedule_id:data.id,p_until:count===null?undefined:undefined});
     if(generateError)return json({error:"Modelo salvo, mas as parcelas não foram geradas: "+generateError.message,schedule:data},500);
     return json(data,201);
@@ -164,6 +164,19 @@ Deno.serve(async(req)=>{
     if(error)return json({error:error.message},400);
     if(data.status==="ativo"){const {error:e}=await supabase.rpc("generate_finance_schedule",{p_schedule_id:data.id});if(e)return json({error:e.message},400);}
     return json(data);
+  }
+  if(scheduleRoute&&req.method==="DELETE"){
+    const denied=await requirePermission("finance.write");if(denied)return denied;
+    const {data:schedule,error:scheduleError}=await supabase.from("finance_schedules").select("*").eq("tenant_id",tid).eq("id",scheduleRoute[1]).maybeSingle();
+    if(scheduleError||!schedule)return json({error:"Cobrança automática não encontrada."},404);
+    const {data:hosting}=await supabase.from("hosting_services").select("id").eq("tenant_id",tid).eq("schedule_id",schedule.id).limit(1).maybeSingle();
+    if(hosting)return json({error:"Esta cobrança está vinculada a uma hospedagem. Remova o vínculo da hospedagem antes de excluir."},409);
+    const {data:children,error:childrenError}=await supabase.from("finance").select("id,status,asaas_payment_id").eq("tenant_id",tid).eq("schedule_id",schedule.id);
+    if(childrenError)return json({error:childrenError.message},400);
+    if((children||[]).some((item:any)=>item.status==="pago"||Boolean(item.asaas_payment_id)))return json({error:"Existem lançamentos pagos ou vinculados ao Asaas. Cancele a recorrência em vez de excluí-la."},409);
+    const {error:deleteFinanceError}=await supabase.from("finance").delete().eq("tenant_id",tid).eq("schedule_id",schedule.id);if(deleteFinanceError)return json({error:deleteFinanceError.message},400);
+    const {error:deleteScheduleError}=await supabase.from("finance_schedules").delete().eq("tenant_id",tid).eq("id",schedule.id);if(deleteScheduleError)return json({error:deleteScheduleError.message},400);
+    return json({ok:true});
   }
   if(path==="/finance-schedules/generate"&&req.method==="POST"){
     const denied=await requirePermission("finance.write");if(denied)return denied;
@@ -245,6 +258,7 @@ Deno.serve(async(req)=>{
    return json(data);
   }
   if(id&&req.method==="DELETE"){
+   if(resource==="hosting"){const {data:hosting}=await supabase.from("hosting_services").select("schedule_id").eq("id",id).eq("tenant_id",tid).maybeSingle();if(hosting?.schedule_id)return json({error:"Desative ou remova a cobrança recorrente antes de excluir a hospedagem."},409);}
    if(resource==="rentals"){const {data:rental}=await supabase.from("rentals").select("status").eq("id",id).eq("tenant_id",tid).maybeSingle();if(rental&&rental.status!=="devolvido")return json({error:"Devolva a locação antes de excluí-la para preservar o estado do equipamento."},400);}
    if(resource==="purchases"){const {data:purchase}=await supabase.from("purchases").select("status").eq("id",id).eq("tenant_id",tid).maybeSingle();if(purchase?.status==="recebido")return json({error:"Compras recebidas não podem ser excluídas porque já impactaram estoque e financeiro."},400);}
    const {data:before}=await supabase.from(table).select("*").eq("id",id).eq("tenant_id",tid).maybeSingle();const {error}=await supabase.from(table).delete().eq("id",id).eq("tenant_id",tid);if(error)return json({error:error.message||"Não foi possível remover o registro."},400);await fire(`${entity}.deleted`,entity,id,before||{});return json({ok:true});

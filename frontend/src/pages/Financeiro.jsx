@@ -32,6 +32,7 @@ function Kpi({ icon: Icon, label, value, detail, tone = "" }) {
 export default function Financeiro() {
   const { user } = useAuth();
   const [tab, setTab] = useState("receber");
+  const [section, setSection] = useState("lancamentos");
   const [items, setItems] = useState([]);
   const [projects, setProjects] = useState([]);
   const [schedules, setSchedules] = useState([]);
@@ -125,6 +126,16 @@ export default function Financeiro() {
     try {const {data}=await http.post("/finance-schedules/generate",{});await load();toast.success(`${data.created||0} lançamento(s) gerado(s)`);}
     catch(err){toast.error(apiError(err.response?.data?.error,"Falha ao gerar lançamentos"));}
   };
+  const removeSchedule = async (item) => {
+    if (!window.confirm(`Excluir a cobrança automática "${item.description}"? Lançamentos pagos ou vinculados ao Asaas serão preservados e bloqueiam a exclusão.`)) return;
+    try {
+      await http.delete(`/finance-schedules/${item.id}`);
+      await load();
+      toast.success("Cobrança automática removida");
+    } catch (err) {
+      toast.error(apiError(err.response?.data?.error, "Não foi possível excluir a cobrança automática."));
+    }
+  };
 
   const update = async (id, patch) => {
     try {
@@ -167,6 +178,21 @@ export default function Financeiro() {
         <Kpi icon={TrendingUp} label="Posição líquida" value={brlFull(netPosition)} detail="A receber em aberto menos a pagar" tone={netPosition < 0 ? "text-destructive" : ""} />
       </div>
 
+      <div className="flex flex-wrap gap-2 rounded-xl border border-border bg-card p-2" data-testid="finance-sections">
+        {[
+          ["lancamentos","Lançamentos"],
+          ["automaticas","Cobranças automáticas"],
+          ["hospedagens","Hospedagens"],
+          ["sistemas","Vendas de sistemas"],
+        ].map(([id,label])=>(
+          <button key={id} type="button" onClick={()=>setSection(id)}
+            className={`rounded-md px-3 py-2 text-xs font-semibold ${section===id?"bg-primary text-primary-foreground":"text-muted-foreground hover:bg-secondary hover:text-foreground"}`}>
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {section==="lancamentos" && <>
       <div className="flex flex-col gap-3 rounded-xl border border-border bg-card p-3 md:flex-row md:items-center md:justify-between">
         <div className="flex gap-1 rounded-md border border-border bg-background p-0.5">
           {[["receber", "Contas a receber"], ["pagar", "Contas a pagar"]].map(([id, label]) => (
@@ -228,9 +254,9 @@ export default function Financeiro() {
           </tbody>
         </table>
       </div>
+      </>}
 
-
-      <section className="rounded-xl border border-border bg-card p-4 space-y-3">
+      {section==="automaticas" && <section className="rounded-xl border border-border bg-card p-4 space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div><h2 className="font-semibold">Cobranças automáticas</h2><p className="text-xs text-muted-foreground">Modelos mensais e parcelamentos. Cada pagamento permanece independente.</p></div>
           <button onClick={generateSchedules} className="rounded-md border border-border px-3 py-2 text-xs font-semibold hover:bg-secondary">Atualizar lançamentos</button>
@@ -238,16 +264,18 @@ export default function Financeiro() {
         {schedules.length===0?<p className="text-xs text-muted-foreground">Nenhuma cobrança recorrente cadastrada.</p>:<div className="grid gap-2 md:grid-cols-2">
           {schedules.map(s=><div key={s.id} className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-border p-3">
             <div><p className="text-sm font-semibold">{s.description}</p><p className="text-xs text-muted-foreground">{brlFull(s.amount)} · {s.installment_count?`${s.installment_count} parcelas`:"Mensal, sem prazo"} · 1º vencimento {new Date(s.first_due_date+"T12:00:00").toLocaleDateString("pt-BR")}</p></div>
-            <button type="button" onClick={()=>editSchedule(s)} className="rounded-md border border-border px-3 py-2 text-xs font-semibold">Editar valores e cliente</button>
+            <div className="flex items-center gap-2">
+              <button type="button" onClick={()=>editSchedule(s)} className="rounded-md border border-border px-3 py-2 text-xs font-semibold">Alterar</button>
+              <button type="button" onClick={()=>removeSchedule(s)} className="rounded-md border border-destructive/30 px-3 py-2 text-xs font-semibold text-destructive">Excluir</button>
+            </div>
             <select aria-label="Status da recorrência" value={s.status} onChange={e=>changeScheduleStatus(s,e.target.value)} className={inputCls+" w-auto text-xs"}>
               <option value="ativo">Ativo</option><option value="pausado">Pausado</option><option value="cancelado">Cancelado</option>
             </select>
           </div>)}
         </div>}
-      </section>
-
-      <HostingManager onFinanceChange={load} />
-      <SoftwarePortfolio onChange={load} />
+      </section>}
+      {section==="hospedagens" && <HostingManager onFinanceChange={load} />}
+      {section==="sistemas" && <SoftwarePortfolio onChange={load} />}
 
       <Modal open={scheduleOpen} onClose={()=>{setScheduleOpen(false);setScheduleEditingId(null)}} title={scheduleEditingId?"Editar cobrança automática":"Cadastrar cobrança automática"} onSubmit={createSchedule} testId="finance-schedule-modal">
         <Field label="Tipo" span><select disabled={!!scheduleEditingId} className={inputCls} value={scheduleMode} onChange={e=>setScheduleMode(e.target.value)}><option value="recorrente">Mensalidade recorrente</option><option value="parcelado">Parcelamento com prazo</option></select></Field>
