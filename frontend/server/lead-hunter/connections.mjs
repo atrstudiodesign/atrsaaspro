@@ -1,4 +1,4 @@
-import { DEFAULT_HUNTER_MODEL, DEFAULT_GEMINI_MODEL, FALLBACK_GATEWAY_MODEL, geminiClient, geminiOptions, placesSearch, gatewayClient, intelligenceError, generateGeminiCompat } from './intelligence.mjs';
+import { DEFAULT_HUNTER_MODEL, DEFAULT_GEMINI_MODEL, FALLBACK_GATEWAY_MODEL, FALLBACK_GEMINI_MODEL, geminiClient, geminiOptions, placesSearch, gatewayClient, intelligenceError, generateGeminiCompat } from './intelligence.mjs';
 import { fail, text } from './core.mjs';
 import { generateText } from 'ai';
 
@@ -50,23 +50,33 @@ export async function testConnection(state,secrets,{fetchImpl=fetch,generate=gen
   if (!(state.aiProvider==='gemini'?state.gemini_auth:state.gateway_auth)) fail('Configure a chave da IA selecionada no painel.',503);
   const aiTest = (async () => {
     if(state.aiProvider==='gemini'){
-      const response=await fetchImpl(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(state.model)}:generateContent`,{
-        method:'POST',redirect:'error',signal:AbortSignal.timeout(12000),
-        headers:{'Content-Type':'application/json','x-goog-api-key':secrets.geminiKey},
-        body:JSON.stringify({contents:[{role:'user',parts:[{text:'Responda apenas OK.'}]}],generationConfig:{maxOutputTokens:64}})
-      });
-      const payload=await response.json().catch(()=>({}));
-      if(response.ok){
-        const txt=(payload?.candidates?.[0]?.content?.parts || []).map(p=>p?.text||'').join('').trim();
-        if(txt)return 'responded';
+      const callGemini=async(model,timeoutMs)=>{
+        const response=await fetchImpl(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,{
+          method:'POST',redirect:'error',signal:AbortSignal.timeout(timeoutMs),
+          headers:{'Content-Type':'application/json','x-goog-api-key':secrets.geminiKey},
+          body:JSON.stringify({contents:[{role:'user',parts:[{text:'Responda apenas OK.'}]}],generationConfig:{maxOutputTokens:64}})
+        });
+        const payload=await response.json().catch(()=>({}));
+        if(response.ok){
+          const txt=(payload?.candidates?.[0]?.content?.parts || []).map(p=>p?.text||'').join('').trim();
+          if(txt)return {ok:true,status:'responded',model};
+        }
+        const message=String(payload?.error?.message || payload?.message || 'Gemini REST request failed').slice(0,500);
+        throw Object.assign(new Error(message),{statusCode:response.status || 502,providerMessage:message});
+      };
+      let primaryError;
+      try{return (await callGemini(state.model,30000)).status;}
+      catch(error){primaryError=error;}
+      if(state.model!==FALLBACK_GEMINI_MODEL){
+        try{return (await callGemini(FALLBACK_GEMINI_MODEL,20000)).status+'_fallback_model';}
+        catch{/* continue to gateway */}
       }
       if(state.gateway_auth){
         const gateway=gatewayClient(secrets.gatewayKey);
-        const result=await generate({model:gateway(FALLBACK_GATEWAY_MODEL),prompt:'Responda apenas OK.',maxOutputTokens:64,maxRetries:0,abortSignal:AbortSignal.timeout(12000)});
+        const result=await generate({model:gateway(FALLBACK_GATEWAY_MODEL),prompt:'Responda apenas OK.',maxOutputTokens:64,maxRetries:0,abortSignal:AbortSignal.timeout(20000)});
         if(result.text?.trim())return 'fallback_responded';
       }
-      const message=String(payload?.error?.message || payload?.message || 'Gemini REST request failed').slice(0,500);
-      throw Object.assign(new Error(message),{statusCode:response.status || 502});
+      throw primaryError;
     }
     const result=await generate({model:client(state.model),prompt:'Responda apenas OK.',maxOutputTokens:64,maxRetries:0,abortSignal:AbortSignal.timeout(12000)});
     if (!result.text?.trim()) throw Object.assign(new Error('Empty AI response'),{statusCode:502});
