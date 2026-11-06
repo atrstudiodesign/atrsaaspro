@@ -9,7 +9,7 @@ export default function HostingManager({ onFinanceChange }) {
  const {user}=useAuth();
  const canControlVercel=user?.is_super_admin===true&&String(user?.email||"").trim().toLowerCase()==="tramposshop@gmail.com";
  const [rows,setRows]=useState([]),[finance,setFinance]=useState([]),[form,setForm]=useState(empty);
- const [adding,setAdding]=useState(false),[working,setWorking]=useState("");
+ const [adding,setAdding]=useState(false),[editingId,setEditingId]=useState(null),[working,setWorking]=useState("");
  const [vercelProjects,setVercelProjects]=useState([]),[vercelError,setVercelError]=useState("");
  const [paymentIds,setPaymentIds]=useState({});
  const refresh=async()=>{try{const [a,b]=await Promise.all([http.get("/hosting"),http.get("/finance")]);setRows(Array.isArray(a.data)?a.data:[]);setFinance(Array.isArray(b.data)?b.data:[]);try{const v=await http.get("/vercel-inventory");setVercelProjects(Array.isArray(v.data)?v.data:[]);setVercelError("")}catch(err){setVercelError(apiError(err.response?.data?.error,"Falha ao consultar o inventário Vercel"))}}catch(e){toast.error(apiError(e.response?.data?.error,"Erro ao carregar hospedagens"));}};
@@ -17,9 +17,9 @@ export default function HostingManager({ onFinanceChange }) {
  const register=async e=>{e.preventDefault();setWorking("new");try{
   const amount=Number(form.monthly_amount),day=Number(form.due_day);
   if(!amount||day<1||day>28)throw new Error("Informe valor e vencimento válidos.");
-  // Register the hosting record; monthly billing activation is a separate explicit action.
-  await http.post("/hosting",{...form,monthly_amount:amount,due_day:day});
-  setAdding(false);setForm(empty);await refresh();toast.success("Hospedagem cadastrada. Ative a mensalidade na ação correspondente.");
+  const payload={...form,monthly_amount:amount,due_day:day};
+  if(editingId) await http.put("/hosting/"+editingId,payload); else await http.post("/hosting",payload);
+  setAdding(false);setEditingId(null);setForm(empty);await refresh();toast.success(editingId?"Hospedagem atualizada":"Hospedagem cadastrada. Ative a mensalidade na ação correspondente.");
  }catch(e){toast.error(apiError(e.response?.data?.error,e.message||"Falha ao cadastrar"));}finally{setWorking("");}};
  const activate=async row=>{setWorking(row.id);try{
   const now=new Date();const y=now.getFullYear(),m=now.getMonth();const day=Math.min(row.due_day,28);
@@ -37,7 +37,7 @@ export default function HostingManager({ onFinanceChange }) {
  const reconcileLinked=async()=>{const linked=finance.filter(f=>f.kind==="receber"&&f.asaas_payment_id&&rows.some(h=>h.schedule_id&&h.schedule_id===f.schedule_id));if(!linked.length){toast.info("Nenhuma cobrança Asaas de hospedagem vinculada para conferir.");return;}setWorking("reconcile-all");let ok=0,failed=0;for(const item of linked){try{await http.post("/billing/hosting/sync-payment",{finance_id:item.id});ok++}catch(_){failed++}}await refresh();onFinanceChange?.();setWorking("");if(ok)toast.success(`${ok} cobrança(s) consultada(s) no Asaas`);if(failed)toast.error(`${failed} cobrança(s) exigem conferência manual`);};
 
  return <section className="rounded-xl border border-border bg-card p-4 space-y-4" data-testid="hosting-manager">
-  <div className="flex flex-wrap justify-between items-center gap-3"><div><h2 className="font-display text-lg font-semibold">Hospedagens de clientes</h2><p className="text-xs text-muted-foreground">Mensalidades vinculadas ao financeiro e boletos Asaas. Sem suspensão automática de sites.</p></div><div className="flex flex-wrap gap-2"><button type="button" disabled={!!working} onClick={reconcileLinked} className={cls+" font-semibold"}>{working==="reconcile-all"?"Conferindo Asaas...":"Conferir cobranças Asaas"}</button><button onClick={()=>setAdding(!adding)} className={cls+" font-semibold"}>{adding?"Fechar":"+ Cadastrar hospedagem"}</button></div></div>
+  <div className="flex flex-wrap justify-between items-center gap-3"><div><h2 className="font-display text-lg font-semibold">Hospedagens de clientes</h2><p className="text-xs text-muted-foreground">Mensalidades vinculadas ao financeiro e boletos Asaas. Sem suspensão automática de sites.</p></div><div className="flex flex-wrap gap-2"><button type="button" disabled={!!working} onClick={reconcileLinked} className={cls+" font-semibold"}>{working==="reconcile-all"?"Conferindo Asaas...":"Conferir cobranças Asaas"}</button><button onClick={()=>{setAdding(!adding);if(adding){setEditingId(null);setForm(empty)}}} className={cls+" font-semibold"}>{adding?"Fechar":"+ Cadastrar hospedagem"}</button></div></div>
   {adding&&<form onSubmit={register} className="grid gap-3 md:grid-cols-3 rounded-lg bg-secondary/20 p-3">
    <label className="text-xs">Cliente<input required className={cls+" mt-1 w-full"} value={form.client_name} onChange={e=>setForm({...form,client_name:e.target.value})}/></label>
    <label className="text-xs">Domínio<input required placeholder="exemplo.com.br" className={cls+" mt-1 w-full"} value={form.domain} onChange={e=>setForm({...form,domain:e.target.value.trim().toLowerCase().replace(/^https?:\/\//,"").replace(/\/$/,"")})}/></label>
@@ -45,7 +45,7 @@ export default function HostingManager({ onFinanceChange }) {
    <label className="text-xs">Mensalidade (R$)<input required type="number" min="0.01" step="0.01" className={cls+" mt-1 w-full"} value={form.monthly_amount} onChange={e=>setForm({...form,monthly_amount:e.target.value})}/></label>
    <label className="text-xs">Vencimento (dia 1 a 28)<input required type="number" min="1" max="28" className={cls+" mt-1 w-full"} value={form.due_day} onChange={e=>setForm({...form,due_day:e.target.value})}/></label>
    <label className="text-xs">Observações<input className={cls+" mt-1 w-full"} value={form.notes} onChange={e=>setForm({...form,notes:e.target.value})}/></label>
-   <button disabled={working==="new"} type="submit" className="rounded-md bg-primary px-4 py-2 font-semibold text-sm text-primary-foreground md:col-span-3">Cadastrar hospedagem</button>
+   <button disabled={working==="new"} type="submit" className="rounded-md bg-primary px-4 py-2 font-semibold text-sm text-primary-foreground md:col-span-3">{editingId?"Salvar alterações":"Cadastrar hospedagem"}</button>
   </form>}
   <details open className="rounded-lg border border-primary/30 p-3"><summary className="cursor-pointer text-sm font-semibold">Inventário Vercel ({vercelProjects.length} projetos) — classificar projetos</summary><p className="my-2 text-xs text-muted-foreground">Projetos importados sem cliente ou cobrança automática. Suspensão bloqueada até validação individual.</p>{vercelError&&<p role="alert" className="text-xs text-destructive">{vercelError}</p>}<div className="max-h-72 overflow-y-auto divide-y divide-border">{vercelProjects.map(p=><div key={p.id} className="flex flex-wrap items-center justify-between gap-2 py-2"><div><p className="text-sm font-medium">{p.project_name}</p><p className="text-[11px] text-muted-foreground">{p.vercel_project_id}</p></div>{p.client_id?<span className="rounded border border-border px-2 py-1 text-xs">Vinculado ao cliente</span>:<select aria-label={"Classificação "+p.project_name} className={cls+" text-xs"} value={p.assignment_status||"unassigned"} disabled={!!working} onChange={e=>classifyProject(p,e.target.value)}><option value="unassigned">Sem classificação</option><option value="internal">Interno — ATR Studio</option><option value="shared">Compartilhado</option></select>}{canControlVercel&&p.client_id&&p.assignment_status==="client_exclusive"&&p.suspension_allowed===true&&<div className="flex gap-2"><button type="button" disabled={!!working} className={cls} onClick={()=>controlProject(p,"pause")}>Suspender</button><button type="button" disabled={!!working} className={cls} onClick={()=>controlProject(p,"resume")}>Reativar</button></div>}</div>)}</div></details>
   <div className="space-y-3">{rows.length===0?<p className="text-sm text-muted-foreground">Nenhuma hospedagem cadastrada. Os sites existentes não serão adicionados automaticamente.</p>:rows.map(row=>{
@@ -54,6 +54,8 @@ export default function HostingManager({ onFinanceChange }) {
    return <div key={row.id} className="rounded-lg border border-border p-3 space-y-3">
     <div className="flex flex-wrap items-center justify-between gap-3"><div><p className="font-semibold text-sm">{row.client_name} · {row.domain}</p><p className="text-xs text-muted-foreground">{row.provider} · {brlFull(row.monthly_amount)} por mês · dia {row.due_day} · {open.length} em aberto</p></div>
      <div className="flex flex-wrap items-center gap-2">{!row.schedule_id&&<button disabled={!!working} onClick={()=>activate(row)} className={cls}>Ativar mensalidade</button>}
+      <button type="button" disabled={!!working} onClick={()=>editHosting(row)} className={cls}>Alterar</button>
+      <button type="button" disabled={!!working||Boolean(row.schedule_id)} onClick={()=>removeHosting(row)} className={cls+" text-destructive"} title={row.schedule_id?"Remova a cobrança recorrente antes de excluir":""}>Excluir</button>
       <select aria-label={"Status "+row.domain} value={row.status} disabled={!!working} onChange={e=>patch(row,e.target.value)} className={cls}><option value="ativo">Ativo</option><option value="aviso">Aviso enviado</option><option value="inadimplente">Inadimplente</option><option value="encerrado">Encerrado</option></select>
      </div></div>
     {related.slice(0,4).map(f=><div key={f.id} className="grid gap-2 items-center border-t border-border/70 pt-2 md:grid-cols-[1fr_auto_auto]">
