@@ -1,4 +1,4 @@
-import { DEFAULT_HUNTER_MODEL, DEFAULT_GEMINI_MODEL, FALLBACK_GATEWAY_MODEL, FALLBACK_GEMINI_MODEL, geminiClient, geminiOptions, placesSearch, gatewayClient, intelligenceError, generateGeminiCompat } from './intelligence.mjs';
+import { DEFAULT_HUNTER_MODEL, DEFAULT_GEMINI_MODEL, FALLBACK_GATEWAY_MODEL, geminiClient, geminiOptions, placesSearch, gatewayClient, intelligenceError, generateGeminiCompat } from './intelligence.mjs';
 import { fail, text } from './core.mjs';
 import { generateText } from 'ai';
 
@@ -67,10 +67,6 @@ export async function testConnection(state,secrets,{fetchImpl=fetch,generate=gen
       let primaryError;
       try{return (await callGemini(state.model,30000)).status;}
       catch(error){primaryError=error;}
-      if(state.model!==FALLBACK_GEMINI_MODEL){
-        try{return (await callGemini(FALLBACK_GEMINI_MODEL,20000)).status+'_fallback_model';}
-        catch{/* continue to gateway */}
-      }
       if(state.gateway_auth){
         const gateway=gatewayClient(secrets.gatewayKey);
         const result=await generate({model:gateway(FALLBACK_GATEWAY_MODEL),prompt:'Responda apenas OK.',maxOutputTokens:64,maxRetries:0,abortSignal:AbortSignal.timeout(20000)});
