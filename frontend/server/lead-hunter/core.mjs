@@ -6,6 +6,10 @@ export const PRODUCTS = [
   { code: 'atr-saas', name: 'ATR SaaS', niches: ['Agências de marketing', 'Prestadores de serviços', 'Consultorias', 'Empresas de manutenção'] },
   { code: 'atr-os', name: 'ATR OS', niches: ['Assistências técnicas', 'Oficinas', 'Manutenção de equipamentos', 'Climatização'] },
   { code: 'atr-tec', name: 'ATR TEC Suite', niches: ['Assistências de informática', 'Assistências de celulares', 'Serviços técnicos'] },
+  { code: 'atr-sites', name: 'Sites & Landing Pages', niches: ['Clínicas e consultórios', 'Óticas', 'Restaurantes e lanchonetes', 'Lojas e varejo', 'Prestadores de serviços', 'Imobiliárias', 'Escolas e cursos', 'Academias', 'Oficinas', 'Empresas B2B'] },
+  { code: 'atr-ecommerce', name: 'E-commerce & Catálogo', niches: ['Lojas físicas', 'Moda e acessórios', 'Cosméticos', 'Alimentos', 'Distribuidoras', 'Autopeças', 'Bike shops', 'Pet shops'] },
+  { code: 'atr-growth', name: 'SEO, Google & Tráfego', niches: ['Clínicas e consultórios', 'Óticas', 'Serviços locais', 'Restaurantes', 'Imobiliárias', 'Escritórios', 'Academias', 'Lojas e varejo'] },
+  { code: 'atr-automation', name: 'Automação & Integrações', niches: ['Agências de marketing', 'Clínicas e consultórios', 'Prestadores de serviços', 'E-commerce', 'Distribuidoras', 'Empresas de manutenção', 'Escritórios'] },
 ];
 export const PRODUCT_PLAYBOOKS = {
   adegapro: {
@@ -32,6 +36,26 @@ export const PRODUCT_PLAYBOOKS = {
     name:'ATR TEC Suite',
     signals:[['diagnostico','diagnóstico|diagnostico'],['reparo','reparo|conserto|assistência técnica|assistencia tecnica'],['pecas','peças|pecas|componentes'],['orcamento','orçamento|orcamento']],
     questions:['Como registra diagnóstico e histórico técnico?','Como controla orçamento, peças e aprovação do cliente?','Existe acompanhamento de bancada, técnico responsável e prazo?']
+  },
+  'atr-sites': {
+    name:'Sites & Landing Pages',
+    signals:[['contato','contato|whatsapp|telefone'],['servicos','serviços|servicos'],['localizacao','endereço|endereco|localização|localizacao'],['conversao','agende|orçamento|orcamento|solicite|fale conosco']],
+    questions:['O site gera contatos mensuráveis hoje?','As páginas explicam serviços e diferenciais com CTA claro?','O site está atualizado, responsivo e conectado ao Google?']
+  },
+  'atr-ecommerce': {
+    name:'E-commerce & Catálogo',
+    signals:[['catalogo','catálogo|catalogo|produtos'],['carrinho','carrinho|comprar|checkout'],['entrega','entrega|frete|retirada'],['pagamento','pix|cartão|cartao|pagamento']],
+    questions:['Os produtos podem ser comprados online hoje?','Estoque, preço e catálogo ficam sincronizados?','Frete, pagamento e atendimento estão integrados?']
+  },
+  'atr-growth': {
+    name:'SEO, Google & Tráfego',
+    signals:[['seo-local','cidade|bairro|unidade|localização|localizacao'],['conversao','agende|orçamento|orcamento|contato|whatsapp'],['conteudo','blog|notícias|noticias|artigos'],['analytics','gtag|googletagmanager|google analytics']],
+    questions:['A empresa aparece para buscas locais relevantes?','Google, site e campanhas medem contatos reais?','Existem páginas específicas para serviços e regiões atendidas?']
+  },
+  'atr-automation': {
+    name:'Automação & Integrações',
+    signals:[['formularios','formulário|formulario|cadastro'],['agenda','agenda|agendamento'],['portal','portal|área do cliente|area do cliente'],['integracao','api|integração|integracao|webhook']],
+    questions:['Quais tarefas repetitivas ainda dependem de digitação manual?','Leads, atendimento, cobrança e pós-venda conversam entre si?','Quais sistemas precisam trocar dados automaticamente?']
   }
 };
 export function productPlaybook(productCodes=[]){

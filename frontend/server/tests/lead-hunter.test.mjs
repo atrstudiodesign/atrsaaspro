@@ -69,7 +69,7 @@ test('updates reject privilege, ownership and direct qualified-status injection'
   assert.deepEqual(sanitizeUpdate({ notes: 'hello', tenant_id: 'other' }), { notes: 'hello' });
 });
 test('catalog validates identifiers, duplicates and niches', () => {
-  assert.equal(productCatalog(PRODUCTS).length, 5);
+  assert.equal(productCatalog(PRODUCTS).length, PRODUCTS.length);
   assert.throws(() => productCatalog([...PRODUCTS, PRODUCTS[0]]));
   assert.throws(() => productCatalog([{ code: '../admin', name: 'bad', niches: ['x'] }]));
 });

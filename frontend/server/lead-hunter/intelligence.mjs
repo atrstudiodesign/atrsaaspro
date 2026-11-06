@@ -21,7 +21,12 @@ const auditSchema = z.object({
 });
 export function intelligenceError(error) {
   const status = error?.statusCode || error?.status;
-  if (status === 401 || status === 403) return 'Autenticação da busca/IA recusada. Confira a conexão no painel.';
+  if (status === 401 || status === 403) {
+    const raw=String(error?.providerMessage || error?.message || '');
+    if (/caller does not have permission|permission_denied/i.test(raw)) return 'Google recusou a permissão desta chave para a API solicitada (PERMISSION_DENIED). Verifique a API habilitada e as restrições da chave.';
+    if (/api key not valid|invalid api key/i.test(raw)) return 'A chave informada foi recusada pelo provedor.';
+    return 'Autenticação da busca/IA recusada. Confira a conexão no painel.';
+  }
   if (status === 402 || /credit|budget|balance/i.test(error?.message || '')) return 'Consulta não executada: créditos ou orçamento da busca/IA indisponíveis.';
   if (status === 429) return 'Limite do provedor atingido. Aguarde antes de repetir.';
   if (/abort|timeout/i.test(error?.name || '') || /timeout/i.test(error?.message || '')) return 'Tempo limite da busca/IA excedido. Nenhum dado foi inventado para completar o resultado.';
@@ -150,7 +155,7 @@ const earthKm=6371;
 function distanceKm(a,b){const rad=x=>x*Math.PI/180,dLat=rad(b.latitude-a.latitude),dLon=rad(b.longitude-a.longitude),lat1=rad(a.latitude),lat2=rad(b.latitude);const h=Math.sin(dLat/2)**2+Math.cos(lat1)*Math.cos(lat2)*Math.sin(dLon/2)**2;return 2*earthKm*Math.asin(Math.sqrt(h));}
 async function placesCenter({key,region,fetchImpl,timeoutMs}){
   const response=await fetchImpl('https://places.googleapis.com/v1/places:searchText',{method:'POST',redirect:'error',signal:AbortSignal.timeout(timeoutMs),headers:{'Content-Type':'application/json','X-Goog-Api-Key':key,'X-Goog-FieldMask':'places.location'},body:JSON.stringify({textQuery:region,languageCode:'pt-BR',regionCode:'BR',pageSize:1})});
-  if(!response.ok)throw Object.assign(new Error('City center request failed'),{statusCode:response.status});
+  if(!response.ok){const payload=await response.json().catch(()=>({}));const providerMessage=String(payload?.error?.message||payload?.message||'City center request failed').slice(0,500);throw Object.assign(new Error(providerMessage),{statusCode:response.status,providerMessage});}
   const data=await response.json(),loc=data.places?.[0]?.location;
   if(!Number.isFinite(loc?.latitude)||!Number.isFinite(loc?.longitude)) fail('Não foi possível localizar o centro da cidade informada.',422);
   return {latitude:loc.latitude,longitude:loc.longitude};
@@ -166,7 +171,7 @@ export async function placesSearch({key,niche,region,cursor='',limit=5,radiusKm=
     headers:{'Content-Type':'application/json','X-Goog-Api-Key':key,'X-Goog-FieldMask':'places.id,places.displayName,places.formattedAddress,places.googleMapsUri,places.websiteUri,places.businessStatus,places.attributions,places.location,nextPageToken'},
     body:JSON.stringify(payload),
   });
-  if(!response.ok)throw Object.assign(new Error('Places request failed'),{statusCode:response.status});
+  if(!response.ok){const payload=await response.json().catch(()=>({}));const providerMessage=String(payload?.error?.message||payload?.message||'Places request failed').slice(0,500);throw Object.assign(new Error(providerMessage),{statusCode:response.status,providerMessage});}
   const data=await response.json();
   let raw=(data.places || []).slice(0,limit);
   if(radius)raw=raw.filter(p=>Number.isFinite(p.location?.latitude)&&Number.isFinite(p.location?.longitude)&&distanceKm(searchCenter,p.location)<=radius+0.05);
