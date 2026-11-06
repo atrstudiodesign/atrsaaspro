@@ -103,6 +103,43 @@ export function createHandler({ env = process.env, fetchImpl = fetch, verify = v
     } catch(error) {report={version:1,fingerprint:auditFingerprint(prospect),state:'unverified',checked_at:new Date().toISOString(),checks:[],evidence:[],suggestions:[],opportunities:[],error:text(error.message,300),ai:{status:'not_executed'}};}
     return rpc('atr_hunter_finish_audit',{p_actor:ctx.user.id,p_run:run.id,p_report:report});
   }
+  function prospectingRank(candidate, prospect, product, niche) {
+    const report=prospect?.validation || {};
+    const services=[], reasons=[];
+    let score=0;
+    const addService=(code,reason)=>{if(code&&!services.includes(code))services.push(code);if(reason&&!reasons.includes(reason))reasons.push(reason);};
+    if(candidate.business_status==='CLOSED_PERMANENTLY') return {potential_score:0,potential_level:'descartar',potential_services:[],potential_reasons:['Cadastro marcado como fechado permanentemente.'],analysis_state:'closed'};
+    score+=10;
+    if(Number.isFinite(candidate.distance_km)) score+=candidate.distance_km<=5?10:candidate.distance_km<=10?8:candidate.distance_km<=25?5:2;
+    if(!candidate.website){
+      score+=35;
+      addService('website','Google Places não informou site; confirmar em fonte independente antes da abordagem.');
+      addService('seo','Presença digital merece verificação antes da prospecção.');
+    } else score+=5;
+    if(prospect){
+      if(prospect.data_quality==='verified') score+=10;
+      const opportunities=Array.isArray(report.opportunities)?report.opportunities:[];
+      for(const opportunity of opportunities.slice(0,4)){
+        score+=12;
+        addService(opportunity.code, text(opportunity.reason,220));
+      }
+      const signals=Array.isArray(report.product_signals)?report.product_signals:[];
+      if(signals.length){score+=Math.min(15,signals.length*5);reasons.push(`Sinais do segmento observados no site: ${signals.map(s=>s.label||s.code).slice(0,3).join(', ')}.`);}
+      if(report.ai?.status==='completed') score+=5;
+    }
+    score=Math.max(0,Math.min(100,score));
+    return {
+      potential_score:score,
+      potential_level:score>=70?'alto':score>=45?'médio':'baixo',
+      potential_services:services,
+      potential_reasons:reasons.slice(0,5),
+      analysis_state:prospect?'validated':'transient',
+      prospect_id:prospect?.id || null,
+      data_quality:prospect?.data_quality || null,
+      target_profile:`${niche} · solução ${product.name}`,
+      qualification_questions:Array.isArray(report.qualification_questions)?report.qualification_questions.slice(0,3):[]
+    };
+  }
   return async function handler(req, res) {
     res.setHeader('Cache-Control', 'private, no-store');
     res.setHeader('X-Robots-Tag', 'noindex, nofollow');
@@ -242,8 +279,32 @@ export function createHandler({ env = process.env, fetchImpl = fetch, verify = v
         if (!providerConfigured) fail('Conecte a busca e IA no painel de integrações do caçador.',503);
         // Claim the quota atomically before the external request; failed calls also consume quota.
         await rpc('atr_hunter_claim_search', { p_actor: ctx.user.id, p_product: product.code, p_niche: niche, p_region: region });
-        let result;
-        if(state.provider==='places'){const secrets=await connectionSecrets(state,rpc,env);try{result=await placesSearch({key:secrets.placesKey,niche,region,cursor:body.cursor,radiusKm,center,fetchImpl});}catch(error){fail(intelligenceError(error),502);}}
+        let result,autoImported=[],autoAudits=[];
+        if(state.provider==='places'){
+          const secrets=await connectionSecrets(state,rpc,env);
+          try{result=await placesSearch({key:secrets.placesKey,niche,region,cursor:body.cursor,radiusKm,center,fetchImpl});}
+          catch(error){fail(intelligenceError(error),error.statusCode || error.status || 502);}
+          const ranked=[];
+          let analyzed=0,aiUsed=0;
+          for(const candidate of result.candidates || []){
+            let prospect=null,analysisError='';
+            if(candidate.website && candidate.business_status!=='CLOSED_PERMANENTLY' && analyzed<3){
+              analyzed++;
+              try{
+                const rows=await inspectPlace({placeId:candidate.place_id,key:secrets.placesKey,geminiKey:secrets.geminiKey,gatewayKey:secrets.gatewayKey,model:state.model,product,niche,region,fetchImpl});
+                const saved=rows.length?await rpc('atr_hunter_import',{p_actor:ctx.user.id,p_rows:rows}):[];
+                if(saved?.[0]){
+                  const useAi=state.safe.auto_ai&&state.safe.ai_ready&&aiUsed<2;if(useAi)aiUsed++;
+                  prospect=state.safe.auto_validate?await auditRecord(ctx,saved[0],state,useAi):saved[0];
+                  autoImported.push(prospect);
+                  autoAudits.push({id:prospect.id,state:prospect.validation?.state || prospect.data_quality || 'unverified'});
+                }
+              }catch(error){analysisError=text(error.message,240);}
+            }
+            ranked.push({...candidate,...prospectingRank(candidate,prospect,product,niche),analysis_error:analysisError});
+          }
+          result.candidates=ranked.sort((a,b)=>(b.potential_score||0)-(a.potential_score||0));
+        }
         else if (state.provider==='custom') result=await discover({url:env.HUNTER_DISCOVERY_URL,key:env.HUNTER_DISCOVERY_KEY,product,niche,region,cursor:body.cursor,fetchImpl});
         else {
           const secrets=await connectionSecrets(state,rpc,env);
@@ -251,12 +312,13 @@ export function createHandler({ env = process.env, fetchImpl = fetch, verify = v
           catch(error) {fail(intelligenceError(error),error.status || 502);}
         }
         const imported = result.rows.length ? await rpc('atr_hunter_import', { p_actor: ctx.user.id, p_rows: result.rows }) : [];
-        const audits=[],auditBudget=state.safe.auto_ai?2:5;
+        const audits=[...autoAudits],auditBudget=state.safe.auto_ai?2:5;
         if (state.safe.auto_validate) for (const p of imported.slice(0,auditBudget)) {
           try {const updated=await auditRecord(ctx,p,state,state.safe.auto_ai);audits.push({id:p.id,state:updated.validation?.state || 'unverified'});}
           catch(error) {audits.push({id:p.id,state:'failed',error:text(error.message,300)});}
         }
-        return res.status(200).json({results:imported,candidates:result.candidates || [],next_cursor:result.next_cursor || '',provider:result.provider,excluded:result.excluded || 0,audits,audits_pending:state.safe.auto_validate?Math.max(0,imported.length-auditBudget):imported.length,center:result.center || null,radius_km:result.radius_km || radiusKm});
+        const results=[...autoImported,...imported].filter((item,index,all)=>item?.id&&all.findIndex(x=>x?.id===item.id)===index);
+        return res.status(200).json({results,candidates:result.candidates || [],next_cursor:result.next_cursor || '',provider:result.provider,excluded:result.excluded || 0,audits,audits_pending:state.safe.auto_validate?Math.max(0,imported.length-auditBudget):imported.length,auto_analyzed:autoImported.length,center:result.center || null,radius_km:result.radius_km || radiusKm});
       }
       if(path==='/places/inspect' && req.method==='POST'){
         const product=products.find(p=>p.code===body.product_code),niche=text(body.niche,100),region=text(body.region,160);
