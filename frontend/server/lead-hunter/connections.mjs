@@ -13,7 +13,7 @@ export async function connectionState(ctx, db, env) {
   const resendWebhookAuth=Boolean(refs.resend_webhook_secret || env.RESEND_WEBHOOK_SECRET);
   const hunterWebhookAuth=Boolean(refs.hunter_webhook_secret || env.HUNTER_WEBHOOK_SECRET);
   const legacy=Boolean(env.HUNTER_DISCOVERY_URL && env.HUNTER_DISCOVERY_KEY);
-  const provider=['osm','places','gateway','tavily','custom'].includes(config.search_provider)?config.search_provider:legacy?'custom':'osm';
+  const provider=['osm','places','gateway','tavily','custom'].includes(config.search_provider)?config.search_provider:legacy?'custom':'places';
   const aiProvider=config.ai_provider==='none'?'none':config.ai_provider==='gateway'?'gateway':config.ai_provider==='gemini'?'gemini':provider==='places'?'gemini':'none';
   const model=text(config.model || (aiProvider==='gemini'?env.GEMINI_MODEL || DEFAULT_GEMINI_MODEL:aiProvider==='gateway'?env.AI_GATEWAY_MODEL || FALLBACK_GATEWAY_MODEL:'none'),160);
   const ready=provider==='osm'?true:provider==='places'?placesAuth:provider==='custom'?legacy:provider==='gateway'?gatewayAuth:tavilyAuth&&gatewayAuth;
