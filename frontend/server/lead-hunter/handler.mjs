@@ -127,10 +127,20 @@ export function createHandler({ env = process.env, fetchImpl = fetch, verify = v
       if(signals.length){score+=Math.min(15,signals.length*5);reasons.push(`Sinais do segmento observados no site: ${signals.map(s=>s.label||s.code).slice(0,3).join(', ')}.`);}
       if(report.ai?.status==='completed') score+=5;
     }
+    const rating=Number(candidate.rating),reviews=Number(candidate.review_count)||0;
+    const local_rank=Number.isFinite(rating)&&rating>=4.5&&reviews>100?'alto':Number.isFinite(rating)&&rating>=3.8?'médio':'baixo';
+    if(Number.isFinite(rating)){
+      reasons.push(`Google: nota ${rating.toFixed(1)} com ${reviews} avaliação(ões); ranking local ${local_rank}.`);
+    }
     score=Math.max(0,Math.min(100,score));
+    const temperature=score>=60?'quente':score>=30?'médio':'frio';
     return {
       potential_score:score,
       potential_level:score>=70?'alto':score>=45?'médio':'baixo',
+      temperature,
+      local_rank,
+      google_rating:Number.isFinite(rating)?rating:null,
+      google_review_count:reviews,
       potential_services:services,
       potential_reasons:reasons.slice(0,5),
       analysis_state:prospect?'validated':'transient',
@@ -282,7 +292,7 @@ export function createHandler({ env = process.env, fetchImpl = fetch, verify = v
         let result,autoImported=[],autoAudits=[];
         if(state.provider==='places'){
           const secrets=await connectionSecrets(state,rpc,env);
-          try{result=await placesSearch({key:secrets.placesKey,niche,region,cursor:body.cursor,radiusKm,center,fetchImpl});}
+          try{result=await placesSearch({key:secrets.placesKey,niche,region,cursor:body.cursor,radiusKm,center,limit:20,fetchImpl});}
           catch(error){fail(intelligenceError(error),error.statusCode || error.status || 502);}
           const ranked=[];
           let analyzed=0,aiUsed=0;
