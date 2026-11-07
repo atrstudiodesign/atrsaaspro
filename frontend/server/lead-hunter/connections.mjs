@@ -14,7 +14,7 @@ export async function connectionState(ctx, db, env) {
   const hunterWebhookAuth=Boolean(refs.hunter_webhook_secret || env.HUNTER_WEBHOOK_SECRET);
   const legacy=Boolean(env.HUNTER_DISCOVERY_URL && env.HUNTER_DISCOVERY_KEY);
   const provider=['places','gateway','tavily','custom'].includes(config.search_provider)?config.search_provider:legacy?'custom':'places';
-  const aiProvider=config.ai_provider==='gateway'?'gateway':'gemini';
+  const aiProvider=config.ai_provider==='gateway'?'gateway':config.ai_provider==='gemini'?'gemini':provider==='places'?'gemini':'gateway';
   const model=text(config.model || (aiProvider==='gemini'?env.GEMINI_MODEL || DEFAULT_GEMINI_MODEL:env.AI_GATEWAY_MODEL || DEFAULT_HUNTER_MODEL),160);
   const ready=provider==='places'?placesAuth:provider==='custom'?legacy:provider==='gateway'?gatewayAuth:tavilyAuth&&gatewayAuth;
   return {refs,config,provider,model,aiProvider,gemini_auth:geminiAuth,places_auth:placesAuth,gateway_auth:gatewayAuth,tavily_auth:tavilyAuth,ready,
@@ -33,7 +33,7 @@ export async function connectionSecrets(state,rpc,env) {
 export function connectionPayload(body) {
   if (!['places','gateway','tavily','custom'].includes(body.search_provider)) fail('Selecione uma fonte de busca válida.');
   const model=text(body.model,160);
-  const aiProvider=body.ai_provider==='gateway'?'gateway':'gemini';
+  const aiProvider=body.ai_provider==='gateway'?'gateway':body.ai_provider==='gemini'?'gemini':body.search_provider==='places'?'gemini':'gateway';
   if (!(aiProvider==='gemini'?/^gemini-[a-z0-9._-]+$/i:/^[a-z0-9-]+\/[a-z0-9._-]+$/i).test(model)) fail('Modelo inválido. Use o identificador completo do catálogo.');
   const secrets={};
   for (const key of ['gemini_api_key','google_places_api_key','gateway_api_key','tavily_api_key','resend_api_key','resend_webhook_secret','hunter_webhook_secret']) {
