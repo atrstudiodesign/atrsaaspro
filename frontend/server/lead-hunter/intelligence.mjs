@@ -109,6 +109,69 @@ export async function sourceSearch({ provider, key, gatewayKey, model, product, 
   return {rows,sources,usage:{...usage,extraction:extraction.totalUsage || extraction.usage || null},excluded:(extraction.output?.companies?.length || 0)-rows.length,provider};
 }
 
+
+function osmNeedle(niche=''){
+  const raw=normalizeText(niche);
+  const aliases=[
+    ['salao|barbearia|manicure|estetica|beleza','hairdresser|beauty|cosmetics|massage|barber'],
+    ['adega|bebida|bar|mercadinho|bomboniere','alcohol|beverages|convenience|supermarket|bar|pub|wine'],
+    ['assistencia|informatica|celular|tecnica|reparo','computer|mobile_phone|electronics|repair|it'],
+    ['oficina|automotiva|mecanica','car_repair|motorcycle_repair|tyres'],
+    ['clinica|consultorio|saude','clinic|doctors|dentist|pharmacy|healthcare'],
+    ['otica|oculos','optician'],
+    ['restaurante|lanchonete|alimentacao','restaurant|fast_food|cafe|food'],
+    ['imobiliaria','estate_agent'],
+    ['academia|fitness','fitness_centre|sports_centre|gym'],
+    ['escola|curso|educacao','school|college|training|language_school'],
+    ['loja|varejo|e-commerce|catalogo','shop|retail|store'],
+    ['marketing|agencia','advertising_agency|marketing'],
+    ['ar condicionado|climatizacao|refrigeracao','hvac|air_conditioning|refrigeration'],
+    ['energia solar','solar|photovoltaic'],
+    ['seguranca eletronica','security|surveillance'],
+  ];
+  for(const [match,value] of aliases) if(new RegExp(match,'i').test(raw)) return value;
+  return raw.split(/\s+/).filter(x=>x.length>=4).slice(0,5).join('|') || 'shop|office|craft|amenity';
+}
+function osmAddress(tags={}){
+  return [tags['addr:street'],tags['addr:housenumber'],tags['addr:suburb'],tags['addr:city']].filter(Boolean).join(', ');
+}
+export async function osmSearch({product,niche,region,radiusKm=0,limit=20,fetchImpl=fetch,timeoutMs=25000}){
+  const ua='ATRStudioLeadHunter/1.0 (https://atrstudio.com.br)';
+  const geocodeUrl='https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=br&addressdetails=1&q='+encodeURIComponent(region);
+  const geoResp=await fetchImpl(geocodeUrl,{redirect:'error',signal:AbortSignal.timeout(timeoutMs),headers:{'User-Agent':ua,'Accept-Language':'pt-BR,pt;q=0.9','Referer':'https://saas.atrstudio.com.br/'}});
+  if(!geoResp.ok)throw Object.assign(new Error('OSM geocoding failed'),{statusCode:geoResp.status});
+  const geo=(await geoResp.json())?.[0];
+  const lat=Number(geo?.lat),lon=Number(geo?.lon);
+  if(!Number.isFinite(lat)||!Number.isFinite(lon))fail('Não foi possível localizar a região no OpenStreetMap.',422);
+  const radius=[5,10,25,50].includes(Number(radiusKm))?Number(radiusKm):0;
+  const regex=osmNeedle(niche).replace(/"/g,'');
+  const bbox=Array.isArray(geo.boundingbox)&&geo.boundingbox.length===4?geo.boundingbox.map(Number):null;
+  const scope=radius?'around:'+Math.round(radius*1000)+','+lat+','+lon:
+    bbox&&bbox.every(Number.isFinite)?bbox[0]+','+bbox[2]+','+bbox[1]+','+bbox[3]:'around:25000,'+lat+','+lon;
+  const q='[out:json][timeout:20];('+
+    'nwr('+scope+')[name][~"^(name|brand|operator|shop|office|craft|amenity|healthcare|tourism|leisure|description)$"~"'+regex+'",i];'+
+    ');out center tags '+Math.min(100,Math.max(20,limit*5))+';';
+  const overpass=await fetchImpl('https://overpass.private.coffee/api/interpreter',{method:'POST',redirect:'error',signal:AbortSignal.timeout(timeoutMs),headers:{'Content-Type':'application/x-www-form-urlencoded;charset=UTF-8','User-Agent':ua,'Referer':'https://saas.atrstudio.com.br/'},body:'data='+encodeURIComponent(q)});
+  if(!overpass.ok)throw Object.assign(new Error('OSM business search failed'),{statusCode:overpass.status});
+  const data=await overpass.json();
+  const rows=[],seen=new Set();
+  for(const el of data.elements || []){
+    const t=el.tags || {},name=text(t.name || t.brand || t.operator,200);
+    if(!name || seen.has(name.toLowerCase()))continue;
+    seen.add(name.toLowerCase());
+    const eLat=Number(el.lat ?? el.center?.lat),eLon=Number(el.lon ?? el.center?.lon);
+    const website=t.website || t['contact:website'] || '';
+    const phone=t.phone || t['contact:phone'] || '';
+    const email=t.email || t['contact:email'] || '';
+    const sourceUrl='https://www.openstreetmap.org/'+(el.type==='node'?'node':el.type==='way'?'way':'relation')+'/'+el.id;
+    try{
+      rows.push(normalizeProspect({name,source_url:sourceUrl,website,phone,email,city:region,address:osmAddress(t),latitude:eLat,longitude:eLon},product.code,niche,region,'openstreetmap'));
+    }catch{continue;}
+    if(rows.length>=limit)break;
+  }
+  return {rows,sources:[],usage:{},excluded:Math.max(0,(data.elements?.length||0)-rows.length),provider:'osm',center:{latitude:lat,longitude:lon},radius_km:radius,area_mode:radius?'radius':'region_bbox'};
+}
+
 export function supportedAiReport(output, report) {
   const valid = new Set(report.evidence.map(e => e.id));
   const cleanIds = ids => [...new Set((Array.isArray(ids)?ids:[]).filter(id => valid.has(id)))];

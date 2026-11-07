@@ -1,6 +1,6 @@
 import { PRODUCTS, EXTRA_SERVICES, fail, text, isAuthorized, normalizeProspect, productCatalog, sanitizeUpdate, discover, verifySignature } from './core.mjs';
 import { verifyProspect, auditFingerprint } from './verification.mjs';
-import { sourceSearch, placesSearch, inspectPlace, auditWithAi, intelligenceError } from './intelligence.mjs';
+import { sourceSearch, osmSearch, placesSearch, inspectPlace, auditWithAi, intelligenceError } from './intelligence.mjs';
 import { connectionState, connectionSecrets, connectionPayload, testConnection } from './connections.mjs';
 import { createHmac, createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 
@@ -327,6 +327,10 @@ export function createHandler({ env = process.env, fetchImpl = fetch, verify = v
           }
           result.candidates=ranked.sort((a,b)=>(b.potential_score||0)-(a.potential_score||0));
         }
+        else if (state.provider==='osm') {
+          try { result=await osmSearch({product,niche,region,radiusKm,limit:20,fetchImpl}); }
+          catch(error) { fail(intelligenceError(error),error.statusCode || error.status || 502); }
+        }
         else if (state.provider==='custom') result=await discover({url:env.HUNTER_DISCOVERY_URL,key:env.HUNTER_DISCOVERY_KEY,product,niche,region,cursor:body.cursor,fetchImpl});
         else {
           const secrets=await connectionSecrets(state,rpc,env);
@@ -334,7 +338,7 @@ export function createHandler({ env = process.env, fetchImpl = fetch, verify = v
           catch(error) {fail(intelligenceError(error),error.status || 502);}
         }
         const imported = result.rows.length ? await rpc('atr_hunter_import', { p_actor: ctx.user.id, p_rows: result.rows }) : [];
-        const audits=[...autoAudits],auditBudget=state.safe.auto_ai?2:5;
+        const audits=[...autoAudits],auditBudget=state.safe.auto_ai&&state.safe.ai_ready?2:5;
         if (state.safe.auto_validate) for (const p of imported.slice(0,auditBudget)) {
           try {const updated=await auditRecord(ctx,p,state,state.safe.auto_ai);audits.push({id:p.id,state:updated.validation?.state || 'unverified'});}
           catch(error) {audits.push({id:p.id,state:'failed',error:text(error.message,300)});}
