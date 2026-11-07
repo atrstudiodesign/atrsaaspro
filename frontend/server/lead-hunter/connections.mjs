@@ -13,12 +13,13 @@ export async function connectionState(ctx, db, env) {
   const resendWebhookAuth=Boolean(refs.resend_webhook_secret || env.RESEND_WEBHOOK_SECRET);
   const hunterWebhookAuth=Boolean(refs.hunter_webhook_secret || env.HUNTER_WEBHOOK_SECRET);
   const legacy=Boolean(env.HUNTER_DISCOVERY_URL && env.HUNTER_DISCOVERY_KEY);
-  const provider=['osm','places','gateway','tavily','custom'].includes(config.search_provider)?config.search_provider:legacy?'custom':'places';
-  const aiProvider=config.ai_provider==='none'?'none':config.ai_provider==='gateway'?'gateway':config.ai_provider==='gemini'?'gemini':provider==='places'?'gemini':'none';
+  const freeMode=config.free_mode===true;
+  const provider=freeMode?'osm':(['osm','places','gateway','tavily','custom'].includes(config.search_provider)?config.search_provider:legacy?'custom':'places');
+  const aiProvider=freeMode?'none':config.ai_provider==='none'?'none':config.ai_provider==='gateway'?'gateway':config.ai_provider==='gemini'?'gemini':provider==='places'?'gemini':'none';
   const model=text(config.model || (aiProvider==='gemini'?env.GEMINI_MODEL || DEFAULT_GEMINI_MODEL:aiProvider==='gateway'?env.AI_GATEWAY_MODEL || FALLBACK_GATEWAY_MODEL:'none'),160);
   const ready=provider==='osm'?true:provider==='places'?placesAuth:provider==='custom'?legacy:provider==='gateway'?gatewayAuth:tavilyAuth&&gatewayAuth;
   return {refs,config,provider,model,aiProvider,gemini_auth:geminiAuth,places_auth:placesAuth,gateway_auth:gatewayAuth,tavily_auth:tavilyAuth,ready,
-    safe:{search_provider:provider,ai_provider:aiProvider,model,search_ready:ready,ai_ready:aiProvider==='none'?false:aiProvider==='gemini'?geminiAuth:gatewayAuth,
+    safe:{free_mode:freeMode,search_provider:provider,ai_provider:aiProvider,model,search_ready:ready,ai_ready:aiProvider==='none'?false:aiProvider==='gemini'?geminiAuth:gatewayAuth,
       gemini_credential_configured:geminiAuth,google_places_credential_configured:placesAuth,resend_credential_configured:resendAuth,email_ready:resendAuth&&Boolean(config.resend_from_email),resend_webhook_configured:resendWebhookAuth,hunter_webhook_configured:hunterWebhookAuth,resend_webhook_id:text(config.resend_webhook_id,160),resend_from_email:text(config.resend_from_email || env.RESEND_FROM_EMAIL,254),resend_from_name:text(config.resend_from_name || 'ATR Studio',120),
       gateway_credential_configured:Boolean(refs.gateway_api_key || env.AI_GATEWAY_API_KEY),
       vercel_auth_available:Boolean(env.VERCEL_OIDC_TOKEN),tavily_credential_configured:tavilyAuth,custom_configured:legacy,
@@ -31,9 +32,11 @@ export async function connectionSecrets(state,rpc,env) {
   return {geminiKey:(await read('gemini_api_key')) || env.GEMINI_API_KEY || '',placesKey:(await read('google_places_api_key')) || env.GOOGLE_PLACES_API_KEY || '',gatewayKey:(await read('gateway_api_key')) || env.AI_GATEWAY_API_KEY || '',tavilyKey:(await read('tavily_api_key')) || env.TAVILY_API_KEY || '',resendKey:(await read('resend_api_key')) || env.RESEND_API_KEY || '',resendWebhookSecret:(await read('resend_webhook_secret')) || env.RESEND_WEBHOOK_SECRET || '',hunterWebhookSecret:(await read('hunter_webhook_secret')) || env.HUNTER_WEBHOOK_SECRET || ''};
 }
 export function connectionPayload(body) {
-  if (!['osm','places','gateway','tavily','custom'].includes(body.search_provider)) fail('Selecione uma fonte de busca válida.');
-  const model=text(body.model,160);
-  const aiProvider=body.ai_provider==='none'?'none':body.ai_provider==='gateway'?'gateway':body.ai_provider==='gemini'?'gemini':body.search_provider==='places'?'gemini':'none';
+  const freeMode=body.free_mode!==false;
+  const searchProvider=freeMode?'osm':body.search_provider;
+  if (!['osm','places','gateway','tavily','custom'].includes(searchProvider)) fail('Selecione uma fonte de busca válida.');
+  const aiProvider=freeMode?'none':body.ai_provider==='none'?'none':body.ai_provider==='gateway'?'gateway':body.ai_provider==='gemini'?'gemini':searchProvider==='places'?'gemini':'none';
+  const model=freeMode?'none':text(body.model,160);
   if (aiProvider!=='none' && !(aiProvider==='gemini'?/^gemini-[a-z0-9._-]+$/i:/^[a-z0-9-]+\/[a-z0-9._-]+$/i).test(model)) fail('Modelo inválido. Use o identificador completo do catálogo.');
   const secrets={};
   for (const key of ['gemini_api_key','google_places_api_key','gateway_api_key','tavily_api_key','resend_api_key','resend_webhook_secret','hunter_webhook_secret']) {
@@ -44,7 +47,7 @@ export function connectionPayload(body) {
   if (typeof body.auto_validate!=='boolean' || typeof body.auto_ai!=='boolean') fail('Configuração de auditoria inválida.');
   const resendFromEmail=text(body.resend_from_email,254), resendFromName=text(body.resend_from_name || 'ATR Studio',120);
   if (resendFromEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(resendFromEmail)) fail('E-mail remetente inválido.');
-  return {config:{search_provider:body.search_provider,ai_provider:aiProvider,model,auto_validate:body.auto_validate,auto_ai:body.auto_ai,resend_from_email:resendFromEmail,resend_from_name:resendFromName,resend_webhook_id:text(body.resend_webhook_id,160)},secrets};
+  return {config:{free_mode:freeMode,search_provider:searchProvider,ai_provider:aiProvider,model,auto_validate:body.auto_validate,auto_ai:freeMode?false:body.auto_ai,resend_from_email:resendFromEmail,resend_from_name:resendFromName,resend_webhook_id:text(body.resend_webhook_id,160)},secrets};
 }
 export async function testConnection(state,secrets,{fetchImpl=fetch,generate=generateText,client=state.aiProvider==='gemini'?geminiClient(secrets.geminiKey):gatewayClient(secrets.gatewayKey)}={}) {
   if (state.aiProvider!=='none' && !(state.aiProvider==='gemini'?state.gemini_auth:state.gateway_auth)) fail('Configure a chave da IA selecionada no painel.',503);
