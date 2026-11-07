@@ -1,4 +1,4 @@
-import { DEFAULT_HUNTER_MODEL, DEFAULT_GEMINI_MODEL, FALLBACK_GATEWAY_MODEL, geminiClient, geminiOptions, placesSearch, gatewayClient, intelligenceError, generateGeminiCompat } from './intelligence.mjs';
+import { DEFAULT_HUNTER_MODEL, DEFAULT_GEMINI_MODEL, FALLBACK_GATEWAY_MODEL, geminiClient, geminiOptions, osmSearch, placesSearch, gatewayClient, intelligenceError, generateGeminiCompat } from './intelligence.mjs';
 import { fail, text } from './core.mjs';
 import { generateText } from 'ai';
 
@@ -80,7 +80,7 @@ export async function testConnection(state,secrets,{fetchImpl=fetch,generate=gen
     return 'responded';
   })();
   const searchTest = (async () => {
-    if(state.provider==='osm') return 'responded';
+    if(state.provider==='osm') { await osmSearch({product:{code:'atr-sites',name:'Sites & Landing Pages'},niche:'assistência técnica',region:'São Paulo',radiusKm:5,limit:1,fetchImpl,timeoutMs:12000}); return 'responded'; }
     if(state.provider==='places'){
       await placesSearch({key:secrets.placesKey,niche:'ATR Studio',region:'São Paulo',limit:1,fetchImpl,timeoutMs:10000});
       return 'responded';
