@@ -135,7 +135,7 @@ function osmNeedle(niche=''){
 function osmAddress(tags={}){
   return [tags['addr:street'],tags['addr:housenumber'],tags['addr:suburb'],tags['addr:city']].filter(Boolean).join(', ');
 }
-export async function osmSearch({niche,region,radiusKm=0,limit=20,fetchImpl=fetch,timeoutMs=25000}){
+export async function osmSearch({product,niche,region,radiusKm=0,limit=20,fetchImpl=fetch,timeoutMs=25000}){
   const ua='ATRStudioLeadHunter/1.0 (https://atrstudio.com.br)';
   const geocodeUrl='https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&countrycodes=br&addressdetails=1&q='+encodeURIComponent(region);
   const geoResp=await fetchImpl(geocodeUrl,{redirect:'error',signal:AbortSignal.timeout(timeoutMs),headers:{'User-Agent':ua,'Accept-Language':'pt-BR,pt;q=0.9','Referer':'https://saas.atrstudio.com.br/'}});
@@ -162,11 +162,11 @@ export async function osmSearch({niche,region,radiusKm=0,limit=20,fetchImpl=fetc
     const email=t.email || t['contact:email'] || '';
     const sourceUrl='https://www.openstreetmap.org/'+(el.type==='node'?'node':el.type==='way'?'way':'relation')+'/'+el.id;
     try{
-      rows.push(normalizeProspect({name,source_url:sourceUrl,website,phone,email,city:region,address:osmAddress(t),latitude:eLat,longitude:eLon},'temporary',niche,region,'openstreetmap'));
+      rows.push(normalizeProspect({name,source_url:sourceUrl,website,phone,email,city:region,address:osmAddress(t),latitude:eLat,longitude:eLon},product.code,niche,region,'openstreetmap'));
     }catch{continue;}
     if(rows.length>=limit)break;
   }
-  return {rows:rows.map(r=>({...r,product_codes:[]})),sources:[],usage:{},excluded:Math.max(0,(data.elements?.length||0)-rows.length),provider:'osm',center:{latitude:lat,longitude:lon},radius_km:radius};
+  return {rows,sources:[],usage:{},excluded:Math.max(0,(data.elements?.length||0)-rows.length),provider:'osm',center:{latitude:lat,longitude:lon},radius_km:radius};
 }
 
 export function supportedAiReport(output, report) {
