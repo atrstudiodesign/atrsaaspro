@@ -119,18 +119,19 @@ test('Places search is transient, bounded, paginated and uses header-only creden
  const result=await placesSearch({key:'secret-places-fixture',niche:'Adegas',region:'São Paulo',cursor:'next-page',fetchImpl:async(url,options)=>{
   assert.equal(url,'https://places.googleapis.com/v1/places:searchText');assert.equal(url.includes('secret-'),false);
   assert.equal(options.headers['X-Goog-Api-Key'],'secret-places-fixture');assert.equal(options.redirect,'error');
-  const body=JSON.parse(options.body);assert.equal(body.pageSize,5);assert.equal(body.pageToken,'next-page');
+  const body=JSON.parse(options.body);assert.equal(body.pageSize,20);assert.equal(body.pageToken,'next-page');
   assert.equal(options.headers['X-Goog-FieldMask'].includes('*'),false);
-  return{ok:true,json:async()=>({places:[{id:'ChIJfixture',displayName:{text:'Nome exclusivo do Maps'},websiteUri:'https://example.com/',attributions:[{provider:'Fornecedor',providerUri:'https://example.org/'}]}],nextPageToken:'page2'})};
+  assert.equal(options.headers['X-Goog-FieldMask'].includes('places.rating'),true);
+  return{ok:true,json:async()=>({places:[{id:'ChIJfixture',displayName:{text:'Nome exclusivo do Maps'},websiteUri:'https://example.com/',internationalPhoneNumber:'+55 11 99999-9999',rating:4.6,userRatingCount:123,primaryType:'store',types:['store'],attributions:[{provider:'Fornecedor',providerUri:'https://example.org/'}]}],nextPageToken:'page2'})};
  }});
- assert.deepEqual(result.rows,[]);assert.equal(result.candidates.length,1);assert.equal(result.next_cursor,'page2');assert.equal(result.candidates[0].attributions[0].provider,'Fornecedor');
+ assert.deepEqual(result.rows,[]);assert.equal(result.candidates.length,1);assert.equal(result.next_cursor,'page2');assert.equal(result.candidates[0].attributions[0].provider,'Fornecedor');assert.equal(result.candidates[0].rating,4.6);assert.equal(result.candidates[0].review_count,123);assert.equal(result.candidates[0].phone,'+55 11 99999-9999');
 });
 test('Places radius reuses the city center and enforces the requested distance server-side',async()=>{
  let calls=0;
- const result=await placesSearch({key:'secret-places-fixture',niche:'Adegas',region:'São Paulo',radiusKm:10,fetchImpl:async(_url,options)=>{
-  calls++;const body=JSON.parse(options.body);
-  if(calls===1){assert.equal(body.textQuery,'São Paulo');return{ok:true,json:async()=>({places:[{location:{latitude:-23.55052,longitude:-46.633308}}]})};}
-  assert.equal(body.textQuery,'Adegas');assert.equal(body.locationBias.circle.radius,10000);
+ const result=await placesSearch({key:'secret-places-fixture',niche:'Adegas',region:'São Paulo',radiusKm:10,fetchImpl:async(url,options={})=>{
+  calls++;
+  if(calls===1){assert.equal(url.startsWith('https://maps.googleapis.com/maps/api/geocode/json?'),true);assert.equal(url.includes('secret-places-fixture'),true);return{ok:true,json:async()=>({status:'OK',results:[{geometry:{location:{lat:-23.55052,lng:-46.633308}}}]})};}
+  const body=JSON.parse(options.body);assert.equal(body.textQuery,'Adegas');assert.ok(body.locationRestriction?.rectangle?.low);assert.ok(body.locationRestriction?.rectangle?.high);assert.equal(body.locationBias,undefined);
   return{ok:true,json:async()=>({places:[
    {id:'inside',displayName:{text:'Dentro'},formattedAddress:'Centro',location:{latitude:-23.56,longitude:-46.64}},
    {id:'outside',displayName:{text:'Fora'},formattedAddress:'Longe',location:{latitude:-23.75,longitude:-46.85}}
