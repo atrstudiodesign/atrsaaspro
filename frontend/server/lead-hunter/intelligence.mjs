@@ -143,10 +143,13 @@ export async function osmSearch({product,niche,region,radiusKm=0,limit=20,fetchI
   const geo=(await geoResp.json())?.[0];
   const lat=Number(geo?.lat),lon=Number(geo?.lon);
   if(!Number.isFinite(lat)||!Number.isFinite(lon))fail('Não foi possível localizar a região no OpenStreetMap.',422);
-  const radius=[5,10,25,50].includes(Number(radiusKm))?Number(radiusKm):25;
+  const radius=[5,10,25,50].includes(Number(radiusKm))?Number(radiusKm):0;
   const regex=osmNeedle(niche).replace(/"/g,'');
+  const bbox=Array.isArray(geo.boundingbox)&&geo.boundingbox.length===4?geo.boundingbox.map(Number):null;
+  const scope=radius?'around:'+Math.round(radius*1000)+','+lat+','+lon:
+    bbox&&bbox.every(Number.isFinite)?bbox[0]+','+bbox[2]+','+bbox[1]+','+bbox[3]:'around:25000,'+lat+','+lon;
   const q='[out:json][timeout:20];('+
-    'nwr(around:'+Math.round(radius*1000)+','+lat+','+lon+')[name][~"^(name|brand|operator|shop|office|craft|amenity|healthcare|tourism|leisure|description)$"~"'+regex+'",i];'+
+    'nwr('+scope+')[name][~"^(name|brand|operator|shop|office|craft|amenity|healthcare|tourism|leisure|description)$"~"'+regex+'",i];'+
     ');out center tags '+Math.min(100,Math.max(20,limit*5))+';';
   const overpass=await fetchImpl('https://overpass.private.coffee/api/interpreter',{method:'POST',redirect:'error',signal:AbortSignal.timeout(timeoutMs),headers:{'Content-Type':'application/x-www-form-urlencoded;charset=UTF-8','User-Agent':ua,'Referer':'https://saas.atrstudio.com.br/'},body:'data='+encodeURIComponent(q)});
   if(!overpass.ok)throw Object.assign(new Error('OSM business search failed'),{statusCode:overpass.status});
@@ -166,7 +169,7 @@ export async function osmSearch({product,niche,region,radiusKm=0,limit=20,fetchI
     }catch{continue;}
     if(rows.length>=limit)break;
   }
-  return {rows,sources:[],usage:{},excluded:Math.max(0,(data.elements?.length||0)-rows.length),provider:'osm',center:{latitude:lat,longitude:lon},radius_km:radius};
+  return {rows,sources:[],usage:{},excluded:Math.max(0,(data.elements?.length||0)-rows.length),provider:'osm',center:{latitude:lat,longitude:lon},radius_km:radius,area_mode:radius?'radius':'region_bbox'};
 }
 
 export function supportedAiReport(output, report) {
