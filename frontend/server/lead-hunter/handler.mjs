@@ -268,7 +268,7 @@ export function createHandler({ env = process.env, fetchImpl = fetch, verify = v
         if(!response.ok) fail(text(result?.message || result?.error || 'O Resend recusou a criação do webhook. Se a API Key for apenas de envio, crie o webhook no painel e salve o signing secret.',400),response.status>=400&&response.status<600?response.status:502);
         const webhookId=text(result?.id,160),signingSecret=String(result?.signing_secret || '');
         if(!webhookId||!signingSecret.startsWith('whsec_')) fail('O Resend não retornou os dados completos do webhook.',502);
-        await rpc('atr_hunter_save_connections',{p_actor:ctx.user.id,p_config:{search_provider:state.provider,ai_provider:state.aiProvider,model:state.model,auto_validate:state.safe.auto_validate,auto_ai:state.safe.auto_ai,resend_from_email:state.safe.resend_from_email,resend_from_name:state.safe.resend_from_name,resend_webhook_id:webhookId},p_secrets:{resend_webhook_secret:signingSecret}});
+        await rpc('atr_hunter_save_connections',{p_actor:ctx.user.id,p_config:{free_mode:state.safe.free_mode===true,search_provider:state.provider,ai_provider:state.aiProvider,model:state.model,auto_validate:state.safe.auto_validate,auto_ai:state.safe.auto_ai,resend_from_email:state.safe.resend_from_email,resend_from_name:state.safe.resend_from_name,resend_webhook_id:webhookId},p_secrets:{resend_webhook_secret:signingSecret}});
         return res.status(201).json({ok:true,webhook_id:webhookId,endpoint});
       }
       if (path==='/connections/test' && req.method==='POST') {
