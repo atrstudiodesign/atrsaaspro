@@ -110,27 +110,29 @@ export async function sourceSearch({ provider, key, gatewayKey, model, product, 
 }
 
 
-function osmNeedle(niche=''){
+function osmSelectors(niche=''){
   const raw=normalizeText(niche);
-  const aliases=[
-    ['salao|barbearia|manicure|estetica|beleza','hairdresser|beauty|cosmetics|massage|barber'],
-    ['adega|bebida|bar|mercadinho|bomboniere','alcohol|beverages|convenience|supermarket|bar|pub|wine'],
-    ['assistencia|informatica|celular|tecnica|reparo','computer|mobile_phone|electronics|repair|it'],
-    ['oficina|automotiva|mecanica','car_repair|motorcycle_repair|tyres'],
-    ['clinica|consultorio|saude','clinic|doctors|dentist|pharmacy|healthcare'],
-    ['otica|oculos','optician'],
-    ['restaurante|lanchonete|alimentacao','restaurant|fast_food|cafe|food'],
-    ['imobiliaria','estate_agent'],
-    ['academia|fitness','fitness_centre|sports_centre|gym'],
-    ['escola|curso|educacao','school|college|training|language_school'],
-    ['loja|varejo|e-commerce|catalogo','shop|retail|store'],
-    ['marketing|agencia','advertising_agency|marketing'],
-    ['ar condicionado|climatizacao|refrigeracao','hvac|air_conditioning|refrigeration'],
-    ['energia solar','solar|photovoltaic'],
-    ['seguranca eletronica','security|surveillance'],
+  const rules=[
+    ['salao|barbearia|manicure|estetica|beleza',['[shop=hairdresser]','[shop=beauty]','[shop=cosmetics]','[healthcare=massage_therapist]']],
+    ['adega|bebida|mercadinho|bomboniere',['[shop=alcohol]','[shop=beverages]','[shop=convenience]','[shop=supermarket]']],
+    ['bar',['[amenity=bar]','[amenity=pub]']],
+    ['assistencia|informatica|celular|tecnica|reparo',['[shop=computer]','[shop=mobile_phone]','[shop=electronics]','[craft=electronics_repair]']],
+    ['oficina|automotiva|mecanica',['[shop=car_repair]','[shop=motorcycle_repair]','[shop=tyres]']],
+    ['clinica|consultorio|saude',['[amenity=clinic]','[amenity=doctors]','[amenity=dentist]','[healthcare]']],
+    ['otica|oculos',['[shop=optician]']],
+    ['restaurante|lanchonete|alimentacao',['[amenity=restaurant]','[amenity=fast_food]','[amenity=cafe]']],
+    ['imobiliaria',['[office=estate_agent]']],
+    ['academia|fitness',['[leisure=fitness_centre]','[leisure=sports_centre]']],
+    ['escola|curso|educacao',['[amenity=school]','[amenity=college]','[office=educational_institution]']],
+    ['loja|varejo|e-commerce|catalogo',['[shop]']],
+    ['marketing|agencia',['[office=advertising_agency]','[office=company]']],
+    ['ar condicionado|climatizacao|refrigeracao',['[craft=hvac]','[shop=hvac]']],
+    ['energia solar',['[craft=solar_panel_installer]','[shop=solar]']],
+    ['seguranca eletronica',['[shop=security]','[office=security]']],
   ];
-  for(const [match,value] of aliases) if(new RegExp(match,'i').test(raw)) return value;
-  return raw.split(/\s+/).filter(x=>x.length>=4).slice(0,5).join('|') || 'shop|office|craft|amenity';
+  for(const [match,selectors] of rules) if(new RegExp(match,'i').test(raw)) return selectors;
+  const term=raw.split(/\s+/).filter(x=>x.length>=4).slice(0,3).join('|').replace(/\"/g,'');
+  return term?['[name~\"'+term+'\",i]']:['[shop]','[office]','[craft]','[amenity]'];
 }
 function osmAddress(tags={}){
   return [tags['addr:street'],tags['addr:housenumber'],tags['addr:suburb'],tags['addr:city']].filter(Boolean).join(', ');
@@ -144,16 +146,21 @@ export async function osmSearch({product,niche,region,radiusKm=0,limit=20,fetchI
   const lat=Number(geo?.lat),lon=Number(geo?.lon);
   if(!Number.isFinite(lat)||!Number.isFinite(lon))fail('Não foi possível localizar a região no OpenStreetMap.',422);
   const radius=[5,10,25,50].includes(Number(radiusKm))?Number(radiusKm):0;
-  const regex=osmNeedle(niche).replace(/"/g,'');
   const bbox=Array.isArray(geo.boundingbox)&&geo.boundingbox.length===4?geo.boundingbox.map(Number):null;
   const scope=radius?'around:'+Math.round(radius*1000)+','+lat+','+lon:
     bbox&&bbox.every(Number.isFinite)?bbox[0]+','+bbox[2]+','+bbox[1]+','+bbox[3]:'around:25000,'+lat+','+lon;
-  const q='[out:json][timeout:20];('+
-    'nwr('+scope+')[name][~"^(name|brand|operator|shop|office|craft|amenity|healthcare|tourism|leisure|description)$"~"'+regex+'",i];'+
-    ');out center tags '+Math.min(100,Math.max(20,limit*5))+';';
-  const overpass=await fetchImpl('https://overpass.private.coffee/api/interpreter',{method:'POST',redirect:'error',signal:AbortSignal.timeout(timeoutMs),headers:{'Content-Type':'application/x-www-form-urlencoded;charset=UTF-8','User-Agent':ua,'Referer':'https://saas.atrstudio.com.br/'},body:'data='+encodeURIComponent(q)});
-  if(!overpass.ok)throw Object.assign(new Error('OSM business search failed'),{statusCode:overpass.status});
-  const data=await overpass.json();
+  const selectors=osmSelectors(niche);
+  const q='[out:json][timeout:15];('+selectors.map(s=>'nwr('+scope+')'+s+'[name];').join('')+');out center tags '+Math.min(80,Math.max(20,limit*4))+';';
+  const endpoints=['https://overpass.private.coffee/api/interpreter','https://maps.mail.ru/osm/tools/overpass/api/interpreter'];
+  let data=null,lastError=null;
+  for(const endpoint of endpoints){
+    try{
+      const response=await fetchImpl(endpoint,{method:'POST',redirect:'error',signal:AbortSignal.timeout(Math.min(timeoutMs,18000)),headers:{'Content-Type':'application/x-www-form-urlencoded;charset=UTF-8','User-Agent':ua,'Referer':'https://saas.atrstudio.com.br/'},body:'data='+encodeURIComponent(q)});
+      if(!response.ok){lastError=Object.assign(new Error('OSM business search failed'),{statusCode:response.status});continue;}
+      data=await response.json();break;
+    }catch(error){lastError=error;}
+  }
+  if(!data)throw Object.assign(lastError || new Error('OSM business search failed'),{statusCode:lastError?.statusCode || 502});
   const rows=[],seen=new Set();
   for(const el of data.elements || []){
     const t=el.tags || {},name=text(t.name || t.brand || t.operator,200);
