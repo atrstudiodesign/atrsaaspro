@@ -73,6 +73,7 @@ function HunterWorkspace() {
       setSearchCenter(data.center || null);
       setPlaces(data.candidates || []);setPlacesContext({productCode,niche,region,radiusKm});
       toast.success(data.provider==='places'?`${data.candidates?.length || 0} empresa(s) localizadas · ${data.auto_analyzed || 0} analisada(s) automaticamente.`:`${data.results.length} empresa(s) processada(s). Duplicatas são reunidas na ficha existente.`);
+      if(data.fallback_reason==='google_places_unavailable') toast.warning('Google Places está bloqueado por billing/permissão. A busca foi concluída pela fonte web de contingência; o raio exato não é garantido neste modo.');
       if(data.excluded)toast.info(`${data.excluded} registro(s) sem suporte nas fontes foram excluídos.`);
       if(data.audits_pending)toast.info(`${data.audits_pending} empresa(s) aguardam auditoria. Use a validação em lote.`);
       if(data.audits?.some(a=>a.state==='failed'))toast.warning('Parte das auditorias não concluiu. Confira as fichas.');

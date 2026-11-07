@@ -292,8 +292,20 @@ export function createHandler({ env = process.env, fetchImpl = fetch, verify = v
         let result,autoImported=[],autoAudits=[];
         if(state.provider==='places'){
           const secrets=await connectionSecrets(state,rpc,env);
-          try{result=await placesSearch({key:secrets.placesKey,niche,region,cursor:body.cursor,radiusKm,center,limit:20,fetchImpl});}
-          catch(error){fail(intelligenceError(error),error.statusCode || error.status || 502);}
+          try{
+            result=await placesSearch({key:secrets.placesKey,niche,region,cursor:body.cursor,radiusKm,center,limit:20,fetchImpl});
+          } catch(error) {
+            const message=String(error?.providerMessage || error?.message || '');
+            const googleBlocked=[401,403].includes(Number(error.statusCode || error.status))
+              || /billing|permission_denied|caller does not have permission|request_denied/i.test(message);
+            if(!googleBlocked || !state.safe.ai_ready) fail(intelligenceError(error),error.statusCode || error.status || 502);
+            try {
+              result=await nativeSearch({provider:'gateway',key:'',gatewayKey:secrets.gatewayKey,model:state.model,product,niche,region,limit:10,fetchImpl});
+              result={...result,fallback_reason:'google_places_unavailable',requested_radius_km:radiusKm};
+            } catch(fallbackError) {
+              fail(intelligenceError(fallbackError),fallbackError.statusCode || fallbackError.status || 502);
+            }
+          }
           const ranked=[];
           let analyzed=0,aiUsed=0;
           for(const candidate of result.candidates || []){
@@ -328,7 +340,7 @@ export function createHandler({ env = process.env, fetchImpl = fetch, verify = v
           catch(error) {audits.push({id:p.id,state:'failed',error:text(error.message,300)});}
         }
         const results=[...autoImported,...imported].filter((item,index,all)=>item?.id&&all.findIndex(x=>x?.id===item.id)===index);
-        return res.status(200).json({results,candidates:result.candidates || [],next_cursor:result.next_cursor || '',provider:result.provider,excluded:result.excluded || 0,audits,audits_pending:state.safe.auto_validate?Math.max(0,imported.length-auditBudget):imported.length,auto_analyzed:autoImported.length,center:result.center || null,radius_km:result.radius_km || radiusKm});
+        return res.status(200).json({results,candidates:result.candidates || [],next_cursor:result.next_cursor || '',provider:result.provider,excluded:result.excluded || 0,audits,audits_pending:state.safe.auto_validate?Math.max(0,imported.length-auditBudget):imported.length,auto_analyzed:autoImported.length,center:result.center || null,radius_km:result.radius_km || radiusKm,fallback_reason:result.fallback_reason || '',requested_radius_km:result.requested_radius_km ?? radiusKm});
       }
       if(path==='/places/inspect' && req.method==='POST'){
         const product=products.find(p=>p.code===body.product_code),niche=text(body.niche,100),region=text(body.region,160);
