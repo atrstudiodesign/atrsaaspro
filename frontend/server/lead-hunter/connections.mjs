@@ -32,7 +32,7 @@ export async function connectionSecrets(state,rpc,env) {
   return {geminiKey:(await read('gemini_api_key')) || env.GEMINI_API_KEY || '',placesKey:(await read('google_places_api_key')) || env.GOOGLE_PLACES_API_KEY || '',gatewayKey:(await read('gateway_api_key')) || env.AI_GATEWAY_API_KEY || '',tavilyKey:(await read('tavily_api_key')) || env.TAVILY_API_KEY || '',resendKey:(await read('resend_api_key')) || env.RESEND_API_KEY || '',resendWebhookSecret:(await read('resend_webhook_secret')) || env.RESEND_WEBHOOK_SECRET || '',hunterWebhookSecret:(await read('hunter_webhook_secret')) || env.HUNTER_WEBHOOK_SECRET || ''};
 }
 export function connectionPayload(body) {
-  const freeMode=body.free_mode!==false;
+  const freeMode=body.free_mode===true;
   const searchProvider=freeMode?'osm':body.search_provider;
   if (!['osm','places','gateway','tavily','custom'].includes(searchProvider)) fail('Selecione uma fonte de busca válida.');
   const aiProvider=freeMode?'none':body.ai_provider==='none'?'none':body.ai_provider==='gateway'?'gateway':body.ai_provider==='gemini'?'gemini':searchProvider==='places'?'gemini':'none';
