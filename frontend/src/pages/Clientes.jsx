@@ -46,6 +46,8 @@ export default function Clientes() {
   const [detailData, setDetailData] = useState({ opportunities: [], proposals: [], projects: [], finance: [] });
   const [detailLoading, setDetailLoading] = useState(false);
   const [detailLoadError, setDetailLoadError] = useState("");
+  const [reportFrom, setReportFrom] = useState("");
+  const [reportTo, setReportTo] = useState("");
   const niche = user?.tenant?.niche_code || "servicos";
   const f = useForm({
     kind: "company", name: "", legal_name: "", tax_id: "", email: "", phone: "", whatsapp: "", tags: "", notes: "",
@@ -155,6 +157,47 @@ export default function Clientes() {
     }
   };
 
+  const reportRowsForPeriod = (records, field) => records.filter(record => {
+    const raw = record[field] || record.created_at;
+    if (!raw) return !reportFrom && !reportTo;
+    const date = String(raw).slice(0, 10);
+    return (!reportFrom || date >= reportFrom) && (!reportTo || date <= reportTo);
+  });
+  const exportCompanyReport = () => {
+    if (!detail || detailLoading || detailLoadError || (reportFrom && reportTo && reportFrom > reportTo)) return;
+    const projects = reportRowsForPeriod(detailData.projects, "start_date");
+    const finance = reportRowsForPeriod(detailData.finance, "due_date");
+    const opportunities = reportRowsForPeriod(detailData.opportunities, "created_at");
+    const proposals = reportRowsForPeriod(detailData.proposals, "created_at");
+    const rows = [
+      ["Relatório", "ATR Studio — Empresa 360°"],
+      ["Cliente", detail.name], ["ID do cliente", detail.id],
+      ["Data inicial", reportFrom || "Sem limite"], ["Data final", reportTo || "Sem limite"],
+      ["Emissão", new Date().toISOString()],
+      ["Oportunidades", opportunities.length], ["Propostas", proposals.length],
+      ["Projetos", projects.length], ["Registros financeiros", finance.length],
+      ["Valor financeiro registrado (R$)", finance.reduce((total, item) => total + (Number(item.amount) || 0), 0).toFixed(2)],
+      ["Horas alocadas", "Não aferidas: fonte não integrada"],
+      ["Chamados", "Não aferidos: fonte não integrada"],
+      ["Fonte", "APIs autenticadas de CRM, Comercial, Projetos e Financeiro"],
+      ["Observação", "Valores financeiros são registros, não comprovantes de pagamento"],
+    ];
+    const escapeCsv = value => {
+      const text = String(value ?? "");
+      const safe = /^[=+@\t\r-]/.test(text) ? "'" + text : text;
+      return '"' + safe.replace(/"/g, '""') + '"';
+    };
+    const csv = rows.map(row => row.map(escapeCsv).join(";")).join(String.fromCharCode(13, 10));
+    const url = URL.createObjectURL(new Blob(["\uFEFF" + csv], { type: "text/csv;charset=utf-8" }));
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "atr-empresa-" + String(detail.id).slice(0, 8) + ".csv";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+  };
+
   const exportGrowthReport = () => {
     if (!detail || detailLoading || detailLoadError) return;
     const g = detail.niche_data || {};
@@ -230,7 +273,7 @@ export default function Clientes() {
             <div><button type="button" onClick={exportGrowthReport} disabled={detailLoading || !!detailLoadError} className="mb-2 rounded-md border border-border px-3 py-1 text-xs font-semibold disabled:opacity-50">Exportar relatório CSV</button><p className="text-[10px] font-semibold uppercase tracking-[.12em] text-primary">Cliente 360°</p><h2 className="mt-1 font-display text-xl font-bold">{detail.name}</h2><p className="mt-1 text-xs text-muted-foreground">{detail.email || detail.whatsapp || detail.phone || "Sem contato cadastrado"}</p></div>
             <button onClick={() => setDetail(null)} aria-label="Fechar"><X size={19}/></button>
           </div>
-          <div className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-5">
+          <div className="flex flex-wrap items-end gap-2 border-b border-border px-4 py-3"><label className="text-xs">De<input aria-label="Data inicial do relatório" type="date" className="mt-1 block rounded-md border border-input bg-background p-2" value={reportFrom} onChange={e=>setReportFrom(e.target.value)}/></label><label className="text-xs">Até<input aria-label="Data final do relatório" type="date" className="mt-1 block rounded-md border border-input bg-background p-2" value={reportTo} onChange={e=>setReportTo(e.target.value)}/></label><button type="button" onClick={exportCompanyReport} disabled={detailLoading||!!detailLoadError||!!(reportFrom&&reportTo&&reportFrom>reportTo)} className="rounded-md border border-primary px-3 py-2 text-xs font-semibold disabled:opacity-50">Relatório por empresa CSV</button><button type="button" onClick={()=>open360(detail)} disabled={detailLoading} className="rounded-md border border-border px-3 py-2 text-xs">Atualizar dados</button></div><div className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-5">
             {detailLoading ? <p className="py-16 text-center text-sm text-muted-foreground">Carregando visão 360°…</p> : detailLoadError ? <div role="alert" className="rounded-lg border border-destructive p-4"><p className="text-sm font-semibold">Relatório indisponível: dados incompletos</p><p className="mt-2 text-xs">{detailLoadError}</p><button type="button" className="mt-3 rounded-md border border-border px-3 py-2 text-xs" onClick={() => open360(detail)}>Tentar novamente</button></div> : <>
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                 <div className="rounded-lg border border-border bg-background p-4"><Target size={15} className="text-primary"/><p className="mt-3 text-xs text-muted-foreground">Oportunidades</p><p className="mt-1 font-display text-2xl font-bold">{detailData.opportunities.length}</p></div>
