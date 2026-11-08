@@ -45,6 +45,7 @@ export default function Clientes() {
   const [detail, setDetail] = useState(null);
   const [detailData, setDetailData] = useState({ opportunities: [], proposals: [], projects: [], finance: [] });
   const [detailLoading, setDetailLoading] = useState(false);
+  const [detailLoadError, setDetailLoadError] = useState("");
   const niche = user?.tenant?.niche_code || "servicos";
   const f = useForm({
     kind: "company", name: "", legal_name: "", tax_id: "", email: "", phone: "", whatsapp: "", tags: "", notes: "",
@@ -128,25 +129,34 @@ export default function Clientes() {
   const open360 = async (client) => {
     setDetail(client);
     setDetailLoading(true);
+    setDetailLoadError("");
+    setDetailData({ opportunities: [], proposals: [], projects: [], finance: [] });
     try {
-      const r = await Promise.allSettled([http.get("/opportunities"), http.get("/commercial/proposals"), http.get("/projects"), http.get("/finance")]);
-      const pick = (i) => r[i].status === "fulfilled" && Array.isArray(r[i].value.data) ? r[i].value.data : [];
+      const responses = await Promise.all([
+        http.get("/opportunities"), http.get("/commercial/proposals"),
+        http.get("/projects"), http.get("/finance"),
+      ]);
+      if (responses.some(({data}) => !Array.isArray(data))) throw new Error("Uma fonte retornou dados inválidos.");
+      const [opportunities, proposals, projects, finance] = responses.map(({data}) => data);
       const name = String(client.name || "").trim().toLowerCase();
+      const belongsToClient = (x, nameField) =>
+        x.client_id ? String(x.client_id) === String(client.id) :
+        String(x[nameField] || "").trim().toLowerCase() === name;
       setDetailData({
-        opportunities: pick(0).filter((x) => x.client_id === client.id || String(x.client || "").trim().toLowerCase() === name),
-        proposals: pick(1).filter((x) => x.client_id === client.id || String(x.client_name || "").trim().toLowerCase() === name),
-        projects: pick(2).filter((x) => String(x.client || "").trim().toLowerCase() === name),
-        finance: pick(3).filter((x) => String(x.client || "").trim().toLowerCase() === name),
+        opportunities: opportunities.filter(x => belongsToClient(x, "client")),
+        proposals: proposals.filter(x => belongsToClient(x, "client_name")),
+        projects: projects.filter(x => belongsToClient(x, "client")),
+        finance: finance.filter(x => belongsToClient(x, "client")),
       });
     } catch (err) {
-      toast.error(apiError(err.response?.data?.error, "Não foi possível carregar a visão do cliente."));
+      setDetailLoadError(apiError(err.response?.data?.error, err.message || "Não foi possível carregar os registros vinculados."));
     } finally {
       setDetailLoading(false);
     }
   };
 
   const exportGrowthReport = () => {
-    if (!detail || detailLoading) return;
+    if (!detail || detailLoading || detailLoadError) return;
     const g = detail.niche_data || {};
     const steps = ["kickoff","access","audit","tracking","business","seo","website","dashboard","qa","handoff"];
     const rows = [
@@ -217,11 +227,11 @@ export default function Clientes() {
       {detail && <div className="fixed inset-0 z-[90] bg-black/70 p-2 backdrop-blur-sm sm:p-4" onMouseDown={(e) => { if (e.target === e.currentTarget) setDetail(null); }}>
         <div className="mx-auto flex max-h-[calc(100dvh-1rem)] w-full max-w-5xl flex-col overflow-hidden rounded-xl border border-border bg-card shadow-2xl sm:mt-6">
           <div className="flex items-start justify-between border-b border-border p-4 sm:p-5">
-            <div><button type="button" onClick={exportGrowthReport} disabled={detailLoading} className="mb-2 rounded-md border border-border px-3 py-1 text-xs font-semibold disabled:opacity-50">Exportar relatório CSV</button><p className="text-[10px] font-semibold uppercase tracking-[.12em] text-primary">Cliente 360°</p><h2 className="mt-1 font-display text-xl font-bold">{detail.name}</h2><p className="mt-1 text-xs text-muted-foreground">{detail.email || detail.whatsapp || detail.phone || "Sem contato cadastrado"}</p></div>
+            <div><button type="button" onClick={exportGrowthReport} disabled={detailLoading || !!detailLoadError} className="mb-2 rounded-md border border-border px-3 py-1 text-xs font-semibold disabled:opacity-50">Exportar relatório CSV</button><p className="text-[10px] font-semibold uppercase tracking-[.12em] text-primary">Cliente 360°</p><h2 className="mt-1 font-display text-xl font-bold">{detail.name}</h2><p className="mt-1 text-xs text-muted-foreground">{detail.email || detail.whatsapp || detail.phone || "Sem contato cadastrado"}</p></div>
             <button onClick={() => setDetail(null)} aria-label="Fechar"><X size={19}/></button>
           </div>
           <div className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-5">
-            {detailLoading ? <p className="py-16 text-center text-sm text-muted-foreground">Carregando visão 360°…</p> : <>
+            {detailLoading ? <p className="py-16 text-center text-sm text-muted-foreground">Carregando visão 360°…</p> : detailLoadError ? <div role="alert" className="rounded-lg border border-destructive p-4"><p className="text-sm font-semibold">Relatório indisponível: dados incompletos</p><p className="mt-2 text-xs">{detailLoadError}</p><button type="button" className="mt-3 rounded-md border border-border px-3 py-2 text-xs" onClick={() => open360(detail)}>Tentar novamente</button></div> : <>
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                 <div className="rounded-lg border border-border bg-background p-4"><Target size={15} className="text-primary"/><p className="mt-3 text-xs text-muted-foreground">Oportunidades</p><p className="mt-1 font-display text-2xl font-bold">{detailData.opportunities.length}</p></div>
                 <div className="rounded-lg border border-border bg-background p-4"><FileSignature size={15} className="text-primary"/><p className="mt-3 text-xs text-muted-foreground">Propostas</p><p className="mt-1 font-display text-2xl font-bold">{detailData.proposals.length}</p></div>
