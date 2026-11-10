@@ -82,7 +82,7 @@ elsif operation='close' then
 else raise exception 'Operação inválida';
 end if;
 insert into public.audit_logs(tenant_id,actor_id,action,entity_type,entity_id,metadata) values(tid,aid,'pos.'||operation,'pos',coalesce(sale.id,reg.id)::text,jsonb_build_object('sale_id',sale.id,'register_id',reg.id,'reason',payload->>'reason'));
-return coalesce(to_jsonb(sale),to_jsonb(reg),jsonb_build_object('ok',true));
+if sale.id is not null then return to_jsonb(sale); elsif reg.id is not null then return to_jsonb(reg); else return jsonb_build_object('ok',true); end if;
 end; $$;
 revoke all on function public.pos_execute(text,jsonb) from public,anon;
 grant execute on function public.pos_execute(text,jsonb) to authenticated;
