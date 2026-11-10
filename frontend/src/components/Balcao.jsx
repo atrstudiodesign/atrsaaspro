@@ -1,13 +1,13 @@
-import {useEffect,useState} from "react";
+import {useEffect,useState,useCallback} from "react";
 import {http,brlFull,apiError} from "@/lib/api";
 import {useAuth} from "@/context/AuthContext";
 import {toast} from "sonner";
+const call=(operation,payload={})=>http.post("/tenant-profile/pos",{operation,payload});
 export default function Balcao(){
 const {user}=useAuth();const [view,setView]=useState(null),[products,setProducts]=useState([]),[clients,setClients]=useState([]),[cart,setCart]=useState([]),[search,setSearch]=useState(""),[discount,setDiscount]=useState("0"),[client,setClient]=useState(""),[cash,setCash]=useState("0"),[reason,setReason]=useState(""),[busy,setBusy]=useState(false),[payments,setPayments]=useState([{method:"cash",amount:""}]),[key,setKey]=useState(()=>crypto.randomUUID()),[receipt,setReceipt]=useState(null),[error,setError]=useState("");
 const enabled=user?.tenant?.settings?.pos_enabled===true;
-const call=(operation,payload={})=>http.post("/tenant-profile/pos",{operation,payload});
-const load=async()=>{try{const [a,b,c]=await Promise.all([call("overview"),http.get("/products"),http.get("/clients")]);setView(a.data);setProducts(b.data||[]);setClients(c.data||[]);setError("");}catch(e){setError(apiError(e.response?.data?.error,"Balcão indisponível"));}};
-useEffect(()=>{if(enabled)load();},[enabled,user?.tenant_id]);
+const load=useCallback(async()=>{try{const [a,b,c]=await Promise.all([call("overview"),http.get("/products"),http.get("/clients")]);setView(a.data);setProducts(b.data||[]);setClients(c.data||[]);setError("");}catch(e){setError(apiError(e.response?.data?.error,"Balcão indisponível"));}},[]);
+useEffect(()=>{if(enabled)load();},[enabled,user?.tenant_id,load]);
 const total=Math.round((cart.reduce((s,i)=>s+Number(i.price)*i.quantity,0)-Number(discount||0))*100)/100;
 const run=async(op,payload)=>{if(busy)return;setBusy(true);try{const {data}=await call(op,payload);if(op==="sale"){setReceipt(data);setCart([]);setKey(crypto.randomUUID());setPayments([{method:"cash",amount:""}]);setDiscount("0");}await load();toast.success("Operação registrada");}catch(e){toast.error(apiError(e.response?.data?.error,"Operação não concluída"));}finally{setBusy(false);}};
 if(!enabled)return null;
