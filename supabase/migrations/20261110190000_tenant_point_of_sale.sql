@@ -12,7 +12,7 @@ create policy pos_cash_read on public.pos_cash_events for select to authenticate
 revoke all on public.pos_registers,public.pos_sales,public.pos_cash_events from anon,authenticated;
 grant select on public.pos_registers,public.pos_sales,public.pos_cash_events to authenticated;
 create or replace function public.pos_execute(operation text,payload jsonb default '{}') returns jsonb language plpgsql security definer set search_path=public as $$
-declare tid uuid:=public.current_tenant_id(); aid uuid:=auth.uid(); reg public.pos_registers; prod public.products; item jsonb; payment jsonb; lines jsonb:='[]'; subtotal numeric:=0; total numeric; paid numeric:=0; disc numeric:=0; qty numeric; saleid uuid; finid uuid; sale public.pos_sales; expected_cash numeric; enabled boolean; target uuid; is_owner boolean;
+declare tid uuid:=public.current_tenant_id(); aid uuid:=auth.uid(); reg public.pos_registers; prod public.products; svc public.service_catalog; item jsonb; payment jsonb; lines jsonb:='[]'; subtotal numeric:=0; total numeric; paid numeric:=0; disc numeric:=0; qty numeric; saleid uuid; finid uuid; sale public.pos_sales; expected_cash numeric; enabled boolean; target uuid; is_owner boolean;
 begin
 select exists(select 1 from public.profiles where id=aid and is_super_admin and lower(email)='tramposshop@gmail.com') into is_owner;
 if operation='configure' then
@@ -43,6 +43,13 @@ elsif operation='sale' then
  for item in select value from jsonb_array_elements(payload->'items') order by value->>'id' loop
   qty:=(item->>'quantity')::numeric;
   if qty is null or qty<=0 or qty>100000 then raise exception 'Quantidade inválida'; end if;
+  if item->>'kind'='service' then
+    select * into svc from public.service_catalog where id=(item->>'id')::uuid and tenant_id=tid and active;
+    if not found or svc.base_price<0 then raise exception 'Serviço indisponível'; end if;
+    subtotal:=subtotal+round(svc.base_price*qty,2);
+    lines:=lines||jsonb_build_array(jsonb_build_object('id',svc.id,'kind','service','name',svc.name,'quantity',qty,'price',svc.base_price));
+    continue;
+  end if;
   select * into prod from public.products where id=(item->>'id')::uuid and tenant_id=tid for update;
   if not found or prod.stock<qty or prod.price<0 then raise exception 'Produto indisponível ou estoque insuficiente'; end if;
   update public.products set stock=stock-qty where id=prod.id;
@@ -66,7 +73,7 @@ elsif operation='cancel' then
  if reg.id is null or reg.id<>sale.register_id then raise exception 'Cancelamento exige o caixa original aberto'; end if;
  if length(trim(coalesce(payload->>'reason','')))<5 then raise exception 'Informe motivo'; end if;
  for item in select value from jsonb_array_elements(sale.items) order by value->>'id' loop
- update public.products set stock=stock+(item->>'quantity')::numeric where id=(item->>'id')::uuid and tenant_id=tid;
+ if coalesce(item->>'kind','product')<>'service' then update public.products set stock=stock+(item->>'quantity')::numeric where id=(item->>'id')::uuid and tenant_id=tid; end if;
  end loop;
  update public.finance set amount=0,description=description||' — CANCELADA' where id=sale.finance_id and tenant_id=tid;
  update public.pos_sales set status='cancelled',cancel_reason=payload->>'reason' where id=sale.id returning * into sale;
