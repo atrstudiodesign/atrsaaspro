@@ -70,19 +70,18 @@ export default function Servicos() {
     }
   };
 
-  const official = activeItems.filter((item) => item.source === "atrstudio.com.br");
   return (
     <div className="rise space-y-6" data-testid="servicos-page">
       <PageHeader
         title="Serviços"
-        subtitle="Catálogo oficial da ATR Studio sincronizado com os serviços próprios de cada empresa."
+        subtitle="Serviços da empresa ativa, isolados dos cadastros de outras empresas."
         action={<button type="button" onClick={openCreate} className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:opacity-90" data-testid="new-service-button"><Plus size={15} /> Novo serviço</button>}
       />
 
       <div className="grid gap-3 sm:grid-cols-3">
         <div className="rounded-xl border border-border bg-card p-4"><p className="text-xs text-muted-foreground">Serviços ativos</p><p className="mt-2 font-display text-2xl font-bold">{activeItems.length}</p></div>
         <div className="rounded-xl border border-border bg-card p-4"><p className="text-xs text-muted-foreground">Recorrentes</p><p className="mt-2 font-display text-2xl font-bold">{activeItems.filter((item) => item.recurring).length}</p></div>
-        <div className="rounded-xl border border-[#00C853]/25 bg-[#00C853]/5 p-4"><p className="flex items-center gap-1.5 text-xs text-muted-foreground"><BadgeCheck size={13} className="text-[#00C853]" /> Catálogo ATR Studio</p><p className="mt-2 font-display text-2xl font-bold">{official.length}</p><p className="mt-1 text-[11px] text-muted-foreground">Serviços oficiais disponíveis no SaaS</p></div>
+        <div className="rounded-xl border border-[#00C853]/25 bg-[#00C853]/5 p-4"><p className="flex items-center gap-1.5 text-xs text-muted-foreground"><BadgeCheck size={13} className="text-[#00C853]" /> Categorias</p><p className="mt-2 font-display text-2xl font-bold">{categories.length}</p><p className="mt-1 text-[11px] text-muted-foreground">Categorias dos serviços desta empresa</p></div>
       </div>
 
       <div className="flex flex-col gap-3 rounded-xl border border-border bg-card p-3 md:flex-row md:items-center">
