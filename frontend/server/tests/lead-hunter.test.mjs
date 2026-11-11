@@ -172,3 +172,59 @@ test('public one-click unsubscribe denies future contact and records an event', 
   assert.equal(payload.contact_permission,'denied');
   assert.match(payload.permission_evidence,/Opt-out solicitado/);
 });
+
+test('Resend accepted email event records the CRM lead and provider acceptance', async () => {
+  const prospectId='33333333-3333-4333-8333-333333333333';
+  const leadId='44444444-4444-4444-8444-444444444444';
+  const prospect={id:prospectId,tenant_id:tenant,name:'Empresa Exemplo',status:'handed_off',archived:false,contact_permission:'granted',email:'contato@empresa.example',lead_id:leadId};
+  const events=[];
+  const handler=createHandler({env:{SUPABASE_URL:'https://database.example',SUPABASE_SERVICE_ROLE_KEY:'fixture-key'},fetchImpl:async(url,init={})=>{
+    if(url.endsWith('/auth/v1/user'))return Response.json({id:actor});
+    if(url.includes('/profiles?'))return Response.json([profile]);
+    if(url.includes('/atr_hunter_config?'))return Response.json([config]);
+    if(url.includes('/platform_integrations?'))return Response.json([{config:{resend_from_email:'comercial@saas.atrstudio.com.br',resend_from_name:'ATR Studio'},secret_refs:{resend_api_key:'resend-key-ref'}}]);
+    if(url.includes('/atr_hunter_prospects?'))return Response.json([prospect]);
+    if(url.includes('/rpc/read_integration_secret'))return Response.json('fixture-resend-key');
+    if(url==='https://api.resend.com/emails')return Response.json({id:'msg_fixture_123'});
+    if(url.endsWith('/rest/v1/atr_hunter_events')){events.push(JSON.parse(init.body));return Response.json([{id:'event-fixture'}],{status:201});}
+    throw new Error(`Unexpected request ${url}`);
+  }});
+  const res=response();
+  await handler({method:'POST',url:`/api/lead-hunter?path=/prospects/${prospectId}/email-send`,headers:{authorization:'Bearer fixture-token'},body:JSON.stringify({subject:'Assunto',message:'Mensagem revisada'})},res);
+  assert.equal(res.code,201);
+  const event=events.find(item=>item.event_type==='E-mail aceito pelo provedor');
+  assert.ok(event);
+  assert.equal(event.prospect_id,prospectId);
+  assert.equal(event.details.lead_id,leadId);
+  assert.equal(event.details.provider_message_id,'msg_fixture_123');
+  assert.equal(event.details.status,'accepted');
+  assert.ok(event.details.accepted_at);
+});
+
+test('Resend webhook preserves the lead reference and provider event timestamp', async () => {
+  const prospectId='33333333-3333-4333-8333-333333333333';
+  const leadId='44444444-4444-4444-8444-444444444444';
+  const providerId='msg_fixture_456';
+  const raw=JSON.stringify({type:'email.delivered',created_at:'2026-11-11T18:00:00.000Z',data:{email_id:providerId,to:['contato@empresa.example'],subject:'Assunto'}});
+  const svixId='msg_1234567890';
+  const timestamp=String(Math.floor(Date.now()/1000));
+  const secretBytes=Buffer.from('01234567890123456789012345678901');
+  const secret='whsec_'+secretBytes.toString('base64');
+  const signature=createHmac('sha256',secretBytes).update(`${svixId}.${timestamp}.${raw}`).digest('base64');
+  let inserted;
+  const handler=createHandler({env:{SUPABASE_URL:'https://database.example',SUPABASE_SERVICE_ROLE_KEY:'fixture-key'},fetchImpl:async(url,init={})=>{
+    if(url.includes('/platform_integrations?provider=eq.lead_hunter'))return Response.json([{secret_refs:{resend_webhook_secret:'resend-webhook-ref'}}]);
+    if(url.includes('/rpc/read_integration_secret'))return Response.json(secret);
+    if(url.includes('/atr_hunter_events?external_event_id=eq.resend%3A'))return Response.json([{tenant_id:tenant,prospect_id:prospectId,details:{lead_id:leadId}}]);
+    if(url.endsWith('/rest/v1/atr_hunter_events')){inserted=JSON.parse(init.body);return Response.json([{id:'event-fixture'}],{status:201});}
+    throw new Error(`Unexpected request ${url}`);
+  }});
+  const res=response();
+  await handler({method:'POST',url:'/api/lead-hunter?path=/resend-webhook',headers:{'svix-id':svixId,'svix-timestamp':timestamp,'svix-signature':`v1,${signature}`},body:raw},res);
+  assert.equal(res.code,200);
+  assert.equal(inserted.prospect_id,prospectId);
+  assert.equal(inserted.details.lead_id,leadId);
+  assert.equal(inserted.details.provider_message_id,providerId);
+  assert.equal(inserted.details.status,'delivered');
+  assert.equal(inserted.details.provider_event_at,'2026-11-11T18:00:00.000Z');
+});
