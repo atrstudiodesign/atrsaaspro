@@ -185,10 +185,15 @@ export function createHandler({ env = process.env, fetchImpl = fetch, verify = v
         if(!verifyResendWebhook(raw,req.headers,webhookSecret)) fail('Assinatura Resend inválida.',401);
         const eventType=text(body.type,80),emailId=text(body?.data?.email_id,300),svixId=text(req.headers['svix-id'],200);
         if(!eventType.startsWith('email.')||!emailId||!svixId) return res.status(200).json({ok:true,ignored:true});
-        let origin=await db(`/rest/v1/atr_hunter_events?external_event_id=eq.${enc(`resend:${emailId}`)}&select=tenant_id,prospect_id&limit=1`);
-        if(!origin?.[0]) origin=await db(`/rest/v1/atr_hunter_events?external_event_id=eq.${enc(`resend-test:${emailId}`)}&select=tenant_id,prospect_id&limit=1`);
+        let origin=await db(`/rest/v1/atr_hunter_events?external_event_id=eq.${enc(`resend:${emailId}`)}&select=tenant_id,prospect_id,details&limit=1`);
+        if(!origin?.[0]) origin=await db(`/rest/v1/atr_hunter_events?external_event_id=eq.${enc(`resend-test:${emailId}`)}&select=tenant_id,prospect_id,details&limit=1`);
         const base=origin?.[0];
         if(!base?.tenant_id) return res.status(200).json({ok:true,ignored:true});
+        let leadId=text(base.details?.lead_id,80);
+        if(!leadId && base.prospect_id){
+          const linked=await db(`/rest/v1/atr_hunter_prospects?id=eq.${enc(base.prospect_id)}&tenant_id=eq.${enc(base.tenant_id)}&select=lead_id`);
+          leadId=text(linked?.[0]?.lead_id,80);
+        }
         const labels={
           'email.sent':'E-mail enviado pelo provedor',
           'email.delivered':'E-mail entregue',
@@ -203,9 +208,10 @@ export function createHandler({ env = process.env, fetchImpl = fetch, verify = v
         const eventLabel=labels[eventType] || `Evento Resend · ${eventType}`;
         const details={
           channel:'email',provider:'resend',provider_message_id:emailId,status:eventType.replace(/^email\./,''),
+          lead_id:leadId || null,
           recipient:Array.isArray(body?.data?.to)?body.data.to[0]||'':'',
           subject:text(body?.data?.subject,180),message_id:text(body?.data?.message_id,300),
-          bounce:body?.data?.bounce || null,created_at:text(body.created_at,80)
+          bounce:body?.data?.bounce || null,provider_event_at:text(body.created_at,80),created_at:text(body.created_at,80)
         };
         try{
           await db('/rest/v1/atr_hunter_events','POST',{tenant_id:base.tenant_id,prospect_id:base.prospect_id,actor_id:null,event_type:eventLabel,external_event_id:`resend-webhook:${svixId}`,details});
@@ -452,7 +458,7 @@ export function createHandler({ env = process.env, fetchImpl = fetch, verify = v
           const providerId=text(result?.id,300);
           if(!providerId) fail('O provedor não confirmou o identificador do envio.',502);
           try{
-            await db('/rest/v1/atr_hunter_events','POST',{tenant_id:ctx.tid,prospect_id:prospect.id,actor_id:ctx.user.id,event_type:'E-mail aceito pelo provedor',external_event_id:`resend:${providerId}`,details:{channel:'email',provider:'resend',provider_message_id:providerId,to:prospect.email,subject,status:'accepted'}});
+            await db('/rest/v1/atr_hunter_events','POST',{tenant_id:ctx.tid,prospect_id:prospect.id,actor_id:ctx.user.id,event_type:'E-mail aceito pelo provedor',external_event_id:`resend:${providerId}`,details:{channel:'email',provider:'resend',provider_message_id:providerId,lead_id:prospect.lead_id || null,accepted_at:new Date().toISOString(),to:prospect.email,subject,status:'accepted'}});
           }catch(error){if(Number(error.status)===409)return res.status(200).json({ok:true,duplicate:true,message_id:providerId});throw error;}
           return res.status(201).json({ok:true,duplicate:false,message_id:providerId});
         }
