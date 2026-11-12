@@ -36,6 +36,17 @@ Deno.serve(async(req:Request)=>{
   if(root==="reports"&&id&&req.method==="GET"){
    const report=await getReport(a,tenantId,id);if(!report)return json({error:"Relatório não encontrado."},404);return json(report);
   }
+  if(root==="reports"&&id&&parts[2]==="items"&&req.method==="POST"){
+   if(!canWrite(ctx))return json({error:"Sem permissão para registrar entregas."},403);
+   const {data:report,error:reportError}=await a.from("service_reports").select("id,client_id,status,total_items").eq("tenant_id",tenantId).eq("id",id).maybeSingle();if(reportError)throw reportError;if(!report)return json({error:"Relatório não encontrado."},404);if(report.status!=="draft")return json({error:"Somente rascunhos podem receber novas entregas."},409);
+   const body=await req.json(),title=String(body.title||"").trim();if(!title)return json({error:"Informe o nome da entrega."},400);
+   const {error}=await a.from("service_report_items").insert({tenant_id:tenantId,client_id:report.client_id,report_id:id,source_type:"manual",title,description:String(body.description||"").trim().slice(0,3000),status:"Concluído",performed_at:body.performed_at||new Date().toISOString(),quantity:1,unit:"serviço",public_notes:String(body.public_notes||"").trim().slice(0,3000),sort_order:Number(report.total_items||0)});
+   if(error)throw error;
+   const nextCount=Number(report.total_items||0)+1;
+   await a.from("service_reports").update({total_items:nextCount,summary:nextCount+" entrega(s) registrada(s) no relatório."}).eq("tenant_id",tenantId).eq("id",id);
+   await a.from("audit_logs").insert({tenant_id:tenantId,actor_id:ctx.user.id,action:"service_report.item.create",entity_type:"service_report",entity_id:id,metadata:{client_id:report.client_id,source_type:"manual"}});
+   return json(await getReport(a,tenantId,id),201);
+  }
   if(root==="reports"&&id&&req.method==="DELETE"){
    if(!canWrite(ctx))return json({error:"Sem permissão para excluir relatórios."},403);
    const {data:current,error:readError}=await a.from("service_reports").select("id,status").eq("tenant_id",tenantId).eq("id",id).maybeSingle();if(readError)throw readError;if(!current)return json({error:"Relatório não encontrado."},404);if(current.status!=="draft")return json({error:"Somente relatórios em rascunho podem ser excluídos."},409);
