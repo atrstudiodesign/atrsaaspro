@@ -1,3 +1,43 @@
+-- Base schema is created conditionally so clean installs and existing deployments converge.
+create table if not exists public.service_reports (
+ id uuid primary key default gen_random_uuid(),
+ tenant_id uuid not null references public.tenants(id) on delete cascade,
+ client_id uuid not null references public.clients(id) on delete restrict,
+ report_number bigint,
+ title text not null,
+ period_start date,
+ period_end date,
+ status text not null default 'draft' check (status in ('draft','issued','delivered','archived')),
+ summary text not null default '',
+ total_items integer not null default 0,
+ snapshot jsonb not null default '{}'::jsonb,
+ created_by uuid references auth.users(id) on delete set null,
+ issued_at timestamptz,
+ delivered_at timestamptz,
+ created_at timestamptz not null default now(),
+ updated_at timestamptz not null default now(),
+ constraint service_reports_period_check check (period_start is null or period_end is null or period_start <= period_end),
+ constraint service_reports_tenant_client_id_unique unique (tenant_id,client_id,id),
+ constraint service_reports_tenant_number_unique unique (tenant_id,report_number)
+);
+create table if not exists public.service_report_items (
+ id uuid primary key default gen_random_uuid(),
+ tenant_id uuid not null references public.tenants(id) on delete cascade,
+ client_id uuid not null references public.clients(id) on delete restrict,
+ report_id uuid not null,
+ source_type text not null check (source_type in ('task','service_order','project')),
+ source_id uuid,
+ performed_at timestamptz,
+ title text not null,
+ description text not null default '',
+ status text not null default '',
+ quantity numeric not null default 1,
+ unit text not null default 'un',
+ public_notes text not null default '',
+ sort_order integer not null default 0,
+ created_at timestamptz not null default now(),
+ constraint service_report_items_report_fk foreign key (tenant_id,client_id,report_id) references public.service_reports(tenant_id,client_id,id) on delete cascade
+);
 -- Harden the pre-existing service reports schema and isolate each tenant/client.
 alter table public.service_report_items add column if not exists source_id uuid;
 alter table public.service_report_items add column if not exists sort_order integer not null default 0;
