@@ -62,7 +62,7 @@ Deno.serve(async(req)=>{
    if(path==="/email-platform/test"){
     const {data:row,error}=await service.from("platform_integrations").select("config,secret_refs,status").eq("provider","email").maybeSingle();if(error)throw error;
     const ref=row?.secret_refs?.api_key;if(!ref||!row?.config?.from)return json({error:"Configure a API Key e o remetente antes de enviar o teste."},409);
-    const {data:secret,error:secretError}=await service.rpc("get_integration_secret",{secret_name:ref});if(secretError)throw secretError;
+    const {data:secret,error:secretError}=await service.rpc("read_integration_secret",{secret_name:ref});if(secretError)throw secretError;
     const apiKey=typeof secret==="string"?secret:String(secret?.secret_value||"");
     if(!apiKey)return json({error:"A API Key não foi encontrada no Vault."},409);
     const to=current.email;if(!to)return json({error:"O usuário Super Admin autenticado não possui e-mail cadastrado."},400);
