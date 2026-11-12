@@ -25,7 +25,7 @@ create table if not exists public.service_report_items (
  tenant_id uuid not null references public.tenants(id) on delete cascade,
  client_id uuid not null references public.clients(id) on delete restrict,
  report_id uuid not null,
- source_type text not null check (source_type in ('task','service_order','project')),
+ source_type text not null check (source_type in ('task','service_order','project','ticket','manual')),
  source_id uuid,
  performed_at timestamptz,
  title text not null,
