@@ -4,6 +4,7 @@ import { FileText, RefreshCw, Download, Send, CheckCircle2, Clock3, Users, Clipb
 import { http, apiError } from "@/lib/api";
 import { PageHeader, inputCls } from "@/components/ui-kit";
 import { useAuth } from "@/context/AuthContext";
+import { documentIssuerFromUser, printAtrServiceReport } from "@/lib/documents";
 
 const statusLabel={draft:"Rascunho",issued:"Emitido",delivered:"Entregue ao cliente",archived:"Arquivado"};
 const dateBR=(value)=>value?new Date(String(value).length===10?String(value)+"T12:00:00":value).toLocaleDateString("pt-BR"):"—";
@@ -16,6 +17,8 @@ export default function RelatoriosServicos(){
  const [clientId,setClientId]=useState(""),[periodStart,setPeriodStart]=useState(""),[periodEnd,setPeriodEnd]=useState("");
  const [loading,setLoading]=useState(true),[busy,setBusy]=useState("");
  const [manualTitle,setManualTitle]=useState(""),[manualDescription,setManualDescription]=useState(""),[manualDate,setManualDate]=useState("");
+ const [pupilaReportOpen,setPupilaReportOpen]=useState(false);
+ const [pupilaPostMetrics,setPupilaPostMetrics]=useState({period:"Período do resumo encaminhado (data não especificada)",postsPublished:"",reach:"",likes:"",comments:"",shares:"",clicks:""});
  const load=async()=>{setLoading(true);try{const [c,r]=await Promise.all([http.get("/service-reports/clients"),http.get("/service-reports/reports")]);setClients(Array.isArray(c.data)?c.data:[]);setReports(Array.isArray(r.data)?r.data:[]);}catch(e){toast.error(apiError(e.response?.data?.error,"Não foi possível carregar os relatórios."));}finally{setLoading(false);}};
  useEffect(()=>{load();},[]);
  const openReport=async(id)=>{setBusy("detail");try{const {data}=await http.get("/service-reports/reports/"+id);setSelected(data);}catch(e){toast.error(apiError(e.response?.data?.error,"Não foi possível abrir o relatório."));}finally{setBusy("");}};
@@ -24,8 +27,88 @@ export default function RelatoriosServicos(){
  const action=async(id,kind)=>{setBusy(kind);try{const {data}=await http.post("/service-reports/reports/"+id+"/"+kind,{});setSelected(data);await load();toast.success(kind==="deliver"?"Relatório disponibilizado no portal do cliente.":"Relatório emitido.");}catch(e){toast.error(apiError(e.response?.data?.error,"Não foi possível atualizar o relatório."));}finally{setBusy("");}};
  const remove=async(id)=>{if(!window.confirm("Excluir este rascunho?"))return;try{await http.delete("/service-reports/reports/"+id);setSelected(null);await load();toast.success("Rascunho excluído.");}catch(e){toast.error(apiError(e.response?.data?.error,"Não foi possível excluir o rascunho."));}};
  const addManual=async()=>{if(!selected||!manualTitle.trim())return;setBusy("manual");try{const {data}=await http.post("/service-reports/reports/"+selected.id+"/items",{title:manualTitle,description:manualDescription,performed_at:manualDate||new Date().toISOString()});setSelected(data);setManualTitle("");setManualDescription("");setManualDate("");await load();toast.success("Entrega adicionada ao relatório.");}catch(e){toast.error(apiError(e.response?.data?.error,"Não foi possível adicionar a entrega."));}finally{setBusy("");}};
- const print=()=>{if(!selected)return;const escape=(v)=>String(v??"").replace(/[&<>"']/g,(ch)=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[ch]));const rows=(selected.service_report_items||[]).map(item=>"<tr><td>"+escape(dateBR(item.performed_at))+"</td><td>"+escape(sourceLabel[item.source_type]||item.source_type)+"</td><td>"+escape(item.title)+"</td><td>"+escape(item.public_notes||item.description||"—")+"</td><td>"+escape(item.status||"Concluído")+"</td></tr>").join("");const html=["<!doctype html><html lang='pt-BR'><head><meta charset='utf-8'><title>"+escape(selected.title)+"</title><style>body{font:14px Arial,sans-serif;color:#17202a;margin:36px}h1{font-size:22px;margin:0 0 8px}.muted{color:#586575;font-size:12px}.summary{line-height:1.6;margin:22px 0}table{width:100%;border-collapse:collapse;margin-top:18px}th,td{border:1px solid #d7dde4;padding:9px;text-align:left;vertical-align:top;font-size:11px}th{background:#f1f4f7;text-transform:uppercase}.footer{margin-top:26px;padding-top:12px;border-top:1px solid #d7dde4;font-size:10px;color:#65717d}@media print{body{margin:16mm}}</style></head><body>","<p class='muted'>"+escape(user?.tenant_name||"Empresa")+"</p>","<h1>"+escape(selected.title)+"</h1>","<p class='muted'>Relatório #"+escape(selected.report_number||"—")+" · "+escape(selected.clients?.name||clientName(selected))+" · "+escape(periodLabel(selected))+"</p>","<p class='summary'>"+escape(selected.summary)+"</p>","<table><thead><tr><th>Data</th><th>Tipo</th><th>Serviço / entrega</th><th>Descrição</th><th>Status</th></tr></thead><tbody>"+rows+"</tbody></table>","<div class='footer'>Total de itens: "+escape(selected.total_items||0)+" · Emitido: "+escape(dateBR(selected.issued_at))+" · Entregue: "+escape(dateBR(selected.delivered_at))+"<br>Documento gerado a partir dos registros operacionais vinculados exclusivamente a este cliente.</div>","</body></html>"].join("");const popup=window.open("","_blank");if(!popup){toast.error("Permita pop-ups para exportar o PDF.");return;}popup.document.open();popup.document.write(html);popup.document.close();popup.focus();popup.print();};
+ const print=()=>{
+  if(!selected)return;
+  const items=Array.isArray(selected.service_report_items)?selected.service_report_items:[];
+  const deliveries=items.map(item=>({
+   activity:sourceLabel[item.source_type]||item.source_type||"Entrega",
+   result:[item.title,item.public_notes||item.description].filter(Boolean).join(" — ")||"Entrega registrada",
+   status:item.status||"Concluído",
+  }));
+  printAtrServiceReport({
+   title:selected.title||"Relatório de serviços",
+   client:selected.clients?.name||clientName(selected),
+   period:periodLabel(selected),
+   objective:"Consolidar os serviços e entregas concluídos e registrados para o cliente no período.",
+   summary:selected.summary||"Relatório consolidado a partir dos registros operacionais vinculados ao cliente.",
+   deliveries,
+   metrics:[
+    {label:"Entregas registradas",value:String(selected.total_items??items.length)},
+    {label:"Período",value:periodLabel(selected)},
+   ],
+   sections:[{
+    title:"Rastreabilidade",
+    content:"As entregas listadas foram extraídas dos registros operacionais vinculados ao cliente. Nenhum dado de outros clientes é incluído.",
+   }],
+   notes:"Emitido em "+new Date().toLocaleString("pt-BR")+".",
+   issuer:documentIssuerFromUser(user),
+   responsible:user?.name||user?.full_name||"ATR Studio",
+  });
+ };
  const filtered=useMemo(()=>reports,[reports]);
+ const openPupilaMetricsReport=()=>{
+  const pupila=clients.find(client=>/pupila/i.test(String(client.name||client.company||"")));
+  if(!pupila){toast.error("Ótica Pupila não foi encontrada na carteira desta empresa.");return;}
+  setClientId(pupila.id);
+  setPupilaPostMetrics({
+   period:"Período do resumo encaminhado (data não especificada)",
+   postsPublished:"",reach:"",likes:"",comments:"",shares:"",clicks:"",
+  });
+  setPupilaReportOpen(true);
+ };
+ const generatePupilaMetricsReport=()=>{
+  const pupila=clients.find(client=>client.id===clientId&&/pupila/i.test(String(client.name||client.company||"")))
+    ||clients.find(client=>/pupila/i.test(String(client.name||client.company||"")));
+  if(!pupila){toast.error("Ótica Pupila não foi encontrada na carteira.");return;}
+  const optional=(value)=>String(value||"").trim()?String(value).trim():"Não informado";
+  const postMetrics=[
+   ["Publicações realizadas",pupilaPostMetrics.postsPublished],
+   ["Alcance das publicações",pupilaPostMetrics.reach],
+   ["Curtidas",pupilaPostMetrics.likes],
+   ["Comentários",pupilaPostMetrics.comments],
+   ["Compartilhamentos",pupilaPostMetrics.shares],
+   ["Cliques nas publicações",pupilaPostMetrics.clicks],
+  ];
+  const postsProvided=postMetrics.some(([,value])=>String(value||"").trim());
+  const metrics=[
+   {label:"Visualizações no Google",value:"1.095"},
+   {label:"Interações no Google",value:"318"},
+   {label:"Posts publicados",value:optional(pupilaPostMetrics.postsPublished)},
+   {label:"Alcance dos posts",value:optional(pupilaPostMetrics.reach)},
+  ];
+  printAtrServiceReport({
+   title:"Relatório consolidado — Gestão Google e publicações",
+   client:"Ótica Pupila — Caxias do Sul",
+   period:pupilaPostMetrics.period||"Período não informado",
+   objective:"Apresentar o desempenho informado do Perfil da Empresa no Google e organizar os indicadores das publicações digitais da Ótica Pupila.",
+   summary:"O resumo recebido informa 1.095 visualizações e 318 interações no Google. O resultado demonstra exposição e atividade do público no perfil. A prioridade é transformar essa atenção em acessos ao site, contatos e oportunidades comerciais. Os indicadores de posts só serão considerados quando houver números registrados no relatório.",
+   metrics,
+   deliveries:[
+    {activity:"Gestão do Perfil da Empresa no Google",result:"1.095 visualizações e 318 interações, conforme dados fornecidos no resumo de desempenho.",status:"Dados informados"},
+    {activity:"Gestão de posts e publicações",result:postsProvided?"Indicadores de publicações preenchidos manualmente neste relatório.":"Quantidade, alcance e engajamento dos posts ainda não informados.",status:postsProvided?"Dados informados":"Pendente de dados"},
+   ],
+   sections:[
+    {title:"Desempenho do Google",content:"Visualizações: 1.095. Interações: 318. Próxima melhoria: reforçar os caminhos de conversão, principalmente cliques para o site e chamadas para contato."},
+    {title:"Desempenho dos posts",content:postMetrics.map(([label,value])=>label+": "+optional(value)).join("\n")+"\nOs campos sem informação não foram estimados nem preenchidos com valores presumidos."},
+    {title:"Próximas ações",content:"1. Melhorar chamadas para ação nas publicações e no Perfil da Empresa no Google.\n2. Reforçar links e botões que direcionam ao site da Ótica Pupila.\n3. Acompanhar cliques no site, contatos e solicitações para medir conversão, além das visualizações.\n4. Registrar por publicação alcance, curtidas, comentários, compartilhamentos e cliques."},
+    {title:"Fonte e qualidade dos dados",content:"Os números de 1.095 visualizações e 318 interações foram fornecidos no resumo enviado nesta conversa. O período exato não foi especificado. Os indicadores de posts foram deixados como não informados quando não havia números disponíveis. A integração ao vivo do Perfil da Empresa no Google não está conectada nesta conta; portanto, estes dados não foram validados por sincronização automática."},
+   ],
+   notes:"Relatório gerado pela ATR Studio. Métricas do Google reproduzidas conforme o resumo fornecido; métricas de posts são editáveis e não são inventadas.",
+   issuer:documentIssuerFromUser(user),
+   responsible:user?.name||user?.full_name||"ATR Studio",
+  });
+  setPupilaReportOpen(false);
+ };
  const clientName=(r)=>r.clients?.name||clients.find(c=>c.id===r.client_id)?.name||"Cliente";
  return <div className="rise space-y-6" data-testid="service-reports-page">
   <PageHeader title="Relatórios de serviços" subtitle="Consolide entregas concluídas de projetos, tarefas e ordens de serviço por cliente, com emissão e disponibilização no portal." action={<button onClick={load} className="inline-flex h-9 items-center gap-2 rounded-md border border-border px-3 text-sm"><RefreshCw size={14}/> Atualizar</button>}/>
@@ -37,7 +120,7 @@ export default function RelatoriosServicos(){
     <label className="text-xs text-muted-foreground">Data inicial<input type="date" value={periodStart} onChange={e=>setPeriodStart(e.target.value)} className={inputCls+" mt-1"}/></label>
     <label className="text-xs text-muted-foreground">Data final<input type="date" value={periodEnd} onChange={e=>setPeriodEnd(e.target.value)} className={inputCls+" mt-1"}/></label>
    </div>
-   <div className="flex flex-wrap gap-2"><button disabled={!!busy||!clientId} onClick={()=>generate()} className="inline-flex h-10 items-center gap-2 rounded-md bg-primary px-4 text-sm font-semibold text-primary-foreground disabled:opacity-50"><FileText size={15}/> Gerar para cliente</button><button disabled={!!busy||!clients.length} onClick={generateAll} className="inline-flex h-10 items-center gap-2 rounded-md border border-border px-4 text-sm font-semibold disabled:opacity-50"><Users size={15}/> Gerar para todos os clientes</button></div>
+   <div className="flex flex-wrap gap-2"><button disabled={!!busy||!clientId} onClick={()=>generate()} className="inline-flex h-10 items-center gap-2 rounded-md bg-primary px-4 text-sm font-semibold text-primary-foreground disabled:opacity-50"><FileText size={15}/> Gerar para cliente</button><button disabled={!!busy||!clients.length} onClick={generateAll} className="inline-flex h-10 items-center gap-2 rounded-md border border-border px-4 text-sm font-semibold disabled:opacity-50"><Users size={15}/> Gerar para todos os clientes</button><button type="button" disabled={!clients.some(c=>/pupila/i.test(String(c.name||c.company||"")))} onClick={openPupilaMetricsReport} className="inline-flex h-10 items-center gap-2 rounded-md border border-primary/30 px-4 text-sm font-semibold text-primary disabled:opacity-50">Relatório Ótica Pupila · Google + Posts</button></div>
   </section>
   {selected&&<section className="rounded-xl border border-border bg-card p-5 space-y-4" data-testid="service-report-detail">
    <div className="flex flex-wrap items-start justify-between gap-3"><div><p className="text-[10px] uppercase tracking-wider text-muted-foreground">Relatório #{selected.report_number||"—"} · {statusLabel[selected.status]||selected.status}</p><h2 className="mt-1 text-lg font-bold">{selected.title}</h2><p className="mt-1 text-sm text-muted-foreground">{selected.clients?.name||clientName(selected)} · {periodLabel(selected)}</p></div><div className="flex flex-wrap gap-2 print:hidden"><button onClick={print} className="inline-flex h-9 items-center gap-2 rounded-md border border-border px-3 text-sm"><Download size={14}/> PDF / Imprimir</button>{selected.status==="draft"&&<button disabled={!!busy} onClick={()=>action(selected.id,"issue")} className="inline-flex h-9 items-center gap-2 rounded-md border border-border px-3 text-sm"><CheckCircle2 size={14}/> Emitir</button>}{["draft","issued"].includes(selected.status)&&<button disabled={!!busy} onClick={()=>action(selected.id,"deliver")} className="inline-flex h-9 items-center gap-2 rounded-md bg-primary px-3 text-sm font-semibold text-primary-foreground"><Send size={14}/> Disponibilizar ao cliente</button>}{selected.status==="draft"&&<button onClick={()=>remove(selected.id)} className="h-9 rounded-md border border-destructive/30 px-3 text-sm text-destructive">Excluir rascunho</button>}<button onClick={()=>setSelected(null)} className="h-9 rounded-md border border-border px-3 text-sm">Fechar</button></div></div>
@@ -51,5 +134,6 @@ export default function RelatoriosServicos(){
    <div className="border-b border-border p-4"><h2 className="font-semibold">Histórico de relatórios</h2></div>
    <div className="divide-y divide-border">{filtered.map(r=><div key={r.id} className="flex flex-wrap items-center justify-between gap-3 p-4"><div className="min-w-0"><p className="text-sm font-semibold">{r.title}</p><p className="mt-1 text-xs text-muted-foreground">{clientName(r)} · {periodLabel(r)} · {r.total_items||0} entrega(s)</p></div><div className="flex items-center gap-2"><span className="rounded-md border border-border px-2 py-1 text-[10px]">{statusLabel[r.status]||r.status}</span><button onClick={()=>openReport(r.id)} disabled={!!busy} className="h-8 rounded-md border border-border px-3 text-xs">Abrir</button></div></div>)}{!filtered.length&&<p className="p-10 text-center text-sm text-muted-foreground">{loading?"Carregando...":"Nenhum relatório gerado."}</p>}</div>
   </section>
+  {pupilaReportOpen&&<div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/75 p-3" role="dialog" aria-modal="true" aria-label="Relatório consolidado da Ótica Pupila"><div className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-xl border border-border bg-card shadow-2xl"><div className="flex items-center justify-between border-b border-border p-5"><div><h2 className="font-semibold">Ótica Pupila — Google + Posts</h2><p className="mt-1 text-xs text-muted-foreground">PDF com timbrado ATR Studio. Métricas do Google conforme resumo recebido; indicadores dos posts editáveis.</p></div><button type="button" onClick={()=>setPupilaReportOpen(false)} className="rounded-md border border-border p-2">×</button></div><div className="grid gap-3 p-5 sm:grid-cols-2"><label className="grid gap-1 text-xs font-semibold sm:col-span-2">Período<input value={pupilaPostMetrics.period} onChange={e=>setPupilaPostMetrics(v=>({...v,period:e.target.value}))} className={inputCls}/></label><div className="rounded-lg border border-border p-3"><p className="text-xs text-muted-foreground">Visualizações no Google</p><p className="mt-1 text-xl font-bold">1.095</p></div><div className="rounded-lg border border-border p-3"><p className="text-xs text-muted-foreground">Interações no Google</p><p className="mt-1 text-xl font-bold">318</p></div><p className="text-xs font-semibold sm:col-span-2">Indicadores das publicações (preencha apenas os dados que tiver)</p><label className="grid gap-1 text-xs">Posts publicados<input type="number" min="0" value={pupilaPostMetrics.postsPublished} onChange={e=>setPupilaPostMetrics(v=>({...v,postsPublished:e.target.value}))} className={inputCls}/></label><label className="grid gap-1 text-xs">Alcance<input type="number" min="0" value={pupilaPostMetrics.reach} onChange={e=>setPupilaPostMetrics(v=>({...v,reach:e.target.value}))} className={inputCls}/></label><label className="grid gap-1 text-xs">Curtidas<input type="number" min="0" value={pupilaPostMetrics.likes} onChange={e=>setPupilaPostMetrics(v=>({...v,likes:e.target.value}))} className={inputCls}/></label><label className="grid gap-1 text-xs">Comentários<input type="number" min="0" value={pupilaPostMetrics.comments} onChange={e=>setPupilaPostMetrics(v=>({...v,comments:e.target.value}))} className={inputCls}/></label><label className="grid gap-1 text-xs">Compartilhamentos<input type="number" min="0" value={pupilaPostMetrics.shares} onChange={e=>setPupilaPostMetrics(v=>({...v,shares:e.target.value}))} className={inputCls}/></label><label className="grid gap-1 text-xs">Cliques<input type="number" min="0" value={pupilaPostMetrics.clicks} onChange={e=>setPupilaPostMetrics(v=>({...v,clicks:e.target.value}))} className={inputCls}/></label><p className="text-xs text-muted-foreground sm:col-span-2">Os números de posts não foram encontrados em uma fonte conectada. Campos vazios aparecerão como “Não informado” no PDF.</p></div><div className="flex justify-end gap-2 border-t border-border p-5"><button type="button" onClick={()=>setPupilaReportOpen(false)} className="rounded-md border border-border px-4 py-2 text-sm">Cancelar</button><button type="button" onClick={generatePupilaMetricsReport} className="rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground">Gerar PDF timbrado</button></div></div></div>}
  </div>;
 }
