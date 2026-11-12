@@ -34,9 +34,6 @@ function DynamicField({ field, value, onChange }) {
 export default function Clientes() {
   const { user } = useAuth();
   const [items, setItems] = useState([]);
-  const [vercelProjects, setVercelProjects] = useState([]);
-  const [vercelLoadError,setVercelLoadError] = useState("");
-  const [linkingProject, setLinkingProject] = useState("");
   const [niches, setNiches] = useState([]);
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
@@ -85,27 +82,13 @@ export default function Clientes() {
   const setNiche = (key) => (event) => f.setForm((state) => ({ ...state, niche_data: { ...(state.niche_data || {}), [key]: event.target.value } }));
   const setAddress = (key) => (event) => f.setForm((state) => ({ ...state, address: { ...(state.address || {}), [key]: event.target.value } }));
 
-  const loadVercelProjects=async()=>{try{const {data}=await http.get("/vercel-inventory");setVercelProjects(Array.isArray(data)?data:[]);setVercelLoadError("");}catch(err){setVercelLoadError(apiError(err.response?.data?.error,"Não foi possível carregar projetos da Vercel."))}};
-  useEffect(()=>{loadVercelProjects()},[]);
   const openCreate = () => { setEditingId(null); f.reset(); setOpen(true); };
   const openEdit = (client) => {
     setEditingId(client.id);
     f.setForm({kind: client.kind || "company", name: client.name || "", legal_name: client.legal_name || "", tax_id: client.tax_id || "", email: client.email || "", phone: client.phone || "", whatsapp: client.whatsapp || "", tags: (client.tags || []).join(", "), notes: client.notes || "", address: {street:"",number:"",district:"",city:"",state:"",zip:"",country:"Brasil",...(client.address || {})}, niche_data: client.niche_data || {}});
-    loadVercelProjects();
     setOpen(true);
   };
 
-  const assignProject = async (project,assign) => {
-    if(!editingId)return;
-    if(assign && project.client_id && project.client_id!==editingId){toast.error("Projeto já vinculado a outro cliente. Desvincule-o primeiro.");return;}
-    setLinkingProject(project.id);
-    try {
-      await http.put(`/vercel-inventory/${project.id}`,{client_id:assign?editingId:null,assignment_status:assign?"client_exclusive":"unassigned"});
-      const {data}=await http.get("/vercel-inventory");setVercelProjects(Array.isArray(data)?data:[]);
-      toast.success(assign?"Projeto vinculado ao cliente":"Projeto desvinculado");
-    }catch(err){toast.error(apiError(err.response?.data?.error,"Falha ao atualizar vínculo do projeto"))}
-    finally{setLinkingProject("")}
-  };
 
   const save = async (event) => {
     event.preventDefault();
@@ -246,7 +229,6 @@ export default function Clientes() {
         action={<button type="button" onClick={openCreate} data-testid="new-client-button" className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:opacity-90"><Plus size={15} /> Novo cliente</button>}
       />
 
-      <section className="rounded-xl border border-primary/30 bg-card p-4" data-testid="vercel-projects-summary"><div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-lg font-bold">Projetos Vercel dos clientes</h2><p className="text-sm text-muted-foreground">{vercelProjects.length} projetos no inventário · {vercelProjects.filter(p=>p.client_id).length} vinculados. Para vincular: escolha um cliente e clique em Editar.</p></div><button type="button" onClick={loadVercelProjects} className="rounded-md border border-border px-3 py-2 text-sm font-semibold">Atualizar projetos</button></div>{vercelLoadError&&<p role="alert" className="mt-3 text-sm text-destructive">Erro ao consultar a Vercel: {vercelLoadError}</p>}</section>
       <div className="grid gap-3 sm:grid-cols-3">
         <div className="rounded-xl border border-border bg-card p-4"><p className="text-xs text-muted-foreground">Clientes</p><p className="mt-2 font-display text-2xl font-bold">{items.length}</p></div>
         <div className="rounded-xl border border-border bg-card p-4"><p className="text-xs text-muted-foreground">Com WhatsApp</p><p className="mt-2 font-display text-2xl font-bold">{items.filter((item) => item.whatsapp).length}</p></div>
