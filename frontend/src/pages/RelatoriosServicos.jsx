@@ -6,9 +6,9 @@ import { PageHeader, inputCls } from "@/components/ui-kit";
 import { useAuth } from "@/context/AuthContext";
 
 const statusLabel={draft:"Rascunho",issued:"Emitido",delivered:"Entregue ao cliente",archived:"Arquivado"};
-const dateBR=(value)=>value?new Date(value).toLocaleDateString("pt-BR"):"—";
+const dateBR=(value)=>value?new Date(String(value).length===10?String(value)+"T12:00:00":value).toLocaleDateString("pt-BR"):"—";
 const periodLabel=(r)=>r.period_start||r.period_end?dateBR(r.period_start)+" a "+dateBR(r.period_end):"Todo o histórico";
-const sourceLabel={project:"Projeto",task:"Atividade",service_order:"Ordem de serviço",manual:"Registro manual"};
+const sourceLabel={project:"Projeto",task:"Atividade",service_order:"Ordem de serviço",ticket:"Atendimento",manual:"Registro manual"};
 function Kpi({label,value,icon:Icon}){return <div className="rounded-xl border border-border bg-card p-4"><div className="flex items-center justify-between gap-3"><div><p className="text-xs text-muted-foreground">{label}</p><p className="mt-2 text-2xl font-bold">{value}</p></div><Icon size={19} className="text-primary"/></div></div>}
 export default function RelatoriosServicos(){
  const {user}=useAuth();
