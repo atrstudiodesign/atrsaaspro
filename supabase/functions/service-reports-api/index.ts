@@ -67,9 +67,15 @@ Deno.serve(async(req:Request)=>{
    const projects=(allProjects||[]).filter((p:any)=>belongsToClient(p.client_id,p.client));
    const projectIds=projects.map((p:any)=>p.id);
    let tasks:any[]=[];if(projectIds.length){const {data,error}=await a.from("tasks").select("id,title,status,due_date,created_at,project_id").eq("tenant_id",tenantId).in("project_id",projectIds).in("status",["done","completed","concluido","concluida"]).order("created_at",{ascending:false});if(error)throw error;tasks=(data||[]).filter((t:any)=>withinPeriod(t.due_date||t.created_at,periodStart,periodEnd));}
-   const {data:orders,error:ordersError}=await a.from("service_orders").select("id,number,title,status,solution,scheduled_at,created_at").eq("tenant_id",tenantId).eq("client_id",clientId).in("status",["done","completed","concluida","concluído"]).order("created_at",{ascending:false});if(ordersError)throw ordersError;
+   const {data:allOrders,error:ordersError}=await a.from("service_orders").select("id,number,title,status,client_id,client_name,ticket_id,solution,scheduled_at,created_at").eq("tenant_id",tenantId).in("status",["done","completed","concluida","concluído"]).order("created_at",{ascending:false});if(ordersError)throw ordersError;
+   const orders=(allOrders||[]).filter((o:any)=>belongsToClient(o.client_id,o.client_name));
+   const {data:allTickets,error:ticketsError}=await a.from("tickets").select("id,subject,client,client_id,status,created_at").eq("tenant_id",tenantId).in("status",["resolvido","resolved","done","completed"]);if(ticketsError)throw ticketsError;
+   const tickets=(allTickets||[]).filter((t:any)=>belongsToClient(t.client_id,t.client));
    const completedProjects=(projects||[]).filter((p:any)=>["done","completed","concluido","concluida"].includes(String(p.status||"").toLowerCase())&&withinPeriod(p.end_date||p.created_at,periodStart,periodEnd));
-   const completedOrders=(orders||[]).filter((o:any)=>withinPeriod(o.scheduled_at||o.created_at,periodStart,periodEnd));
+   const completedOrders=orders.filter((o:any)=>withinPeriod(o.scheduled_at||o.created_at,periodStart,periodEnd));
+   const completedTickets=tickets.filter((t:any)=>withinPeriod(t.created_at,periodStart,periodEnd));
+   const orderTicketIds=new Set(completedOrders.map((o:any)=>o.ticket_id).filter(Boolean));
+   const standaloneTickets=completedTickets.filter((t:any)=>!orderTicketIds.has(t.id));
    const entries=[
     ...completedProjects.map((p:any)=>({tenant_id:tenantId,client_id:clientId,source_type:"project",source_id:p.id,title:p.name,description:"Projeto concluído.",status:"Concluído",performed_at:p.end_date||p.created_at,quantity:1,unit:"projeto",public_notes:"",sort_order:0})),
     ...tasks.map((t:any)=>({tenant_id:tenantId,client_id:clientId,source_type:"task",source_id:t.id,title:t.title,description:"Atividade concluída.",status:"Concluído",performed_at:t.due_date||t.created_at,quantity:1,unit:"atividade",public_notes:"",sort_order:0})),
