@@ -6,7 +6,7 @@ const base=Deno.env.get("SUPABASE_URL")||"",service=Deno.env.get("SUPABASE_SERVI
 const admin=()=>createClient(base,service,{auth:{persistSession:false,autoRefreshToken:false}});
 const pathOf=(req:Request)=>{const u=new URL(req.url);return u.searchParams.get("path")||u.pathname.replace(/^\/service-reports-api/,"")||"/reports";};
 const withinPeriod=(value:any,start?:string,end?:string)=>{if(!value)return !start&&!end;const day=String(value).slice(0,10);return (!start||day>=start)&&(!end||day<=end);};
-const normalizeClient=(value:any)=>String(value||"").normalize("NFD").replace(/[\\u0300-\\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]/g,"");
+const normalizeClient=(value:any)=>String(value||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]/g,"");
 async function authContext(req:Request){
  const token=(req.headers.get("Authorization")||"").replace(/^Bearer /,"");if(!token)return null;
  const a=admin(),{data,error}=await a.auth.getUser(token);if(error||!data.user)return null;
@@ -60,7 +60,11 @@ Deno.serve(async(req:Request)=>{
    const {data:client,error:clientError}=await a.from("clients").select("id,name").eq("tenant_id",tenantId).eq("id",clientId).maybeSingle();if(clientError)throw clientError;if(!client)return json({error:"Cliente não pertence à empresa ativa."},404);
    const {data:allProjects,error:projectsError}=await a.from("projects").select("id,name,client,client_id,status,start_date,end_date,created_at").eq("tenant_id",tenantId).order("created_at",{ascending:false});if(projectsError)throw projectsError;
    const clientKey=normalizeClient(client.name);
-   const projects=(allProjects||[]).filter((p:any)=>p.client_id===clientId||normalizeClient(p.client)===clientKey);
+   const {data:tenantClients,error:tenantClientsError}=await a.from("clients").select("id,name").eq("tenant_id",tenantId);if(tenantClientsError)throw tenantClientsError;
+   const aliasMatches=(tenantClients||[]).filter((c:any)=>c.id===clientId||(()=>{const key=normalizeClient(c.name);return key===clientKey||(key.length>=8&&clientKey.length>=8&&(key.startsWith(clientKey)||clientKey.startsWith(key)));})());
+   const allowLegacyNameMatch=aliasMatches.length===1;
+   const belongsToClient=(recordId:any,recordName:any)=>recordId===clientId||(allowLegacyNameMatch&&(()=>{const key=normalizeClient(recordName);return key===clientKey||(key.length>=8&&clientKey.length>=8&&(key.startsWith(clientKey)||clientKey.startsWith(key)));})());
+   const projects=(allProjects||[]).filter((p:any)=>belongsToClient(p.client_id,p.client));
    const projectIds=projects.map((p:any)=>p.id);
    let tasks:any[]=[];if(projectIds.length){const {data,error}=await a.from("tasks").select("id,title,status,due_date,created_at,project_id").eq("tenant_id",tenantId).in("project_id",projectIds).in("status",["done","completed","concluido","concluida"]).order("created_at",{ascending:false});if(error)throw error;tasks=(data||[]).filter((t:any)=>withinPeriod(t.due_date||t.created_at,periodStart,periodEnd));}
    const {data:orders,error:ordersError}=await a.from("service_orders").select("id,number,title,status,solution,scheduled_at,created_at").eq("tenant_id",tenantId).eq("client_id",clientId).in("status",["done","completed","concluida","concluído"]).order("created_at",{ascending:false});if(ordersError)throw ordersError;
@@ -70,11 +74,11 @@ Deno.serve(async(req:Request)=>{
     ...completedProjects.map((p:any)=>({tenant_id:tenantId,client_id:clientId,source_type:"project",source_id:p.id,title:p.name,description:"Projeto concluído.",status:"Concluído",performed_at:p.end_date||p.created_at,quantity:1,unit:"projeto",public_notes:"",sort_order:0})),
     ...tasks.map((t:any)=>({tenant_id:tenantId,client_id:clientId,source_type:"task",source_id:t.id,title:t.title,description:"Atividade concluída.",status:"Concluído",performed_at:t.due_date||t.created_at,quantity:1,unit:"atividade",public_notes:"",sort_order:0})),
     ...completedOrders.map((o:any)=>({tenant_id:tenantId,client_id:clientId,source_type:"service_order",source_id:o.id,title:o.title,description:"Ordem de serviço concluída.",status:"Concluído",performed_at:o.scheduled_at||o.created_at,quantity:1,unit:"serviço",public_notes:String(o.solution||"").slice(0,4000),sort_order:0})),
-    ...completedTickets.map((t:any)=>({tenant_id:tenantId,client_id:clientId,source_type:"ticket",source_id:t.id,title:t.subject,description:"Atendimento concluído.",status:"Resolvido",performed_at:t.created_at,quantity:1,unit:"atendimento",public_notes:"",sort_order:0}))
+    ...standaloneTickets.map((t:any)=>({tenant_id:tenantId,client_id:clientId,source_type:"ticket",source_id:t.id,title:t.subject,description:"Atendimento concluído.",status:"Resolvido",performed_at:t.created_at,quantity:1,unit:"atendimento",public_notes:"",sort_order:0}))
    ].sort((x:any,y:any)=>new Date(x.performed_at||0).getTime()-new Date(y.performed_at||0).getTime()).map((x:any,i:number)=>({...x,sort_order:i}));
    const title=String(body.title||("Relatório de serviços - "+client.name)).trim();
    const summary=String(body.summary||(entries.length+" entrega(s) concluída(s) no período selecionado.")).trim();
-   const snapshot={generated_at:new Date().toISOString(),sources:{projects:completedProjects.length,tasks:tasks.length,service_orders:completedOrders.length,tickets:completedTickets.length},source:"live_operational_data"};
+   const snapshot={generated_at:new Date().toISOString(),sources:{projects:completedProjects.length,tasks:tasks.length,service_orders:completedOrders.length,tickets:standaloneTickets.length},source:"live_operational_data"};
    const {data:report,error:reportError}=await a.from("service_reports").insert({tenant_id:tenantId,client_id:clientId,title,period_start:periodStart,period_end:periodEnd,status:"draft",summary,total_items:entries.length,snapshot,created_by:ctx.user.id}).select("id").single();if(reportError)throw reportError;
    if(entries.length){const rows=entries.map((entry:any)=>({...entry,report_id:report.id}));const {error}=await a.from("service_report_items").insert(rows);if(error){await a.from("service_reports").delete().eq("tenant_id",tenantId).eq("id",report.id);throw error;}}
    await a.from("audit_logs").insert({tenant_id:tenantId,actor_id:ctx.user.id,action:"service_report.generate",entity_type:"service_report",entity_id:report.id,metadata:{client_id:clientId,total_items:entries.length,sources:snapshot.sources}});
