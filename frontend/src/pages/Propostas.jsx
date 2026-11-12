@@ -73,7 +73,28 @@ export default function Propostas(){
   },[searchParams,setSearchParams,opportunities,clients]);
   const loadDetail=async p=>{const {data}=await http.get(`/commercial/proposals/${p.id}`);return data};
   const fillEditor=(x,detailItems)=>{setForm({...initialForm,document_kind:x.document_kind||"proposal",title:x.title||"",client_name:x.client_name||"",client_id:x.client_id||null,opportunity_id:x.opportunity_id||null,valid_until:x.valid_until||"",discount:Number(x.discount||0),scope:x.scope||"",payment_method:x.payment_method||"",payment_terms:x.payment_terms||"",delivery_days:Number(x.delivery_days||0),start_forecast:x.start_forecast||"",warranty_days:Number(x.warranty_days||0),terms:x.terms||"",notes:x.notes||"",internal_notes:x.internal_notes||"",template_id:x.template_id||null});const mapped=(detailItems||[]).map(i=>({service_id:i.service_id||"",source_key:i.service_id||"",description:i.description||"",quantity:Number(i.quantity||1),unit_price:Number(i.unit_price||0)}));setItems(mapped.length?mapped:[emptyItem()]);setFormTab("dados");setOpen(true)};
-  const openEdit=async p=>{try{const data=await loadDetail(p),x=data.proposal||p;setEditingId(x.id);setEditingNumber(x.number);fillEditor(x,data.items)}catch(err){toast.error(apiError(err.response?.data?.error,"Não foi possível abrir a proposta."))}};
+  const openEdit=async proposalRow=>{
+    try{
+      if(!proposalRow?.id)throw new Error("Registro de proposta sem identificador.");
+      const detail=await loadDetail(proposalRow);
+      const proposal=detail?.proposal||detail?.data?.proposal||proposalRow;
+      const rawItems=Array.isArray(detail?.items)?detail.items:Array.isArray(detail?.proposal?.items)?detail.proposal.items:[];
+      const safeItems=rawItems.filter(item=>item&&typeof item==="object").map(item=>({
+        service_id:item.service_id||"",
+        source_key:item.service_id||"",
+        description:String(item.description||""),
+        quantity:Number(item.quantity||1),
+        unit_price:Number(item.unit_price||0),
+      }));
+      if(!proposal?.id)throw new Error("A API não retornou um cadastro válido para edição.");
+      setEditingId(proposal.id);
+      setEditingNumber(proposal.number??null);
+      fillEditor(proposal,safeItems);
+    }catch(err){
+      console.error("ATR SAAS: falha ao abrir edição da proposta",err);
+      toast.error(apiError(err.response?.data?.error,err.message||"Não foi possível abrir a proposta. Atualize a tela e tente novamente."));
+    }
+  };
   const duplicate=async p=>{try{const data=await loadDetail(p),x=data.proposal||p;setEditingId(null);setEditingNumber(null);fillEditor({...x,title:`${x.title} — cópia`,opportunity_id:null,valid_until:"",start_forecast:""},data.items)}catch(err){toast.error(apiError(err.response?.data?.error,"Não foi possível duplicar a proposta."))}};
 
   const saveProposal=async(e)=>{e.preventDefault();if(!form.title.trim()){toast.error("Informe o título da proposta.");setFormTab("dados");return}if(!form.client_id&&!form.client_name.trim()){toast.error("Selecione ou informe um cliente.");setFormTab("dados");return}const validItems=items.filter(i=>String(i.description).trim()&&Number(i.quantity)>0);if(!validItems.length){toast.error("Adicione pelo menos um item válido.");setFormTab("itens");return}setSaving(true);try{const payload={...form,discount,delivery_days:Number(form.delivery_days)||0,warranty_days:Number(form.warranty_days)||0,valid_until:form.valid_until||null,start_forecast:form.start_forecast||null,items:validItems.map((i,index)=>({service_id:i.service_id||null,description:i.description,quantity:Number(i.quantity)||1,unit_price:Number(i.unit_price)||0,sort_order:index}))};const {data}=editingId?await http.put(`/commercial/proposals/${editingId}`,payload):await http.post("/commercial/proposals",payload);const number=data?.proposal?.number||editingNumber||"";resetEditor();await load();toast.success(editingId?`${form.document_kind==="budget"?"Orçamento":"Proposta"} #${number} atualizado`:`${form.document_kind==="budget"?"Orçamento":"Proposta"} #${number} criado`)}catch(err){toast.error(apiError(err.response?.data?.error,editingId?"Não foi possível salvar as alterações.":"Não foi possível criar a proposta."))}finally{setSaving(false)}};
