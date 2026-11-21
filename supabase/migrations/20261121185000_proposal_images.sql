@@ -10,6 +10,7 @@ create table if not exists public.proposal_images (
 );
 create index if not exists proposal_images_tenant_proposal_idx on public.proposal_images(tenant_id,proposal_id);
 alter table public.proposal_images enable row level security;
+grant select,insert,update,delete on public.proposal_images to authenticated;
 drop policy if exists proposal_images_select on public.proposal_images;
 create policy proposal_images_select on public.proposal_images for select to authenticated using (tenant_id=public.current_tenant_id() and public.tenant_has_permission(tenant_id,'crm.read'));
 drop policy if exists proposal_images_write on public.proposal_images;
