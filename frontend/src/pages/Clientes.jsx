@@ -8,6 +8,8 @@ import { useAuth } from "@/context/AuthContext";
 import RecordActions from "@/components/RecordActions";
 import { documentIssuerFromUser } from "@/lib/documents";
 
+const normalizeClientTags = (tags) => Array.isArray(tags) ? tags.filter(Boolean).join(", ") : typeof tags === "string" ? tags : "";
+const normalizeClientAddress = (address) => address && typeof address === "object" && !Array.isArray(address) ? address : {};
 const fallbackFields = [
   { key: "service_location", label: "Local de atendimento", type: "text" },
   { key: "contact", label: "Contato operacional", type: "text" },
@@ -73,7 +75,8 @@ export default function Clientes() {
   }, []);
 
   const nicheConfig = useMemo(() => niches.find((item) => item.code === niche), [niches, niche]);
-  const clientFields = nicheConfig?.field_schema?.client_fields || fallbackFields;
+  const configuredFields = nicheConfig?.field_schema?.client_fields;
+  const clientFields = Array.isArray(configuredFields) ? configuredFields.filter(field => field && typeof field.key === "string" && field.key) : fallbackFields;
   const filtered = useMemo(() => {
     const term = query.trim().toLowerCase();
     return items.filter((item) => !term || `${item.name} ${item.legal_name || ""} ${item.tax_id || ""} ${item.email || ""} ${item.phone || ""} ${item.whatsapp || ""}`.toLowerCase().includes(term));
@@ -85,7 +88,7 @@ export default function Clientes() {
   const openCreate = () => { setEditingId(null); f.reset(); setOpen(true); };
   const openEdit = (client) => {
     setEditingId(client.id);
-    f.setForm({kind: client.kind || "company", name: client.name || "", legal_name: client.legal_name || "", tax_id: client.tax_id || "", email: client.email || "", phone: client.phone || "", whatsapp: client.whatsapp || "", tags: (client.tags || []).join(", "), notes: client.notes || "", address: {street:"",number:"",district:"",city:"",state:"",zip:"",country:"Brasil",...(client.address || {})}, niche_data: client.niche_data || {}});
+    f.setForm({kind: client.kind || "company", name: client.name || "", legal_name: client.legal_name || "", tax_id: client.tax_id || "", email: client.email || "", phone: client.phone || "", whatsapp: client.whatsapp || "", tags: normalizeClientTags(client.tags), notes: client.notes || "", address: {street:"",number:"",district:"",city:"",state:"",zip:"",country:"Brasil",...normalizeClientAddress(client.address)}, niche_data: client.niche_data || {}});
     setOpen(true);
   };
 
