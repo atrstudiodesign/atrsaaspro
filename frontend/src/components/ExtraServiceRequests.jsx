@@ -1,5 +1,5 @@
 import React,{useEffect,useState} from "react";
-import http from "@/lib/api";
+import { http } from "@/lib/api";
 const names={meta_instagram:"Meta Business / Instagram",ga4:"Google Analytics 4",google_ads:"Google Ads",seo_search_console:"SEO / Search Console",monitoring:"Monitorização e relatórios"};
 const states={requested:"Solicitado",quoted:"Orçamento enviado",contracted:"Contratado",declined:"Recusado"};
 export default function ExtraServiceRequests({projectId}){const [rows,setRows]=useState([]),[error,setError]=useState(""),[busy,setBusy]=useState(""),[loading,setLoading]=useState(true);
