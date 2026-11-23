@@ -18,9 +18,9 @@ Deno.serve(async(req)=>{
  const {data:memberships,error:memberError}=await db.from("tenant_memberships").select("role,is_active").eq("user_id",user.id).eq("tenant_id",project.tenant_id).eq("is_active",true);
  if(memberError)throw memberError;
  const member=(memberships||[]).find((m:any)=>m.role!=="client");
- const {data:links,error:linkError}=await db.from("client_user_links").select("id").eq("user_id",user.id).eq("tenant_id",project.tenant_id).eq("client_id",project.client_id).eq("is_active",true);
+ const {data:links,error:linkError}=await db.from("client_user_links").select("id,permissions").eq("user_id",user.id).eq("tenant_id",project.tenant_id).eq("client_id",project.client_id).eq("is_active",true);
  if(linkError)throw linkError;
- const isClient=(memberships||[]).some((m:any)=>m.role==="client")&&(links||[]).length>0;
+ const isClient=(memberships||[]).some((m:any)=>m.role==="client")&&(links||[]).some((link:any)=>link.permissions?.["portal.projects.read"]===true);
  if(!member&&!isClient)return json({error:"Acesso negado ao projeto"},403);
  const scope={tenant_id:project.tenant_id,client_id:project.client_id,project_id:project.id};
  const kind=url.searchParams.get("kind")||"overview";
