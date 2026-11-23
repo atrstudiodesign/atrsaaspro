@@ -37,8 +37,9 @@ Deno.serve(async(req)=>{
  if(req.method==="POST"){
   if(kind==="messages"){
    const body=await req.json(),value=String(body.body||"").trim();
+   const channel=String(body.channel||"geral");if(!["geral","cronograma","materiais","aprovacoes"].includes(channel))return json({error:"Canal inválido"},400);
    if(!value||value.length>4000)return json({error:"Mensagem deve ter entre 1 e 4000 caracteres"},400);
-   const {data,error}=await db.from(table).insert({...scope,user_id:user.id,body:value}).select("*").single();if(error)throw error;return json(data,201);
+   const {data,error}=await db.from(table).insert({...scope,user_id:user.id,body:value,channel}).select("*").single();if(error)throw error;return json(data,201);
   }
   if(kind==="stages"){
    if(!member)return json({error:"Somente a equipe pode alterar etapas"},403);
