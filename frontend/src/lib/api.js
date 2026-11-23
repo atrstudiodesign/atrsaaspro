@@ -46,6 +46,7 @@ http.interceptors.request.use((config) => {
   else if (originalUrl === "/client-production") config.url = CLIENT_PRODUCTION_URL;
   else if (originalUrl === "/branding/logo") config.url = BRANDING_URL;
   else if (originalUrl === "/project-collaboration") config.url = PROJECT_COLLABORATION_URL;
+  else if (originalUrl.startsWith("/project-guest")) config.url = `${FUNCTIONS_BASE}/project-guest-api${originalUrl.replace("/project-guest","")}`;
   else if (/^\/portal(\/|$)/.test(originalUrl)) config.url = `${PORTAL_URL}?path=${encodeURIComponent(originalUrl.replace(/^\/portal/, "") || "/summary")}`;
   else if (/^\/billing(\/|$)/.test(originalUrl)) config.url = `${BILLING_URL}?path=${encodeURIComponent(originalUrl.replace(/^\/billing/, "") || "/status")}`;
   else if (/^\/hunter(\/|$)/.test(originalUrl)) {
