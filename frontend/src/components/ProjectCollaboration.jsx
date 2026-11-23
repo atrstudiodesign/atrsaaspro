@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { http, apiError } from "@/lib/api";
 const empty={project:null,stages:[],messages:[],files:[],can_manage:false};
@@ -6,10 +6,10 @@ const fmt=d=>d?new Date(d).toLocaleString("pt-BR"):"";
 export default function ProjectCollaboration({projects=[]}){
  const [projectId,setProjectId]=useState(""),[data,setData]=useState(empty),[busy,setBusy]=useState(false),[error,setError]=useState("");
  const [message,setMessage]=useState(""),[title,setTitle]=useState(""),[date,setDate]=useState("");
- const load=async(id=projectId,quiet=false)=>{if(!id)return;try{const {data:result}=await http.get("/project-collaboration",{params:{project_id:id}});setData(result);setError("");}catch(e){if(!quiet)setError(apiError(e.response?.data?.error,"Não foi possível carregar o acompanhamento."));}};
- useEffect(()=>{setProjectId(projects.some(p=>p.id===projectId)?projectId:(projects[0]?.id||""));},[projects.map(p=>p.id).join(",")]);
- useEffect(()=>{setData(empty);load(projectId);if(!projectId)return;const timer=setInterval(()=>{if(document.visibilityState==="visible")load(projectId,true);},6000);return()=>clearInterval(timer);},[projectId]);
- const send=async(e)=>{e.preventDefault();if(!message.trim())return;setBusy(true);try{await http.post("/project-collaboration",{body:message.trim()},{params:{project_id:projectId,kind:"messages"}});setMessage("");await load();}catch(e){toast.error(apiError(e.response?.data?.error,"Erro ao enviar mensagem"));}finally{setBusy(false);}};
+ const load=useCallback(async(id,quiet=false)=>{if(!id)return;try{const {data:result}=await http.get("/project-collaboration",{params:{project_id:id}});setData(result);setError("");}catch(e){if(!quiet)setError(apiError(e.response?.data?.error,"Não foi possível carregar o acompanhamento."));}},[]);
+ useEffect(()=>{setProjectId(current=>projects.some(p=>p.id===current)?current:(projects[0]?.id||""));},[projects]);
+ useEffect(()=>{setData(empty);load(projectId);if(!projectId)return;const timer=setInterval(()=>{if(document.visibilityState==="visible")load(projectId,true);},6000);return()=>clearInterval(timer);},[projectId,load]);
+ const send=async(e)=>{e.preventDefault();if(!message.trim())return;setBusy(true);try{await http.post("/project-collaboration",{body:message.trim()},{params:{project_id:projectId,kind:"messages"}});setMessage("");await load(projectId);}catch(e){toast.error(apiError(e.response?.data?.error,"Erro ao enviar mensagem"));}finally{setBusy(false);}};
  const addStage=async(e)=>{e.preventDefault();if(!title.trim())return;setBusy(true);try{await http.post("/project-collaboration",{title:title.trim(),due_date:date||null,sort_order:data.stages.length},{params:{project_id:projectId,kind:"stages"}});setTitle("");setDate("");await load();}catch(e){toast.error(apiError(e.response?.data?.error,"Erro ao criar etapa"));}finally{setBusy(false);}};
  const changeStage=async(id,status)=>{setBusy(true);try{await http.patch("/project-collaboration",{id,status},{params:{project_id:projectId,kind:"stages"}});await load();}catch(e){toast.error(apiError(e.response?.data?.error,"Erro ao atualizar etapa"));}finally{setBusy(false);}};
  const upload=async(e)=>{const file=e.target.files?.[0];if(!file)return;if(file.size>5242880){toast.error("Limite de 5 MB");return;}setBusy(true);try{const base64=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(String(reader.result).split(",")[1]);reader.onerror=reject;reader.readAsDataURL(file);});await http.post("/project-collaboration",{filename:file.name,mime_type:file.type,base64},{params:{project_id:projectId,kind:"files"},timeout:60000});await load();toast.success("Arquivo enviado");}catch(err){toast.error(apiError(err.response?.data?.error,"Falha ao anexar arquivo"));}finally{setBusy(false);e.target.value="";}};
