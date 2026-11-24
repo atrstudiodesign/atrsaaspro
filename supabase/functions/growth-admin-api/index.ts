@@ -58,11 +58,11 @@ Deno.serve(async(req)=>{
        try{result=action==="audit"?await technicalAudit(site.domain):await googleAudit(svc,a.tenant_id,site);}
        catch(e){result={status:"error",checked_at:nowIso(),message:(e as Error).message};}
        const payload:any={[field]:result,updated_at:nowIso()};
-       if(action==="audit"&&result.status==="complete")Object.assign(payload,{audit_score:result.score,issues:result.issues,last_audit_at:result.checked_at});
+       if(action==="audit"&&"score" in result&&"issues" in result&&result.status==="complete")Object.assign(payload,{audit_score:result.score,issues:result.issues,last_audit_at:result.checked_at});
        // Compare timestamp so an edit or a newer run cannot be overwritten by this result.
        const {data,error}=await svc.from("seo_sites").update(payload).eq("tenant_id",a.tenant_id).eq("id",id).eq("updated_at",site.updated_at).select("*,clients(name)").maybeSingle();
        if(error)throw error;if(!data)return json({error:"O site foi alterado durante a consulta. Execute novamente."},409);
-       await audit(a,"seo.site."+action,"seo_site",id,{status:result.status||"collected"});return json(data);
+       await audit(a,"seo.site."+action,"seo_site",id,{status:"status" in result?result.status:"collected"});return json(data);
      }
      if((req.method==="POST"&&!id)||(req.method==="PUT"&&id&&parts.length===2)){
        const b=await req.json().catch(()=>({}));let payload:Record<string,unknown>;
