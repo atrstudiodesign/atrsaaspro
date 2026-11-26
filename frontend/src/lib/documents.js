@@ -1,11 +1,11 @@
 const esc = (value) => String(value ?? "").replace(/[&<>'"]/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "'": "&#39;", '"': "&quot;" }[char]));
-const money = (value) => Number(value || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+const money = (value, currency = "BRL") => { if (!["BRL","EUR","USD"].includes(currency)) throw new Error("Moeda não suportada"); return Number(value || 0).toLocaleString(currency === "EUR" ? "pt-PT" : currency === "USD" ? "en-US" : "pt-BR", { style: "currency", currency }); };
 const date = (value) => value ? new Date(`${String(value).slice(0, 10)}T12:00:00`).toLocaleDateString("pt-BR") : "—";
 const defaultLogo = () => `${window.location.origin}/atrstudio-logo.png`;
 const safeColor = (value) => /^#[0-9a-f]{6}$/i.test(String(value || "")) ? String(value) : "#00C853";
 const safeSignature = (value) => /^data:image\/(png|jpeg);base64,/i.test(String(value || "")) ? String(value) : "";
 
-export function formatDocumentMoney(value) { return money(value); }
+export function formatDocumentMoney(value, currency = "BRL") { return money(value, currency); }
 export function formatDocumentDate(value) { return date(value); }
 
 export function documentIssuerFromUser(user) {
@@ -28,12 +28,12 @@ export function documentIssuerFromUser(user) {
   };
 }
 
-function renderReceipt({ type, number, title, subtitle, recipient, rows, total, notes, issuer, sections }) {
+function renderReceipt({ type, number, title, subtitle, recipient, rows, total, notes, issuer, sections, currency = "BRL" }) {
   const issuerName = issuer.legal_name || "ATR Studio";
   const client = recipient.find((item) => /cliente/i.test(item?.label || ""))?.value || "—";
   const validity = recipient.find((item) => /validade/i.test(item?.label || ""))?.value || "—";
   const payment = sections.find((section) => /pagamento|condiç/i.test(section?.title || ""))?.content || "A combinar";
-  const rowHtml = rows.length ? rows.map((row) => `<div class="r-item"><div><b>${esc(row.description)}</b><span>${esc(row.quantity ?? 1)} x ${row.unit != null ? money(row.unit) : "—"}</span></div><strong>${row.total != null ? money(row.total) : "—"}</strong></div>`).join("") : `<div class="r-empty">Nenhum item informado</div>`;
+  const rowHtml = rows.length ? rows.map((row) => `<div class="r-item"><div><b>${esc(row.description)}</b><span>${esc(row.quantity ?? 1)} x ${row.unit != null ? money(row.unit, currency) : "—"}</span></div><strong>${row.total != null ? money(row.total, currency) : "—"}</strong></div>`).join("") : `<div class="r-empty">Nenhum item informado</div>`;
   const compactType = /orçamento/i.test(type) ? "ORÇAMENTO" : "PROPOSTA COMERCIAL";
   return `<main class="receipt printable-mode" data-mode="receipt">
     <div class="r-head"><img src="${esc(issuer.logo_url || defaultLogo())}" alt="${esc(issuerName)}"><h1>${esc(issuerName)}</h1>${issuer.slogan ? `<p>${esc(issuer.slogan)}</p>` : ""}${issuer.tax_id ? `<span>CNPJ/CPF: ${esc(issuer.tax_id)}</span>` : ""}${issuer.phone ? `<span>${esc(issuer.phone)}</span>` : ""}${issuer.website ? `<span>${esc(issuer.website.replace(/^https?:\/\//, ""))}</span>` : ""}${issuer.city_label ? `<span>${esc(issuer.city_label)}</span>` : ""}</div>
@@ -41,25 +41,25 @@ function renderReceipt({ type, number, title, subtitle, recipient, rows, total, 
     <div class="r-block"><b>CLIENTE</b><span>${esc(client)}</span></div><div class="r-rule dashed"></div>
     <div class="r-block"><b>${esc(title || compactType)}</b>${subtitle ? `<span>${esc(subtitle)}</span>` : ""}</div><div class="r-rule dashed"></div>
     <div class="r-items">${rowHtml}</div><div class="r-rule"></div>
-    <div class="r-total"><b>TOTAL</b><strong>${total == null ? "—" : money(total)}</strong></div><div class="r-rule"></div>
+    <div class="r-total"><b>TOTAL</b><strong>${total == null ? "—" : money(total, currency)}</strong></div><div class="r-rule"></div>
     <div class="r-meta"><span><b>Pgto:</b> ${esc(payment)}</span>${notes ? `<span><b>Obs.:</b> ${esc(notes)}</span>` : ""}</div>
     <div class="r-contact"><b>Fale conosco pelo WhatsApp</b>${issuer.phone ? `<span>${esc(issuer.phone)}</span>` : ""}${issuer.website ? `<span>${esc(issuer.website.replace(/^https?:\/\//, ""))}</span>` : ""}</div>
     <div class="r-rule"></div><div class="r-foot"><b>Obrigado pela preferência!</b><span>DOCUMENTO NÃO FISCAL</span><small>Este documento não substitui nota fiscal.</small></div>
   </main>`;
 }
 
-function renderContract({ number, title, recipient, rows, total, notes, issuer, sections, responsible, signature, issued }) {
+function renderContract({ number, title, recipient, rows, total, notes, issuer, sections, responsible, signature, issued, currency = "BRL" }) {
   const issuerName = issuer.legal_name || "ATR Studio";
   const client = recipient.find((item) => /cliente/i.test(item?.label || ""))?.value || "CLIENTE";
   const commercialTerms = sections.find((section) => /condiç|pagamento/i.test(section?.title || ""))?.content || "Conforme proposta comercial aprovada pelas partes.";
-  const scope = rows.length ? rows.map((row, index) => `${index + 1}. ${row.description} — ${row.quantity ?? 1} x ${row.unit != null ? money(row.unit) : "valor conforme proposta"}`).join("\n") : title || "Serviços conforme proposta comercial.";
+  const scope = rows.length ? rows.map((row, index) => `${index + 1}. ${row.description} — ${row.quantity ?? 1} x ${row.unit != null ? money(row.unit, currency) : "valor conforme proposta"}`).join("\n") : title || "Serviços conforme proposta comercial.";
   const signatureImage = safeSignature(signature?.image || signature?.signature_data);
   return `<main class="contract printable-mode" data-mode="contract">
     <header class="c-head"><img src="${esc(issuer.logo_url || defaultLogo())}" alt="${esc(issuerName)}"><div><b>CONTRATO DE PRESTAÇÃO DE SERVIÇOS</b><span>Nº ${esc(number || "—")}</span></div></header>
     <p class="c-intro">Pelo presente instrumento particular, <b>${esc(issuerName)}</b>, doravante CONTRATADA, e <b>${esc(client)}</b>, doravante CONTRATANTE, ajustam as condições abaixo.</p>
     <section><h2>1. OBJETO</h2><p>${esc(title || "Prestação de serviços conforme proposta comercial vinculada.")}</p></section>
     <section><h2>2. ESCOPO</h2><p>${esc(scope).replace(/\n/g, "<br>")}</p></section>
-    <section><h2>3. VALOR E PAGAMENTO</h2><p>Valor comercial: <b>${total == null ? "conforme proposta" : money(total)}</b>.<br>${esc(commercialTerms).replace(/\n/g, "<br>")}</p></section>
+    <section><h2>3. VALOR E PAGAMENTO</h2><p>Valor comercial: <b>${total == null ? "conforme proposta" : money(total, currency)}</b>.<br>${esc(commercialTerms).replace(/\n/g, "<br>")}</p></section>
     <section><h2>4. PRAZO E EXECUÇÃO</h2><p>A execução seguirá o cronograma, prazos e condições definidos na proposta comercial e nos registros operacionais vinculados ao projeto.</p></section>
     <section><h2>5. RESPONSABILIDADES</h2><p>A CONTRATADA executará o escopo contratado com diligência técnica. A CONTRATANTE fornecerá informações, acessos, materiais e aprovações necessárias dentro dos prazos acordados.</p></section>
     <section><h2>6. CONFIDENCIALIDADE, DADOS E PROPRIEDADE</h2><p>As partes comprometem-se a proteger informações confidenciais e dados pessoais tratados durante a execução. Direitos de uso, propriedade intelectual e cessões observarão o escopo e a quitação previstos na proposta.</p></section>
@@ -72,16 +72,16 @@ function renderContract({ number, title, recipient, rows, total, notes, issuer, 
   </main>`;
 }
 
-export function printAtrDocument({ type = "DOCUMENTO", number = "", title = "", company = "ATR Studio", subtitle = "", recipient = [], rows = [], sections = [], total = null, notes = "", responsible = "", issuer = {}, signature = null, images = [], initialMode = "a4", autoPrint = false }) {
+export function printAtrDocument({ type = "DOCUMENTO", number = "", title = "", company = "ATR Studio", subtitle = "", recipient = [], rows = [], sections = [], total = null, notes = "", responsible = "", issuer = {}, signature = null, images = [], initialMode = "a4", autoPrint = false, currency = "BRL" }) {
   const popup = window.open("", "_blank", "width=960,height=760");
   if (!popup || !popup.document) throw new Error("O navegador bloqueou a janela do documento. Habilite pop-ups deste site.");
   try { popup.opener = null; } catch (_) {}
   const primary = safeColor(issuer.primary_color);
   const logoUrl = issuer.logo_url || defaultLogo();
   const recipientHtml = recipient.filter((item) => item?.value).map((item) => `<div><span>${esc(item.label)}</span><strong>${esc(item.value)}</strong></div>`).join("");
-  const rowsHtml = rows.length ? `<table><thead><tr><th>Descrição</th><th class="num">Qtd.</th><th class="num">Unitário</th><th class="num">Total</th></tr></thead><tbody>${rows.map((row) => `<tr><td>${esc(row.description)}</td><td class="num">${esc(row.quantity ?? "1")}</td><td class="num">${row.unit != null ? money(row.unit) : "—"}</td><td class="num">${row.total != null ? money(row.total) : "—"}</td></tr>`).join("")}</tbody></table>` : "";
+  const rowsHtml = rows.length ? `<table><thead><tr><th>Descrição</th><th class="num">Qtd.</th><th class="num">Unitário</th><th class="num">Total</th></tr></thead><tbody>${rows.map((row) => `<tr><td>${esc(row.description)}</td><td class="num">${esc(row.quantity ?? "1")}</td><td class="num">${row.unit != null ? money(row.unit, currency) : "—"}</td><td class="num">${row.total != null ? money(row.total, currency) : "—"}</td></tr>`).join("")}</tbody></table>` : "";
   const sectionsHtml = sections.map((section) => `<section><h2>${esc(section.title)}</h2><div class="section-body">${esc(section.content).replace(/\n/g, "<br>")}</div></section>`).join("");
-  const totalHtml = total == null ? "" : `<div class="grand-total"><span>VALOR TOTAL</span><strong>${money(total)}</strong></div>`;
+  const totalHtml = total == null ? "" : `<div class="grand-total"><span>VALOR TOTAL</span><strong>${money(total, currency)}</strong></div>`;
   const notesHtml = notes ? `<section><h2>Observações</h2><div class="section-body">${esc(notes).replace(/\n/g, "<br>")}</div></section>` : "";
   const issuerName = issuer.legal_name || company;
   const issuerBits = [issuer.tax_id, issuer.phone, issuer.email, issuer.website?.replace(/^https?:\/\//, ""), [issuer.address?.street, issuer.address?.number, issuer.address?.district, issuer.address?.city, issuer.address?.state, issuer.address?.zip].filter(Boolean).join(", ")].filter(Boolean).join(" · ");
@@ -92,9 +92,9 @@ export function printAtrDocument({ type = "DOCUMENTO", number = "", title = "", 
   const witnesses = [signature?.witness_1_name ? `${signature.witness_1_name}${signature.witness_1_tax_id ? ` · ${signature.witness_1_tax_id}` : ""}` : "", signature?.witness_2_name ? `${signature.witness_2_name}${signature.witness_2_tax_id ? ` · ${signature.witness_2_tax_id}` : ""}` : ""].filter(Boolean);
   const signatureHtml = signature ? `<section class="digital-signature"><h2>Assinatura digital</h2><div class="signature-card">${signatureImage ? `<img src="${signatureImage}" alt="Assinatura digital" />` : ""}<div><strong>${esc(signature.signer_name || "Cliente")}</strong><span>${esc(signature.signer_tax_id || "")}</span><span>Assinado em ${esc(signature.signed_at ? new Date(signature.signed_at).toLocaleString("pt-BR") : issued)}</span>${witnesses.length ? `<span>Testemunhas: ${esc(witnesses.join(" · "))}</span>` : ""}</div></div></section>` : "";
   const imagesHtml = Array.isArray(images) && images.length ? `<section class="proposal-images"><h2>Imagens anexadas</h2><div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px">${images.filter(i=>/^https:\/\//i.test(i.url||"")).map(i=>`<figure style="margin:0;break-inside:avoid"><img src="${esc(i.url)}" alt="${esc(i.filename||"Imagem da proposta")}" style="width:100%;max-height:360px;object-fit:contain"/><figcaption style="font-size:11px">${esc(i.filename||"Imagem")}</figcaption></figure>`).join("")}</div></section>` : "";
-  const receiptProposal = renderReceipt({ type:"PROPOSTA COMERCIAL", number, title, subtitle, recipient, rows, total, notes, issuer:{...issuer,legal_name:issuerName}, sections });
-  const receiptBudget = renderReceipt({ type:"ORÇAMENTO", number, title, subtitle:"Orçamento comercial", recipient, rows, total, notes, issuer:{...issuer,legal_name:issuerName}, sections });
-  const contract = renderContract({ number, title, recipient, rows, total, notes, issuer:{...issuer,legal_name:issuerName}, sections, responsible, signature, issued });
+  const receiptProposal = renderReceipt({ type:"PROPOSTA COMERCIAL", number, title, subtitle, recipient, rows, total, notes, issuer:{...issuer,legal_name:issuerName}, currency, sections });
+  const receiptBudget = renderReceipt({ type:"ORÇAMENTO", number, title, subtitle:"Orçamento comercial", recipient, rows, total, notes, issuer:{...issuer,legal_name:issuerName}, currency, sections });
+  const contract = renderContract({ number, title, recipient, rows, total, notes, issuer:{...issuer,legal_name:issuerName}, currency, sections, responsible, signature, issued });
 
   popup.document.write(`<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(type)} ${esc(number)}</title><style>
   :root{--brand:${primary};--ink:#070908;--muted:#65706a;--line:#dde4e0;--soft:#f5f8f6}@page{size:A4;margin:14mm}*{box-sizing:border-box}body{margin:0;color:var(--ink);font-family:Arial,Helvetica,sans-serif;background:#eef1ef}.page,.contract{width:210mm;min-height:297mm;margin:72px auto 20px;background:#fff;padding:15mm;box-shadow:0 10px 30px rgba(5,7,6,.08)}
