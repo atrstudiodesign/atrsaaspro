@@ -4,6 +4,7 @@ export function commercialTerms(project: {id:string; tenant_id:string; client_id
   return {
     title: "CONDIÇÕES COMERCIAIS — DAVID JONES",
     currency: "EUR",
+    payment_status: "paid",
     services: [
       ["Instalação e personalização Shopify", 59000],
       ["SEO e Google Search Console", 6000],
@@ -12,11 +13,11 @@ export function commercialTerms(project: {id:string; tenant_id:string; client_id
       ["TikTok e apoio ao TikTok Live", null],
       ["Garantia e suporte por três meses", null],
     ],
-    total_cents: 95000, received_cents: 29500, balance_cents: 65500,
+    total_cents: 95000, received_cents: 95000, balance_cents: 0,
     installments: [
-      {label: "1.ª prestação", date: "27/11/2026", amount_cents: 21833},
-      {label: "2.ª prestação", date: "15/12/2026", amount_cents: 21833},
-      {label: "3.ª prestação", date: "05/01/2027", amount_cents: 21834},
+      {label: "1.ª prestação", date: "27/11/2026", amount_cents: 21833, status: "paid"},
+      {label: "2.ª prestação", date: "15/12/2026", amount_cents: 21833, status: "paid"},
+      {label: "3.ª prestação", date: "05/01/2027", amount_cents: 21834, status: "paid"},
     ],
     benefits: [
       "Três meses de garantia e suporte técnico.",
@@ -40,7 +41,7 @@ export function commercialTerms(project: {id:string; tenant_id:string; client_id
       "Os vencimentos permanecem válidos mesmo em caso de entrega antecipada.",
       "A ATR Studio não é responsável por falhas, indisponibilidade ou limitações de funcionalidades de plataformas externas que não resultem das suas próprias intervenções.",
       "A rescisão antecipada e injustificada está sujeita às condições e à penalização previstas nos termos de prestação de serviços.",
-      "O saldo de 655,00 € contempla a correção da divergência aritmética anteriormente comunicada.",
+      "Investimento de 950,00 € integralmente pago. Saldo a liquidar: 0,00 €.",
       "A aprovação deste documento formaliza as condições comerciais atualizadas.",
     ],
   };
