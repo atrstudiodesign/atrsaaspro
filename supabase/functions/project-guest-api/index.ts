@@ -1,5 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import {productDetails,validSlot} from "./products.ts";
+import {commercialTerms} from "./commercial-terms.ts";
 import {createClient} from "https://esm.sh/@supabase/supabase-js@2";
 const cors={"Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"authorization,content-type","Access-Control-Allow-Methods":"GET,POST,OPTIONS"};
 const json=(v:unknown,s=200)=>new Response(JSON.stringify(v),{status:s,headers:{...cors,"Content-Type":"application/json","Cache-Control":"no-store"}});
@@ -40,7 +41,7 @@ Deno.serve(async req=>{if(req.method==="OPTIONS")return new Response("ok",{heade
   const [tasks,products]=await Promise.all([db.from("project_portal_tasks").select("*").match(scope).order("sort_order"),db.from("project_portal_product_slots").select("*").match(scope).order("slot").limit(10000)]);if(tasks.error||products.error)throw tasks.error||products.error;
   const {data:extraServices,error:extrasError}=await db.from("project_extra_service_requests").select("service_key,status,created_at").match(scope);if(extrasError)throw extrasError;
   const signed=await Promise.all((files.data||[]).map(async(f:any)=>({id:f.id,filename:f.filename,mime_type:f.mime_type,product_slot:f.product_slot,can_edit:f.guest_link_id===link.id,url:(await db.storage.from("project-portal-files").createSignedUrl(f.storage_path,120)).data?.signedUrl||null})));
-  return json({project,extra_services:extraServices||[],tasks:tasks.data||[],products:products.data||[],stages:stages.data,messages:(messages.data||[]).map((m:any)=>({id:m.id,body:m.body,channel:m.channel,created_at:m.created_at})),files:signed,expires_at:link.expires_at});
+  return json({project,commercial_terms:commercialTerms(project),extra_services:extraServices||[],tasks:tasks.data||[],products:products.data||[],stages:stages.data,messages:(messages.data||[]).map((m:any)=>({id:m.id,body:m.body,channel:m.channel,created_at:m.created_at})),files:signed,expires_at:link.expires_at});
  }
  if(req.method==="POST"&&action==="request-extra-service"){
   const b=await req.json(),key=String(b.service_key||"");
