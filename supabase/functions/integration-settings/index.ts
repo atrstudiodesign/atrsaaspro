@@ -1,40 +1,78 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
-const cors={"Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"authorization, content-type","Access-Control-Allow-Methods":"GET,PUT,OPTIONS"};
+const cors={"Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"authorization, content-type","Access-Control-Allow-Methods":"GET,POST,PUT,OPTIONS"};
 const json=(body:unknown,status=200)=>new Response(JSON.stringify(body),{status,headers:{...cors,"Content-Type":"application/json"}});
 const supabaseUrl=Deno.env.get("SUPABASE_URL")||"",anonKey=Deno.env.get("SUPABASE_ANON_KEY")||"",serviceRoleKey=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")||"";
 const admin=()=>createClient(supabaseUrl,serviceRoleKey,{auth:{persistSession:false,autoRefreshToken:false}});
 const pathOf=(req:Request)=>{const url=new URL(req.url);return url.searchParams.get("path")||url.pathname.replace(/^\/integration-settings/,"")||"/"};
 
-type Actor={id:string;tenant_id:string;can_manage:boolean;is_super_admin:boolean};
+type Actor={id:string;email:string;tenant_id:string;can_manage:boolean;is_super_admin:boolean};
 async function actor(req:Request):Promise<Actor|null>{
  const token=(req.headers.get("Authorization")||"").replace(/^Bearer /,"");if(!token)return null;
  const service=admin();const {data:u,error}=await service.auth.getUser(token);if(error||!u.user)return null;
  const client=createClient(supabaseUrl,anonKey,{global:{headers:{Authorization:`Bearer ${token}`}},auth:{persistSession:false,autoRefreshToken:false}});
  const [{data:tid,error:te},{data:p}]=await Promise.all([client.rpc("current_tenant_id"),service.from("profiles").select("id,is_super_admin").eq("id",u.user.id).single()]);
  if(te||!tid||!p)return null;const {data:manage}=await client.rpc("can_manage_tenant",{target_tenant:tid});
- return{id:p.id,tenant_id:String(tid),can_manage:manage===true,is_super_admin:Boolean(p.is_super_admin)};
+ return{id:p.id,email:String(u.user.email||""),tenant_id:String(tid),can_manage:manage===true,is_super_admin:Boolean(p.is_super_admin)};
 }
 async function storeSecret(name:string,value:string){const {error}=await admin().rpc("store_integration_secret",{secret_name:name,secret_value:value});if(error)throw error;}
 const safeAsaas=(row:any)=>({provider:"asaas",status:row?.status||"not_configured",environment:row?.config?.environment||"sandbox",base_url:row?.config?.base_url||"https://api-sandbox.asaas.com/v3",api_key_configured:Boolean(row?.secret_refs?.api_key),webhook_token_configured:Boolean(row?.secret_refs?.webhook_token),updated_at:row?.updated_at||null});
 const safeWhatsapp=(row:any)=>({provider:"whatsapp",status:row?.status||"disconnected",phone_number_id:row?.phone_number_id||"",business_account_id:row?.business_account_id||"",display_phone:row?.display_phone||"",graph_version:row?.settings?.graph_version||"v26.0",access_token_configured:Boolean(row?.token_secret_ref),verify_token_configured:Boolean(row?.webhook_verify_secret_ref),app_secret_configured:Boolean(row?.app_secret_ref),updated_at:row?.updated_at||row?.created_at||null});
 const safePlatform=(provider:string,row:any)=>({provider,status:row?.status||"not_configured",config:row?.config||{},credentials_configured:Boolean(Object.keys(row?.secret_refs||{}).length),secret_flags:Object.fromEntries(Object.keys(row?.secret_refs||{}).map((key)=>[key,true])),updated_at:row?.updated_at||null});
+const safeEmail=(row:any)=>({provider:"email",status:row?.status||"not_configured",config:{host:row?.config?.host||"smtp.resend.com",port:Number(row?.config?.port||465),secure:row?.config?.secure!==false,username:row?.config?.username||"resend",from:row?.config?.from||""},api_key_configured:Boolean(row?.secret_refs?.api_key),updated_at:row?.updated_at||null});
 
 Deno.serve(async(req)=>{
- if(req.method==="OPTIONS")return new Response("ok",{headers:cors});if(!["GET","PUT"].includes(req.method))return json({error:"Método não permitido."},405);
+ if(req.method==="OPTIONS")return new Response("ok",{headers:cors});if(!["GET","POST","PUT"].includes(req.method))return json({error:"Método não permitido."},405);
  try{
   const current=await actor(req);if(!current)return json({error:"Sessão expirada."},401);const service=admin(),path=pathOf(req);
   if(req.method==="GET"&&(path==="/"||path==="")){
    const [waResult,platformResult,tenantIntegrations]=await Promise.all([
     service.from("whatsapp_accounts").select("status,phone_number_id,business_account_id,display_phone,token_secret_ref,webhook_verify_secret_ref,app_secret_ref,settings,created_at").eq("tenant_id",current.tenant_id).maybeSingle(),
-    current.is_super_admin?service.from("platform_integrations").select("provider,status,config,secret_refs,updated_at").in("provider",["asaas","google_oauth","mercado_pago","meta_ads"]):Promise.resolve({data:[],error:null} as any),
+    current.is_super_admin?service.from("platform_integrations").select("provider,status,config,secret_refs,updated_at").in("provider",["asaas","google_oauth","mercado_pago","meta_ads","email"]):Promise.resolve({data:[],error:null} as any),
     service.from("tenant_integrations").select("provider,status,config,secret_refs,updated_at").eq("tenant_id",current.tenant_id)
    ]);
    if(waResult.error)throw waResult.error;if(platformResult.error)throw platformResult.error;if(tenantIntegrations.error)throw tenantIntegrations.error;
    const p=Object.fromEntries((platformResult.data||[]).map((row:any)=>[row.provider,row]));
    const tenant=(tenantIntegrations.data||[]).map((row:any)=>safePlatform(row.provider,row));
-   return json({asaas:current.is_super_admin?safeAsaas(p.asaas):null,whatsapp:safeWhatsapp(waResult.data),google:current.is_super_admin?safePlatform("google_oauth",p.google_oauth):null,mercado_pago:current.is_super_admin?safePlatform("mercado_pago",p.mercado_pago):null,meta_ads:current.is_super_admin?safePlatform("meta_ads",p.meta_ads):null,tenant_integrations:tenant,is_super_admin:current.is_super_admin});
+   return json({asaas:current.is_super_admin?safeAsaas(p.asaas):null,whatsapp:safeWhatsapp(waResult.data),google:current.is_super_admin?safePlatform("google_oauth",p.google_oauth):null,mercado_pago:current.is_super_admin?safePlatform("mercado_pago",p.mercado_pago):null,meta_ads:current.is_super_admin?safePlatform("meta_ads",p.meta_ads):null,email:current.is_super_admin?safeEmail(p.email):null,tenant_integrations:tenant,is_super_admin:current.is_super_admin});
+  }
+  if((req.method==="PUT"||req.method==="POST")&&path.startsWith("/email-platform")){
+   if(!current.is_super_admin)return json({error:"Configuração de e-mail exclusiva do Super Admin."},403);
+   const {data:existing,error:existingError}=await service.from("platform_integrations").select("config,secret_refs").eq("provider","email").maybeSingle();if(existingError)throw existingError;
+   const refs={...(existing?.secret_refs||{})} as Record<string,string>,config={...(existing?.config||{})} as Record<string,unknown>;
+   if(req.method==="PUT"){
+    const b=await req.json().catch(()=>({}));
+    const host=String(b?.host||"smtp.resend.com").trim().toLowerCase();
+    const port=Number(b?.port||465),username=String(b?.username||"resend").trim(),from=String(b?.from||"").trim();
+    const apiKey=String(b?.api_key||"").trim();
+    if(host!=="smtp.resend.com")return json({error:"Para esta integração, o host SMTP deve ser smtp.resend.com."},400);
+    if(![465,587].includes(port))return json({error:"A porta SMTP deve ser 465 (TLS) ou 587 (STARTTLS)."},400);
+    if(username!=="resend")return json({error:"O usuário SMTP do Resend deve ser resend."},400);
+    if(!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(from))return json({error:"Informe um endereço remetente válido. Use um domínio verificado no Resend para produção."},400);
+    if(apiKey&&!apiKey.startsWith("re_"))return json({error:"A API Key do Resend deve começar com re_."},400);
+    if(apiKey){const ref="platform_resend_api_key";await storeSecret(ref,apiKey);refs.api_key=ref;}
+    config.host=host;config.port=port;config.secure=port===465;config.username=username;config.from=from;
+    const configured=Boolean(refs.api_key&&config.from);
+    const {data,error}=await service.from("platform_integrations").upsert({provider:"email",status:configured?"configured":"not_configured",config,secret_refs:refs,updated_at:new Date().toISOString()},{onConflict:"provider"}).select("provider,status,config,secret_refs,updated_at").single();if(error)throw error;
+    const {error:auditError}=await service.from("audit_logs").insert({tenant_id:current.tenant_id,actor_id:current.id,action:"platform.integration.email.configure",entity_type:"platform_integration",entity_id:"email",metadata:{host,port,secure:port===465,username,from,api_key_configured:Boolean(refs.api_key)}});
+    if(auditError)throw auditError;
+    return json({email:safeEmail(data)});
+   }
+   if(path==="/email-platform/test"){
+    const {data:row,error}=await service.from("platform_integrations").select("config,secret_refs,status").eq("provider","email").maybeSingle();if(error)throw error;
+    const ref=row?.secret_refs?.api_key;if(!ref||!row?.config?.from)return json({error:"Configure a API Key e o remetente antes de enviar o teste."},409);
+    const {data:secret,error:secretError}=await service.rpc("read_integration_secret",{secret_name:ref});if(secretError)throw secretError;
+    const apiKey=typeof secret==="string"?secret:String(secret?.secret_value||"");
+    if(!apiKey)return json({error:"A API Key não foi encontrada no Vault."},409);
+    const to=current.email;if(!to)return json({error:"O usuário Super Admin autenticado não possui e-mail cadastrado."},400);
+    const response=await fetch("https://api.resend.com/emails",{method:"POST",headers:{"Authorization":`Bearer ${apiKey}`,"Content-Type":"application/json"},body:JSON.stringify({from:String(row.config.from),to:[to],subject:"Teste de configuração de e-mail — ATR SaaS Pro",html:"<p>O envio transacional do ATR SaaS Pro foi validado.</p><p>Este é um e-mail de teste solicitado pelo Super Admin.</p>"})});
+    const result=await response.json().catch(()=>({}));
+    if(!response.ok){await service.from("audit_logs").insert({tenant_id:current.tenant_id,actor_id:current.id,action:"platform.integration.email.test_failed",entity_type:"platform_integration",entity_id:"email",metadata:{http_status:response.status,provider_error:String(result?.message||result?.name||"Resend error").slice(0,240)}});return json({error:`Resend recusou o envio (HTTP ${response.status}): ${String(result?.message||result?.name||"erro do provedor").slice(0,240)}`},502);}
+    const {error:auditError}=await service.from("audit_logs").insert({tenant_id:current.tenant_id,actor_id:current.id,action:"platform.integration.email.test_sent",entity_type:"platform_integration",entity_id:"email",metadata:{to,provider_id:result?.id||null}});
+    if(auditError)throw auditError;
+    return json({ok:true,to,provider_id:result?.id||null,message:"Solicitação aceita pelo Resend. Confirme o recebimento na caixa de entrada."});
+   }
   }
   if(req.method==="PUT"&&path==="/asaas"){
    if(!current.is_super_admin)return json({error:"A integração ASAAS da plataforma é exclusiva do Super Admin."},403);

@@ -8,3 +8,8 @@ verify_jwt = false
 # Authenticated Meta Embedded Signup callback. The function also validates the tenant admin role.
 [functions.whatsapp-onboarding]
 verify_jwt = true
+
+# Private invitation endpoint validates the hashed, unexpired project token itself.
+[functions.project-guest-api]
+verify_jwt = false
+

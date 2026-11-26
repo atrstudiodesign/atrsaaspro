@@ -1,4 +1,5 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import { technicalAudit, googleAudit, editableSite } from "./seo.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const cors={"Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"authorization,content-type","Access-Control-Allow-Methods":"GET,POST,PUT,DELETE,OPTIONS"};
@@ -23,7 +24,7 @@ async function actor(req:Request):Promise<Actor|null>{
    svc.from("tenant_memberships").select("role,is_active").eq("tenant_id",tid).eq("user_id",u.user.id).eq("is_active",true).maybeSingle(),
    user.rpc("can_manage_tenant",{target_tenant:tid})
  ]);
- const role=membership?.role||p.role||"member";if(role==="client")return null;
+ const role=membership?.role||p.role||"member";if(role==="client"||(!membership&&!p.is_super_admin))return null;
  return{id:u.user.id,tenant_id:String(tid),is_super_admin:Boolean(p.is_super_admin),can_manage:manage===true||Boolean(p.is_super_admin),role,token};
 }
 async function audit(a:Actor,action:string,entity_type:string,entity_id:string="",metadata:Record<string,unknown>={}){
@@ -39,23 +40,48 @@ Deno.serve(async(req)=>{
    const svc=admin(),raw=pathOf(req),parts=raw.split("/").filter(Boolean),root=parts[0]||"",id=parts[1]||"";
 
    if(root==="seo-sites"){
+     if(parts.length>3||(parts.length===3&&!["audit","google"].includes(parts[2])))return json({error:"Rota não encontrada."},404);
      if(req.method==="GET"){
        let q=svc.from("seo_sites").select("*,clients(name)").eq("tenant_id",a.tenant_id).order("updated_at",{ascending:false});
        if(id)q=q.eq("id",id);
        const {data,error}=await q;if(error)throw error;return json(id?(data?.[0]||null):(data||[]),id&&!data?.length?404:200);
      }
      if(!a.can_manage)return json({error:"Somente administradores podem alterar SEO."},403);
-     if(req.method==="POST"){
-       const b=await req.json().catch(()=>({})),payload=bodyFields(b,["client_id","name","domain","status","gsc_property","ga4_property","target_keywords","audit_score","indexed_pages","issues","last_audit_at"]);
-       if(!payload.name||!payload.domain)return json({error:"Nome e domínio são obrigatórios."},400);
-       Object.assign(payload,{tenant_id:a.tenant_id,updated_at:nowIso()});
-       const {data,error}=await svc.from("seo_sites").insert(payload).select("*").single();if(error)throw error;
-       await audit(a,"seo.site.create","seo_site",data.id,{domain:data.domain});return json(data,201);
+     if(req.method==="POST"&&id&&["audit","google"].includes(parts[2])&&parts.length===3){
+       const {data:site,error:readError}=await svc.from("seo_sites").select("*").eq("tenant_id",a.tenant_id).eq("id",id).maybeSingle();
+       if(readError)throw readError;if(!site)return json({error:"Site não encontrado."},404);
+       if(site.status!=="active")return json({error:"Ative o monitoramento antes de executar."},400);
+       const action=parts[2],field=action==="audit"?"technical_audit":"google_data";
+       const last=site[field]?.checked_at;
+       if(last&&Date.now()-new Date(last).getTime()<30000)return json({error:"Aguarde 30 segundos entre consultas deste site."},429);
+       let result;
+       try{result=action==="audit"?await technicalAudit(site.domain):await googleAudit(svc,a.tenant_id,site);}
+       catch(e){result={status:"error",checked_at:nowIso(),message:(e as Error).message};}
+       const payload:any={[field]:result,updated_at:nowIso()};
+       if(action==="audit"&&"score" in result&&"issues" in result&&result.status==="complete")Object.assign(payload,{audit_score:result.score,issues:result.issues,last_audit_at:result.checked_at});
+       // Compare timestamp so an edit or a newer run cannot be overwritten by this result.
+       const {data,error}=await svc.from("seo_sites").update(payload).eq("tenant_id",a.tenant_id).eq("id",id).eq("updated_at",site.updated_at).select("*,clients(name)").maybeSingle();
+       if(error)throw error;if(!data)return json({error:"O site foi alterado durante a consulta. Execute novamente."},409);
+       await audit(a,"seo.site."+action,"seo_site",id,{status:"status" in result?result.status:"collected"});return json(data);
      }
-     if(req.method==="PUT"&&id){
-       const b=await req.json().catch(()=>({})),payload=bodyFields(b,["client_id","name","domain","status","gsc_property","ga4_property","target_keywords","audit_score","indexed_pages","issues","last_audit_at"]);
-       payload.updated_at=nowIso();const {data,error}=await svc.from("seo_sites").update(payload).eq("tenant_id",a.tenant_id).eq("id",id).select("*").single();if(error)throw error;
-       await audit(a,"seo.site.update","seo_site",id,{domain:data.domain});return json(data);
+     if((req.method==="POST"&&!id)||(req.method==="PUT"&&id&&parts.length===2)){
+       const b=await req.json().catch(()=>({}));let payload:Record<string,unknown>;
+       try{payload=editableSite(b);}catch(e){return json({error:(e as Error).message},400);}
+       if(req.method==="POST"&&(!payload.name||!payload.domain))return json({error:"Nome e domínio são obrigatórios."},400);
+       if(payload.client_id){
+        const {data:client}=await svc.from("clients").select("id").eq("tenant_id",a.tenant_id).eq("id",payload.client_id).maybeSingle();
+        if(!client)return json({error:"Cliente não pertence à empresa ativa."},400);
+       }
+       if(id){
+        const {data:current}=await svc.from("seo_sites").select("domain,gsc_property,ga4_property").eq("tenant_id",a.tenant_id).eq("id",id).maybeSingle();
+        if(!current)return json({error:"Site não encontrado."},404);
+        if(payload.domain&&payload.domain!==current.domain){payload.technical_audit={};payload.google_data={};}
+        else if(('gsc_property'in payload&&payload.gsc_property!==current.gsc_property)||('ga4_property'in payload&&payload.ga4_property!==current.ga4_property))payload.google_data={};
+       }
+       payload.updated_at=nowIso();
+       const q=req.method==="POST"?svc.from("seo_sites").insert({...payload,tenant_id:a.tenant_id}):svc.from("seo_sites").update(payload).eq("tenant_id",a.tenant_id).eq("id",id);
+       const {data,error}=await q.select("*").single();if(error)throw error;
+       await audit(a,id?"seo.site.update":"seo.site.create","seo_site",data.id,{domain:data.domain});return json(data,id?200:201);
      }
      if(req.method==="DELETE"&&id){
        const {data,error}=await svc.from("seo_sites").delete().eq("tenant_id",a.tenant_id).eq("id",id).select("id,domain").maybeSingle();if(error)throw error;

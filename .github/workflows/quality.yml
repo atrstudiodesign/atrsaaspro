@@ -24,7 +24,16 @@ jobs:
       - name: Build frontend
         run: npm run build
       - name: Test private lead hunter
-        run: node --test server/tests/lead-hunter*.test.mjs
+        run: node --test server/tests/lead-hunter*.test.mjs server/tests/seo*.test.mjs server/tests/guest-products.test.mjs
+
+  seo-audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - run: deno test --allow-env --allow-net supabase/functions/growth-admin-api/seo_test.ts supabase/functions/project-guest-api/products_test.ts
 
   backend:
     runs-on: ubuntu-latest
@@ -71,3 +80,5 @@ jobs:
           check_auth platform-api POST
           check_auth operational-api POST
           check_auth portal-api GET
+          check_auth growth-admin-api GET
+

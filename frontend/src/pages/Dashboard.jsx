@@ -200,12 +200,15 @@ export default function Dashboard() {
   const load = async () => {
     setError("");
     try {
+      const summary = await http.get("/dashboard").catch(() => null);
+      const permissions = summary?.data?.permissions || {};
+      const excludedSources = [permissions.projects === false ? "projetos" : null, permissions.tasks === false ? "tarefas" : null].filter(Boolean);
       const sourceNames = ["dashboard", "financeiro", "projetos", "tarefas", "oportunidades", "leads", "propostas", "clientes", "equipe", "assinatura"];
       const requests = await Promise.allSettled([
-        http.get("/dashboard"),
+        summary ? Promise.resolve(summary) : http.get("/dashboard"),
         http.get("/finance"),
-        http.get("/projects"),
-        http.get("/tasks"),
+        permissions.projects === false ? Promise.resolve({ data: [] }) : http.get("/projects"),
+        permissions.tasks === false ? Promise.resolve({ data: [] }) : http.get("/tasks"),
         http.get("/opportunities"),
         http.get("/leads"),
         http.get("/commercial/proposals"),
@@ -234,7 +237,7 @@ export default function Dashboard() {
         throw rejected?.reason || new Error("Dashboard sem dados disponíveis.");
       }
 
-      setData({ dashboard, finance, projects, tasks, opportunities, leads, proposals, clients, team, billing, failedSources });
+      setData({ dashboard, finance, projects, tasks, opportunities, leads, proposals, clients, team, billing, failedSources, excludedSources });
     } catch (err) {
       setError(requestError(err, "Não foi possível carregar o Dashboard executivo."));
     }
@@ -512,6 +515,7 @@ export default function Dashboard() {
     <div data-testid="dashboard-page" className="rise mx-auto max-w-[1600px] space-y-7">
 
 
+      {data.excludedSources?.length > 0 && <p className="text-xs text-muted-foreground">Módulos não habilitados para este acesso: {data.excludedSources.join(", ")}. Indicadores dessas áreas não se aplicam à empresa ativa.</p>}
       {data.failedSources?.length > 0 && <div className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-4 text-sm"><div className="flex items-start gap-3"><AlertTriangle size={17} className="mt-0.5 shrink-0 text-amber-500"/><div><p className="font-semibold text-amber-500">Dashboard com dados parciais</p><p className="mt-1 text-xs text-muted-foreground">Falha ao carregar: {data.failedSources.join(", ")}. Valores dependentes dessas fontes podem aparecer como zero e não devem ser tratados como confirmados.</p></div></div></div>}
 
       

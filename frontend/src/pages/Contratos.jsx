@@ -2,7 +2,7 @@ import ContractServices from "@/components/ContractServices";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   AlertTriangle, Archive, CalendarClock, CheckCircle2, CircleDollarSign, FileSignature,
-  Plus, RefreshCw, RotateCcw, Search, ShieldCheck, SlidersHorizontal, Truck, X
+  Plus, RefreshCw, RotateCcw, Search, ShieldCheck, SlidersHorizontal, Trash2, Truck, X
 } from "lucide-react";
 import { toast } from "sonner";
 import { http, brlFull, apiError } from "@/lib/api";
@@ -138,7 +138,7 @@ export default function Contratos(){
     catch(err){toast.error(apiError(err.response?.data?.error,"Não foi possível gerar o contrato."))}
   };
   const archiveContract=async(contract)=>{
-    if(!window.confirm(`Arquivar ${contract.contract_number}?`))return;
+    if(!window.confirm(`Retirar ${contract.contract_number} da lista ativa? O contrato será arquivado e poderá ser restaurado. A assinatura e o histórico serão preservados.`))return;
     try{await http.post(`/commercial/contracts/${contract.id}/archive`);await fetchAll();toast.success("Contrato arquivado")}
     catch(err){toast.error(apiError(err.response?.data?.error,"Não foi possível arquivar o contrato."))}
   };
@@ -255,7 +255,7 @@ export default function Contratos(){
                 <button onClick={()=>openLifecycle(contract)} className="h-8 rounded-md border border-primary/30 px-2.5 text-xs font-semibold text-primary">Gerenciar</button>
                 <button onClick={()=>createVersion(contract)} title="Criar nova versão" className="inline-flex h-8 items-center gap-1 rounded-md border border-border px-2 text-xs font-semibold text-muted-foreground hover:text-primary"><Plus size={13}/> Versão</button>
                 <RecordActions testIdPrefix={`contract-${contract.id}`} title={contract.title} text={`${contract.client_name} · ${contract.contract_number} · ${brlFull(contract.total)} · ${contract.status}`} onEdit={()=>openLifecycle(contract)} onDelete={!contract.signed_at&&contract.status==="draft"?()=>deleteContract(contract):undefined} document={documentFor(contract)}/>
-                <button onClick={()=>archiveContract(contract)} title="Arquivar" className="flex h-8 w-8 items-center justify-center rounded-md border border-border text-muted-foreground hover:text-primary"><Archive size={13}/></button>
+                <button onClick={()=>archiveContract(contract)} title="Arquivar contrato" className="flex h-8 w-8 items-center justify-center rounded-md border border-border text-muted-foreground hover:text-primary"><Archive size={13}/></button><button type="button" onClick={()=>contract.status==="draft"&&!contract.signed_at?deleteContract(contract):archiveContract(contract)} title={contract.status==="draft"&&!contract.signed_at?"Excluir rascunho definitivamente":"Retirar da lista ativa (arquivar; contrato assinado não pode ser excluído)"} className="inline-flex h-8 items-center gap-1 rounded-md border border-border px-2 text-xs text-muted-foreground hover:text-destructive"><Trash2 size={13}/>{contract.status==="draft"&&!contract.signed_at?"Excluir":"Retirar"}</button>
               </div>:contract.rowType==="legacy_proposal"?<div className="flex justify-end"><button onClick={()=>syncOne(contract)} className="inline-flex h-8 items-center gap-1.5 rounded-md bg-primary px-3 text-xs font-semibold text-primary-foreground"><RefreshCw size={13}/> Gerar contrato</button></div>:<RecordActions testIdPrefix={`contract-${contract.id}`} title={contract.name} text={`${contract.client} · ${contract.type} · ${brlFull(contract.value)}`} onEdit={()=>{window.location.href="/app/locacao";}}/>}</td>
             </tr>
           })}

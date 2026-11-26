@@ -21,6 +21,91 @@ Deno.serve(async(req)=>{
   const crud:Record<string,string>={projects:"projects",tasks:"tasks",finance:"finance",products:"products",tickets:"tickets",purchases:"purchases",equipments:"equipments",rentals:"rentals",automations:"automations",measurements:"project_measurements","measurement-items":"measurement_items",hosting:"hosting_services","vercel-inventory":"vercel_project_inventory","software-products":"software_products","software-sales":"software_sales"};
   const modules:Record<string,string>={projects:"projects",tasks:"tasks",finance:"finance",products:"inventory",tickets:"support",purchases:"purchases",equipments:"rentals",rentals:"rentals",automations:"automation",measurements:"projects","measurement-items":"projects",hosting:"finance","vercel-inventory":"finance","software-products":"finance","software-sales":"finance"};
 
+  const vercelApproval=path.match(/^\/vercel-inventory\/([0-9a-f-]+)\/authorization$/);
+  if(vercelApproval&&req.method==="POST"){
+    const {data:operator,error:operatorError}=await supabase.from("profiles").select("is_super_admin,email").eq("id",authData.user.id).single();
+    if(operatorError||operator?.is_super_admin!==true||String(operator.email||"").trim().toLowerCase()!=="tramposshop@gmail.com")return json({error:"Acesso restrito ao Super Admin autorizado."},403);
+    const admin=createClient(base,serviceRole,{auth:{persistSession:false,autoRefreshToken:false}});
+    const {data:project,error:lookupError}=await admin.from("vercel_project_inventory").select("id,tenant_id,project_name,vercel_project_id,client_id,assignment_status,suspension_allowed").eq("id",vercelApproval[1]).eq("tenant_id",tid).maybeSingle();
+    if(lookupError||!project)return json({error:"Projeto não encontrado."},404);
+    if(!project.client_id||project.assignment_status!=="client_exclusive")return json({error:"Somente projetos exclusivos vinculados a clientes podem receber autorização."},403);
+    const {data:client}=await admin.from("clients").select("id").eq("id",project.client_id).eq("tenant_id",tid).maybeSingle();
+    if(!client)return json({error:"Vínculo com cliente inválido."},403);
+    const allowed=body.enabled===true;
+    if(body.enabled!==true&&body.enabled!==false)return json({error:"Estado de autorização inválido."},400);
+    if(body.confirm_project_name!==project.project_name)return json({error:"Digite exatamente o nome do projeto."},400);
+    const auditBase={tenant_id:tid,actor_id:authData.user.id,entity_type:"vercel_project",entity_id:project.id};
+    const {error:auditError}=await admin.from("audit_logs").insert({...auditBase,action:allowed?"vercel.authorization.requested":"vercel.authorization.revoke_requested",metadata:{vercel_project_id:project.vercel_project_id,client_id:project.client_id,previous_allowed:project.suspension_allowed}});
+    if(auditError)return json({error:"Auditoria indisponível. Autorização não alterada."},503);
+    const {data:updated,error:updateError}=await admin.from("vercel_project_inventory").update({suspension_allowed:allowed}).eq("id",project.id).eq("tenant_id",tid).eq("assignment_status","client_exclusive").eq("client_id",project.client_id).select("id,suspension_allowed").single();
+    if(updateError||!updated)return json({error:"Não foi possível atualizar a autorização."},409);
+    await admin.from("audit_logs").insert({...auditBase,action:allowed?"vercel.authorization.enabled":"vercel.authorization.disabled",metadata:{vercel_project_id:project.vercel_project_id,client_id:project.client_id}});
+    return json({ok:true,id:project.id,suspension_allowed:updated.suspension_allowed});
+  }
+  const vercelControl=path.match(/^\/vercel-inventory\/([0-9a-f-]+)\/(pause|resume)$/);
+  if(vercelControl&&req.method==="POST"){
+    const {data:operator,error:operatorError}=await supabase.from("profiles").select("is_super_admin,email").eq("id",authData.user.id).single();
+    if(operatorError||operator?.is_super_admin!==true||String(operator.email||"").trim().toLowerCase()!=="tramposshop@gmail.com")return json({error:"Controle reservado ao Super Admin autorizado."},403);
+    const [,inventoryId,action]=vercelControl;
+    const {data:project}=await supabase.from("vercel_project_inventory")
+      .select("id,project_name,vercel_project_id,client_id,assignment_status,suspension_allowed")
+      .eq("tenant_id",tid).eq("id",inventoryId).maybeSingle();
+    if(!project||!project.client_id||project.assignment_status!=="client_exclusive"||project.suspension_allowed!==true)
+      return json({error:"Projeto não autorizado para suspensão."},403);
+    if(body.action!==action||body.confirm_project_name!==project.project_name)
+      return json({error:"Confirmação inválida."},400);
+    const token=Deno.env.get("VERCEL_API_TOKEN");
+    const team=Deno.env.get("VERCEL_TEAM_ID");
+    if(!token||!team)return json({error:"Integração Vercel não configurada."},503);
+    // Persist an attempt before any external side effect. Fail closed if audit storage is unavailable.
+    const auditClient=createClient(base,serviceRole,{auth:{persistSession:false,autoRefreshToken:false}});
+    const auditBase={tenant_id:tid,actor_id:authData.user.id,entity_type:"vercel_project",entity_id:project.id};
+    const {error:auditStartError}=await auditClient.from("audit_logs").insert({...auditBase,action:"vercel."+action+".requested",metadata:{vercel_project_id:project.vercel_project_id,client_id:project.client_id}});
+    if(auditStartError)return json({error:"Auditoria indisponível. Operação bloqueada."},503);
+    const auditResult=async(status:string,details:Record<string,unknown>)=>{
+      const {error}=await auditClient.from("audit_logs").insert({...auditBase,action:"vercel."+action+"."+status,metadata:{vercel_project_id:project.vercel_project_id,...details}});
+      return !error;
+    };
+    const route=action==="pause"?"pause":"unpause";
+    const endpoint=`https://api.vercel.com/v1/projects/${encodeURIComponent(project.vercel_project_id)}/${route}?teamId=${encodeURIComponent(team)}`;
+    try{
+      const response=await fetch(endpoint,{method:"POST",headers:{Authorization:`Bearer ${token}`,"Content-Type":"application/json"},body:"{}"});
+      if(!response.ok){
+        await auditResult("rejected",{provider_status:response.status});
+        return json({error:"A Vercel recusou a operação.",provider_status:response.status},502);
+      }
+      const audited=await auditResult("accepted",{provider_status:response.status});
+      // Notification is sent only after the provider accepts the operation.
+      // Do not confuse provider acceptance with verified website state.
+      let notification:{status:string;provider_id?:string}={status:"not_sent"};
+      const {data:recipient,error:recipientError}=await auditClient.from("clients").select("id,name,email").eq("id",project.client_id).eq("tenant_id",tid).maybeSingle();
+      const email=String(recipient?.email||"").trim();
+      const resendKey=Deno.env.get("RESEND_API_KEY");
+      const from=Deno.env.get("RESEND_FROM_EMAIL");
+      if(recipientError||!recipient||!email||!email.includes("@")){
+        notification={status:"missing_recipient"};
+      }else if(!resendKey||!from){
+        notification={status:"provider_not_configured"};
+      }else{
+        const subject=action==="pause"?"Aviso importante sobre a hospedagem do seu site":"Atualização sobre a hospedagem do seu site";
+        const message=action==="pause"
+          ? "A ATR Studio solicitou a suspensão da hospedagem do seu site. A indisponibilidade pode impedir que visitantes acessem seus serviços. Para consultar a situação e solicitar a regularização, entre em contato com nossos canais oficiais. Se você já efetuou o pagamento, envie o comprovante para conferência."
+          : "A ATR Studio solicitou a reativação da hospedagem do seu site. A solicitação foi aceita pelo provedor, mas a disponibilidade do endereço ainda deve ser verificada.";
+        try{
+          const sent=await fetch("https://api.resend.com/emails",{method:"POST",headers:{"Authorization":`Bearer ${resendKey}`,"Content-Type":"application/json"},body:JSON.stringify({from,to:[email],subject,text:`Olá, ${recipient.name||"responsável pelo site"}.\n\n${message}\n\nATR Studio`})});
+          const result=await sent.json().catch(()=>({}));
+          notification=sent.ok&&result.id?{status:"accepted",provider_id:String(result.id)}:{status:"rejected"};
+        }catch(_){notification={status:"network_error"};}
+      }
+      await auditResult("notification_"+notification.status,{client_id:project.client_id,recipient_email:email||null,provider_id:notification.provider_id||null});
+      await fire("vercel.project_"+(action==="pause"?"paused":"resumed"),"vercel_project",project.id,{client_id:project.client_id,action,project_id:project.vercel_project_id});
+      return json({ok:true,action,project_id:project.vercel_project_id,audit_persisted:audited,provider_accepted:true,verified_state:false,notification});
+    }catch(_){
+      await auditResult("network_error",{});
+      return json({error:"Falha na conexão com a Vercel."},502);
+    }
+  }
+
   if(path==="/gantt"&&req.method==="GET"){const denied=(await requirePermission("projects.read"))||(await requirePermission("tasks.read"));if(denied)return denied;const [{data:projects,error:pe},{data:tasks,error:te}]=await Promise.all([supabase.from("projects").select("*").eq("tenant_id",tid).order("created_at",{ascending:false}),supabase.from("tasks").select("*").eq("tenant_id",tid).order("created_at",{ascending:false})]);if(pe||te)return json({error:"Não foi possível carregar o Gantt."},400);return json({projects:projects||[],tasks:tasks||[]});}
 
   if(path==="/stock/moves"&&req.method==="GET"){const denied=await requirePermission("inventory.read");if(denied)return denied;const {data,error}=await supabase.from("stock_moves").select("*").eq("tenant_id",tid).order("created_at",{ascending:false});if(error)return json({error:"Não foi possível carregar os movimentos."},400);return json(data||[]);}
@@ -56,7 +141,7 @@ Deno.serve(async(req)=>{
     if(!String(body.description||"").trim()||!Number.isFinite(amount)||amount<=0||!/^\d{4}-\d{2}-\d{2}$/.test(String(body.first_due_date||""))||!["receber","pagar"].includes(String(body.kind))||(count!==null&&(!Number.isInteger(count)||count<1||count>240)))return json({error:"Informe descrição, valor positivo, vencimento e número válido de parcelas."},400);
     const payload={tenant_id:tid,description:String(body.description).trim(),kind:body.kind,amount,first_due_date:body.first_due_date,installment_count:count,category:String(body.category||"Geral"),client:String(body.client||""),project_id:body.project_id||null,client_id:body.client_id||null};
     const {data,error}=await supabase.from("finance_schedules").insert(payload).select("*").single();
-    if(error)return json({error:error.message},400);
+    if(error){if(error.code==="23505"&&String(body.category||"").toUpperCase()==="HOSPEDAGEM")return json({error:"Já existe uma cobrança de hospedagem para este domínio e primeiro vencimento."},409);return json({error:error.message},400);}
     const {error:generateError}=await supabase.rpc("generate_finance_schedule",{p_schedule_id:data.id,p_until:count===null?undefined:undefined});
     if(generateError)return json({error:"Modelo salvo, mas as parcelas não foram geradas: "+generateError.message,schedule:data},500);
     return json(data,201);
@@ -80,6 +165,19 @@ Deno.serve(async(req)=>{
     if(data.status==="ativo"){const {error:e}=await supabase.rpc("generate_finance_schedule",{p_schedule_id:data.id});if(e)return json({error:e.message},400);}
     return json(data);
   }
+  if(scheduleRoute&&req.method==="DELETE"){
+    const denied=await requirePermission("finance.write");if(denied)return denied;
+    const {data:schedule,error:scheduleError}=await supabase.from("finance_schedules").select("*").eq("tenant_id",tid).eq("id",scheduleRoute[1]).maybeSingle();
+    if(scheduleError||!schedule)return json({error:"Cobrança automática não encontrada."},404);
+    const {data:hosting}=await supabase.from("hosting_services").select("id").eq("tenant_id",tid).eq("schedule_id",schedule.id).limit(1).maybeSingle();
+    if(hosting)return json({error:"Esta cobrança está vinculada a uma hospedagem. Remova o vínculo da hospedagem antes de excluir."},409);
+    const {data:children,error:childrenError}=await supabase.from("finance").select("id,status,asaas_payment_id").eq("tenant_id",tid).eq("schedule_id",schedule.id);
+    if(childrenError)return json({error:childrenError.message},400);
+    if((children||[]).some((item:any)=>item.status==="pago"||Boolean(item.asaas_payment_id)))return json({error:"Existem lançamentos pagos ou vinculados ao Asaas. Cancele a recorrência em vez de excluí-la."},409);
+    const {error:deleteFinanceError}=await supabase.from("finance").delete().eq("tenant_id",tid).eq("schedule_id",schedule.id);if(deleteFinanceError)return json({error:deleteFinanceError.message},400);
+    const {error:deleteScheduleError}=await supabase.from("finance_schedules").delete().eq("tenant_id",tid).eq("id",schedule.id);if(deleteScheduleError)return json({error:deleteScheduleError.message},400);
+    return json({ok:true});
+  }
   if(path==="/finance-schedules/generate"&&req.method==="POST"){
     const denied=await requirePermission("finance.write");if(denied)return denied;
     const {data:rows,error:e}=await supabase.from("finance_schedules").select("id").eq("tenant_id",tid).eq("status","ativo");
@@ -90,7 +188,7 @@ Deno.serve(async(req)=>{
 
   const parts=path.split("/").filter(Boolean),resource=parts[0],table=crud[resource];if(!table)return json({error:"Rota não encontrada"},404);const id=parts[1]||"";
   const permission=`${modules[resource]}.${req.method==="GET"?"read":"write"}`,denied=await requirePermission(permission);if(denied)return denied;const entity=entityNames[resource]||resource;
-  if(!id&&req.method==="GET"){let query=supabase.from(table).select("*").eq("tenant_id",tid).order(resource==="vercel-inventory"?"imported_at":"created_at",{ascending:false});if(resource==="measurements"&&url.searchParams.get("project_id"))query=query.eq("project_id",url.searchParams.get("project_id"));const {data,error}=await query;if(error)return json({error:"Não foi possível carregar os dados."},400);return json(data||[]);}
+  if(!id&&req.method==="GET"){let query=supabase.from(table).select("*").eq("tenant_id",tid).order(resource==="vercel-inventory"?"imported_at":"created_at",{ascending:false});if(resource==="measurements"&&url.searchParams.get("project_id"))query=query.eq("project_id",url.searchParams.get("project_id"));const {data,error}=await query;if(error)return json({error:"Não foi possível carregar os dados."},400);if(resource==="vercel-inventory"){const rows=data||[];const ids=[...new Set(rows.map((p:any)=>p.client_id).filter(Boolean))];const {data:operator,error:operatorError}=await supabase.from("profiles").select("is_super_admin,email").eq("id",authData.user.id).single();if(operatorError||operator?.is_super_admin!==true||String(operator.email||"").trim().toLowerCase()!=="tramposshop@gmail.com")return json({error:"Acesso restrito ao Super Admin autorizado."},403);const admin=createClient(base,serviceRole,{auth:{persistSession:false,autoRefreshToken:false}});const {data:clients,error:clientsError}=ids.length?await admin.from("clients").select("id,name").eq("tenant_id",tid).in("id",ids):{data:[],error:null};if(clientsError)return json({error:"Não foi possível consultar os clientes vinculados."},500);const names=new Map((clients||[]).map((c:any)=>[c.id,c.name]));return json(rows.map((p:any)=>({...p,client_name:p.client_id?names.get(p.client_id)||null:null,client_site:Array.isArray(p.domains)?p.domains.find((d:any)=>typeof d==="string"&&!d.endsWith(".vercel.app"))||p.domains[0]||null:null})));}return json(data||[]);}
   if(resource==="vercel-inventory"&&req.method==="POST")return json({error:"Inventário Vercel só pode ser importado pelo conector administrativo."},403);
   if(resource==="vercel-inventory"&&req.method==="DELETE")return json({error:"Exclusão de projetos Vercel bloqueada."},403);
   if(!id&&req.method==="POST"){
@@ -160,6 +258,7 @@ Deno.serve(async(req)=>{
    return json(data);
   }
   if(id&&req.method==="DELETE"){
+   if(resource==="hosting"){const {data:hosting}=await supabase.from("hosting_services").select("schedule_id").eq("id",id).eq("tenant_id",tid).maybeSingle();if(hosting?.schedule_id)return json({error:"Desative ou remova a cobrança recorrente antes de excluir a hospedagem."},409);}
    if(resource==="rentals"){const {data:rental}=await supabase.from("rentals").select("status").eq("id",id).eq("tenant_id",tid).maybeSingle();if(rental&&rental.status!=="devolvido")return json({error:"Devolva a locação antes de excluí-la para preservar o estado do equipamento."},400);}
    if(resource==="purchases"){const {data:purchase}=await supabase.from("purchases").select("status").eq("id",id).eq("tenant_id",tid).maybeSingle();if(purchase?.status==="recebido")return json({error:"Compras recebidas não podem ser excluídas porque já impactaram estoque e financeiro."},400);}
    const {data:before}=await supabase.from(table).select("*").eq("id",id).eq("tenant_id",tid).maybeSingle();const {error}=await supabase.from(table).delete().eq("id",id).eq("tenant_id",tid);if(error)return json({error:error.message||"Não foi possível remover o registro."},400);await fire(`${entity}.deleted`,entity,id,before||{});return json({ok:true});

@@ -1,6 +1,6 @@
 import { PRODUCTS, EXTRA_SERVICES, fail, text, isAuthorized, normalizeProspect, productCatalog, sanitizeUpdate, discover, verifySignature } from './core.mjs';
 import { verifyProspect, auditFingerprint } from './verification.mjs';
-import { sourceSearch, placesSearch, inspectPlace, auditWithAi, intelligenceError } from './intelligence.mjs';
+import { sourceSearch, osmSearch, placesSearch, inspectPlace, auditWithAi, intelligenceError } from './intelligence.mjs';
 import { connectionState, connectionSecrets, connectionPayload, testConnection } from './connections.mjs';
 import { createHmac, createHash, randomBytes, timingSafeEqual } from 'node:crypto';
 
@@ -103,6 +103,53 @@ export function createHandler({ env = process.env, fetchImpl = fetch, verify = v
     } catch(error) {report={version:1,fingerprint:auditFingerprint(prospect),state:'unverified',checked_at:new Date().toISOString(),checks:[],evidence:[],suggestions:[],opportunities:[],error:text(error.message,300),ai:{status:'not_executed'}};}
     return rpc('atr_hunter_finish_audit',{p_actor:ctx.user.id,p_run:run.id,p_report:report});
   }
+  function prospectingRank(candidate, prospect, product, niche) {
+    const report=prospect?.validation || {};
+    const services=[], reasons=[];
+    let score=0;
+    const addService=(code,reason)=>{if(code&&!services.includes(code))services.push(code);if(reason&&!reasons.includes(reason))reasons.push(reason);};
+    if(candidate.business_status==='CLOSED_PERMANENTLY') return {potential_score:0,potential_level:'descartar',potential_services:[],potential_reasons:['Cadastro marcado como fechado permanentemente.'],analysis_state:'closed'};
+    score+=10;
+    if(Number.isFinite(candidate.distance_km)) score+=candidate.distance_km<=5?10:candidate.distance_km<=10?8:candidate.distance_km<=25?5:2;
+    if(!candidate.website){
+      score+=35;
+      addService('website','Google Places não informou site; confirmar em fonte independente antes da abordagem.');
+      addService('seo','Presença digital merece verificação antes da prospecção.');
+    } else score+=5;
+    if(prospect){
+      if(prospect.data_quality==='verified') score+=10;
+      const opportunities=Array.isArray(report.opportunities)?report.opportunities:[];
+      for(const opportunity of opportunities.slice(0,4)){
+        score+=12;
+        addService(opportunity.code, text(opportunity.reason,220));
+      }
+      const signals=Array.isArray(report.product_signals)?report.product_signals:[];
+      if(signals.length){score+=Math.min(15,signals.length*5);reasons.push(`Sinais do segmento observados no site: ${signals.map(s=>s.label||s.code).slice(0,3).join(', ')}.`);}
+      if(report.ai?.status==='completed') score+=5;
+    }
+    const rating=Number(candidate.rating),reviews=Number(candidate.review_count)||0;
+    const local_rank=Number.isFinite(rating)&&rating>=4.5&&reviews>100?'alto':Number.isFinite(rating)&&rating>=3.8?'médio':'baixo';
+    if(Number.isFinite(rating)){
+      reasons.push(`Google: nota ${rating.toFixed(1)} com ${reviews} avaliação(ões); ranking local ${local_rank}.`);
+    }
+    score=Math.max(0,Math.min(100,score));
+    const temperature=score>=60?'quente':score>=30?'médio':'frio';
+    return {
+      potential_score:score,
+      potential_level:score>=70?'alto':score>=45?'médio':'baixo',
+      temperature,
+      local_rank,
+      google_rating:Number.isFinite(rating)?rating:null,
+      google_review_count:reviews,
+      potential_services:services,
+      potential_reasons:reasons.slice(0,5),
+      analysis_state:prospect?'validated':'transient',
+      prospect_id:prospect?.id || null,
+      data_quality:prospect?.data_quality || null,
+      target_profile:`${niche} · solução ${product.name}`,
+      qualification_questions:Array.isArray(report.qualification_questions)?report.qualification_questions.slice(0,3):[]
+    };
+  }
   return async function handler(req, res) {
     res.setHeader('Cache-Control', 'private, no-store');
     res.setHeader('X-Robots-Tag', 'noindex, nofollow');
@@ -138,10 +185,15 @@ export function createHandler({ env = process.env, fetchImpl = fetch, verify = v
         if(!verifyResendWebhook(raw,req.headers,webhookSecret)) fail('Assinatura Resend inválida.',401);
         const eventType=text(body.type,80),emailId=text(body?.data?.email_id,300),svixId=text(req.headers['svix-id'],200);
         if(!eventType.startsWith('email.')||!emailId||!svixId) return res.status(200).json({ok:true,ignored:true});
-        let origin=await db(`/rest/v1/atr_hunter_events?external_event_id=eq.${enc(`resend:${emailId}`)}&select=tenant_id,prospect_id&limit=1`);
-        if(!origin?.[0]) origin=await db(`/rest/v1/atr_hunter_events?external_event_id=eq.${enc(`resend-test:${emailId}`)}&select=tenant_id,prospect_id&limit=1`);
+        let origin=await db(`/rest/v1/atr_hunter_events?external_event_id=eq.${enc(`resend:${emailId}`)}&select=tenant_id,prospect_id,details&limit=1`);
+        if(!origin?.[0]) origin=await db(`/rest/v1/atr_hunter_events?external_event_id=eq.${enc(`resend-test:${emailId}`)}&select=tenant_id,prospect_id,details&limit=1`);
         const base=origin?.[0];
         if(!base?.tenant_id) return res.status(200).json({ok:true,ignored:true});
+        let leadId=text(base.details?.lead_id,80);
+        if(!leadId && base.prospect_id){
+          const linked=await db(`/rest/v1/atr_hunter_prospects?id=eq.${enc(base.prospect_id)}&tenant_id=eq.${enc(base.tenant_id)}&select=lead_id`);
+          leadId=text(linked?.[0]?.lead_id,80);
+        }
         const labels={
           'email.sent':'E-mail enviado pelo provedor',
           'email.delivered':'E-mail entregue',
@@ -156,9 +208,10 @@ export function createHandler({ env = process.env, fetchImpl = fetch, verify = v
         const eventLabel=labels[eventType] || `Evento Resend · ${eventType}`;
         const details={
           channel:'email',provider:'resend',provider_message_id:emailId,status:eventType.replace(/^email\./,''),
+          lead_id:leadId || null,
           recipient:Array.isArray(body?.data?.to)?body.data.to[0]||'':'',
           subject:text(body?.data?.subject,180),message_id:text(body?.data?.message_id,300),
-          bounce:body?.data?.bounce || null,created_at:text(body.created_at,80)
+          bounce:body?.data?.bounce || null,provider_event_at:text(body.created_at,80),created_at:text(body.created_at,80)
         };
         try{
           await db('/rest/v1/atr_hunter_events','POST',{tenant_id:base.tenant_id,prospect_id:base.prospect_id,actor_id:null,event_type:eventLabel,external_event_id:`resend-webhook:${svixId}`,details});
@@ -221,7 +274,7 @@ export function createHandler({ env = process.env, fetchImpl = fetch, verify = v
         if(!response.ok) fail(text(result?.message || result?.error || 'O Resend recusou a criação do webhook. Se a API Key for apenas de envio, crie o webhook no painel e salve o signing secret.',400),response.status>=400&&response.status<600?response.status:502);
         const webhookId=text(result?.id,160),signingSecret=String(result?.signing_secret || '');
         if(!webhookId||!signingSecret.startsWith('whsec_')) fail('O Resend não retornou os dados completos do webhook.',502);
-        await rpc('atr_hunter_save_connections',{p_actor:ctx.user.id,p_config:{search_provider:state.provider,ai_provider:state.aiProvider,model:state.model,auto_validate:state.safe.auto_validate,auto_ai:state.safe.auto_ai,resend_from_email:state.safe.resend_from_email,resend_from_name:state.safe.resend_from_name,resend_webhook_id:webhookId},p_secrets:{resend_webhook_secret:signingSecret}});
+        await rpc('atr_hunter_save_connections',{p_actor:ctx.user.id,p_config:{free_mode:state.safe.free_mode===true,search_provider:state.provider,ai_provider:state.aiProvider,model:state.model,auto_validate:state.safe.auto_validate,auto_ai:state.safe.auto_ai,resend_from_email:state.safe.resend_from_email,resend_from_name:state.safe.resend_from_name,resend_webhook_id:webhookId},p_secrets:{resend_webhook_secret:signingSecret}});
         return res.status(201).json({ok:true,webhook_id:webhookId,endpoint});
       }
       if (path==='/connections/test' && req.method==='POST') {
@@ -242,8 +295,48 @@ export function createHandler({ env = process.env, fetchImpl = fetch, verify = v
         if (!providerConfigured) fail('Conecte a busca e IA no painel de integrações do caçador.',503);
         // Claim the quota atomically before the external request; failed calls also consume quota.
         await rpc('atr_hunter_claim_search', { p_actor: ctx.user.id, p_product: product.code, p_niche: niche, p_region: region });
-        let result;
-        if(state.provider==='places'){const secrets=await connectionSecrets(state,rpc,env);try{result=await placesSearch({key:secrets.placesKey,niche,region,cursor:body.cursor,radiusKm,center,fetchImpl});}catch(error){fail(intelligenceError(error),502);}}
+        let result,autoImported=[],autoAudits=[];
+        if(state.provider==='places'){
+          const secrets=await connectionSecrets(state,rpc,env);
+          try{
+            result=await placesSearch({key:secrets.placesKey,niche,region,cursor:body.cursor,radiusKm,center,limit:20,fetchImpl});
+          } catch(error) {
+            const message=String(error?.providerMessage || error?.message || '');
+            const googleBlocked=[401,403].includes(Number(error.statusCode || error.status))
+              || /billing|permission_denied|caller does not have permission|request_denied/i.test(message);
+            if(!googleBlocked || !state.safe.ai_ready) fail(intelligenceError(error),error.statusCode || error.status || 502);
+            try {
+              result=await nativeSearch({provider:'gateway',key:'',gatewayKey:secrets.gatewayKey,model:state.model,product,niche,region,limit:10,fetchImpl});
+              result={...result,fallback_reason:'google_places_unavailable',requested_radius_km:radiusKm};
+            } catch(fallbackError) {
+              fail(intelligenceError(fallbackError),fallbackError.statusCode || fallbackError.status || 502);
+            }
+          }
+          const ranked=[];
+          let analyzed=0,aiUsed=0;
+          for(const candidate of result.candidates || []){
+            let prospect=null,analysisError='';
+            if(candidate.website && candidate.business_status!=='CLOSED_PERMANENTLY' && analyzed<3){
+              analyzed++;
+              try{
+                const rows=await inspectPlace({placeId:candidate.place_id,key:secrets.placesKey,geminiKey:secrets.geminiKey,gatewayKey:secrets.gatewayKey,model:state.model,product,niche,region,fetchImpl});
+                const saved=rows.length?await rpc('atr_hunter_import',{p_actor:ctx.user.id,p_rows:rows}):[];
+                if(saved?.[0]){
+                  const useAi=state.safe.auto_ai&&state.safe.ai_ready&&aiUsed<2;if(useAi)aiUsed++;
+                  prospect=state.safe.auto_validate?await auditRecord(ctx,saved[0],state,useAi):saved[0];
+                  autoImported.push(prospect);
+                  autoAudits.push({id:prospect.id,state:prospect.validation?.state || prospect.data_quality || 'unverified'});
+                }
+              }catch(error){analysisError=text(error.message,240);}
+            }
+            ranked.push({...candidate,...prospectingRank(candidate,prospect,product,niche),analysis_error:analysisError});
+          }
+          result.candidates=ranked.sort((a,b)=>(b.potential_score||0)-(a.potential_score||0));
+        }
+        else if (state.provider==='osm') {
+          try { result=await osmSearch({product,niche,region,radiusKm,limit:20,fetchImpl}); }
+          catch(error) { fail(intelligenceError(error),error.statusCode || error.status || 502); }
+        }
         else if (state.provider==='custom') result=await discover({url:env.HUNTER_DISCOVERY_URL,key:env.HUNTER_DISCOVERY_KEY,product,niche,region,cursor:body.cursor,fetchImpl});
         else {
           const secrets=await connectionSecrets(state,rpc,env);
@@ -251,12 +344,13 @@ export function createHandler({ env = process.env, fetchImpl = fetch, verify = v
           catch(error) {fail(intelligenceError(error),error.status || 502);}
         }
         const imported = result.rows.length ? await rpc('atr_hunter_import', { p_actor: ctx.user.id, p_rows: result.rows }) : [];
-        const audits=[],auditBudget=state.safe.auto_ai?2:5;
+        const audits=[...autoAudits],auditBudget=state.safe.auto_ai&&state.safe.ai_ready?2:5;
         if (state.safe.auto_validate) for (const p of imported.slice(0,auditBudget)) {
           try {const updated=await auditRecord(ctx,p,state,state.safe.auto_ai);audits.push({id:p.id,state:updated.validation?.state || 'unverified'});}
           catch(error) {audits.push({id:p.id,state:'failed',error:text(error.message,300)});}
         }
-        return res.status(200).json({results:imported,candidates:result.candidates || [],next_cursor:result.next_cursor || '',provider:result.provider,excluded:result.excluded || 0,audits,audits_pending:state.safe.auto_validate?Math.max(0,imported.length-auditBudget):imported.length,center:result.center || null,radius_km:result.radius_km || radiusKm});
+        const results=[...autoImported,...imported].filter((item,index,all)=>item?.id&&all.findIndex(x=>x?.id===item.id)===index);
+        return res.status(200).json({results,candidates:result.candidates || [],next_cursor:result.next_cursor || '',provider:result.provider,excluded:result.excluded || 0,audits,audits_pending:state.safe.auto_validate?Math.max(0,imported.length-auditBudget):imported.length,auto_analyzed:autoImported.length,center:result.center || null,radius_km:result.radius_km || radiusKm,fallback_reason:result.fallback_reason || '',requested_radius_km:result.requested_radius_km ?? radiusKm});
       }
       if(path==='/places/inspect' && req.method==='POST'){
         const product=products.find(p=>p.code===body.product_code),niche=text(body.niche,100),region=text(body.region,160);
@@ -364,7 +458,7 @@ export function createHandler({ env = process.env, fetchImpl = fetch, verify = v
           const providerId=text(result?.id,300);
           if(!providerId) fail('O provedor não confirmou o identificador do envio.',502);
           try{
-            await db('/rest/v1/atr_hunter_events','POST',{tenant_id:ctx.tid,prospect_id:prospect.id,actor_id:ctx.user.id,event_type:'E-mail aceito pelo provedor',external_event_id:`resend:${providerId}`,details:{channel:'email',provider:'resend',provider_message_id:providerId,to:prospect.email,subject,status:'accepted'}});
+            await db('/rest/v1/atr_hunter_events','POST',{tenant_id:ctx.tid,prospect_id:prospect.id,actor_id:ctx.user.id,event_type:'E-mail aceito pelo provedor',external_event_id:`resend:${providerId}`,details:{channel:'email',provider:'resend',provider_message_id:providerId,lead_id:prospect.lead_id || null,accepted_at:new Date().toISOString(),to:prospect.email,subject,status:'accepted'}});
           }catch(error){if(Number(error.status)===409)return res.status(200).json({ok:true,duplicate:true,message_id:providerId});throw error;}
           return res.status(201).json({ok:true,duplicate:false,message_id:providerId});
         }
