@@ -1,0 +1,208 @@
+/* Project directory and customer metrics from the supplied AumaUI demo.css. */
+
+.projects-list-page .project-directory-overview-card {
+  position: relative;
+  overflow: hidden;
+  border-color: rgba(var(--theme-secondary-rgb), 0.16);
+  background:
+    linear-gradient(
+      112deg,
+      rgba(var(--theme-secondary-rgb), 0.075),
+      var(--theme-custom-white) 52%);
+}
+.projects-list-page .project-directory-overview-card::after {
+  position: absolute;
+  inset-block-start: -95px;
+  inset-inline-end: 20%;
+  width: 190px;
+  height: 190px;
+  border: 1px solid rgba(var(--theme-secondary-rgb), 0.09);
+  border-radius: 50%;
+  box-shadow: 0 0 0 24px rgba(var(--theme-secondary-rgb), 0.025), 0 0 0 48px rgba(var(--theme-secondary-rgb), 0.018);
+  content: "";
+  pointer-events: none;
+}
+.projects-list-page .project-directory-overview-card > .card-body {
+  position: relative;
+  z-index: 1;
+  padding: 1.4rem;
+}
+.projects-list-page .project-directory-overview-card .project-directory-intro {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.9rem;
+}
+.projects-list-page .project-directory-overview-card .project-directory-icon {
+  display: grid;
+  width: 46px;
+  height: 46px;
+  flex: 0 0 46px;
+  place-items: center;
+  border: 1px solid rgba(var(--theme-secondary-rgb), 0.12);
+  border-radius: 13px;
+  background: rgba(var(--theme-secondary-rgb), 0.1);
+  color: var(--secondary-color);
+  font-size: 1.35rem;
+}
+.projects-list-page .project-directory-overview-card .project-directory-eyebrow {
+  color: var(--secondary-color);
+  font-size: 0.65rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+.projects-list-page .project-directory-overview-card h2 {
+  margin: 0.25rem 0 0.3rem;
+  color: var(--theme-default-text-color);
+  font-size: 1.2rem;
+  font-weight: 600;
+}
+.projects-list-page .project-directory-overview-card p {
+  max-width: 340px;
+  color: var(--theme-text-muted);
+  font-size: 0.8rem;
+}
+.projects-list-page .project-directory-overview-card .project-directory-metrics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  overflow: hidden;
+  border: 1px solid var(--theme-default-border);
+  border-radius: 12px;
+  background: rgba(var(--theme-custom-white-rgb, 255, 255, 255), 0.75);
+}
+.projects-list-page .project-directory-overview-card .project-directory-metric {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: 28px minmax(0, 1fr);
+  align-items: center;
+  -moz-column-gap: 0.55rem;
+  column-gap: 0.55rem;
+  padding: 0.85rem 0.75rem;
+}
+.projects-list-page .project-directory-overview-card .project-directory-metric + .projects-list-page .project-directory-overview-card .project-directory-metric {
+  border-inline-start: 1px solid var(--theme-default-border);
+}
+.projects-list-page .project-directory-overview-card .project-directory-metric > strong {
+  grid-column: 2;
+  color: var(--theme-default-text-color);
+  font-size: 1.35rem;
+  font-weight: 600;
+  line-height: 1.15;
+}
+.projects-list-page .project-directory-overview-card .project-directory-metric-icon {
+  display: grid;
+  width: 28px;
+  height: 28px;
+  grid-row: span 2;
+  place-items: center;
+  border-radius: 8px;
+  font-size: 0.9rem;
+}
+.projects-list-page .project-directory-overview-card .project-directory-metric-icon.is-active {
+  background: rgba(var(--theme-secondary-rgb), 0.1);
+  color: var(--secondary-color);
+}
+.projects-list-page .project-directory-overview-card .project-directory-metric-icon.is-risk {
+  background: rgba(var(--theme-warning-rgb), 0.13);
+  color: var(--warning-color);
+}
+.projects-list-page .project-directory-overview-card .project-directory-metric-icon.is-complete {
+  background: rgba(var(--theme-success-rgb), 0.12);
+  color: var(--success-color);
+}
+.projects-list-page .project-directory-overview-card .project-directory-metric-label {
+  overflow: hidden;
+  color: var(--theme-text-muted);
+  font-size: 0.68rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.projects-list-page .project-directory-overview-card .project-directory-metric-note {
+  grid-column: 2;
+  color: var(--theme-text-muted);
+  font-size: 0.62rem;
+}
+@media (max-width: 575.98px) {
+  .projects-list-page .project-directory-overview-card > .card-body {
+    padding: 1rem;
+  }
+}
+@media (max-width: 575.98px) {
+  .projects-list-page .project-directory-overview-card .project-directory-intro {
+    gap: 0.7rem;
+  }
+}
+@media (max-width: 575.98px) {
+  .projects-list-page .project-directory-overview-card .project-directory-metrics {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 575.98px) {
+  .projects-list-page .project-directory-overview-card .project-directory-metric {
+    grid-template-columns: 30px minmax(0, 1fr) auto;
+    padding: 0.65rem 0.75rem;
+  }
+}
+@media (max-width: 575.98px) {
+  .projects-list-page .project-directory-overview-card .project-directory-metric + .projects-list-page .project-directory-overview-card .project-directory-metric {
+    border-inline-start: 0;
+    border-top: 1px solid var(--theme-default-border);
+  }
+}
+@media (max-width: 575.98px) {
+  .projects-list-page .project-directory-overview-card .project-directory-metric > strong {
+    grid-column: 3;
+    grid-row: 1/span 2;
+  }
+}
+@media (max-width: 575.98px) {
+  .projects-list-page .project-directory-overview-card .project-directory-metric-icon {
+    grid-row: 1/span 2;
+  }
+}
+@media (max-width: 575.98px) {
+  .projects-list-page .project-directory-overview-card .project-directory-metric-label,
+  .projects-list-page .project-directory-overview-card .project-directory-metric-note {
+    grid-column: 2;
+  }
+}
+.customers-management-page .customer-metric-icon {
+  display: grid;
+  width: 2.6rem;
+  height: 2.6rem;
+  flex: 0 0 auto;
+  place-items: center;
+  border-radius: 0.35rem;
+  font-size: 1.15rem;
+}
+.archive-directory-overview, .customer-summary-card, .archive-directory-list {
+  background: var(--theme-custom-white);
+  color: var(--theme-default-text-color);
+  border: 1px solid var(--theme-default-border);
+  border-radius: .7rem;
+}
+.archive-directory-overview {
+  --theme-secondary-rgb: 94,120,253;
+  --theme-warning-rgb: 253,175,34;
+  --theme-success-rgb: 50,212,132;
+  --secondary-color: rgb(var(--theme-secondary-rgb));
+  --success-color: rgb(var(--theme-success-rgb));
+  --warning-color: rgb(var(--theme-warning-rgb));
+  display: grid; align-items: center; gap: 1.5rem; padding: 1.25rem;
+}
+.archive-directory-overview h2, .archive-directory-toolbar h2 { font-size: 1rem; font-weight: 600; }
+.archive-directory-overview p, .archive-directory-toolbar span { font-size: .8125rem; color: var(--theme-text-muted); }
+.archive-directory-overview button { margin-top: .5rem; }
+.archive-directory-overview .project-directory-metric { overflow-wrap: anywhere; }
+.customer-metrics-grid { display: grid; gap: 1.5rem; }
+.customer-summary-card { padding: 1.25rem; min-width: 0; }
+.customer-summary-card .customer-metric-icon { background: #d4dffc; color: #111; }
+.customer-summary-card:nth-child(2) .customer-metric-icon { background: #c1e8cf; }
+.customer-summary-card:nth-child(3) .customer-metric-icon { background: #ffeaac; }
+.customer-summary-card:nth-child(4) .customer-metric-icon { background: #ddd9d6; }
+.customer-summary-card p { margin: 1rem 0 .25rem; font-size: .875rem; color: var(--theme-text-muted); }
+.customer-summary-card strong { font-size: 1.35rem; font-weight: 600; }
+.archive-directory-toolbar { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .75rem; padding: 1.125rem 1.25rem; border-bottom: 1px solid var(--theme-default-border); }
+@media(min-width:576px) { .customer-metrics-grid { grid-template-columns: repeat(2,minmax(0,1fr)); } }
+@media(min-width:768px) { .projects-list-page .archive-directory-overview .project-directory-metrics:has(>:nth-child(4)) { grid-template-columns: repeat(4,minmax(0,1fr)); } }
+@media(min-width:1200px) { .archive-directory-overview { grid-template-columns: minmax(0,5fr) minmax(0,7fr); } }
+@media(min-width:1400px) { .customer-metrics-grid { grid-template-columns: repeat(4,minmax(0,1fr)); } }
