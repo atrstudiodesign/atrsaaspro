@@ -1,4 +1,4 @@
-import {useMemo,useRef,useState} from 'react';
+import {useEffect,useMemo,useRef,useState} from 'react';
 import {Package,Pencil,Trash2,X} from 'lucide-react';
 const fields=[['model','Modelo / nome'],['category','Categoria'],['colors','Cores'],['sizes','Tamanhos / variantes'],['weight','Peso (kg)'],['price','Preço (€)'],['sku','Referência / SKU'],['description','Descrição']];
 const empty=()=>Object.fromEntries(fields.map(([k])=>[k,'']));
@@ -12,6 +12,7 @@ export default function GuestProducts({data,post,upload,uploading,deleteFile}){
  const products=(data.products||[]).filter(p=>p.product_data?.model?.trim()),product=(data.products||[]).find(p=>p.slot===selected),photos=(data.files||[]).filter(f=>f.product_slot===selected&&f.mime_type?.startsWith('image/'));
  const visible=useMemo(()=>products.filter(p=>[p.product_data.model,p.product_data.sku,p.product_data.category].some(v=>String(v||'').toLowerCase().includes(query.trim().toLowerCase()))),[products,query]);
  const dirty=product&&JSON.stringify(edit)!==JSON.stringify(extract(product));
+ useEffect(()=>{if(product&&!dirty)setVersion(product.updated_at)},[product,dirty]);
  const begin=(p)=>{if(dirty&&!window.confirm('Descartar as alterações ainda não guardadas?'))return;setSelected(p.slot);setEdit(extract(p));setVersion(p.updated_at);setError('');setNotice('');setTimeout(()=>editor.current?.scrollIntoView({behavior:'smooth',block:'start'}),0)};
  const act=async(key,run)=>{if(lock.current)return;lock.current=true;setPending(key);setError('');setNotice('');try{await run()}catch(e){setError(e.message||'Não foi possível guardar. Os campos foram preservados.')}finally{lock.current=false;setPending('')}};
  const save=async(e)=>{e.preventDefault();await act('save',async()=>{const r=await post('product-details',{slot:selected,...edit,expected_updated_at:version});setEdit(extract(r.product));setVersion(r.product.updated_at);setNotice('Ficha guardada no banco de dados.');})};
