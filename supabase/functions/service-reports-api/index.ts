@@ -13,8 +13,18 @@ async function authContext(req:Request){
  const {data:profile,error:profileError}=await a.from("profiles").select("id,tenant_id,active_tenant_id,is_super_admin,role").eq("id",data.user.id).maybeSingle();
  if(profileError||!profile)return null;
  const tenantId=profile.active_tenant_id||profile.tenant_id;if(!tenantId)return null;
- const {data:membership}=await a.from("tenant_memberships").select("role,permissions,is_active").eq("tenant_id",tenantId).eq("user_id",profile.id).eq("is_active",true).maybeSingle();
- return {a,user:data.user,profile,tenantId,role:membership?.role||profile.role||"",permissions:membership?.permissions||{},isSuperAdmin:profile.is_super_admin===true};
+ const {data:membership,error:membershipError}=await a.from("tenant_memberships").select("role,permissions,is_active").eq("tenant_id",tenantId).eq("user_id",profile.id).eq("is_active",true).maybeSingle();
+ if(membershipError)return null;
+ // Never authorize regular users from the mutable/stale profile.role field.
+ // Super Admin requires both the profile flag and an explicit registry entry.
+ let isSuperAdmin=false;
+ if(profile.is_super_admin===true){
+  const {data:superAdmin,error:superAdminError}=await a.from("super_admins").select("user_id").eq("user_id",profile.id).maybeSingle();
+  if(superAdminError)return null;
+  isSuperAdmin=!!superAdmin;
+ }
+ if(!membership&&!isSuperAdmin)return null;
+ return {a,user:data.user,profile,tenantId,role:membership?.role||"",permissions:membership?.permissions||{},isSuperAdmin};
 }
 function canRead(ctx:any){return ctx.isSuperAdmin||["owner","admin"].includes(ctx.role)||ctx.permissions?.["reports.read"]===true||ctx.permissions?.["reports.write"]===true;}
 function canWrite(ctx:any){return ctx.isSuperAdmin||["owner","admin"].includes(ctx.role)||ctx.permissions?.["reports.write"]===true;}
@@ -72,9 +82,14 @@ Deno.serve(async(req:Request)=>{
    const {data:allProjects,error:projectsError}=await a.from("projects").select("id,name,client,client_id,status,start_date,end_date,created_at").eq("tenant_id",tenantId).order("created_at",{ascending:false});if(projectsError)throw projectsError;
    const clientKey=normalizeClient(client.name);
    const {data:tenantClients,error:tenantClientsError}=await a.from("clients").select("id,name").eq("tenant_id",tenantId);if(tenantClientsError)throw tenantClientsError;
-   const aliasMatches=(tenantClients||[]).filter((c:any)=>c.id===clientId||(()=>{const key=normalizeClient(c.name);return key===clientKey||(key.length>=8&&clientKey.length>=8&&(key.startsWith(clientKey)||clientKey.startsWith(key)));})());
-   const allowLegacyNameMatch=aliasMatches.length===1;
-   const belongsToClient=(recordId:any,recordName:any)=>recordId===clientId||(allowLegacyNameMatch&&(()=>{const key=normalizeClient(recordName);return key===clientKey||(key.length>=8&&clientKey.length>=8&&(key.startsWith(clientKey)||clientKey.startsWith(key)));})());
+   // A populated client_id is authoritative. Name matching is only a legacy
+   // fallback for records that genuinely have no client_id.
+   const aliasMatches=(tenantClients||[]).filter((c:any)=>normalizeClient(c.name)===clientKey);
+   const allowLegacyNameMatch=aliasMatches.length===1&&aliasMatches[0].id===clientId;
+   const belongsToClient=(recordId:any,recordName:any)=>{
+    if(recordId!==null&&recordId!==undefined&&String(recordId).trim()!=="")return recordId===clientId;
+    return allowLegacyNameMatch&&normalizeClient(recordName)===clientKey;
+   };
    const projects=(allProjects||[]).filter((p:any)=>belongsToClient(p.client_id,p.client));
    const projectIds=projects.map((p:any)=>p.id);
    let tasks:any[]=[];if(projectIds.length){const {data,error}=await a.from("tasks").select("id,title,status,due_date,created_at,project_id").eq("tenant_id",tenantId).in("project_id",projectIds).in("status",["done","completed","concluido","concluida"]).order("created_at",{ascending:false});if(error)throw error;tasks=(data||[]).filter((t:any)=>withinPeriod(t.due_date||t.created_at,periodStart,periodEnd));}
