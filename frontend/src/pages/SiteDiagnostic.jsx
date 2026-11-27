@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { Search, RefreshCw, ClipboardCopy, History, ExternalLink } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/context/AuthContext";
@@ -39,7 +39,7 @@ export default function SiteDiagnostic(){
  }catch(e){setNotice(requestError(e,e.message||"Falha na consulta."));}finally{setRunning(false);}};
  const audit=selected?.technical_audit?.status==="complete"?selected.technical_audit:null;
  const checks=Array.isArray(audit?.checks)?audit.checks:[];
- const counts=useMemo(()=>({failed:checks.filter(c=>c.status==="fail").length,passed:checks.filter(c=>c.status==="pass").length,unknown:checks.filter(c=>c.status==="not_tested").length}),[checks]);
+ const counts={failed:checks.filter(c=>c.status==="fail").length,passed:checks.filter(c=>c.status==="pass").length,unknown:checks.filter(c=>c.status==="not_tested").length};
  const issues=checks.filter(c=>c.status!=="pass").sort((a,b)=>(a.status==="fail"?0:1)-(b.status==="fail"?0:1));
  if(!permitted)return <p className="p-8 text-destructive">Acesso exclusivo ao Super Admin ATR Studio.</p>;
  return <main className="min-h-screen rounded-2xl bg-[#070911] p-4 text-white sm:p-7" data-testid="site-diagnostic">
