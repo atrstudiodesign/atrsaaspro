@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { Search, RefreshCw, ClipboardCopy, ArrowUpRight, ShieldCheck, AlertTriangle, Globe, History, ExternalLink } from "lucide-react";
+import { Search, RefreshCw, ClipboardCopy, History, ExternalLink } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/context/AuthContext";
 import { http, requestError } from "@/lib/api";
