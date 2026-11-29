@@ -1,0 +1,336 @@
+{
+  "version": 1,
+  "project": "ATR AI Workforce",
+  "enabled": false,
+  "environment": "development",
+  "director": {
+    "id": "director",
+    "role": "Diretor de operações",
+    "goal": "Planejar e delegar tarefas sem executar efeitos externos",
+    "provider": "crewai"
+  },
+  "departments": [
+    {
+      "id": "commercial",
+      "agents": [
+        {
+          "id": "commercial-1",
+          "role": "Captador de leads",
+          "enabled": false,
+          "mode": "draft",
+          "tools": []
+        },
+        {
+          "id": "commercial-2",
+          "role": "Atendente virtual",
+          "enabled": false,
+          "mode": "draft",
+          "tools": []
+        },
+        {
+          "id": "commercial-3",
+          "role": "Sucesso do cliente",
+          "enabled": false,
+          "mode": "draft",
+          "tools": []
+        },
+        {
+          "id": "commercial-4",
+          "role": "Consultor de vendas",
+          "enabled": false,
+          "mode": "draft",
+          "tools": []
+        },
+        {
+          "id": "commercial-5",
+          "role": "Prospector B2B",
+          "enabled": false,
+          "mode": "draft",
+          "tools": []
+        },
+        {
+          "id": "commercial-6",
+          "role": "Follow-up",
+          "enabled": false,
+          "mode": "draft",
+          "tools": []
+        }
+      ]
+    },
+    {
+      "id": "marketing",
+      "agents": [
+        {
+          "id": "marketing-1",
+          "role": "Social Media",
+          "enabled": false,
+          "mode": "draft",
+          "tools": []
+        },
+        {
+          "id": "marketing-2",
+          "role": "Copywriter",
+          "enabled": false,
+          "mode": "draft",
+          "tools": []
+        },
+        {
+          "id": "marketing-3",
+          "role": "Designer",
+          "enabled": false,
+          "mode": "draft",
+          "tools": []
+        },
+        {
+          "id": "marketing-4",
+          "role": "Editor de vídeo",
+          "enabled": false,
+          "mode": "draft",
+          "tools": []
+        },
+        {
+          "id": "marketing-5",
+          "role": "Gestor de tráfego",
+          "enabled": false,
+          "mode": "draft",
+          "tools": []
+        },
+        {
+          "id": "marketing-6",
+          "role": "SEO",
+          "enabled": false,
+          "mode": "draft",
+          "tools": []
+        }
+      ]
+    },
+    {
+      "id": "intelligence",
+      "agents": [
+        {
+          "id": "intelligence-1",
+          "role": "Analista de dados",
+          "enabled": false,
+          "mode": "draft",
+          "tools": []
+        },
+        {
+          "id": "intelligence-2",
+          "role": "Concorrência",
+          "enabled": false,
+          "mode": "draft",
+          "tools": []
+        },
+        {
+          "id": "intelligence-3",
+          "role": "Desempenho",
+          "enabled": false,
+          "mode": "draft",
+          "tools": []
+        },
+        {
+          "id": "intelligence-4",
+          "role": "Crescimento",
+          "enabled": false,
+          "mode": "draft",
+          "tools": []
+        }
+      ]
+    },
+    {
+      "id": "operations",
+      "agents": [
+        {
+          "id": "operations-1",
+          "role": "Assistente pessoal",
+          "enabled": false,
+          "mode": "draft",
+          "tools": []
+        },
+        {
+          "id": "operations-2",
+          "role": "Gerente de operações",
+          "enabled": false,
+          "mode": "draft",
+          "tools": []
+        },
+        {
+          "id": "operations-3",
+          "role": "Secretário executivo",
+          "enabled": false,
+          "mode": "draft",
+          "tools": []
+        },
+        {
+          "id": "operations-4",
+          "role": "Gestor de projetos",
+          "enabled": false,
+          "mode": "draft",
+          "tools": []
+        },
+        {
+          "id": "operations-5",
+          "role": "Qualidade",
+          "enabled": false,
+          "mode": "draft",
+          "tools": []
+        }
+      ]
+    },
+    {
+      "id": "engineering",
+      "agents": [
+        {
+          "id": "engineering-1",
+          "role": "Programador",
+          "enabled": false,
+          "mode": "draft",
+          "tools": []
+        },
+        {
+          "id": "engineering-2",
+          "role": "Testador",
+          "enabled": false,
+          "mode": "draft",
+          "tools": []
+        },
+        {
+          "id": "engineering-3",
+          "role": "Auditor de segurança",
+          "enabled": false,
+          "mode": "draft",
+          "tools": []
+        },
+        {
+          "id": "engineering-4",
+          "role": "Deploy",
+          "enabled": false,
+          "mode": "draft",
+          "tools": []
+        },
+        {
+          "id": "engineering-5",
+          "role": "Integrações",
+          "enabled": false,
+          "mode": "draft",
+          "tools": []
+        }
+      ]
+    },
+    {
+      "id": "finance",
+      "agents": [
+        {
+          "id": "finance-1",
+          "role": "Analista financeiro",
+          "enabled": false,
+          "mode": "draft",
+          "tools": []
+        },
+        {
+          "id": "finance-2",
+          "role": "Cobrança",
+          "enabled": false,
+          "mode": "draft",
+          "tools": []
+        },
+        {
+          "id": "finance-3",
+          "role": "Contratos",
+          "enabled": false,
+          "mode": "draft",
+          "tools": []
+        },
+        {
+          "id": "finance-4",
+          "role": "Rentabilidade",
+          "enabled": false,
+          "mode": "draft",
+          "tools": []
+        }
+      ]
+    }
+  ],
+  "dify": {
+    "apps": [
+      {
+        "id": "director",
+        "name": "ATR director",
+        "enabled": false,
+        "credentialEnv": "DIFY_DIRECTOR_API_KEY"
+      },
+      {
+        "id": "sales",
+        "name": "ATR sales",
+        "enabled": false,
+        "credentialEnv": "DIFY_SALES_API_KEY"
+      },
+      {
+        "id": "lead-hunter",
+        "name": "ATR lead-hunter",
+        "enabled": false,
+        "credentialEnv": "DIFY_LEAD_HUNTER_API_KEY"
+      },
+      {
+        "id": "marketing",
+        "name": "ATR marketing",
+        "enabled": false,
+        "credentialEnv": "DIFY_MARKETING_API_KEY"
+      },
+      {
+        "id": "seo",
+        "name": "ATR seo",
+        "enabled": false,
+        "credentialEnv": "DIFY_SEO_API_KEY"
+      },
+      {
+        "id": "creative",
+        "name": "ATR creative",
+        "enabled": false,
+        "credentialEnv": "DIFY_CREATIVE_API_KEY"
+      },
+      {
+        "id": "engineering",
+        "name": "ATR engineering",
+        "enabled": false,
+        "credentialEnv": "DIFY_ENGINEERING_API_KEY"
+      },
+      {
+        "id": "finance",
+        "name": "ATR finance",
+        "enabled": false,
+        "credentialEnv": "DIFY_FINANCE_API_KEY"
+      },
+      {
+        "id": "support",
+        "name": "ATR support",
+        "enabled": false,
+        "credentialEnv": "DIFY_SUPPORT_API_KEY"
+      },
+      {
+        "id": "auditor",
+        "name": "ATR auditor",
+        "enabled": false,
+        "credentialEnv": "DIFY_AUDITOR_API_KEY"
+      }
+    ]
+  },
+  "langsmith": {
+    "projects": [
+      "atr-workforce-dev",
+      "atr-workforce-production",
+      "atr-commercial",
+      "atr-marketing",
+      "atr-engineering",
+      "atr-finance",
+      "atr-audit"
+    ],
+    "tracePayloads": false
+  },
+  "policy": {
+    "externalActions": "approval_required",
+    "productionSql": "denied",
+    "maxIterations": 5,
+    "tenantIsolation": "required"
+  }
+}
