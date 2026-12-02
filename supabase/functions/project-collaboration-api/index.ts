@@ -21,16 +21,21 @@ Deno.serve(async(req)=>{
  const {data:links,error:linkError}=await db.from("client_user_links").select("id,permissions").eq("user_id",user.id).eq("tenant_id",project.tenant_id).eq("client_id",project.client_id).eq("is_active",true);
  if(linkError)throw linkError;
  const isClient=(memberships||[]).some((m:any)=>m.role==="client")&&(links||[]).some((link:any)=>link.permissions?.["portal.projects.read"]===true);
+ const canReadTasks=!!member||(isClient&&(links||[]).some((link:any)=>link.permissions?.["portal.tasks.read"]===true));
  if(!member&&!isClient)return json({error:"Acesso negado ao projeto"},403);
  const scope={tenant_id:project.tenant_id,client_id:project.client_id,project_id:project.id};
  const kind=url.searchParams.get("kind")||"overview";
  const table=kind==="stages"?"project_portal_stages":kind==="messages"?"project_portal_messages":kind==="files"?"project_portal_files":"";
  if(req.method==="GET"){
   if(kind==="overview"){
-   const [stages,messages,files]=await Promise.all(["project_portal_stages","project_portal_messages","project_portal_files"].map(t=>db.from(t).select("*").match(scope).order(t==="project_portal_stages"?"sort_order":"created_at",{ascending:true}).limit(200)));
-   if(stages.error||messages.error||files.error)throw stages.error||messages.error||files.error;
+   const [stages,messages,files,tasks,products]=await Promise.all([
+    ...["project_portal_stages","project_portal_messages","project_portal_files"].map(t=>db.from(t).select("*").match(scope).order(t==="project_portal_stages"?"sort_order":"created_at",{ascending:true}).limit(200)),
+    db.from("project_portal_tasks").select("id,title,category,assignee,due_date,status,sort_order").match(scope).order("sort_order"),
+    db.from("project_portal_product_slots").select("id,completed").match(scope).order("slot")
+   ]);
+   if(stages.error||messages.error||files.error||tasks.error||products.error)throw stages.error||messages.error||files.error||tasks.error||products.error;
    const signed=await Promise.all((files.data||[]).map(async(f:any)=>({...f,url:(await db.storage.from("project-portal-files").createSignedUrl(f.storage_path,300)).data?.signedUrl||null})));
-   return json({project,can_manage:!!member,stages:stages.data,messages:messages.data,files:signed});
+   return json({project,can_manage:!!member,stages:stages.data,messages:messages.data,files:signed,tasks:canReadTasks?tasks.data:[],products:products.data});
   }
   return json({error:"Rota não encontrada"},404);
  }
