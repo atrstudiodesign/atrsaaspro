@@ -12,7 +12,7 @@ export default function ClientProjectDashboard({projects=[]}){
  const sequence=useRef(0);
  useEffect(()=>{setId(current=>projects.some(p=>p.id===current)?current:(projects[0]?.id||""));},[projects]);
  const load=useCallback(async(projectId)=>{if(!projectId)return;const current=++sequence.current;setError("");try{const result=await http.get("/project-collaboration",{params:{project_id:projectId}});if(current===sequence.current)setData(result.data);}catch(e){if(current===sequence.current){setData(null);setError(apiError(e.response?.data?.error,"Não foi possível carregar o projeto."));}}},[]);
- useEffect(()=>{sequence.current++;setData(null);setCategory("Todas");setStatus("all");load(id);return()=>{sequence.current++;};},[id,load]);
+ useEffect(()=>{const sequenceRef=sequence;sequenceRef.current++;setData(null);setCategory("Todas");setStatus("all");load(id);return()=>{sequenceRef.current++;};},[id,load]);
  const tasks=useMemo(()=>data?.tasks||[],[data]);
  const categories=useMemo(()=>["Todas",...new Set(tasks.map(t=>t.category).filter(Boolean))],[tasks]);
  const filtered=tasks.filter(t=>(category==="Todas"||t.category===category)&&(status==="all"||t.status===status));
