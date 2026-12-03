@@ -43,3 +43,12 @@ export function matchesClientRecord(record, client, legacyField, clients) {
   const candidates = clients.filter(row=>String(row.name ?? "").trim().toLowerCase() === name);
   return candidates.length===1 && String(candidates[0].id)===String(client.id);
 }
+
+export function paginateClients(rows, requestedPage) {
+  const pageSize = 9;
+  const pageCount = Math.max(1, Math.ceil(rows.length / pageSize));
+  const page = Math.min(pageCount, Math.max(1, Number.isInteger(requestedPage) ? requestedPage : 1));
+  const offset = (page - 1) * pageSize;
+  const visible = rows.slice(offset, offset + pageSize);
+  return { rows:visible, page, pageCount, from:visible.length?offset+1:0, to:offset+visible.length };
+}
