@@ -9,7 +9,12 @@ export function acceptPortalSummary(summary, tenantHint) {
   return summary;
 }
 export function acceptPortalProduction(summary, result) {
-  return canReadProduction(summary) && result?.tenant_id === summary.tenant_id && result?.client?.id === summary.client.id
-    ? { projects: Array.isArray(result.projects) ? result.projects : [], tasks: Array.isArray(result.tasks) ? result.tasks : [] }
-    : null;
+  if (!canReadProduction(summary) || result?.tenant_id !== summary.tenant_id || result?.client?.id !== summary.client.id
+    || !canReadProduction(result) || !Array.isArray(result.projects) || !Array.isArray(result.tasks)) return null;
+  const projects = result.projects.filter(project => project?.id && (!project.tenant_id || project.tenant_id === summary.tenant_id)
+    && (!project.client_id || project.client_id === summary.client.id));
+  const projectIds = new Set(projects.map(project => project.id));
+  const tasks = result.tasks.filter(task => task?.id && projectIds.has(task.project_id)
+    && (!task.tenant_id || task.tenant_id === summary.tenant_id));
+  return { projects, tasks };
 }

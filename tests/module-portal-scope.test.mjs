@@ -26,8 +26,15 @@ test("the portal does not render records from unmatched summaries", () => {
   assert.throws(() => acceptPortalSummary({ ...summary, client: { ...summary.client, tenant_id: "company-b" } }));
 });
 test("production is shown only for the same tenant, same customer and all three read permissions", () => {
-  const rows = { tenant_id: "company-a", client: { id: "customer-a" }, projects: [], tasks: [{ id: "task-a" }] };
-  assert.deepEqual(acceptPortalProduction(summary, rows), { projects: [], tasks: [{ id: "task-a" }] });
+  const project = { id: "project-a" };
+  const task = { id: "task-a", project_id: project.id };
+  const rows = { tenant_id: "company-a", client: { id: "customer-a" }, capabilities: summary.capabilities,
+    projects: [project, { id:"project-b", tenant_id:"company-b" }, { id:"project-c", client_id:"customer-c" }],
+    tasks: [task, { id:"task-b", project_id:"project-b" }, { id:"task-c", project_id:"project-c" },
+      { id:"task-d", project_id:"project-a", tenant_id:"company-b" }, { id:"no-project" }] };
+  assert.deepEqual(acceptPortalProduction(summary, rows), { projects: [project], tasks: [task] });
+  assert.equal(acceptPortalProduction(summary, { ...rows, tasks: null }), null);
+  assert.equal(acceptPortalProduction(summary, { ...rows, capabilities: { ...summary.capabilities, "portal.tasks.read": false } }), null);
   assert.equal(acceptPortalProduction(summary, { ...rows, tenant_id: "company-b" }), null);
   assert.equal(acceptPortalProduction(summary, { ...rows, client: { id: "customer-c" } }), null);
   for (const key of Object.keys(summary.capabilities)) {
