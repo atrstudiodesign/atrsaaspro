@@ -26,7 +26,7 @@ Deno.serve(async(req)=>{
       (req.method!=="GET"?await requirePermission("crm.write"):null);
     if(denied)return denied;
     const uuid=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
-    const fields="id,contact_name,contact_email,contact_phone,service_name,description,urgency,status,revision,created_at,updated_at";
+    const fields="id,contact_name,contact_email,contact_phone,service_name,description,urgency,status,revision,created_at,updated_at,budget_minor,desired_deadline,intake_origin";
     const fromError=(code:string)=>code==="42501"?json({error:"Operação não permitida."},403):
       code==="P0002"?json({error:"Demanda não encontrada."},404):
       ["40001","23505"].includes(code)?json({error:"A demanda mudou. Atualize a fila."},409):
@@ -43,8 +43,15 @@ Deno.serve(async(req)=>{
       if(typeof body?.id!=="string"||!uuid.test(body.id)||!str("name",160)||!body.name.trim()
         ||!str("service",200)||!body.service.trim()||!str("email",254)||!str("phone",40)||!str("description",4000)
         ||!["low","normal","high"].includes(body.urgency))return json({error:"Confira os campos da demanda."},422);
-      const {data,error}=await supabase.rpc("shop_register_site_demand",{p_id:body.id,p_name:body.name,p_email:body.email,
-        p_phone:body.phone,p_service:body.service,p_description:body.description,p_urgency:body.urgency});
+      const budget=body.budget_minor??null, deadline=body.desired_deadline??null, origin=body.intake_origin??null;
+      const dateOk=deadline===null||(typeof deadline==="string"&&/^(19|20|21)\d\d-\d\d-\d\d$/.test(deadline)
+        &&Number.isFinite(Date.parse(deadline+"T12:00:00Z"))&&new Date(deadline+"T12:00:00Z").toISOString().slice(0,10)===deadline);
+      if((budget!==null&&(!Number.isSafeInteger(budget)||budget<0||budget>99999999999))||!dateOk||
+        (origin!==null&&!["site","email","whatsapp","phone","other"].includes(origin)))
+        return json({error:"Confira o orçamento estimado, o prazo e a origem."},422);
+      const {data,error}=await supabase.rpc("shop_register_site_demand_details",{p_id:body.id,p_name:body.name,p_email:body.email,
+        p_phone:body.phone,p_service:body.service,p_description:body.description,p_urgency:body.urgency,
+        p_budget:budget,p_deadline:deadline,p_origin:origin});
       return error?fromError(error.code):json({id:data},201);
     }
     const match=path.match(/^\/shop-site-demands\/([^/]+)$/);
