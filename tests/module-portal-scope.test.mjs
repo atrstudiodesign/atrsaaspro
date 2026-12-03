@@ -39,7 +39,7 @@ test("production is shown only for the same tenant, same customer and all three 
 test("registered app routes have a module overview or the main dashboard", () => {
   const app = readFileSync(new URL("../frontend/src/App.js", import.meta.url), "utf8");
   const registered = [...app.matchAll(/<Route path="([a-z][a-z0-9-]*)" element=\{(?:<(?:ModuleAccess|SuperAdminOnly)[^>]*>)?<([A-Z][A-Za-z]+)[\s/>]/g)];
-  assert.equal(registered.length, 40);
+  assert.equal(registered.length, 41);
   for (const [, route, page] of registered) {
     const source = readFileSync(new URL(`../frontend/src/pages/${page}.jsx`, import.meta.url), "utf8");
     const bespoke = { projetos: /<DirectorySummary\b/, tarefas: /<section aria-label="Resumo da fila"/ };
