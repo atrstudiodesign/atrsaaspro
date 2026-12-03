@@ -5,10 +5,10 @@ import { catalogOverview, draftOverview, shopAdminAccess } from "../frontend/src
 const user = { id:"member",tenant_id:"tenant-a",role:"member",effective_permissions:{"services.read":true} };
 
 test("shop admin requires accessible tenant context and the existing catalog permission",()=>{
-  assert.deepEqual(shopAdminAccess(user),{catalog:true,orders:false,writable:false,demands:false,demandsWritable:false});
-  assert.deepEqual(shopAdminAccess({...user,effective_permissions:{"services.read":true,"clients.read":true,"services.write":true}}),{catalog:true,orders:true,writable:true,demands:false,demandsWritable:false});
+  assert.deepEqual(shopAdminAccess(user),{catalog:true,orders:false,writable:false,demands:false,demandsWritable:false,portfolio:false,portfolioWritable:false});
+  assert.deepEqual(shopAdminAccess({...user,effective_permissions:{"services.read":true,"clients.read":true,"services.write":true}}),{catalog:true,orders:true,writable:true,demands:false,demandsWritable:false,portfolio:true,portfolioWritable:false});
   for(const u of [{...user,tenant_id:null},{...user,role:"client",is_super_admin:true},{...user,demo_active:true},{...user,subscription_required:true},{...user,effective_permissions:{"clients.read":true}}]) {
-    assert.deepEqual(shopAdminAccess(u),{catalog:false,orders:false,writable:false,demands:false,demandsWritable:false});
+    assert.deepEqual(shopAdminAccess(u),{catalog:false,orders:false,writable:false,demands:false,demandsWritable:false,portfolio:false,portfolioWritable:false});
   }
 });
 

@@ -21,6 +21,54 @@ Deno.serve(async(req)=>{
   const crud:Record<string,string>={projects:"projects",tasks:"tasks",finance:"finance",products:"products",tickets:"tickets",purchases:"purchases",equipments:"equipments",rentals:"rentals",automations:"automations",measurements:"project_measurements","measurement-items":"measurement_items",hosting:"hosting_services","vercel-inventory":"vercel_project_inventory","software-products":"software_products","software-sales":"software_sales"};
   const modules:Record<string,string>={projects:"projects",tasks:"tasks",finance:"finance",products:"inventory",tickets:"support",purchases:"purchases",equipments:"rentals",rentals:"rentals",automations:"automation",measurements:"projects","measurement-items":"projects",hosting:"finance","vercel-inventory":"finance","software-products":"finance","software-sales":"finance"};
 
+  if(path==="/shop-portfolio"||path.startsWith("/shop-portfolio/")){
+    const denied=(await requirePermission("clients.read"))||(await requirePermission("services.read"))||
+      (req.method!=="GET"?await requirePermission("clients.write"):null);
+    if(denied)return denied;
+    const fields="id,name,services,domain,logo_url,city,region,country,featured,active,sort_order,notes,updated_at";
+    const table=()=>supabase.from("shop_site_portfolio");
+    const invalid=()=>json({error:"Confira os dados do portfólio."},422);
+    const failed=(code:string)=>["22007","22008","23514","23502","22001"].includes(code)?invalid():
+      code==="23505"?json({error:"Já existe uma ficha com esse identificador. Atualize a lista."},409):
+      code==="42501"?json({error:"Operação não permitida."},403):json({error:"Não foi possível confirmar o portfólio."},503);
+    if(path==="/shop-portfolio"&&req.method==="GET"){
+      const params=url.searchParams;
+      const offset=Number(params.get("offset")||0);
+      if(!Number.isSafeInteger(offset)||offset<0||offset>100000)return invalid();
+      const {data,error}=await table().select(fields).eq("tenant_id",tid)
+        .order("sort_order",{ascending:true}).order("name").order("id").range(offset,offset+50);
+      return error?failed(error.code):json({entries:(data||[]).slice(0,50),more:(data||[]).length>50});
+    }
+    const uuid=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
+    const id=path.slice("/shop-portfolio/".length);
+    const create=path==="/shop-portfolio"&&req.method==="POST";
+    const edit=uuid.test(id)&&req.method==="PUT";
+    if(!create&&!edit)return json({error:"Operação indisponível."},404);
+    const asText=(key:string,max:number)=>typeof body?.[key]==="string"&&body[key].trim().length<=max?body[key].trim():null;
+    const name=asText("name",160), services=asText("services",400), domain=asText("domain",253);
+    const logo=asText("logo_url",500),city=asText("city",100),region=asText("region",100);
+    const country=asText("country",2),notes=asText("notes",2000);
+    if(!name||[services,domain,logo,city,region,country,notes].some(x=>x===null)||
+      !/^[A-Z]{2}$/.test(country||"")||typeof body?.active!=="boolean"||typeof body?.featured!=="boolean"||
+      !Number.isInteger(body?.sort_order)||body.sort_order<0||body.sort_order>9999)return invalid();
+    if(domain&&!/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/i.test(domain))return invalid();
+    if(logo){
+      try {const parsed=new URL(logo);if(parsed.protocol!=="https:"||parsed.username||parsed.password||parsed.search||parsed.hash||parsed.port)return invalid();}
+      catch{return invalid();}
+    }
+    const payload={name,services,domain:domain?.toLowerCase()||null,logo_url:logo||null,city:city||null,region:region||null,country,
+      active:body.active,featured:body.featured,sort_order:body.sort_order,notes:notes||null};
+    if(create){
+      if(typeof body.id!=="string"||!uuid.test(body.id))return invalid();
+      const {data,error}=await table().insert({...payload,id:body.id,tenant_id:tid}).select(fields).single();
+      return error?failed(error.code):json(data,201);
+    }
+    const version=typeof body?.updated_at==="string"?body.updated_at:"";
+    if(!version||version.length>50||!Number.isFinite(Date.parse(version)))return invalid();
+    const {data,error}=await table().update(payload).eq("tenant_id",tid).eq("id",id).eq("updated_at",version).select(fields).maybeSingle();
+    return error?failed(error.code):data?json(data):json({error:"A ficha não está disponível nesta versão. Atualize a lista."},409);
+  }
+
   if(path==="/shop-site-demands"||path.startsWith("/shop-site-demands/")){
     const denied=(await requirePermission("services.read"))||(await requirePermission("crm.read"))||
       (req.method!=="GET"?await requirePermission("crm.write"):null);
