@@ -1,3 +1,4 @@
+import { ModuleOverview, countRows } from "@/features/module-overviews/ModuleOverview";
 import { useEffect, useMemo, useState } from "react";
 import { BriefcaseBusiness, Plus, Search, BadgeCheck, Filter } from "lucide-react";
 import { toast } from "sonner";
@@ -77,6 +78,9 @@ export default function Servicos() {
         subtitle="Serviços da empresa ativa, isolados dos cadastros de outras empresas."
         action={<button type="button" onClick={openCreate} className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:opacity-90" data-testid="new-service-button"><Plus size={15} /> Novo serviço</button>}
       />
+  <ModuleOverview cards={[["Serviços cadastrados",countRows(items)],["Ativos no catálogo",items.length?activeItems.length:null],["Categorias",items.length?categories.length:null]]}/>
+  <div id="module-details" className="atr-module-details-anchor" tabIndex={-1} aria-label="Detalhes do módulo"/>
+
 
       <div className="grid gap-3 sm:grid-cols-3">
         <div className="rounded-xl border border-border bg-card p-4"><p className="text-xs text-muted-foreground">Serviços ativos</p><p className="mt-2 font-display text-2xl font-bold">{activeItems.length}</p></div>

@@ -1,3 +1,4 @@
+import { ModuleOverview, countRows } from "@/features/module-overviews/ModuleOverview";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Activity, AlertTriangle, ArrowRight, CheckCircle2, Clock3, Play, Plus, Trash2, Workflow, Zap } from "lucide-react";
@@ -123,6 +124,9 @@ export default function Automacao() {
 
   return <div className="rise space-y-6" data-testid="automacao-page">
     <PageHeader title="Automação" subtitle="Eventos reais dos módulos acionam tarefas, projetos, financeiro, OS, notificações e WhatsApp." action={<button type="button" onClick={openCreate} className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:opacity-90" data-testid="new-workflow-button"><Plus size={15} /> Nova automação</button>} />
+  <ModuleOverview cards={[["Regras",countRows(rules)],["Regras ativas",rules.length?active:null],["Execuções com sucesso",runs.length?success:null],["Execuções com falha",runs.length?failed:null]]}/>
+  <div id="module-details" className="atr-module-details-anchor" tabIndex={-1} aria-label="Detalhes do módulo"/>
+
 
     <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4"><Kpi icon={Zap} label="Regras ativas" value={active} detail={`${automatic} com disparo automático`} tone="text-primary" /><Kpi icon={CheckCircle2} label="Execuções OK" value={success} detail="Histórico concluído com sucesso" /><Kpi icon={AlertTriangle} label="Falhas" value={failed} detail="Execuções que precisam de revisão" tone={failed ? "text-destructive" : ""} /><Kpi icon={Activity} label="Execuções" value={runs.length} detail="Rastreamento total do workflow" /></div>
 

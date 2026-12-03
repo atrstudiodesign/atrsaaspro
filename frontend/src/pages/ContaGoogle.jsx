@@ -1,3 +1,4 @@
+import { ModuleOverview, countRows } from "@/features/module-overviews/ModuleOverview";
 import { useEffect, useRef, useState } from "react";
 import { Chrome, CheckCircle2, AlertTriangle, RefreshCw, Link2Off, ShieldCheck, BarChart3, Search, LineChart } from "lucide-react";
 import { toast } from "sonner";
@@ -102,6 +103,9 @@ export default function ContaGoogle({embedded=false,onUpdated}={}){
     </div>
   </section>}
   {!embedded&&<PageHeader title="Conta Google" subtitle="OAuth seguro para Google Ads, Analytics 4 e Search Console, isolado por empresa." action={<button onClick={load} disabled={loading} className="inline-flex items-center gap-2 rounded-md border border-border px-3 py-2 text-sm font-semibold"><RefreshCw size={14} className={loading?"animate-spin":""}/>Atualizar</button>}/>}
+  {!embedded&&(<ModuleOverview loading={loading} cards={[["Conta Google",data?.status?(connected?"Conectada":"Não conectada"):null],["Propriedades cadastradas",data?Number(Boolean(ids.gsc_property))+Number(Boolean(ids.ga4_property))+Number(Boolean(ids.ads_customer_id)):null],["Execuções registradas",countRows(runs)]]}/>)}
+  <div id="module-details" className="atr-module-details-anchor" tabIndex={-1} aria-label="Detalhes do módulo"/>
+
   <section className={`rounded-xl border p-6 ${connected?"border-primary/30 bg-primary/5":"border-border bg-card"}`}>
    <div className="flex flex-col gap-5 md:flex-row md:items-center md:justify-between">
     <div className="flex items-start gap-4"><span className="flex h-12 w-12 items-center justify-center rounded-xl bg-white text-black"><Chrome size={25}/></span><div><div className="flex items-center gap-2"><h2 className="font-display text-lg font-bold">{connected?"Google conectado":"Google não conectado"}</h2>{connected?<CheckCircle2 size={16} className="text-primary"/>:<AlertTriangle size={16} className="text-amber-500"/>}</div><p className="mt-1 text-sm text-muted-foreground">{connected?data.email||"Conta autorizada":data?.platform_ready?"A plataforma está pronta. Autorize a conta desta empresa.":"As credenciais OAuth da plataforma ainda precisam ser cadastradas em Integrações."}</p>{connected&&<p className="mt-2 text-xs text-muted-foreground">Refresh token: {data.refresh_token_configured?"configurado":"não recebido"} · validade do access token: {data.expires_at?new Date(data.expires_at).toLocaleString("pt-BR"):"—"}</p>}</div></div>

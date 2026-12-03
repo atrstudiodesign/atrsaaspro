@@ -1,3 +1,4 @@
+import { ModuleOverview, countRows } from "@/features/module-overviews/ModuleOverview";
 import Balcao from "@/components/Balcao";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
@@ -104,6 +105,9 @@ export default function Estoque() {
   return (
     <div data-testid="estoque-page" className="rise space-y-6"><Balcao/>
       <PageHeader title="Estoque" subtitle="Controle materiais, reposição e aplicação em projetos com impacto direto na margem." action={<div className="flex flex-wrap gap-2"><button onClick={() => setOpenMove(true)} data-testid="new-move-button" className="inline-flex items-center gap-2 rounded-md border border-border bg-card px-4 py-2 text-sm font-medium hover:bg-secondary"><Hammer size={15} /> Movimento</button><button onClick={openProductCreate} data-testid="new-product-button" className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:opacity-90"><Plus size={15} /> Produto</button></div>} />
+  <ModuleOverview cards={[["Produtos",countRows(products)],["Precisam de reposição",products.length?lowStock.length:null],["Movimentações",countRows(moves)]]}/>
+  <div id="module-details" className="atr-module-details-anchor" tabIndex={-1} aria-label="Detalhes do módulo"/>
+
 
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4"><Kpi icon={Boxes} label="Itens cadastrados" value={products.length} detail={`${totalUnits.toLocaleString("pt-BR")} unidades em saldo`} /><Kpi icon={CircleDollarSign} label="Valor em estoque" value={brlFull(inventoryValue)} detail="Saldo calculado pelo custo" /><Kpi icon={Hammer} label="Aplicado em projetos" value={brlFull(applied)} detail="Custo real apropriado em projetos" /><Kpi icon={AlertTriangle} label="Reposição necessária" value={lowStock.length} detail="Itens no mínimo ou abaixo" tone={lowStock.length ? "text-destructive" : ""} /></div>
 

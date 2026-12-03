@@ -1,3 +1,4 @@
+import { ModuleOverview, countRows } from "@/features/module-overviews/ModuleOverview";
 import { useEffect, useState } from "react";
 import { Plus, Save, Trash2, RefreshCw, ExternalLink, Sparkles, WandSparkles, CalendarDays, ClipboardList, CheckCircle2, Clock3, Send, Columns3, PlusCircle, ListFilter } from "lucide-react";
 import { toast } from "sonner";
@@ -49,6 +50,9 @@ export default function SocialStudio(){
    <div><p className="text-xs font-semibold uppercase tracking-wider text-primary">Super Admin · Serviços comercializáveis</p><h1 className="mt-2 text-3xl font-bold">Social Studio</h1><p className="text-sm text-muted-foreground">Produção orientada por briefing, marca e contexto de cada cliente. Nenhum conteúdo é publicado automaticamente.</p></div>
    <div className="flex gap-2"><button type="button" onClick={()=>open(null)} className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-primary-foreground"><Plus size={16}/> Novo cliente</button><button type="button" onClick={load} disabled={loading} className="inline-flex items-center gap-2 rounded-lg border px-3 py-2"><RefreshCw size={16}/> Atualizar</button></div>
   </header>
+  <ModuleOverview loading={loading} cards={[["Espaços de trabalho",countRows(items)],["Posts do espaço selecionado",selected&&!boardLoading?countRows(posts):null],["Rascunho em edição",draft?"Disponível":null]]}/>
+  <div id="module-details" className="atr-module-details-anchor" tabIndex={-1} aria-label="Detalhes do módulo"/>
+
   <section className="grid gap-4 lg:grid-cols-[240px_minmax(0,1fr)]">
    <aside className="rounded-xl border bg-card p-3"><h2 className="mb-3 text-sm font-semibold">Clientes ({items.length})</h2><div className="space-y-2">{items.map(item=><button type="button" key={item.id} onClick={()=>open(item)} className={`w-full rounded-lg border p-3 text-left text-sm ${selected===item.id?"border-primary bg-primary/10":"border-border"}`}><strong className="block">{item.client_name}</strong><span className="text-xs text-muted-foreground">{new Date(item.updated_at).toLocaleDateString("pt-BR")}</span></button>)}{!items.length&&<p className="text-xs text-muted-foreground">{loading?"Carregando…":"Nenhum cliente cadastrado."}</p>}</div></aside>
    <form onSubmit={save} className="space-y-6 rounded-xl border bg-card p-5">

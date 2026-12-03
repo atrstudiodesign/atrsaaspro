@@ -1,3 +1,4 @@
+import { ModuleOverview, countRows } from "@/features/module-overviews/ModuleOverview";
 import SoftwarePortfolio from "@/components/SoftwarePortfolio";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
@@ -170,6 +171,9 @@ export default function Financeiro() {
           </div>
         }
       />
+  <ModuleOverview cards={[["A receber em aberto",countRows(items,x=>x.kind==="receber"&&x.status!=="pago")],["A pagar em aberto",countRows(items,x=>x.kind==="pagar"&&x.status!=="pago")],["Lançamentos pagos",countRows(items,x=>x.status==="pago")],["Programações",countRows(schedules)]]}/>
+  <div id="module-details" className="atr-module-details-anchor" tabIndex={-1} aria-label="Detalhes do módulo"/>
+
 
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <Kpi icon={CircleDollarSign} label={tab === "receber" ? "Total a receber" : "Total a pagar"} value={brlFull(stats.total)} detail={`${filtered.length} lançamentos visíveis`} />

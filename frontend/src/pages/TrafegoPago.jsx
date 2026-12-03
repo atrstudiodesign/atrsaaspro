@@ -1,3 +1,4 @@
+import { ModuleOverview, countRows } from "@/features/module-overviews/ModuleOverview";
 import { useEffect, useMemo, useState } from "react";
 import { BarChart3, MousePointerClick, Eye, Target, CircleDollarSign, RefreshCw, ExternalLink } from "lucide-react";
 import { toast } from "sonner";
@@ -15,6 +16,9 @@ export default function TrafegoPago(){
  const platform=useMemo(()=>{const map={};for(const a of accounts){if(!map[a.platform])map[a.platform]={accounts:0,campaigns:0,spend:0};map[a.platform].accounts++;for(const c of campaigns.filter(x=>x.ad_account_id===a.id)){map[a.platform].campaigns++;map[a.platform].spend+=Number(c.total_spent||0)}}return Object.entries(map)},[accounts,campaigns]);
  return <div className="rise space-y-6">
   <PageHeader title="Tráfego Pago" subtitle="Meta Ads + Google Ads: investimento, cliques, conversões, CPL e ROAS em uma visão única." action={<button onClick={load} disabled={loading} className="inline-flex items-center gap-2 rounded-md border border-border px-3 py-2 text-sm font-semibold"><RefreshCw size={14} className={loading?"animate-spin":""}/>Atualizar</button>}/>
+  <ModuleOverview loading={loading} cards={[["Contas cadastradas",countRows(accounts)],["Campanhas cadastradas",countRows(campaigns)],["Plataformas com contas",countRows(platform)]]}/>
+  <div id="module-details" className="atr-module-details-anchor" tabIndex={-1} aria-label="Detalhes do módulo"/>
+
   <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-6">
    {[["Investimento",brlFull(totals.spend),CircleDollarSign],["Impressões",Number(totals.impressions||0).toLocaleString("pt-BR"),Eye],["Cliques",Number(totals.clicks||0).toLocaleString("pt-BR"),MousePointerClick],["CTR",pct(totals.ctr),BarChart3],["Conversões",Number(totals.conversions||0).toLocaleString("pt-BR"),Target],["ROAS",Number(totals.roas||0).toFixed(2)+"x",Target]].map(([l,v,I])=><div key={l} className="rounded-xl border border-border bg-card p-4"><div className="flex items-center justify-between"><p className="text-[10px] uppercase tracking-[.08em] text-muted-foreground">{l}</p><I size={14} className="text-primary"/></div><p className="mt-2 font-display text-xl font-bold">{v}</p></div>)}
   </div>

@@ -1,3 +1,4 @@
+import { ModuleOverview } from "@/features/module-overviews/ModuleOverview";
 import { useEffect, useMemo, useState } from "react";
 import { Activity, AlertTriangle, CheckCircle2, Database, CreditCard, MessageCircle, ShieldCheck, RefreshCw, Server, PlugZap } from "lucide-react";
 import { http } from "@/lib/api";
@@ -24,6 +25,9 @@ export default function SaudeIntegracoes(){
  const view=useMemo(()=>{if(!data)return null;const h=data.health;const integ=data.integrations||{};const wa=integ.whatsapp||{};const asaas=integ.asaas||{};const healthOk=Boolean(h?.ok&&h?.body?.status==="ok");const waComplete=Boolean(wa.access_token_configured&&wa.verify_token_configured&&wa.app_secret_configured);const asaasConfigured=Boolean(asaas.api_key_configured);const sessionOk=Boolean(data.tenant?.id||data.tenant?.name);const billingOk=Boolean(data.billing);return{healthOk,waComplete,asaasConfigured,sessionOk,billingOk,wa,asaas}},[data]);
  if(loading&&!data)return <div className="py-20 text-center text-sm text-muted-foreground">Verificando serviços…</div>;
  return <div className="rise space-y-6"><PageHeader title="Saúde & integrações" subtitle="Estado operacional dos serviços críticos sem expor credenciais." action={<button onClick={load} disabled={loading} className="inline-flex items-center gap-2 rounded-md border border-border px-3 py-2 text-sm font-semibold disabled:opacity-50"><RefreshCw size={14} className={loading?"animate-spin":""}/>Verificar agora</button>}/>
+  <ModuleOverview loading={loading} cards={[["Serviço de dados",data?.health?(view?.healthOk?"Operacional":"Não confirmado"):null],["Sessão da empresa",view?.sessionOk?"Validada":null],["WhatsApp",view?.waComplete?"Configurado":null],["Billing",view?.billingOk?"Disponível":null]]}/>
+  <div id="module-details" className="atr-module-details-anchor" tabIndex={-1} aria-label="Detalhes do módulo"/>
+
  {data?.failed?.length>0&&<div className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-4"><div className="flex gap-3"><AlertTriangle size={17} className="mt-0.5 text-amber-500"/><div><p className="text-sm font-semibold text-amber-500">Verificação parcial</p><p className="mt-1 text-xs text-muted-foreground">Não foi possível confirmar: {data.failed.join(", ")}. Nenhum segredo foi lido ou exibido.</p></div></div></div>}
  <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
    <Status label="Supabase / Edge Functions" state={view?.healthOk?"ok":"bad"} detail={view?.healthOk?"health-api respondeu status ok":"Health endpoint não confirmou operação"} icon={Database}/>

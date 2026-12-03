@@ -1,3 +1,4 @@
+import { ModuleOverview, countRows } from "@/features/module-overviews/ModuleOverview";
 import { useEffect, useMemo, useState } from "react";
 import { ShieldCheck, UserCheck, UserX, Plus, Search, RefreshCw, Trash2 } from "lucide-react";
 import { toast } from "sonner";
@@ -18,6 +19,9 @@ export default function SegurancaAcessos(){
  const reasonLabel={invalid_credentials:"Credenciais inválidas",email_not_authorized:"E-mail não autorizado",rate_limited:"Limite de tentativas"};
  return <div className="rise space-y-6">
   <PageHeader title="Segurança de acessos" subtitle="E-mails autorizados, tentativas negadas e trilha operacional por empresa." action={<button onClick={()=>{setEditing(null);f.reset();setOpen(true)}} className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground"><Plus size={14}/>Autorizar e-mail</button>}/>
+  <ModuleOverview loading={loading} cards={[["Regras de e-mail",countRows(emails)],["Tentativas negadas registradas",countRows(denied)],["Resultados da busca",denied.length?list.length:null]]}/>
+  <div id="module-details" className="atr-module-details-anchor" tabIndex={-1} aria-label="Detalhes do módulo"/>
+
   <div className="grid gap-3 sm:grid-cols-3">
    <div className="rounded-xl border border-border bg-card p-4"><div className="flex items-center justify-between"><p className="text-xs text-muted-foreground">E-mails autorizados</p><UserCheck size={15} className="text-primary"/></div><p className="mt-2 font-display text-2xl font-bold">{emails.filter(x=>x.status==="active").length}</p></div>
    <div className="rounded-xl border border-border bg-card p-4"><div className="flex items-center justify-between"><p className="text-xs text-muted-foreground">Acessos negados registrados</p><UserX size={15} className="text-destructive"/></div><p className="mt-2 font-display text-2xl font-bold">{denied.length}</p></div>
