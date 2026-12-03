@@ -1,3 +1,4 @@
+import { useLocation } from "react-router-dom";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { Plus, Search, CheckCircle2, AlertTriangle, Clock3, Users2, CalendarDays } from "lucide-react";
@@ -15,9 +16,10 @@ const fmtDate=value=>value?new Date(`${value}T12:00:00`).toLocaleDateString("pt-
 function Kpi({icon:Icon,label,value,detail,tone=""}){return <div className="rounded-xl border border-border bg-card p-4"><div className="flex items-start justify-between gap-3"><div><p className="text-xs font-medium text-muted-foreground">{label}</p><p className={`mt-2 font-display text-xl font-bold tracking-tight ${tone}`}>{value}</p><p className="mt-1 text-[11px] text-muted-foreground">{detail}</p></div><div className="flex h-9 w-9 items-center justify-center rounded-lg border border-primary/15 bg-primary/5 text-primary"><Icon size={16}/></div></div></div>}
 export default function Tarefas(){
  const {user}=useAuth();
+ const {state}=useLocation();
  const niche=user?.tenant?.niche_code||"servicos",profile=nicheProfile(niche),taskTitle=nicheLabel(niche,"tarefas","Tarefas");
  const {fields:taskFields,nicheName}=useNicheFields("task_fields");
- const [items,setItems]=useState([]),[projects,setProjects]=useState([]),[open,setOpen]=useState(false),[query,setQuery]=useState(""),[editingId,setEditingId]=useState(null);
+ const [items,setItems]=useState([]),[projects,setProjects]=useState([]),[open,setOpen]=useState(false),[query,setQuery]=useState(()=>typeof state?.dashboardSearch==="string"?state.dashboardSearch:""),[editingId,setEditingId]=useState(null);
  const f=useForm({title:"",project_id:"",assignee:"",priority:"media",status:"todo",start_date:"",due_date:"",hours:"",niche_data:{}});
  const setNicheValue=(key,value)=>f.setForm(state=>({...state,niche_data:{...(state.niche_data||{}),[key]:value}}));
  const load=useCallback(async()=>{try{const [tasksRes,projectsRes]=await Promise.all([http.get("/tasks"),http.get("/projects")]);setItems(Array.isArray(tasksRes.data)?tasksRes.data:[]);setProjects(Array.isArray(projectsRes.data)?projectsRes.data:[])}catch(err){toast.error(apiError(err.response?.data?.detail||err.response?.data?.error,`Não foi possível carregar ${taskTitle.toLowerCase()}.`))}},[taskTitle]);

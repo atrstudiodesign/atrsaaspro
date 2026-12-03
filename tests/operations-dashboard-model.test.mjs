@@ -1,0 +1,31 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { amount, dailyDate, findSnapshot, inPeriod, periodDays, snapshotMetrics } from "../frontend/src/features/operations-dashboard/model.js";
+
+const period = { start:"2026-11-24",end:"2026-11-30" };
+const analytics = {source:"analytics",property_id:"123",period_start:"2026-11-01",period_end:"2026-11-30",metrics:{status:"ok",sessions:300,users:50,daily:[{date:"20261123",sessions:30},{date:"20261129",sessions:4},{date:"20261130",sessions:0}]}};
+test("local complete days span the month boundary",()=>{
+  assert.deepEqual(periodDays(7,new Date(2026,11,1,4)),period);
+  assert.equal(dailyDate("20261128"),"2026-11-28");
+  assert.equal(inPeriod("2026-11-30T02:00:00Z",period),true);
+});
+test("rejects old properties and incomplete overlapping snapshots",()=>{
+  assert.equal(findSnapshot([analytics],"analytics",period,"999"),null);
+  assert.equal(findSnapshot([analytics],"analytics",period,undefined),null);
+  assert.equal(findSnapshot([{...analytics,period_end:"2026-11-29"}],"analytics",period,"123"),null);
+  assert.equal(findSnapshot([{...analytics,metrics:{status:"ok",sessions:300}}],"analytics",period,"123"),null);
+});
+test("recuts covered series without claiming distinct users or inventing zeros",()=>{
+  const r=snapshotMetrics(findSnapshot([analytics],"analytics",period,"123"),period);
+  assert.equal(r.sessions,4);
+  assert.equal(r.users,undefined);
+  assert.equal(r.views,undefined);
+  assert.equal(r.daily.length,2);
+  assert.equal(amount(undefined),"—");
+  assert.equal(amount(0),"0");
+});
+test("preserves exact totals and does not borrow other durations",()=>{
+  const exact={...analytics,period_start:period.start};
+  assert.equal(snapshotMetrics(findSnapshot([analytics,exact],"analytics",period,"123"),period),exact.metrics);
+  assert.equal(findSnapshot([analytics],"ads",period,"123"),null);
+});
