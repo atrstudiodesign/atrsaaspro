@@ -1,9 +1,10 @@
-import { ModuleOverview, countRows } from "@/features/module-overviews/ModuleOverview";
-import "@/components/archive-directory.css";
+import { ModuleOverview } from "@/features/module-overviews/ModuleOverview";
+import "@/features/clients/portfolio.css";
+import { clientKind, clientTags, hasClientContact, matchesClientRecord, selectClients, summarizeClients } from "@/features/clients/portfolio.mjs";
 import ClientBilling from "@/components/ClientBilling";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocation } from "react-router-dom";
-import { Plus, Search, UsersRound, MapPin, SlidersHorizontal, X, Target, FileSignature, FolderKanban, Wallet } from "lucide-react";
+import { Plus, Search, Building2, UserRound, RefreshCw, MapPin, SlidersHorizontal, X, Target, FileSignature, FolderKanban, Wallet } from "lucide-react";
 import { toast } from "sonner";
 import { http, apiError } from "@/lib/api";
 import { Field, Modal, inputCls, useForm } from "@/components/ui-kit";
@@ -40,8 +41,14 @@ export default function Clientes() {
   const { user } = useAuth();
   const { state } = useLocation();
   const [items, setItems] = useState([]);
+  const [source,setSource]=useState("loading");
+  const [kindFilter,setKindFilter]=useState(""),[contactFilter,setContactFilter]=useState(""),[sort,setSort]=useState("name");
+  const requests=useRef({clients:0,detail:0});
+  const canEdit=Boolean(user?.is_super_admin||user?.effective_permissions?.["clients.write"]===true);
+
   const [vercelProjects, setVercelProjects] = useState([]);
   const [vercelLoadError,setVercelLoadError] = useState("");
+  const [vercelLoading,setVercelLoading]=useState(true);
   const [linkingProject, setLinkingProject] = useState("");
   const [niches, setNiches] = useState([]);
   const [query, setQuery] = useState(() => typeof state?.dashboardSearch === "string" ? state.dashboardSearch : "");
@@ -61,38 +68,43 @@ export default function Clientes() {
   });
 
   const reload = async () => {
+    const version=++requests.current.clients;
+    setSource("loading");
     try {
-      const { data } = await http.get("/clients");
-      setItems(Array.isArray(data) ? data : []);
-    } catch (err) {
-      toast.error(apiError(err.response?.data?.error, "Não foi possível carregar os clientes."));
+      const {data}=await http.get("/clients");
+      if(!Array.isArray(data)) throw new Error("Resposta inválida");
+      if(version===requests.current.clients){setItems(data);setSource("ready");}
+    }catch(err){
+      if(version!==requests.current.clients)return;
+      setItems([]);setSource("error");
+      toast.error(apiError(err.response?.data?.error,"Não foi possível carregar os clientes."));
     }
   };
-
-  useEffect(() => {
-    let active = true;
-    Promise.all([http.get("/clients"), http.get("/niches")]).then(([clientsRes, nichesRes]) => {
-      if (!active) return;
-      setItems(Array.isArray(clientsRes.data) ? clientsRes.data : []);
-      setNiches(Array.isArray(nichesRes.data) ? nichesRes.data : []);
-    }).catch((err) => {
-      if (active) toast.error(apiError(err.response?.data?.error, "Não foi possível carregar o cadastro de clientes."));
-    });
-    return () => { active = false; };
-  }, []);
-
+  useEffect(()=>{
+    let active=true;
+    const guard=requests.current;
+    reload();
+    http.get("/niches").then(({data})=>{if(active&&Array.isArray(data))setNiches(data);}).catch(()=>{});
+    return ()=>{active=false;guard.clients++;guard.detail++;};
+  },[]);
+  useEffect(()=>{if(typeof state?.dashboardSearch==="string")setQuery(state.dashboardSearch);},[state?.dashboardSearch]);
   const nicheConfig = useMemo(() => niches.find((item) => item.code === niche), [niches, niche]);
   const configuredFields = nicheConfig?.field_schema?.client_fields;
   const clientFields = Array.isArray(configuredFields) ? configuredFields.filter(field => field && typeof field.key === "string" && field.key) : fallbackFields;
-  const filtered = useMemo(() => {
-    const term = query.trim().toLowerCase();
-    return items.filter((item) => !term || `${item.name} ${item.legal_name || ""} ${item.tax_id || ""} ${item.email || ""} ${item.phone || ""} ${item.whatsapp || ""}`.toLowerCase().includes(term));
-  }, [items, query]);
-
+  const filtered=useMemo(()=>selectClients(items,{query,kind:kindFilter,contact:contactFilter,sort}),[items,query,kindFilter,contactFilter,sort]);
+  const metrics=useMemo(()=>summarizeClients(items),[items]);
+  const metric=value=>source==="ready"?value:null;
+  const clearFilters=()=>{setQuery("");setKindFilter("");setContactFilter("");setSort("name");};
+  const kindLabels={company:"Empresa",person:"Pessoa física",unknown:"Tipo não informado"};
   const setNiche = (key) => (event) => f.setForm((state) => ({ ...state, niche_data: { ...(state.niche_data || {}), [key]: event.target.value } }));
   const setAddress = (key) => (event) => f.setForm((state) => ({ ...state, address: { ...(state.address || {}), [key]: event.target.value } }));
 
-  const loadVercelProjects=async()=>{try{const {data}=await http.get("/vercel-inventory");setVercelProjects(Array.isArray(data)?data:[]);setVercelLoadError("");}catch(err){setVercelLoadError(apiError(err.response?.data?.error,"Não foi possível carregar projetos da Vercel."))}};
+  const loadVercelProjects=async()=>{
+    setVercelLoading(true);
+    try{const {data}=await http.get("/vercel-inventory");if(!Array.isArray(data))throw new Error();setVercelProjects(data);setVercelLoadError("");}
+    catch(err){setVercelLoadError(apiError(err.response?.data?.error,"Não foi possível carregar projetos da Vercel."));}
+    finally{setVercelLoading(false);}
+  };
   useEffect(()=>{loadVercelProjects()},[]);
   const openCreate = () => { setEditingId(null); f.reset(); setOpen(true); };
   const openEdit = (client) => {
@@ -137,6 +149,7 @@ export default function Clientes() {
   };
 
   const open360 = async (client) => {
+    const version=++requests.current.detail;
     setDetail(client);
     setDetailLoading(true);
     setDetailLoadError("");
@@ -148,10 +161,8 @@ export default function Clientes() {
       ]);
       if (responses.some(({data}) => !Array.isArray(data))) throw new Error("Uma fonte retornou dados inválidos.");
       const [opportunities, proposals, projects, finance] = responses.map(({data}) => data);
-      const name = String(client.name || "").trim().toLowerCase();
-      const belongsToClient = (x, nameField) =>
-        x.client_id ? String(x.client_id) === String(client.id) :
-        String(x[nameField] || "").trim().toLowerCase() === name;
+      if(version!==requests.current.detail)return;
+      const belongsToClient=(row, field)=>matchesClientRecord(row,client,field,items);
       setDetailData({
         opportunities: opportunities.filter(x => belongsToClient(x, "client")),
         proposals: proposals.filter(x => belongsToClient(x, "client_name")),
@@ -159,11 +170,12 @@ export default function Clientes() {
         finance: finance.filter(x => belongsToClient(x, "client")),
       });
     } catch (err) {
-      setDetailLoadError(apiError(err.response?.data?.error, err.message || "Não foi possível carregar os registros vinculados."));
+      if(version===requests.current.detail)setDetailLoadError(apiError(err.response?.data?.error, err.message || "Não foi possível carregar os registros vinculados."));
     } finally {
-      setDetailLoading(false);
+      if(version===requests.current.detail)setDetailLoading(false);
     }
   };
+  const close360=()=>{requests.current.detail++;setDetail(null);};
 
   const reportRowsForPeriod = (records, field) => records.filter(record => {
     const raw = record[field] || record.created_at;
@@ -247,43 +259,56 @@ export default function Clientes() {
   };
 
   return (
-    <div className="rise customers-management-page space-y-6" data-testid="clientes-page">
-  <ModuleOverview cards={[["Clientes cadastrados",countRows(items)],["Resultados da busca",items.length?filtered.length:null]]}/>
-  <div id="module-details" className="atr-module-details-anchor" tabIndex={-1} aria-label="Detalhes do módulo"/>
-
-      <div className="customer-metrics-grid">
-        {[
-          { label: "Clientes", value: items.length, Icon: UsersRound },
-          { label: "Com WhatsApp", value: items.filter(item => item.whatsapp).length, Icon: Target },
-          { label: "Projetos vinculados", value: vercelProjects.filter(project => project.client_id).length, Icon: FolderKanban },
-          { label: "Perfil operacional", value: nicheConfig?.name || niche, Icon: SlidersHorizontal },
-        ].map(({ label, value, Icon }) => (
-          <article className="customer-summary-card" key={label}><span className="customer-metric-icon"><Icon size={20} /></span><p>{label}</p><strong>{value}</strong></article>
-        ))}
-      </div>
-      <section className="archive-directory-list">
-        <header className="archive-directory-toolbar"><div><h2>Clientes cadastrados</h2><span>{filtered.length} na seleção</span></div><button type="button" onClick={openCreate} data-testid="new-client-button" className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:opacity-90"><Plus size={15} /> Novo cliente</button></header>
-      <div className="rounded-xl border border-border bg-card p-3">
-        <div className="relative max-w-md"><Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" /><input value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Buscar nome, documento, e-mail, telefone ou WhatsApp" className="h-9 w-full rounded-md border border-input bg-background pl-9 pr-3 text-sm" data-testid="clients-search" /></div>
-      </div>
-
-      <div className="overflow-x-auto rounded-xl border border-border bg-card">
-        <table className="w-full min-w-[940px] text-sm" data-testid="clients-table">
-          <thead><tr className="border-b border-border bg-secondary/30 text-left text-[11px] uppercase tracking-[.06em] text-muted-foreground"><th className="px-5 py-3">Cliente</th><th className="px-5 py-3">Documento</th><th className="px-5 py-3">Contato</th><th className="px-5 py-3">Localidade</th><th className="px-5 py-3">Tags</th><th className="px-5 py-3" /></tr></thead>
-          <tbody>
-            {filtered.map((item) => <tr key={item.id} className="border-b border-border/60 last:border-0 hover:bg-secondary/30"><td className="px-5 py-3.5"><button type="button" onClick={() => open360(item)} className="text-left font-semibold hover:text-primary">{item.name}</button><p className="text-xs text-muted-foreground">{item.legal_name || (item.kind === "person" ? "Pessoa física" : "Empresa")}</p></td><td className="px-5 py-3.5 font-mono text-xs text-muted-foreground">{item.tax_id || "—"}</td><td className="px-5 py-3.5"><p>{item.email || "—"}</p><p className="text-xs text-muted-foreground">{item.whatsapp || item.phone || "—"}</p></td><td className="px-5 py-3.5 text-xs text-muted-foreground">{[item.address?.city, item.address?.state].filter(Boolean).join(" / ") || "—"}</td><td className="px-5 py-3.5 text-xs text-muted-foreground">{normalizeClientTags(item.tags) || "—"}</td><td className="px-5 py-3.5 text-right"><RecordActions testIdPrefix={`client-${item.id}`} title={item.name} text={`${item.email||item.whatsapp||item.phone||"Sem contato"} · ${[item.address?.city,item.address?.state].filter(Boolean).join("/")||"Sem localidade"}`} onEdit={()=>openEdit(item)} onDelete={()=>remove(item.id)} document={{type:"FICHA DE CLIENTE",number:String(item.id).slice(0,8).toUpperCase(),title:item.name,subtitle:item.legal_name||"Cadastro de cliente",company:user?.tenant_name||"ATR Studio",issuer:documentIssuerFromUser(user),recipient:[{label:"Documento",value:item.tax_id||"Não informado"},{label:"E-mail",value:item.email||"Não informado"},{label:"Telefone",value:item.whatsapp||item.phone||"Não informado"},{label:"Localidade",value:[item.address?.city,item.address?.state].filter(Boolean).join(" / ")||"Não informada"}],sections:[{title:"Tags",content:normalizeClientTags(item.tags)||"Sem tags"},{title:"Observações",content:item.notes||"Sem observações."}],responsible:user?.name||"Responsável"}}/></td></tr>)}
-            {filtered.length === 0 && <tr><td colSpan={6} className="px-5 py-12 text-center text-muted-foreground"><UsersRound size={20} className="mx-auto mb-2" />Nenhum cliente encontrado.</td></tr>}
-          </tbody>
-        </table>
-      </div>
-
+    <div className="rise customers-management-page min-w-0 space-y-6" data-testid="clientes-page">
+      <ModuleOverview title="Carteira de clientes" description="Dados do cadastro da empresa ativa. Os filtros valem para os cartões abaixo." actionLabel="Ir para os clientes" loading={source==="loading"}
+        cards={[["Clientes cadastrados",metric(metrics.count)],["Com WhatsApp",metric(metrics.whatsapp)],["Sem contato cadastrado",metric(metrics.noContact)],["Resultados da seleção",metric(filtered.length)]]}>
+        <div className="atr-clients-overview">
+          <section className="atr-ops-box" aria-label="Clientes por tipo"><h3 className="mb-1 text-sm font-semibold">Clientes por tipo</h3><small>Distribuição dos cadastros carregados.</small>
+            {source==="loading"?<p className="mt-2 text-sm">Carregando carteira…</p>:source==="error"?<p className="mt-2 text-sm">Dados da carteira não confirmados.</p>:!metrics.count?<p className="mt-2 text-sm">Nenhum cliente cadastrado.</p>:<ul className="atr-client-chart">{Object.entries(kindLabels).filter(([key])=>key!=="unknown"||metrics.unknown>0).map(([key,label])=><li key={key}><span>{label}</span><strong>{metrics[key]}</strong><span className="atr-client-track" aria-hidden="true"><i style={{width:metrics[key]/metrics.count*100+"%"}}/></span></li>)}</ul>}
+          </section>
+          <section className="atr-ops-box"><h3 className="mb-1 text-sm font-semibold">Perfil operacional</h3><small>{nicheConfig?.name||niche}</small><p className="mt-2 text-xs text-muted-foreground">A visão 360° reúne os registros vinculados ao cliente, de acordo com o seu acesso.</p></section>
+        </div>
+      </ModuleOverview>
+      {source==="error"&&<div role="alert" className="rounded-xl border border-destructive/30 p-3 text-sm">Não foi possível confirmar a carteira. <button type="button" onClick={reload} className="text-primary underline">Tentar novamente</button></div>}
+      <section id="module-details" tabIndex={-1} className="atr-module-details-anchor min-w-0 space-y-4">
+        <header className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-lg font-bold">Clientes cadastrados</h2>{source==="ready"&&<p className="text-xs text-muted-foreground" aria-live="polite">{filtered.length} de {items.length} na seleção</p>}</div>
+          <div className="flex flex-wrap gap-2"><button type="button" onClick={reload} disabled={source==="loading"} className="inline-flex items-center gap-2 rounded-md border border-border px-3 py-2 text-sm disabled:opacity-50"><RefreshCw size={14}/> Atualizar</button>
+          {canEdit&&<button type="button" onClick={openCreate} data-testid="new-client-button" className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground"><Plus size={15}/> Novo cliente</button>}</div>
+        </header>
+        <div className="grid min-w-0 gap-3 rounded-xl border border-border bg-card p-3 md:grid-cols-2 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_auto] xl:items-end">
+          <label className="relative min-w-0 text-xs text-muted-foreground">Buscar cliente<Search size={15} className="pointer-events-none absolute bottom-3 left-3"/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Nome, documento, contato ou cidade" className={inputCls+" mt-1 min-w-0 pl-9"} data-testid="clients-search"/></label>
+          <label className="min-w-0 text-xs text-muted-foreground">Tipo de cliente<select value={kindFilter} onChange={e=>setKindFilter(e.target.value)} className={inputCls+" mt-1 min-w-0"}><option value="">Todos os tipos</option>{Object.entries(kindLabels).map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label>
+          <label className="min-w-0 text-xs text-muted-foreground">Contato<select value={contactFilter} onChange={e=>setContactFilter(e.target.value)} className={inputCls+" mt-1 min-w-0"}><option value="">Todos os contatos</option><option value="whatsapp">Com WhatsApp</option><option value="missing">Sem contato</option></select></label>
+          <label className="min-w-0 text-xs text-muted-foreground">Ordenar por<select value={sort} onChange={e=>setSort(e.target.value)} className={inputCls+" mt-1 min-w-0"}><option value="name">Nome (A–Z)</option><option value="recent">Mais recentes</option></select></label>
+          <button type="button" onClick={clearFilters} disabled={!query&&!kindFilter&&!contactFilter&&sort==="name"} className="rounded-md border border-border px-3 py-2 text-sm disabled:opacity-50">Limpar</button>
+        </div>
+        {source==="ready"&&filtered.length>0?<div className="atr-ops atr-clients-grid">
+          {filtered.map(item=>{
+            const kind=clientKind(item),Icon=kind==="company"?Building2:UserRound;
+            const location=[item.address?.city,item.address?.state].filter(Boolean).join(" / ");
+            const tags=clientTags(item.tags);
+            return <article key={item.id} className="atr-ops-box" data-testid={"client-card-"+item.id}>
+              <div className="flex items-start gap-3"><span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary" aria-hidden="true"><Icon size={17}/></span><div className="min-w-0"><p className="text-xs text-muted-foreground">{kindLabels[kind]}</p><h3 className="text-base font-semibold">{item.name}</h3>{item.legal_name&&item.legal_name!==item.name&&<p className="text-xs text-muted-foreground">{item.legal_name}</p>}</div></div>
+              <dl className="my-3 grid gap-2 text-xs">
+                <div><dt className="text-muted-foreground">Contato</dt><dd>{item.email||item.whatsapp||item.phone||"Sem contato cadastrado"}{item.email&&(item.whatsapp||item.phone)&&<span className="block">{item.whatsapp||item.phone}</span>}</dd></div>
+                <div><dt className="text-muted-foreground">Localidade</dt><dd>{location||"Não informada"}</dd></div>
+                <div><dt className="text-muted-foreground">Documento</dt><dd>{item.tax_id||"Não informado"}</dd></div>
+              </dl>
+              {tags.length>0&&<ul aria-label="Tags" className="mb-3 flex flex-wrap gap-1">{tags.slice(0,4).map((tag,index)=><li key={tag+index} className="rounded-full border border-border px-2 py-1 text-[10px]">{tag}</li>)}{tags.length>4&&<li className="rounded-full border border-border px-2 py-1 text-[10px]">+{tags.length-4} tags</li>}</ul>}
+              <footer className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
+                <button type="button" className="atr-ops-link" onClick={()=>open360(item)}>Abrir visão 360°</button>
+                <RecordActions testIdPrefix={"client-"+item.id} title={item.name} text={(hasClientContact(item)?item.email||item.whatsapp||item.phone:"Sem contato")+" · "+(location||"Sem localidade")} onEdit={canEdit?()=>openEdit(item):null} onDelete={canEdit?()=>remove(item.id):null} document={{type:"FICHA DE CLIENTE",number:String(item.id).slice(0,8).toUpperCase(),title:item.name,subtitle:item.legal_name||"Cadastro de cliente",company:user?.tenant_name||"ATR Studio",issuer:documentIssuerFromUser(user),recipient:[{label:"Documento",value:item.tax_id||"Não informado"},{label:"E-mail",value:item.email||"Não informado"},{label:"Telefone",value:item.whatsapp||item.phone||"Não informado"},{label:"Localidade",value:location||"Não informada"}],sections:[{title:"Tags",content:normalizeClientTags(item.tags)||"Sem tags"},{title:"Observações",content:item.notes||"Sem observações."}],responsible:user?.name||"Responsável"}}/>
+              </footer>
+            </article>;
+          })}
+        </div>:<p className="rounded-xl border border-dashed border-border p-8 text-center text-sm text-muted-foreground">{source==="loading"?"Carregando clientes…":source==="error"?"Carteira indisponível.":items.length?"Nenhum cliente corresponde aos filtros.":"Nenhum cliente cadastrado nesta empresa."}</p>}
       </section>
-      <section className="rounded-xl border border-primary/30 bg-card p-4" data-testid="vercel-projects-summary"><div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-lg font-bold">Projetos Vercel dos clientes</h2><p className="text-sm text-muted-foreground">{vercelProjects.length} projetos no inventário · {vercelProjects.filter(p=>p.client_id).length} vinculados. Para vincular: escolha um cliente e clique em Editar.</p></div><button type="button" onClick={loadVercelProjects} className="rounded-md border border-border px-3 py-2 text-sm font-semibold">Atualizar projetos</button></div>{vercelLoadError&&<p role="alert" className="mt-3 text-sm text-destructive">Erro ao consultar a Vercel: {vercelLoadError}</p>}</section>
-      {detail && <div className="fixed inset-0 z-[90] bg-black/70 p-2 backdrop-blur-sm sm:p-4" onMouseDown={(e) => { if (e.target === e.currentTarget) setDetail(null); }}>
+      <section className="rounded-xl border border-primary/30 bg-card p-4" data-testid="vercel-projects-summary"><div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-lg font-bold">Projetos Vercel dos clientes</h2><p className="text-sm text-muted-foreground">{vercelLoading?"Consultando inventário…":vercelLoadError?"Inventário não confirmado.":vercelProjects.length+" projetos no inventário · "+vercelProjects.filter(p=>p.client_id).length+" vinculados."} {canEdit&&"Para vincular: escolha um cliente e clique em Editar."}</p></div><button type="button" onClick={loadVercelProjects} className="rounded-md border border-border px-3 py-2 text-sm font-semibold">Atualizar projetos</button></div>{vercelLoadError&&<p role="alert" className="mt-3 text-sm text-destructive">Erro ao consultar a Vercel: {vercelLoadError}</p>}</section>
+      {detail && <div className="fixed inset-0 z-[90] bg-black/70 p-2 backdrop-blur-sm sm:p-4" onMouseDown={(e) => { if (e.target === e.currentTarget) close360(); }}>
         <div className="mx-auto flex max-h-[calc(100dvh-1rem)] w-full max-w-5xl flex-col overflow-hidden rounded-xl border border-border bg-card shadow-2xl sm:mt-6">
           <div className="flex items-start justify-between border-b border-border p-4 sm:p-5">
             <div><button type="button" onClick={exportGrowthReport} disabled={detailLoading || !!detailLoadError} className="mb-2 rounded-md border border-border px-3 py-1 text-xs font-semibold disabled:opacity-50">Exportar relatório CSV</button><p className="text-[10px] font-semibold uppercase tracking-[.12em] text-primary">Cliente 360°</p><h2 className="mt-1 font-display text-xl font-bold">{detail.name}</h2><p className="mt-1 text-xs text-muted-foreground">{detail.email || detail.whatsapp || detail.phone || "Sem contato cadastrado"}</p></div>
-            <button onClick={() => setDetail(null)} aria-label="Fechar"><X size={19}/></button>
+            <button onClick={close360} aria-label="Fechar"><X size={19}/></button>
           </div>
           <div className="flex flex-wrap items-end gap-2 border-b border-border px-4 py-3"><label className="text-xs">De<input aria-label="Data inicial do relatório" type="date" className="mt-1 block rounded-md border border-input bg-background p-2" value={reportFrom} onChange={e=>setReportFrom(e.target.value)}/></label><label className="text-xs">Até<input aria-label="Data final do relatório" type="date" className="mt-1 block rounded-md border border-input bg-background p-2" value={reportTo} onChange={e=>setReportTo(e.target.value)}/></label><button type="button" onClick={exportCompanyReport} disabled={detailLoading||!!detailLoadError||!!(reportFrom&&reportTo&&reportFrom>reportTo)} className="rounded-md border border-primary px-3 py-2 text-xs font-semibold disabled:opacity-50">Relatório por empresa CSV</button><button type="button" onClick={()=>open360(detail)} disabled={detailLoading} className="rounded-md border border-border px-3 py-2 text-xs">Atualizar dados</button></div><div className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-5">
             {detailLoading ? <p className="py-16 text-center text-sm text-muted-foreground">Carregando visão 360°…</p> : detailLoadError ? <div role="alert" className="rounded-lg border border-destructive p-4"><p className="text-sm font-semibold">Relatório indisponível: dados incompletos</p><p className="mt-2 text-xs">{detailLoadError}</p><button type="button" className="mt-3 rounded-md border border-border px-3 py-2 text-xs" onClick={() => open360(detail)}>Tentar novamente</button></div> : <>
