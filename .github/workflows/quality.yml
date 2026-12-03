@@ -26,6 +26,9 @@ jobs:
       - name: Test private lead hunter
         run: node --test server/tests/lead-hunter*.test.mjs server/tests/seo*.test.mjs server/tests/guest-products.test.mjs
 
+      - name: Test dashboard and portal isolation models
+        run: node --test ../tests/*.test.mjs
+
   seo-audit:
     runs-on: ubuntu-latest
     steps:
@@ -80,5 +83,6 @@ jobs:
           check_auth platform-api POST
           check_auth operational-api POST
           check_auth portal-api GET
+          check_auth client-production-api GET
           check_auth growth-admin-api GET
 

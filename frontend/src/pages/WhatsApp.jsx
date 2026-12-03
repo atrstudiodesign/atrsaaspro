@@ -1,3 +1,4 @@
+import { ModuleOverview, countRows } from "@/features/module-overviews/ModuleOverview";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CheckCircle2, Copy, Link2, LockKeyhole, MessageCircle, RefreshCw, Send, Settings2, ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
@@ -145,6 +146,9 @@ export default function WhatsApp() {
   return (
     <div className="rise space-y-6" data-testid="whatsapp-page">
       <PageHeader title="WhatsApp" subtitle="Meta WhatsApp Business Cloud API conectada ao CRM, clientes, Help Desk e automações da empresa ativa." action={canManage ? <div className="flex flex-wrap gap-2">{status.phone_number_id && <button type="button" onClick={testConnection} disabled={testing} className="inline-flex items-center gap-2 rounded-md border border-border bg-card px-3 py-2 text-sm font-semibold hover:bg-secondary disabled:opacity-50" data-testid="whatsapp-test-button"><RefreshCw size={15} className={testing ? "animate-spin" : ""} /> Testar</button>}{embedded.enabled && <button type="button" onClick={connectWithMeta} disabled={connecting} className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:opacity-90 disabled:opacity-50" data-testid="whatsapp-embedded-signup-button"><Link2 size={15} />{connecting ? "Conectando…" : status.phone_number_id ? "Reconectar com a Meta" : "Conectar com a Meta"}</button>}<button type="button" onClick={() => setOpen(true)} className="inline-flex items-center gap-2 rounded-md border border-border bg-card px-3 py-2 text-sm font-semibold hover:bg-secondary" data-testid="whatsapp-config-button"><Settings2 size={15} />Configuração manual</button></div> : null} />
+  <ModuleOverview cards={[["Conversas carregadas",countRows(convs)],["Conversa selecionada",selected?"Aberta":null],["Mensagens na conversa",selected?countRows(messages):null]]}/>
+  <div id="module-details" className="atr-module-details-anchor" tabIndex={-1} aria-label="Detalhes do módulo"/>
+
 
       {canManage && <div className={`rounded-xl border p-4 ${embedded.enabled ? "border-primary/25 bg-primary/5" : "border-amber-500/25 bg-amber-500/5"}`}><p className="text-sm font-semibold">{embedded.enabled ? "Cadastro oficial da Meta disponível" : "Embedded Signup ainda não habilitado"}</p><p className="mt-1 text-xs text-muted-foreground">{embedded.enabled ? "Clique em Conectar com a Meta para escolher a empresa, a conta WhatsApp Business e o número sem copiar tokens manualmente." : "O Super Admin precisa informar App ID, Configuration ID v4, App Secret e Verify Token em Integrações. A configuração manual continua disponível como contingência."}</p></div>}
 

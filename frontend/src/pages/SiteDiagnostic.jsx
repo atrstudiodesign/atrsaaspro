@@ -1,3 +1,4 @@
+import { ModuleOverview, countRows } from "@/features/module-overviews/ModuleOverview";
 import { useEffect, useState } from "react";
 import { Search, RefreshCw, ClipboardCopy, History, ExternalLink } from "lucide-react";
 import { toast } from "sonner";
@@ -44,6 +45,9 @@ export default function SiteDiagnostic(){
  if(!permitted)return <p className="p-8 text-destructive">Acesso exclusivo ao Super Admin ATR Studio.</p>;
  return <main className="min-h-screen rounded-2xl bg-[#070911] p-4 text-white sm:p-7" data-testid="site-diagnostic">
   <header className="mb-7"><p className="text-xs font-bold uppercase tracking-[.23em] text-lime-300">Super Admin · Inteligência de sites</p><h1 className="mt-2 text-3xl font-black tracking-tight sm:text-4xl">Diagnóstico técnico de sites</h1><p className="mt-2 max-w-3xl text-sm text-white/60">Auditoria HTTP com evidências verificadas. Não mede velocidade, Core Web Vitals, tráfego, conversões ou produtividade: esses indicadores exigem ferramentas próprias.</p></header>
+  <ModuleOverview loading={loading} cards={[["Sites cadastrados",countRows(sites)],["Site selecionado",audit?"Concluída":selected?"Sem auditoria concluída":null]]}/>
+  <div id="module-details" className="atr-module-details-anchor" tabIndex={-1} aria-label="Detalhes do módulo"/>
+
   <form onSubmit={analyze} className="mb-7 flex flex-col gap-3 sm:flex-row"><label className="flex-1"><span className="sr-only">Domínio a auditar</span><input className={field} type="text" autoComplete="url" placeholder="https://exemplo.com.br" value={domain} required onChange={e=>setDomain(e.target.value)}/></label><button disabled={running} type="submit" className="inline-flex items-center justify-center gap-2 rounded-xl bg-lime-300 px-6 py-3 font-bold text-[#090c10] disabled:opacity-50"><Search size={18}/>{running?"Analisando…":"Analisar domínio"}</button><button disabled={loading||running} onClick={load} type="button" className="inline-flex items-center justify-center gap-2 rounded-xl border border-white/20 px-4 py-2"><RefreshCw size={16}/> Atualizar</button></form>
   {notice&&<p role="alert" className="mb-5 rounded-xl border border-amber-400/30 p-4 text-sm text-amber-200">{notice}</p>}
   <div className="grid gap-6 lg:grid-cols-[280px_minmax(0,1fr)]">

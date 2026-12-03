@@ -1,3 +1,4 @@
+import { ModuleOverview, countRows } from "@/features/module-overviews/ModuleOverview";
 import "@/components/archive-directory.css";
 import ClientBilling from "@/components/ClientBilling";
 import { useEffect, useMemo, useState } from "react";
@@ -247,6 +248,9 @@ export default function Clientes() {
 
   return (
     <div className="rise customers-management-page space-y-6" data-testid="clientes-page">
+  <ModuleOverview cards={[["Clientes cadastrados",countRows(items)],["Resultados da busca",items.length?filtered.length:null]]}/>
+  <div id="module-details" className="atr-module-details-anchor" tabIndex={-1} aria-label="Detalhes do módulo"/>
+
       <div className="customer-metrics-grid">
         {[
           { label: "Clientes", value: items.length, Icon: UsersRound },

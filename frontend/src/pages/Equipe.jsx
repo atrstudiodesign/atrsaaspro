@@ -1,3 +1,4 @@
+import { ModuleOverview, countRows } from "@/features/module-overviews/ModuleOverview";
 import { useEffect, useMemo, useState } from "react";
 import { ShieldCheck, UserPlus, Users, RefreshCcw } from "lucide-react";
 import { toast } from "sonner";
@@ -23,6 +24,9 @@ export default function Equipe(){
  if(loading)return <div className="py-20 text-center text-sm text-muted-foreground">Carregando equipe…</div>;
  return <div className="rise space-y-6" data-testid="equipe-page">
   <PageHeader title="Equipe e acessos" subtitle="Gerencie usuários da empresa, papéis e consumo do limite do plano." action={<button type="button" onClick={()=>setOpen(true)} className="inline-flex w-full items-center justify-center gap-2 rounded-md bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground sm:w-auto" data-testid="team-add-button"><UserPlus size={15}/>Adicionar usuário</button>}/>
+  <ModuleOverview loading={loading} cards={[["Usuários",countRows(members)],["Limite do plano",usage.limit??null],["Papéis na equipe",members.length?new Set(members.map(x=>x.role).filter(Boolean)).size:null]]}/>
+  <div id="module-details" className="atr-module-details-anchor" tabIndex={-1} aria-label="Detalhes do módulo"/>
+
   <div className="grid gap-4 md:grid-cols-2">
    <div className="rounded-xl border border-border bg-card p-5"><div className="flex items-center gap-3"><div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/10 text-primary"><Users size={18}/></div><div><p className="text-xs uppercase tracking-[.08em] text-muted-foreground">Uso do plano</p><p className="mt-1 text-sm font-semibold">{limitText}</p></div></div></div>
    <div className="rounded-xl border border-border bg-card p-5"><div className="flex items-center gap-3"><div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary/10 text-primary"><ShieldCheck size={18}/></div><div><p className="text-xs uppercase tracking-[.08em] text-muted-foreground">Governança</p><p className="mt-1 text-sm font-semibold">Somente administradores podem alterar a equipe.</p></div></div></div>

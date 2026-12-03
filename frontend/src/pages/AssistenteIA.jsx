@@ -1,3 +1,4 @@
+import { ModuleOverview, countRows } from "@/features/module-overviews/ModuleOverview";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Bot, Plus, Send, Sparkles, MessageSquare, ShieldCheck, Target, Wallet, FolderKanban, Boxes, UserRound, Loader2, AlertTriangle } from "lucide-react";
 import { toast } from "sonner";
@@ -53,6 +54,9 @@ export default function AssistenteIA(){
 
  return <div className="rise space-y-5">
    <PageHeader title="Assistente Inteligente" subtitle={`Contexto isolado de ${user?.tenant_name||"sua empresa"} · CRM, operação e financeiro conforme suas permissões.`} />
+  <ModuleOverview loading={loading} cards={[["Conversas",countRows(threads)],["Sessão atual",active?"Em andamento":null],["Resumo da empresa",briefing?"Disponível":null]]}/>
+  <div id="module-details" className="atr-module-details-anchor" tabIndex={-1} aria-label="Detalhes do módulo"/>
+
    {briefing?.attention&&<section className="rounded-xl border border-border bg-card p-4">
      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
        <div><p className="text-[10px] font-semibold uppercase tracking-[.14em] text-primary">Centro de atenção</p><p className="mt-1 text-xs text-muted-foreground">Prioridades operacionais calculadas apenas com os módulos que seu usuário pode consultar.</p></div>

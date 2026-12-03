@@ -1,3 +1,4 @@
+import { ModuleOverview, countRows } from "@/features/module-overviews/ModuleOverview";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { FileText, RefreshCw, Download, Send, CheckCircle2, Clock3, Users, ClipboardList } from "lucide-react";
@@ -57,6 +58,9 @@ export default function RelatoriosServicos(){
  const filtered=useMemo(()=>reports,[reports]);
  return <div className="rise space-y-6" data-testid="service-reports-page">
   <PageHeader title="Relatórios de serviços" subtitle="Consolide entregas concluídas de projetos, tarefas e ordens de serviço por cliente, com emissão e disponibilização no portal." action={<button onClick={load} className="inline-flex h-9 items-center gap-2 rounded-md border border-border px-3 text-sm"><RefreshCw size={14}/> Atualizar</button>}/>
+  <ModuleOverview loading={loading} cards={[["Relatórios",countRows(reports)],["Entregues aos clientes",countRows(reports,x=>x.status==="delivered")],["Clientes disponíveis",countRows(clients)]]}/>
+  <div id="module-details" className="atr-module-details-anchor" tabIndex={-1} aria-label="Detalhes do módulo"/>
+
   <div className="grid gap-3 sm:grid-cols-3"><Kpi label="Clientes na carteira" value={clients.length} icon={Users}/><Kpi label="Relatórios gerados" value={reports.length} icon={FileText}/><Kpi label="Entregues ao cliente" value={reports.filter(r=>r.status==="delivered").length} icon={CheckCircle2}/></div>
   <section className="rounded-xl border border-border bg-card p-4 space-y-4 print:hidden">
    <div><h2 className="font-semibold">Gerar relatório</h2><p className="mt-1 text-xs text-muted-foreground">A leitura é feita no momento da geração. Somente itens concluídos e vinculados ao cliente selecionado entram no documento.</p></div>

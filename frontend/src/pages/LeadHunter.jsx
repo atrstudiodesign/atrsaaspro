@@ -1,3 +1,4 @@
+import { ModuleOverview, countRows } from "@/features/module-overviews/ModuleOverview";
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Search, Target, ShieldCheck, Building2, Plus, ExternalLink, RefreshCw, Archive, CheckCircle2, FileSignature, Radar, MessageCircle, Mail } from 'lucide-react';
@@ -103,6 +104,9 @@ function HunterWorkspace() {
   const moreSearch = cursor?.value && cursor.productCode === productCode && cursor.niche === niche && cursor.region === region && cursor.radiusKm === radiusKm;
   return <div className="rise space-y-5" data-testid="lead-hunter-page">
     <PageHeader title="Caçador de leads" subtitle="Selecione a solução ATR, o nicho e o raio. O sistema localiza empresas reais, valida sinais públicos e prioriza oportunidades comerciais sem inventar intenção de compra." action={<div className="flex flex-wrap gap-2"><button onClick={()=>setConnectionsOpen(true)} className={BUTTON}>Busca e IA · conexões</button><span className="inline-flex items-center gap-2 rounded-md border border-primary/30 px-3 py-2 text-xs text-primary"><ShieldCheck size={15}/> Exclusivo ATR Studio</span></div>}/>
+  <ModuleOverview cards={[["Leads nesta página",countRows(rows)],["Resultados do filtro local",rows.length?visible.length:null],["Locais encontrados na busca",countRows(places)]]}/>
+  <div id="module-details" className="atr-module-details-anchor" tabIndex={-1} aria-label="Detalhes do módulo"/>
+
     {error && <div role="alert" className="rounded-xl border border-destructive/40 p-4 text-sm">{error}</div>}
     {!catalog && !error && <p role="status">Carregando produtos…</p>}
     {catalog && <>

@@ -1,3 +1,4 @@
+import { ModuleOverview, countRows } from "@/features/module-overviews/ModuleOverview";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { Plus, PackageCheck, Search, ShoppingCart, FileSearch, Send, PackageOpen } from "lucide-react";
@@ -59,6 +60,9 @@ export default function Compras() {
 
   return <div data-testid="compras-page" className="rise space-y-6">
     <PageHeader title="Compras" subtitle="Da necessidade ao recebimento, com impacto automático em estoque e financeiro." action={<button onClick={openCreate} data-testid="new-purchase-button" className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:opacity-90"><Plus size={15} /> Nova compra</button>} />
+  <ModuleOverview cards={[["Compras cadastradas",countRows(items)],["Resultados da busca",items.length?filtered.length:null],["Produtos disponíveis no cadastro",countRows(products)]]}/>
+  <div id="module-details" className="atr-module-details-anchor" tabIndex={-1} aria-label="Detalhes do módulo"/>
+
 
     <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
       <Kpi icon={ShoppingCart} label="Em aberto" value={brlFull(openValue)} detail={`${items.filter((x) => x.status !== "recebido").length} processos ativos`} />

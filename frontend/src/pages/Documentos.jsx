@@ -1,3 +1,4 @@
+import { ModuleOverview, countRows } from "@/features/module-overviews/ModuleOverview";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { FileText, FolderKanban, ClipboardCheck, Ruler, Truck, Upload, Download, Trash2, CheckCircle2, Circle, Plus, ShieldCheck, BarChart3, Users, BriefcaseBusiness, X, Printer } from "lucide-react";
@@ -76,6 +77,9 @@ export default function Documentos(){
   if(loading)return <div className="py-20 text-center text-sm text-muted-foreground">Carregando documentos e execução…</div>;
   return <div className="rise space-y-6" data-testid="documentos-page">
     <PageHeader title="Documentos & Execução" subtitle="Arquivos privados por empresa, checklists de OS e rastreabilidade operacional em um único lugar." />
+  <ModuleOverview loading={loading} cards={[["Registros disponíveis nesta aba",countRows(items)],["Anexos do registro aberto",selected?countRows(attachments):null],["Itens do checklist aberto",selected?countRows(checklist):null]]}/>
+  <div id="module-details" className="atr-module-details-anchor" tabIndex={-1} aria-label="Detalhes do módulo"/>
+
     <div className="rounded-xl border border-border bg-card p-3"><div className="flex flex-wrap gap-2">{SOURCES.map(({id,label,icon:Icon})=><button key={id} onClick={()=>setTab(id)} data-testid={`documents-tab-${id}`} className={`inline-flex items-center gap-2 rounded-md px-3 py-2 text-xs font-semibold ${tab===id?"bg-primary text-primary-foreground":"border border-border bg-background text-muted-foreground hover:text-foreground"}`}><Icon size={14}/>{label}<span className="font-mono text-[10px] opacity-70">{Array.isArray(data[id])?data[id].length:0}</span></button>)}</div></div>
     <div className="grid gap-4 xl:grid-cols-[.9fr_1.1fr]">
       <section className="rounded-xl border border-border bg-card"><div className="border-b border-border p-4"><h2 className="font-display font-semibold">{source.label}</h2><p className="mt-1 text-xs text-muted-foreground">Selecione um registro para ver arquivos e execução.</p></div><div className="max-h-[620px] overflow-y-auto divide-y divide-border">{items.map(item=><button key={item.id} onClick={()=>loadRelated(item)} data-testid={`document-entity-${item.id}`} className={`block w-full px-4 py-3 text-left hover:bg-secondary/40 ${selected?.id===item.id?"bg-primary/5 ring-1 ring-inset ring-primary/15":""}`}><p className="text-sm font-semibold">{source.title(item)}</p><p className="mt-1 text-xs text-muted-foreground">{source.detail(item)}</p></button>)}{!items.length&&<p className="p-8 text-center text-sm text-muted-foreground">Nenhum registro disponível para seu acesso.</p>}</div></section>

@@ -1,3 +1,4 @@
+import { ModuleOverview, countRows } from "@/features/module-overviews/ModuleOverview";
 import { useEffect, useMemo, useState } from "react";
 import { PlugZap, CheckCircle2, RefreshCw, ShieldCheck, CreditCard, MessageCircle, Chrome, Megaphone } from "lucide-react";
 import { toast } from "sonner";
@@ -24,6 +25,9 @@ export default function Integracoes(){
  const googleState=tenantMap.google?.status||"not_connected",mpState=tenantMap.mercado_pago?.status||"not_configured";
  return <div className="rise space-y-6">
   <PageHeader title="Integrações" subtitle="Google, Meta, Mercado Pago, WhatsApp, ASAAS e serviços conectados com credenciais protegidas." action={<button onClick={load} disabled={loading} className="inline-flex items-center gap-2 rounded-md border border-border px-3 py-2 text-sm font-semibold"><RefreshCw size={14} className={loading?"animate-spin":""}/>Atualizar</button>}/>
+  <ModuleOverview loading={loading} cards={[["Provedores registrados",countRows(data?.growth?.tenant)],["E-mail da plataforma",data?.email?.configured===true?"Configurado":null],["Conta Google",tenantMap.google?.status==="connected"?"Conectada":null]]}/>
+  <div id="module-details" className="atr-module-details-anchor" tabIndex={-1} aria-label="Detalhes do módulo"/>
+
   <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
    <StateCard title="Google" state={googleState} detail={googleState==="connected"?`Conta ${tenantMap.google?.config?.email||"conectada"}`:"OAuth ainda não conectado para esta empresa"} icon={Chrome}/>
    <StateCard title="Mercado Pago" state={mpState} detail={mpState==="configured"?"Credenciais e assinatura de webhook configuradas":"Credenciais da empresa ainda pendentes"} icon={CreditCard}/>
