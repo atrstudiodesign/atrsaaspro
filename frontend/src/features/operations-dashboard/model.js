@@ -37,7 +37,7 @@ export function snapshotMetrics(record, period) {
       if (reported.length) sums[key] = reported.reduce((sum,row) => sum + row[key], 0);
     }
   }
-  return {...sums,daily};
+  return {...sums,...(record.source==="ads"&&record.metrics.currency?{currency:record.metrics.currency}:{}),daily};
 }
 export const amount = (x, currency) => typeof x !== "number" || !Number.isFinite(x) ? "—" :
   currency && /^[A-Z]{3}$/.test(currency) ? new Intl.NumberFormat("pt-BR",{style:"currency",currency,maximumFractionDigits:0}).format(x) :

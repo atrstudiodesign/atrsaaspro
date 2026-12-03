@@ -1,18 +1,30 @@
-import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
-import { dailyDate } from "./model";
+import { memo,useId } from "react";
+import { Area,AreaChart,CartesianGrid,ResponsiveContainer,Tooltip,XAxis,YAxis } from "recharts";
+import { amount,dailyDate } from "./model";
 
-export default function Charts({daily,series,compact=false}) {
-  if (!daily?.length || !series.some(s=>daily.some(d=>typeof d[s.key]==="number"))) return <p className="atr-ops-blank">{compact ? "Sem série diária no período" : "Sem séries sincronizadas para o período selecionado."}</p>;
-  const data = daily.map(d=>({...d,date:dailyDate(d.date)}));
-  return <div role="img" aria-label={series.map(s=>s.name).join(", ")+" no período selecionado"} className={compact?"atr-ops-spark":"atr-ops-chart"}>
-    <ResponsiveContainer width="100%" height="100%" minWidth={0}>
-      <LineChart data={data} margin={{top:8,bottom:compact?5:9,left:0,right:7}}>
-        {!compact&&<CartesianGrid stroke="currentColor" opacity={.10} vertical={false}/>}
-        <XAxis dataKey="date" hide={compact} tickFormatter={x=>x?.slice(5).split("-").reverse().join("/")} stroke="currentColor" tick={{fontSize:10}} tickLine={false} axisLine={false}/>
-        {series.map((s,i)=><YAxis key={s.key} yAxisId={s.key} orientation={i%2===0?"left":"right"} hide={compact||i>1} stroke={s.color} tick={{fontSize:10}} tickLine={false} axisLine={false} width={38}/>)}
-        {!compact&&<Tooltip contentStyle={{background:"var(--ops-panel)",border:"1px solid var(--ops-border)",color:"var(--ops-text)"}}/>}
-        {series.map(s=><Line key={s.key} yAxisId={s.key} dataKey={s.key} name={s.name} stroke={s.color} type="monotone" strokeWidth={2} dot={false} isAnimationActive={false}/>)}
-      </LineChart>
-    </ResponsiveContainer>
+const shortDay=date=>String(date||"").slice(5).split("-").reverse().join("/");
+const hasNumber=value=>typeof value==="number"&&Number.isFinite(value);
+function DashboardChart({daily=[],series=[],compact=false}) {
+  const uid=useId().replace(/[^\w-]/g,"");
+  const data=daily.map(row=>({...row,date:dailyDate(row.date)}));
+  const visible=series.filter(s=>data.some(d=>hasNumber(d[s.key])));
+  if(!visible.length)return <div className="atr-ops-plot-empty"><span>Sem série diária no período</span></div>;
+  return <div role="img" aria-label={visible.map(s=>s.name).join(", ")+" no período selecionado"} className={`atr-ops-plot ${compact?"atr-ops-spark":"atr-ops-chart"}`}>
+    <div className="atr-ops-plot-motion">
+      <ResponsiveContainer width="100%" height="100%" minWidth={0}>
+        <AreaChart data={data} margin={{top:compact?7:15,bottom:compact?2:8,left:compact?1:4,right:compact?5:12}}>
+          <defs>{visible.map((s,i)=><linearGradient key={s.key} id={`${uid}-area-${i}`} x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor={s.color} stopOpacity={.36}/><stop offset="100%" stopColor={s.color} stopOpacity={.025}/></linearGradient>)}</defs>
+          <CartesianGrid stroke="currentColor" strokeOpacity={.13} strokeDasharray="3 5" vertical={false}/>
+          <XAxis dataKey="date" hide={compact} tickFormatter={shortDay} stroke="currentColor" tick={{fontSize:10}} tickLine={false} axisLine={false} minTickGap={22}/>
+          {visible.map((s,i)=><YAxis key={s.key} yAxisId={s.key} orientation={i%2===0?"left":"right"} hide={compact||i>1} stroke={s.color} tick={{fontSize:10}} tickFormatter={n=>new Intl.NumberFormat("pt-BR",{notation:"compact",maximumFractionDigits:1}).format(n)} tickLine={false} axisLine={false} width={37}/>)}
+          <Tooltip cursor={{stroke:"currentColor",strokeDasharray:"3 4",strokeOpacity:.55}} labelFormatter={shortDay} formatter={(value,name,entry)=>[amount(value,visible.find(s=>s.key===entry?.dataKey)?.currency),name]} wrapperStyle={{zIndex:2}} contentStyle={{background:"var(--ops-panel)",border:"1px solid var(--ops-border)",borderRadius:"9px",color:"var(--ops-text)",fontSize:"11px"}} isAnimationActive={false}/>
+          {visible.map((s,i)=>{
+            const count=data.filter(d=>hasNumber(d[s.key])).length;
+            return <Area key={s.key} yAxisId={s.key} dataKey={s.key} name={s.name} stroke={s.color} fill={`url(#${uid}-area-${i})`} type="linear" strokeWidth={compact?2:2.5} connectNulls={false} dot={count===1?{r:3.5,fill:s.color,strokeWidth:0}:false} activeDot={{r:4,stroke:"var(--ops-panel)",strokeWidth:2}} isAnimationActive={false}/>;
+          })}
+        </AreaChart>
+      </ResponsiveContainer>
+    </div>
   </div>;
 }
+export default memo(DashboardChart);

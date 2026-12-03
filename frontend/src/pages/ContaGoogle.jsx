@@ -1,3 +1,4 @@
+import AdsConnectionSection from "@/features/google-actions/AdsConnectionSection";
 import BusinessProfileSection from "@/features/google-actions/BusinessProfileSection";
 import { ModuleOverview, countRows } from "@/features/module-overviews/ModuleOverview";
 import { useEffect, useRef, useState } from "react";
@@ -113,6 +114,7 @@ export default function ContaGoogle({embedded=false,onUpdated}={}){
     <div className="flex gap-2">{connected?<button onClick={disconnect} disabled={working} className="inline-flex items-center gap-2 rounded-md border border-destructive/30 px-4 py-2 text-sm font-semibold text-destructive"><Link2Off size={14}/>Desconectar</button>:<button onClick={connect} disabled={working||!data?.platform_ready} className="rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-40">{working?"Abrindo Google...":"Conectar minha Conta Google"}</button>}</div>
    </div>
   </section>
+  <AdsConnectionSection connected={connected} linked={ids.ads_customer_id} onLinked={id=>{setIds(old=>({...old,ads_customer_id:id}));setDiagnostics(null);onUpdated?.();}}/>
   <BusinessProfileSection onUpdated={onUpdated}/>
   <section className="rounded-xl border border-border bg-card p-5 space-y-3">
    <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="font-display font-semibold">Diagnóstico de integração</h2><p className="text-xs text-muted-foreground">Verifica configurações e autorizações reais sem mostrar tokens.</p></div><button type="button" onClick={checkDiagnostics} disabled={checking} className="rounded-md border border-border px-3 py-2 text-xs font-semibold">{checking?"Verificando...":"Verificar conexão"}</button></div>
@@ -129,7 +131,7 @@ export default function ContaGoogle({embedded=false,onUpdated}={}){
    <div className="grid gap-3 md:grid-cols-3">
     <label className="text-xs">Propriedade Search Console<input className="mt-1 w-full rounded-md border border-border bg-background p-2 text-sm" placeholder="sc-domain:exemplo.com.br" value={ids.gsc_property} onChange={e=>setIds(x=>({...x,gsc_property:e.target.value}))}/></label>
     <label className="text-xs">ID da propriedade GA4<input className="mt-1 w-full rounded-md border border-border bg-background p-2 text-sm" placeholder="123456789" value={ids.ga4_property} onChange={e=>setIds(x=>({...x,ga4_property:e.target.value}))}/></label>
-    <label className="text-xs">ID do cliente Google Ads<input className="mt-1 w-full rounded-md border border-border bg-background p-2 text-sm" placeholder="123-456-7890" value={ids.ads_customer_id} onChange={e=>setIds(x=>({...x,ads_customer_id:e.target.value}))}/></label>
+    <label className="text-xs">ID do cliente Google Ads<input className="mt-1 w-full rounded-md border border-border bg-background p-2 text-sm" placeholder="Vincule acima" value={ids.ads_customer_id} readOnly/></label>
    </div>
    <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={dailyEnabled} onChange={e=>setDailyEnabled(e.target.checked)}/> Habilitar esta empresa para sincronização diária (disparador automático ainda pendente)</label>
    <div className="atr-google-actions"><button type="button" onClick={processQueue} disabled={!connected||actionPending} className="mr-2 rounded-md border border-border px-4 py-2 text-sm font-semibold disabled:opacity-40">Processar fila de hoje</button>
