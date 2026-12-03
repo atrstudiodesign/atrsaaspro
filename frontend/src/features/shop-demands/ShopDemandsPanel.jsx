@@ -1,11 +1,13 @@
 import { useEffect, useState } from "react";
 import { http } from "@/lib/api";
-import { demandSummary, filterDemands, stageName, stages, urgencyName } from "./model.mjs";
+import { demandSummary, estimateInCents, filterDemands, moveDemandPayload, originName, origins, stageName, stages, urgencyName } from "./model.mjs";
 
 const inputClass="block w-full rounded-lg border border-border bg-background p-2 text-sm";
 const btn="rounded-lg border border-border px-3 py-2 text-sm font-semibold hover:bg-secondary disabled:opacity-50";
 const primary=btn+" border-primary/40 bg-primary/10 text-primary";
 const errorText=(error,fallback)=>error?.response?.data?.error||fallback;
+const money=value=>new Intl.NumberFormat("pt-BR",{style:"currency",currency:"BRL"}).format(Number(value)/100);
+const demandDate=value=>value?.split("-").reverse().join("/");
 const displayTime=value=>new Date(value).toLocaleString("pt-BR",{dateStyle:"short",timeStyle:"short"});
 
 export default function ShopDemandsPanel({ writable }) {
@@ -18,6 +20,26 @@ export default function ShopDemandsPanel({ writable }) {
   const [selectedId,setSelectedId]=useState(null);
   const [creating,setCreating]=useState(false);
   const [feedback,setFeedback]=useState("");
+  const [moveError,setMoveError]=useState("");
+  const [moving,setMoving]=useState(false);
+  const [dragged,setDragged]=useState(null);
+  async function dropOn(event,nextStage) {
+    if(!writable||!dragged||moving)return;
+    event.preventDefault();
+    const row=rows.find(item=>item.id===dragged);
+    setDragged(null);
+    const payload=moveDemandPayload(row,nextStage);
+    if(!payload)return;
+    setMoving(true);setMoveError("");setFeedback("");
+    try {
+      await http.put("/shop-site-demands/"+row.id,payload);
+      setFeedback("Etapa atualizada no histórico.");
+      reload();
+    } catch(error) {
+      setMoveError(errorText(error,"Não foi possível mover a demanda."));
+      if(error?.response?.status===409)reload();
+    } finally {setMoving(false);}
+  }
   const reload=()=>setVersion(n=>n+1);
   useEffect(()=>{
     let active=true;
@@ -41,6 +63,8 @@ export default function ShopDemandsPanel({ writable }) {
           {writable&&<button type="button" className={primary} onClick={()=>setCreating(x=>!x)} aria-expanded={creating}>Registrar demanda</button>}</div>
       </div>
       {feedback&&<p role="status" className="mt-2 text-sm">{feedback}</p>}
+      {moving&&<p role="status" className="mt-2 text-sm">Salvando etapa…</p>}
+      {moveError&&<p role="alert" className="mt-2 text-sm">{moveError}</p>}
     </div>
     {creating&&writable&&<CreateDemand onCancel={()=>setCreating(false)} onSaved={()=>{setFeedback("Demanda registrada.");setCreating(false);reload();}}/>}
     {loadError&&<p role="alert">Não foi possível confirmar a fila. Use Atualizar para tentar novamente.</p>}
@@ -62,16 +86,19 @@ export default function ShopDemandsPanel({ writable }) {
       {!!visible.length&&(view==="board"?<div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         {stages.filter(([id])=>!stage||stage===id).map(([id,label])=>{
           const group=visible.filter(x=>x.status===id);
-          return <section key={id} className="rounded-xl border border-border bg-card p-3"><h3 className="mb-2 text-sm font-semibold">{label} ({group.length})</h3>
-            <ul className="space-y-2">{group.map(row=><DemandRow key={row.id} row={row} select={setSelectedId} selectedId={selectedId}/>)}</ul></section>;
+          return <section key={id} onDragOver={writable&&dragged&&!moving?event=>event.preventDefault():undefined}
+            onDrop={event=>void dropOn(event,id)} className={`rounded-xl border bg-card p-3 ${dragged&&writable?"border-primary/40":"border-border"}`}><h3 className="mb-2 text-sm font-semibold">{label} ({group.length})</h3>
+            <ul className="space-y-2">{group.map(row=><DemandRow key={row.id} row={row} select={setSelectedId} selectedId={selectedId}
+              onDragStart={writable&&!moving&&!stage?event=>{event.dataTransfer.setData("text/plain","shop-demand");event.dataTransfer.effectAllowed="move";setDragged(row.id);}:undefined}
+              onDragEnd={()=>setDragged(null)}/>)}</ul></section>;
         })}
       </div>:<ul className="space-y-2">{visible.map(row=><DemandRow key={row.id} row={row} select={setSelectedId} selectedId={selectedId}/>)}</ul>)}
     </>}
   </section>;
 }
 
-function DemandRow({row,select,selectedId}) {
-  return <li><button type="button" aria-expanded={selectedId===row.id} aria-controls={selectedId===row.id?"shop-demand-details":undefined}
+function DemandRow({row,select,selectedId,onDragStart,onDragEnd}) {
+  return <li draggable={Boolean(onDragStart)} onDragStart={onDragStart} onDragEnd={onDragEnd}><button type="button" aria-expanded={selectedId===row.id} aria-controls={selectedId===row.id?"shop-demand-details":undefined}
     className={btn+" w-full text-left"} onClick={()=>select(selectedId===row.id?null:row.id)}>
     <span className="block break-words">{row.service_name}</span><span className="block text-xs text-muted-foreground">{row.contact_name} · {stageName(row.status)} · {urgencyName(row.urgency)}</span>
   </button></li>;
@@ -85,8 +112,13 @@ function CreateDemand({onCancel,onSaved}) {
     event.preventDefault();
     const values=Object.fromEntries(new FormData(event.currentTarget));
     setSaving(true);setError("");
-    try { await http.post("/shop-site-demands",{...values,id});onSaved(); }
-    catch(e) { setError(errorText(e,"Não foi possível registrar a demanda.")); }
+    try {
+      const {budget,desired_deadline,intake_origin,...request}=values;
+      let budgetMinor;
+      try {budgetMinor=estimateInCents(budget);} catch(error) {setError(error.message);return;}
+      await http.post("/shop-site-demands",{...request,id,budget_minor:budgetMinor,desired_deadline:desired_deadline||null,intake_origin:intake_origin||null});
+      onSaved();
+    } catch(e) { setError(errorText(e,"Não foi possível registrar a demanda.")); }
     finally {setSaving(false);}
   }
   return <form onSubmit={submit} className="space-y-3 rounded-xl border border-border bg-card p-4">
@@ -94,6 +126,9 @@ function CreateDemand({onCancel,onSaved}) {
     <div className="grid gap-3 sm:grid-cols-2">
       {[[ "name","Nome",160,"text",true],["service","Serviço",200,"text",true],["email","E-mail",254,"email",false],["phone","Telefone",40,"tel",false]].map(([name,label,max,type,required])=>
         <label key={name} className="text-sm">{label}<input className={inputClass} name={name} maxLength={max} type={type} required={required} disabled={saving}/></label>)}
+      <label className="text-sm">Orçamento estimado (R$)<input name="budget" className={inputClass} inputMode="decimal" placeholder="Ex.: 1500,50" maxLength={12} disabled={saving}/></label>
+      <label className="text-sm">Prazo desejado<input name="desired_deadline" className={inputClass} type="date" min="1900-01-01" max="2199-12-31" disabled={saving}/></label>
+      <label className="text-sm">Origem<select name="intake_origin" className={inputClass} defaultValue="" disabled={saving}><option value="">Não informada</option>{origins.map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label>
       <label className="text-sm">Urgência<select name="urgency" className={inputClass} defaultValue="normal" disabled={saving}><option value="low">Baixa</option><option value="normal">Normal</option><option value="high">Alta</option></select></label>
     </div>
     <label className="block text-sm">Descrição<textarea name="description" className={inputClass} maxLength={4000} rows={3} disabled={saving}/></label>
@@ -130,6 +165,11 @@ function DemandDetails({demand,writable,onClose,onUpdated}) {
   return <section id="shop-demand-details" aria-label="Detalhes da demanda" className="space-y-3 rounded-xl border border-primary/40 bg-card p-4">
     <div className="flex flex-wrap justify-between gap-2"><div><h3 className="font-semibold">{demand.service_name}</h3><p className="text-sm">{demand.contact_name} · {stageName(demand.status)}</p></div><button type="button" className={btn} onClick={onClose}>Fechar detalhes</button></div>
     {(demand.contact_email||demand.contact_phone)&&<p className="break-words text-sm">{[demand.contact_email,demand.contact_phone].filter(Boolean).join(" · ")}</p>}
+    <dl className="grid gap-2 text-sm sm:grid-cols-3">
+      <div><dt className="text-muted-foreground">Orçamento estimado</dt><dd>{demand.budget_minor==null?"Não informado":money(demand.budget_minor)}</dd></div>
+      <div><dt className="text-muted-foreground">Prazo desejado</dt><dd>{demandDate(demand.desired_deadline)||"Não informado"}</dd></div>
+      <div><dt className="text-muted-foreground">Origem</dt><dd>{originName(demand.intake_origin)}</dd></div>
+    </dl>
     {demand.description&&<p className="whitespace-pre-wrap break-words text-sm">{demand.description}</p>}
     {writable&&<form onSubmit={save} className="space-y-2">
       <label className="block text-sm">Nova etapa<select className={inputClass} value={stage} onChange={e=>setStage(e.target.value)} disabled={saving}><option value="">Manter a atual</option>{stages.filter(([key])=>key!==demand.status).map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label>

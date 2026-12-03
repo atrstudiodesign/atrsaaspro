@@ -25,3 +25,23 @@ test("search and summary keep closed requests out of the open and urgent counts"
   assert.deepEqual(filterDemands(rows,"review","manutencao"),[]);
   assert.equal(stages.length,7);
 });
+
+test("optional intake stores currency as integer cents and does not invent a value",async()=>{
+  const {estimateInCents,originName}=await import("../frontend/src/features/shop-demands/model.mjs");
+  assert.equal(estimateInCents(""),null);
+  assert.equal(estimateInCents("0"),0);
+  assert.equal(estimateInCents("1500,50"),150050);
+  assert.equal(estimateInCents("1500.5"),150050);
+  for(const bad of ["-10","2.345,00","2.555","1e3","9999999999","100,2x"])assert.throws(()=>estimateInCents(bad));
+  assert.equal(originName("site"),"Site");
+  assert.equal(originName(null),"Não informada");
+});
+
+test("moving a demand reuses the atomic stage history and expected revision",async()=>{
+  const {moveDemandPayload}=await import("../frontend/src/features/shop-demands/model.mjs");
+  const row={id:"request-a",revision:3,status:"new"};
+  assert.deepEqual(moveDemandPayload(row,"review"),{revision:3,status:"review",note:""});
+  assert.equal(moveDemandPayload(row,"new"),null);
+  assert.equal(moveDemandPayload(row,"unexpected"),null);
+  assert.equal(moveDemandPayload({...row,revision:null},"review"),null);
+});
