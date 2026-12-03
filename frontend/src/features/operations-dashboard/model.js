@@ -1,6 +1,6 @@
 export const providers = [
   { id: "ads", name: "Google Ads", caption: "Campanhas, anúncios e orçamentos", link: "/app/campanhas", action: "Acessar Google Ads", tone: "#40e79d", stats: [["cost", "Investimento"], ["conversions", "Conversões"]] },
-  { id: "business_profile", name: "Perfil da Empresa", caption: "Unidades, avaliações e publicações", link: "/app/conta-google", action: "Gerenciar conexão", tone: "#f1e743", stats: [["rating", "Nota média"], ["interactions", "Interações"]] },
+  { id: "business_profile", name: "Perfil da Empresa", caption: "Pesquisa Google e Maps", link: "/app/conta-google", action: "Gerenciar conexão", tone: "#f1e743", stats: [["search_views", "Impressões na Pesquisa"], ["maps_views", "Impressões no Maps"], ["website_clicks", "Cliques no site"], ["call_clicks", "Cliques em ligar"], ["directions", "Pedidos de rota"]] },
   { id: "search_console", name: "Search Console", caption: "SEO, cliques e indexação", link: "/app/seo", action: "Ver desempenho", tone: "#009dff", stats: [["clicks", "Cliques"], ["impressions", "Impressões"]] },
   { id: "analytics", name: "Analytics 4", caption: "Visitantes, eventos e conversões", link: "/app/conta-google", action: "Acessar GA4", tone: "#75ed68", stats: [["sessions", "Sessões"], ["views", "Visualizações"]] },
 ];
@@ -17,6 +17,8 @@ export const inPeriod = (value, period) => {
 export const dailyDate = value => /^\d{8}$/.test(value ?? "") ? value.replace(/^(\d{4})(\d\d)(\d\d)$/,"$1-$2-$3") : value;
 export function findSnapshot(history, id, period, propertyId) {
   if (!propertyId) return null;
+  if (id === "business_profile") return history.find(s => s.source === id && s.property_id === propertyId &&
+    s.metrics?.status === "ok" && s.period_start <= period.end && s.period_end >= period.start) ?? null;
   return history.find(s => s.source === id && String(s.property_id) === String(propertyId) && s.period_start === period.start && s.period_end === period.end && s.metrics?.status === "ok") ??
     history.find(s => s.source === id && String(s.property_id) === String(propertyId) && s.period_start <= period.start && s.period_end >= period.end && s.metrics?.status === "ok" && Array.isArray(s.metrics.daily)) ?? null;
 }
@@ -28,6 +30,12 @@ export function snapshotMetrics(record, period) {
   const hasRows = daily.length > 0;
   for (const key of ["clicks","impressions","sessions","views","conversions","cost"]) {
     if (hasRows && daily.every(row=>typeof row[key] === "number" && Number.isFinite(row[key]))) sums[key]=daily.reduce((n,row)=>n+row[key],0);
+  }
+  if (record.source === "business_profile") {
+    for (const key of ["search_views","maps_views","website_clicks","call_clicks","directions"]) {
+      const reported = daily.filter(row => typeof row[key] === "number" && Number.isFinite(row[key]));
+      if (reported.length) sums[key] = reported.reduce((sum,row) => sum + row[key], 0);
+    }
   }
   return {...sums,daily};
 }
