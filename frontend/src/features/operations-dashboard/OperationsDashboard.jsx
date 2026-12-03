@@ -30,6 +30,7 @@ function statusText(data, snap, id, history) {
     const source=data.data?.sources?.business_profile;
     if(!source?.authorized)return ["Autorização pendente","warn"];
     if(!source.configured)return ["Selecione uma ficha","warn"];
+    if(!history)return ["Consultando o Google","muted"];
     return snap?.metrics?.daily?.length?["Sincronizado","ok"]:["Sem dados no período","muted"];
   }
   if(!data.data?.connected) return ["Não conectado","warn"];
@@ -84,8 +85,11 @@ export default function OperationsDashboard(){
   const clients=list(sources.clients?.data),tasks=list(sources.tasks?.data),projects=list(sources.projects?.data);
   const history=list(sources.history?.data?.history),target=sources.targets?.data?.target;
   const feeds=providers.map(provider=>{
-    const snap=findSnapshot(history,provider.id,period,provider.id==="business_profile"?sources.diagnostics?.data?.sources?.business_profile?.location_id:target?.[propertyKeys[provider.id]]);
-    return {...provider,snap,metric:snapshotMetrics(snap,period),status:statusText(sources.diagnostics,snap,provider.id,sources.history)};
+    const business=provider.id==="business_profile";
+    const source=business?sources.business:sources.history;
+    const entries=business?(source?.data?.snapshot?[source.data.snapshot]:[]):history;
+    const snap=findSnapshot(entries,provider.id,period,business?sources.diagnostics?.data?.sources?.business_profile?.location_id:target?.[propertyKeys[provider.id]]);
+    return {...provider,snap,metric:snapshotMetrics(snap,period),status:statusText(sources.diagnostics,snap,provider.id,source)};
   });
   const ads=feeds.find(x=>x.id==="ads"), ga4=feeds.find(x=>x.id==="analytics");
   const ga4Visitors=meanDailyActiveUsers(ga4?.metric?.daily);
