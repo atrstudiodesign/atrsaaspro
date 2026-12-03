@@ -5,11 +5,12 @@ import { ArrowRight, BadgeCheck, CalendarDays, CheckCircle2, CircleDollarSign, C
 import { toast } from "sonner";
 import { http, requestError } from "@/lib/api";
 import { useAuth } from "@/context/AuthContext";
-import { amount, findSnapshot, periodDays, providers, snapshotMetrics, inPeriod } from "./model";
+import { ActionDialog } from "@/features/google-actions/ActionDialog";
+import { amount, findSnapshot, meanDailyActiveUsers, periodDays, providers, snapshotMetrics, inPeriod } from "./model";
 import { useOperations } from "./useOperations";
-import "./operations.css";
 
 const Charts = lazy(()=>import("./Charts"));
+const GoogleConnections = lazy(()=>import("@/pages/ContaGoogle"));
 const list = value=>Array.isArray(value)?value:[];
 const propertyKeys={ads:"ads_customer_id",search_console:"gsc_property",analytics:"ga4_property",business_profile:"business_profile_id"};
 const HomeNav=[
@@ -55,7 +56,7 @@ function TaskForm({onClose,onSave}) {
 export default function OperationsDashboard(){
   const {user}=useAuth();
   const {sources,secondary,allowed,taskCreate,marketing,reload}=useOperations(user);
-  const [days,setDays]=useState(30),[queueFilter,setQueueFilter]=useState("open"),[activityFilter,setActivityFilter]=useState("all"),[newTask,setNewTask]=useState(false);
+  const [days,setDays]=useState(30),[queueFilter,setQueueFilter]=useState("open"),[activityFilter,setActivityFilter]=useState("all"),[newTask,setNewTask]=useState(false),[googleOpen,setGoogleOpen]=useState(false);
   const period=periodDays(days);
   const clients=list(sources.clients?.data),tasks=list(sources.tasks?.data),projects=list(sources.projects?.data);
   const history=list(sources.history?.data?.history),target=sources.targets?.data?.target;
@@ -64,6 +65,7 @@ export default function OperationsDashboard(){
     return {...provider,snap,metric:snapshotMetrics(snap,period),status:statusText(sources.diagnostics,snap,provider.id,sources.history)};
   });
   const ads=feeds.find(x=>x.id==="ads"), ga4=feeds.find(x=>x.id==="analytics");
+  const ga4Visitors=meanDailyActiveUsers(ga4?.metric?.daily);
   const synchronized=feeds.filter(x=>x.status[1]==="ok").length;
   const running=tasks.filter(x=>["doing","review"].includes(x.status));
   const open=tasks.filter(x=>x.status!=="done"),queue=(queueFilter==="open"?open:queueFilter==="done"?tasks.filter(x=>x.status==="done"):open.filter(x=>["alta","urgente"].includes(x.priority))).sort((a,b)=>(a.due_date||"9999").localeCompare(b.due_date||"9999"));
@@ -88,7 +90,7 @@ export default function OperationsDashboard(){
     {periodSlot?createPortal(periodControls,periodSlot):periodControls}
     <div className="atr-ops-summary"><div className="atr-ops-kpis">{kpis.filter(x=>allowed(x[5])).map(([Icon,label,value,hint,to],i)=><Link key={label} to={to} className={"atr-ops-box atr-ops-kpi tone-"+i}><span className="atr-ops-kpiico"><Icon size={20}/></span><div><span>{label}</span><strong>{value}</strong><small>{hint}</small></div></Link>)}</div>
     {marketing&&<Box className="atr-ops-sync"><h2>Status da integração</h2>{feeds.map(x=><div key={x.id}><ProviderMark provider={x}/><span>{x.name}</span><small className={x.status[1]}>{x.status[0]}</small></div>)}</Box>}</div>
-    {marketing&&<div className="atr-ops-providers">{feeds.map(p=><Box key={p.id}><header><ProviderMark provider={p}/><div><h2>{p.name}</h2><small>{p.caption}</small></div></header><div className="atr-ops-metrics">{p.stats.map(([key,label])=><div key={key}><strong>{key==="cost"?amount(p.metric?.cost,p.metric?.currency):clicks(p.metric?.[key])}</strong><small>{label}</small></div>)}</div><Suspense fallback={<div className="atr-ops-spark"/>}>{secondary&&p.metric?.daily?.length?<Charts compact daily={p.metric.daily} series={[{key:p.stats[0][0],name:p.stats[0][1],color:p.tone}]}/>:<p className="atr-ops-blank">{p.status[0]==="Sincronizado"?"Sem série diária no histórico":p.status[0]}</p>}</Suspense><ButtonLink to={p.link}>{p.action}</ButtonLink></Box>)}</div>}
+    {marketing&&<div className="atr-ops-providers">{feeds.map(p=><Box key={p.id}><header><ProviderMark provider={p}/><div><h2>{p.name}</h2><small>{p.caption}</small></div></header><div className="atr-ops-metrics">{p.stats.map(([key,label])=><div key={key}><strong>{key==="cost"?amount(p.metric?.cost,p.metric?.currency):clicks(p.metric?.[key])}</strong><small>{label}</small></div>)}{p.id==="analytics"&&<div className="atr-ops-visitors"><strong>{amount(ga4Visitors.mean)}</strong><small>Visitantes ativos por dia{ga4Visitors.days?" · média dos dias com dados":""}</small></div>}</div><Suspense fallback={<div className="atr-ops-spark"/>}>{secondary&&p.metric?.daily?.length?<Charts compact daily={p.metric.daily} series={[{key:p.stats[0][0],name:p.stats[0][1],color:p.tone}]}/>:<p className="atr-ops-blank">{p.status[0]==="Sincronizado"?"Sem série diária no histórico":p.status[0]}</p>}</Suspense>{p.id==="business_profile"?<button type="button" className="atr-ops-link" onClick={()=>setGoogleOpen(true)}>{p.action}<ArrowRight size={15}/></button>:<ButtonLink to={p.link}>{p.action}</ButtonLink>}</Box>)}</div>}
     <div className="atr-ops-content"><div className="atr-ops-column">
       {marketing&&<Box><header className="atr-ops-paneltitle"><div><h2>Desempenho dos Clientes</h2><small>Propriedades configuradas nesta empresa</small></div><div className="atr-ops-legend">{series.map(s=><span key={s.key} style={{"--series":s.color}}>{s.name}</span>)}</div></header><Suspense fallback={<div className="atr-ops-chart"/>}>{secondary&&times.size>0?<Charts daily={[...times.values()].sort((a,b)=>a.date.localeCompare(b.date))} series={series}/>:<p className="atr-ops-chart atr-ops-blank">{secondary?"Sem séries sincronizadas para o período selecionado.":"Carregando desempenho…"}</p>}</Suspense></Box>}
       {allowed("clients.read")&&<Box><header className="atr-ops-paneltitle"><h2>Clientes em Destaque</h2><ButtonLink to="/app/clientes">Ver todos os clientes</ButtonLink></header><div className="atr-ops-table"><table><thead><tr><th>Cliente</th><th>Plataformas cadastradas</th><th>Projetos</th><th>Ações</th></tr></thead><tbody>{clients.slice(0,6).map((c)=><tr key={c.id}><td><span className="atr-ops-clienticon">{String(c.name||"?").split(" ").slice(0,2).map(x=>x[0]).join("")}</span>{c.name}</td><td>{[["growth_business_profile","Perfil da Empresa"],["growth_ga4_measurement_id","GA4"],["growth_gsc_property","Search Console"],["growth_ads_customer_id","Ads"]].filter(([k])=>c.niche_data?.[k]).map(([,label])=>label).join(" · ")||"—"}</td><td>{sources.projects?.state==="ready"?projects.filter(p=>p.client_id===c.id).length:"—"}</td><td><Link to="/app/clientes" state={{dashboardSearch:c.name}}>Ver <ArrowRight size={13}/></Link></td></tr>)}</tbody></table>{!clients.length&&<p className="atr-ops-blank">{sourceProblem(sources.clients)||"Nenhum cliente cadastrado."}</p>}</div></Box>}
@@ -96,6 +98,7 @@ export default function OperationsDashboard(){
       <Box><header className="atr-ops-paneltitle"><h2>Atividades Recentes</h2><select aria-label="Filtrar atividades" value={activityFilter} onChange={e=>setActivityFilter(e.target.value)}><option value="all">Todas</option><option value="tasks">Tarefas</option><option value="google">Google</option></select></header><div className="atr-ops-list">{activities.slice(0,5).map(x=><Link key={x.kind+x.id} to={x.to}><span><CheckCircle2 size={17}/></span><div><b>{x.title}</b><small>{x.detail}</small></div><time dateTime={x.when}>{new Date(x.when).toLocaleDateString("pt-BR")}</time></Link>)}{!activities.length&&<p className="atr-ops-blank">Nenhum registro disponível no período.</p>}</div>{allowed("tasks.read")&&<ButtonLink to="/app/tarefas">Ver atividades de tarefas</ButtonLink>}</Box>
       {allowed("tasks.read")&&<Box><header className="atr-ops-paneltitle"><h2>Fila de Manutenções</h2><select aria-label="Filtrar manutenções" value={queueFilter} onChange={e=>setQueueFilter(e.target.value)}><option value="open">Abertas</option><option value="high">Prioritárias</option><option value="done">Concluídas</option></select></header><div className="atr-ops-list">{queue.slice(0,5).map(t=><Link key={t.id} to="/app/tarefas" state={{dashboardSearch:t.title}}><span><Wrench size={16}/></span><div><b>{t.title}</b><small>{projectLabel(t.project_id)||t.assignee||"Sem responsável"}</small></div><em data-priority={t.priority}>{({alta:"Alta",media:"Média",baixa:"Baixa",urgente:"Urgente"})[t.priority]||"—"}</em><time dateTime={t.due_date}>{t.due_date?t.due_date.slice(5).split("-").reverse().join("/"):"—"}</time></Link>)}{!queue.length&&<p className="atr-ops-blank">{sourceProblem(sources.tasks)||"Nenhuma tarefa para este filtro."}</p>}</div><ButtonLink to="/app/tarefas">Ver todas as manutenções</ButtonLink></Box>}
     </aside></div>
+    {googleOpen&&<ActionDialog wide title="Gerenciar conexões Google" description="Acesse as configurações da empresa ativa sem sair do Dashboard." onDismiss={()=>setGoogleOpen(false)}><Link to="/app/conta-google" className="atr-google-full-link">Abrir página completa da Conta Google</Link><Suspense fallback={<p role="status">Carregando configurações…</p>}><GoogleConnections embedded onUpdated={reload}/></Suspense></ActionDialog>}
     {newTask&&<TaskDialog onClose={()=>setNewTask(false)} onSave={reload}/>}
   </div>;
 }

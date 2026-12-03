@@ -34,3 +34,8 @@ export function snapshotMetrics(record, period) {
 export const amount = (x, currency) => typeof x !== "number" || !Number.isFinite(x) ? "—" :
   currency && /^[A-Z]{3}$/.test(currency) ? new Intl.NumberFormat("pt-BR",{style:"currency",currency,maximumFractionDigits:0}).format(x) :
   new Intl.NumberFormat("pt-BR",{maximumFractionDigits:1}).format(x);
+
+export function meanDailyActiveUsers(daily) {
+ const byDate=new Map((daily??[]).filter(row=>row.date&&typeof row.users==="number"&&Number.isFinite(row.users)&&row.users>=0).map(row=>[dailyDate(row.date),row.users]));
+ return byDate.size?{mean:[...byDate.values()].reduce((sum,n)=>sum+n,0)/byDate.size,days:byDate.size}:{mean:null,days:0};
+}

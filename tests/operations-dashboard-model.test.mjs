@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { amount, dailyDate, findSnapshot, inPeriod, periodDays, snapshotMetrics } from "../frontend/src/features/operations-dashboard/model.js";
+import { amount, dailyDate, findSnapshot, inPeriod, meanDailyActiveUsers, periodDays, snapshotMetrics } from "../frontend/src/features/operations-dashboard/model.js";
 
 const period = { start:"2026-11-24",end:"2026-11-30" };
 const analytics = {source:"analytics",property_id:"123",period_start:"2026-11-01",period_end:"2026-11-30",metrics:{status:"ok",sessions:300,users:50,daily:[{date:"20261123",sessions:30},{date:"20261129",sessions:4},{date:"20261130",sessions:0}]}};
@@ -28,4 +28,9 @@ test("preserves exact totals and does not borrow other durations",()=>{
   const exact={...analytics,period_start:period.start};
   assert.equal(snapshotMetrics(findSnapshot([analytics,exact],"analytics",period,"123"),period),exact.metrics);
   assert.equal(findSnapshot([analytics],"ads",period,"123"),null);
+});
+
+test("visitor metric is a daily mean, not a sum of non-unique visitors",()=>{
+  assert.deepEqual(meanDailyActiveUsers([{date:"20261101",users:6},{date:"2026-11-01",users:8},{date:"20261102",users:0},{date:"20261103"}]),{mean:4,days:2});
+  assert.deepEqual(meanDailyActiveUsers([{date:"20261101",users:-1}]),{mean:null,days:0});
 });
