@@ -21,6 +21,50 @@ Deno.serve(async(req)=>{
   const crud:Record<string,string>={projects:"projects",tasks:"tasks",finance:"finance",products:"products",tickets:"tickets",purchases:"purchases",equipments:"equipments",rentals:"rentals",automations:"automations",measurements:"project_measurements","measurement-items":"measurement_items",hosting:"hosting_services","vercel-inventory":"vercel_project_inventory","software-products":"software_products","software-sales":"software_sales"};
   const modules:Record<string,string>={projects:"projects",tasks:"tasks",finance:"finance",products:"inventory",tickets:"support",purchases:"purchases",equipments:"rentals",rentals:"rentals",automations:"automation",measurements:"projects","measurement-items":"projects",hosting:"finance","vercel-inventory":"finance","software-products":"finance","software-sales":"finance"};
 
+  if(path==="/shop-site-demands"||path.startsWith("/shop-site-demands/")){
+    const denied=(await requirePermission("services.read"))||(await requirePermission("crm.read"))||
+      (req.method!=="GET"?await requirePermission("crm.write"):null);
+    if(denied)return denied;
+    const uuid=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
+    const fields="id,contact_name,contact_email,contact_phone,service_name,description,urgency,status,revision,created_at,updated_at";
+    const fromError=(code:string)=>code==="42501"?json({error:"Operação não permitida."},403):
+      code==="P0002"?json({error:"Demanda não encontrada."},404):
+      ["40001","23505"].includes(code)?json({error:"A demanda mudou. Atualize a fila."},409):
+      ["22023","23514","23502"].includes(code)?json({error:"Confira os campos da demanda."},422):
+      json({error:"Não foi possível confirmar a operação de demandas."},503);
+    if(path==="/shop-site-demands"&&req.method==="GET"){
+      const {data,error}=await supabase.from("shop_site_demands").select(fields).eq("tenant_id",tid)
+        .order("created_at",{ascending:false}).order("id").limit(201);
+      if(error)return fromError(error.code);
+      return json({demands:(data||[]).slice(0,200),has_more:(data||[]).length>200});
+    }
+    if(path==="/shop-site-demands"&&req.method==="POST"){
+      const str=(key:string,max:number)=>typeof body?.[key]==="string"&&body[key].length<=max;
+      if(typeof body?.id!=="string"||!uuid.test(body.id)||!str("name",160)||!body.name.trim()
+        ||!str("service",200)||!body.service.trim()||!str("email",254)||!str("phone",40)||!str("description",4000)
+        ||!["low","normal","high"].includes(body.urgency))return json({error:"Confira os campos da demanda."},422);
+      const {data,error}=await supabase.rpc("shop_register_site_demand",{p_id:body.id,p_name:body.name,p_email:body.email,
+        p_phone:body.phone,p_service:body.service,p_description:body.description,p_urgency:body.urgency});
+      return error?fromError(error.code):json({id:data},201);
+    }
+    const match=path.match(/^\/shop-site-demands\/([^/]+)$/);
+    if(!match||!uuid.test(match[1]))return json({error:"Operação indisponível."},404);
+    if(req.method==="GET"){
+      const {data,error}=await supabase.from("shop_site_demand_events").select("revision,previous_status,status,note,created_at")
+        .eq("tenant_id",tid).eq("demand_id",match[1]).order("revision",{ascending:false}).limit(101);
+      if(error)return fromError(error.code);
+      if(!data?.length)return json({error:"Demanda não encontrada."},404);
+      return json({events:data.slice(0,100),has_more:data.length>100});
+    }
+    if(req.method==="PUT"){
+      if(!Number.isInteger(body?.revision)||body.revision<0||typeof body?.note!=="string"||body.note.length>2000||
+        !(body.status===null||["new","review","quoted","approved","working","done","lost"].includes(body.status)))
+        return json({error:"Confira a nova etapa e a observação."},422);
+      const {data,error}=await supabase.rpc("shop_record_site_demand_event",{p_id:match[1],p_revision:body.revision,p_status:body.status,p_note:body.note});
+      return error?fromError(error.code):json({revision:data});
+    }
+    return json({error:"Operação indisponível."},404);
+  }
   if(path==="/shop-catalog"&&req.method==="GET"){
     const denied=await requirePermission("services.read");if(denied)return denied;
     const {data,error}=await supabase.from("shop_catalog_selections").select("service_id").eq("tenant_id",tid);
