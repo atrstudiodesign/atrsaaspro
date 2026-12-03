@@ -37,3 +37,15 @@
 .light .atr-notification-level[data-level=P0]{color:#a52c2c}
 .light .atr-notification-level[data-level=P1]{color:#805313}
 .atr-notification-state{margin:8px 3px;display:flex;gap:8px;align-items:center}
+
+.atr-quick-task-fields{display:grid;grid-template-columns:1fr 1fr;gap:11px;border:0;padding:0;margin:0;min-width:0}
+.atr-quick-task-fields label:first-child{grid-column:1/-1}
+.atr-quick-task-fields label{display:grid;gap:4px;font-size:12px;min-width:0}
+.atr-quick-task-fields :is(input,select){width:100%;min-width:0;border:1px solid var(--dialog-border);border-radius:8px;background:var(--dialog-bg);color:var(--dialog-text);padding:8px}
+.atr-quick-task-result,.atr-quick-task-progress{margin:12px 0 0;padding:9px 10px;border:1px solid var(--dialog-border);border-radius:8px;font-size:13px}
+.atr-quick-task-result[role=alert]{border-color:#ad7944}
+.atr-quick-task-progress{display:flex;align-items:center;gap:8px}
+.atr-quick-task-progress svg{animation:atr-spin .9s linear infinite}
+.atr-action-dialog .atr-quick-task-actions{gap:8px;flex-wrap:wrap}
+.atr-quick-task-submit{background:var(--dialog-accent);color:var(--dialog-bg);font-weight:700}
+@media(prefers-reduced-motion:reduce){.atr-quick-task-progress svg{animation:none}}
