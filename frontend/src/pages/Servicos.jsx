@@ -1,3 +1,4 @@
+import ShopCatalogPanel from "@/features/service-catalog/ShopCatalogPanel";
 import { Link } from "react-router-dom";
 import { summarizeCatalog } from "@/features/service-catalog/model.mjs";
 import "@/features/service-catalog/services.css";
@@ -13,6 +14,11 @@ import { documentIssuerFromUser } from "@/lib/documents";
 
 export default function Servicos() {
   const { user } = useAuth();
+  return <ServicosView key={user?.tenant_id} user={user}/>;
+}
+
+function ServicosView({user}) {
+  const canCurate=Boolean(user?.is_super_admin||user?.effective_permissions?.["services.write"]===true);
   const [items, setItems] = useState([]);
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState("todos");
@@ -25,6 +31,7 @@ export default function Servicos() {
 
   const reload = async () => {
     const request=++seq.current.value;
+    setItems([]);
     setSource("loading");
     try {
       const {data}=await http.get("/services");
@@ -95,6 +102,8 @@ export default function Servicos() {
         </div>
       </ModuleOverview>
       {source==="error"&&<div role="alert" className="rounded-lg border border-amber-500/30 p-3 text-sm">Não foi possível confirmar o catálogo. <button type="button" onClick={reload} className="text-primary underline">Tentar novamente</button></div>}
+
+      <ShopCatalogPanel items={items} catalogState={source} writable={canCurate}/>
 
       <div id="module-details" tabIndex={-1} aria-label="Filtros de serviços" className="atr-module-details-anchor flex flex-col gap-3 rounded-xl border border-border bg-card p-3 md:flex-row md:flex-wrap md:items-center">
         <div className="relative flex-1 md:max-w-md"><Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" /><input aria-label="Buscar serviço" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Buscar serviço, categoria ou descrição" className="h-9 w-full rounded-md border border-input bg-background pl-9 pr-3 text-sm" data-testid="services-search" /></div>

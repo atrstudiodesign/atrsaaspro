@@ -21,6 +21,30 @@ Deno.serve(async(req)=>{
   const crud:Record<string,string>={projects:"projects",tasks:"tasks",finance:"finance",products:"products",tickets:"tickets",purchases:"purchases",equipments:"equipments",rentals:"rentals",automations:"automations",measurements:"project_measurements","measurement-items":"measurement_items",hosting:"hosting_services","vercel-inventory":"vercel_project_inventory","software-products":"software_products","software-sales":"software_sales"};
   const modules:Record<string,string>={projects:"projects",tasks:"tasks",finance:"finance",products:"inventory",tickets:"support",purchases:"purchases",equipments:"rentals",rentals:"rentals",automations:"automation",measurements:"projects","measurement-items":"projects",hosting:"finance","vercel-inventory":"finance","software-products":"finance","software-sales":"finance"};
 
+  if(path==="/shop-catalog"&&req.method==="GET"){
+    const denied=await requirePermission("services.read");if(denied)return denied;
+    const {data,error}=await supabase.from("shop_catalog_selections").select("service_id").eq("tenant_id",tid);
+    if(error)return json({error:"Não foi possível consultar a seleção da loja."},503);
+    return json({service_ids:(data||[]).map((row:{service_id:string})=>row.service_id)});
+  }
+  const shopSelection=path.match(/^\/shop-catalog\/([a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})$/i);
+  if(shopSelection&&req.method==="PUT"){
+    const denied=(await requirePermission("services.read"))||(await requirePermission("services.write"));if(denied)return denied;
+    if(typeof body?.listed!=="boolean"||Object.keys(body).length!==1)return json({error:"Informe somente se o serviço deve integrar a seleção."},400);
+    const serviceId=shopSelection[1].toLowerCase();
+    if(body.listed){
+      const {data:service,error:lookupError}=await supabase.from("service_catalog").select("id").eq("id",serviceId).or(`tenant_id.eq.${tid},tenant_id.is.null`).eq("active",true).maybeSingle();
+      if(lookupError)return json({error:"Não foi possível confirmar se o serviço está disponível."},503);
+      if(!service)return json({error:"Serviço ativo não encontrado nesta empresa."},404);
+      const {error}=await supabase.from("shop_catalog_selections").upsert({tenant_id:tid,service_id:serviceId},{onConflict:"tenant_id,service_id",ignoreDuplicates:true});
+      if(error)return json({error:"Não foi possível incluir o serviço na seleção da loja."},409);
+    }else{
+      const {error}=await supabase.from("shop_catalog_selections").delete().eq("tenant_id",tid).eq("service_id",serviceId);
+      if(error)return json({error:"Não foi possível retirar a oferta da seleção."},409);
+    }
+    return json({id:serviceId,listed:body.listed});
+  }
+
   const vercelApproval=path.match(/^\/vercel-inventory\/([0-9a-f-]+)\/authorization$/);
   if(vercelApproval&&req.method==="POST"){
     const {data:operator,error:operatorError}=await supabase.from("profiles").select("is_super_admin,email").eq("id",authData.user.id).single();
