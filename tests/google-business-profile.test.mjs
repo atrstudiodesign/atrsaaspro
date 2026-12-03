@@ -42,3 +42,15 @@ test("latest profile history appears only for the same location, clipped to visi
     call_clicks:0,daily:[{date:end,call_clicks:0}],
   });
 });
+
+test("exposes only the affected API and safe, actionable diagnostic codes",async()=>{
+  const {businessApiFailure}=await import("../supabase/functions/google-insights/business-profile.mjs");
+  const disabled=businessApiFailure("locations",403,{error:{message:"internal account details",details:[{reason:"SERVICE_DISABLED"}]}});
+  assert.equal(disabled.code,"api_disabled");
+  assert.match(disabled.message,/Business Information/);
+  assert.doesNotMatch(disabled.message,/internal account details/);
+  const blocked=businessApiFailure("accounts",429,{error:{status:"RESOURCE_EXHAUSTED",details:[{metadata:{quota_limit_value:"0"}}]}});
+  assert.equal(blocked.code,"access_not_approved");
+  assert.equal(businessApiFailure("metrics",429,{error:{details:[{metadata:{quota_limit_value:"300"}}]}}).code,"quota_exceeded");
+  assert.equal(businessApiFailure("metrics",403,{error:{details:[{reason:"ACCESS_TOKEN_SCOPE_INSUFFICIENT"}]}}).code,"authorization");
+});

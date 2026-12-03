@@ -1,6 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import {createClient} from "https://esm.sh/@supabase/supabase-js@2";
-import {businessProvider,locationPattern,businessMetricsUrl,readBusinessMetrics} from "./business-profile.mjs";
+import {businessProvider,locationPattern,businessMetricsUrl,readBusinessMetrics,businessApiFailure} from "./business-profile.mjs";
 import {collectAds,discoverAds,validAdsId} from "./google-ads.mjs";
 const base=Deno.env.get("SUPABASE_URL")||"",key=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")||"",anon=Deno.env.get("SUPABASE_ANON_KEY")||"";
 const db=createClient(base,key,{auth:{persistSession:false,autoRefreshToken:false}});
@@ -26,27 +26,35 @@ function getBusinessLocation(connection:any){
  const location=String(connection?.config?.location_id||"");
  return connection?.status==="connected"&&locationPattern.test(location)?location:"";
 }
+type BusinessStage="accounts"|"locations"|"metrics";
+class BusinessApiError extends Error {
+ constructor(readonly details:ReturnType<typeof businessApiFailure>){super(details.message);}
+}
+async function businessGet(url:string,access:string,stage:BusinessStage){
+ try{
+  const response=await fetch(url,{headers:{Authorization:"Bearer "+access},signal:AbortSignal.timeout(20000)});
+  const data=await response.json().catch(()=>null);
+  if(!response.ok||!data)throw new BusinessApiError(businessApiFailure(stage,response.status,data));
+  return data;
+ }catch(error){
+  if(error instanceof BusinessApiError)throw error;
+  throw new BusinessApiError(businessApiFailure(stage,0,null));
+ }
+}
 async function loadBusinessMetrics(id:string,access:string){
  const end=new Date(Date.now()-86400000).toISOString().slice(0,10),start=new Date(Date.now()-30*86400000).toISOString().slice(0,10);
- const result=await googleGet(businessMetricsUrl(id,start,end),access,{signal:AbortSignal.timeout(20000)});
+ const result=await businessGet(businessMetricsUrl(id,start,end),access,"metrics");
  return {source:"business_profile",property_id:id,period_start:start,period_end:end,metrics:{status:"ok",...readBusinessMetrics(result,start,end)},synced_at:new Date().toISOString()};
 }
-async function listGooglePages(url:string,key:string,access:string,limit:number){
+async function listGooglePages(url:string,key:string,access:string,limit:number,stage:BusinessStage){
  const list:any[]=[];let next="";
  for(let page=0;page<limit;page++){
-  const result=await googleGet(url+(next?"&pageToken="+encodeURIComponent(next):""),access);
+  const result=await businessGet(url+(next?"&pageToken="+encodeURIComponent(next):""),access,stage);
   if(Array.isArray(result[key]))list.push(...result[key]);
   next=String(result.nextPageToken||"");
   if(!next)break;
  }
  return {list,truncated:Boolean(next)};
-}
-function businessError(message:string){
- if(/quota|rate.?limit|has not been used|disabled|not been enabled|SERVICE_DISABLED/i.test(message))
-  return "A API do Perfil da Empresa está desabilitada, sem acesso aprovado ou atingiu a cota no Google Cloud. Confira o acesso das APIs do Perfil da Empresa no projeto OAuth.";
- if(/permission|scope|forbidden|unauthenticated|not authorized/i.test(message))
-  return "O Google não autorizou a consulta. Confira se a conta conectada gerencia essa ficha e, se necessário, autorize novamente.";
- return "O Google não confirmou a operação. Confira o acesso à ficha e tente novamente.";
 }
 Deno.serve(async(req)=>{
  if(req.method==="OPTIONS")return new Response("ok",{headers:cors});
@@ -92,23 +100,31 @@ Deno.serve(async(req)=>{
      return json({snapshot});
     }
     if(discover){
-     const accounts=await listGooglePages(businessAccount+"accounts?pageSize=20","accounts",access,2);
+     const accounts=await listGooglePages(businessAccount+"accounts?pageSize=20","accounts",access,2,"accounts");
      const properties=new Map<string,{id:string,label:string}>();
      let truncated=accounts.truncated||accounts.list.length>20;
+     let permissionError:BusinessApiError|undefined;
      for (const account of accounts.list.slice(0,20)){
       if(!/^accounts\/[0-9]{1,30}$/.test(account?.name||""))continue;
-      const result=await listGooglePages(businessInfo+account.name+"/locations?readMask=name,title,storeCode&pageSize=100","locations",access,2);
+      let result;
+      try{result=await listGooglePages(businessInfo+account.name+"/locations?readMask=name,title,storeCode&pageSize=100","locations",access,2,"locations");}
+      catch(error){
+       if(!(error instanceof BusinessApiError)||error.details.code!=="permission_denied")throw error;
+       permissionError=error;
+       continue;
+      }
       truncated ||= result.truncated;
       for(const item of result.list){
        if(locationPattern.test(item?.name||"")&&item.title)properties.set(item.name,{id:item.name,label:item.title+(item.storeCode?" · "+item.storeCode:"")});
       }
      }
+     if(!properties.size&&permissionError)throw permissionError;
      return json({properties:[...properties.values()],truncated});
     }
     const {location_id}=await req.json().catch(()=>({}));
     const id=safeId(location_id);
     if(!locationPattern.test(id))return json({error:"Selecione uma ficha da lista autorizada pelo Google."},400);
-    const info=await googleGet(businessInfo+id+"?readMask=name,title,storeCode",access);
+    const info=await businessGet(businessInfo+id+"?readMask=name,title,storeCode",access,"locations");
     if(info.name!==id||!info.title)return json({error:"O Google não confirmou a ficha escolhida."},409);
     const snapshot=await loadBusinessMetrics(id,access);
     const location={id,label:String(info.title)+(info.storeCode?" · "+info.storeCode:"")};
@@ -121,7 +137,10 @@ Deno.serve(async(req)=>{
      if(latest?.updated_at!==connected?.updated_at)return json({error:"A conexão mudou durante a consulta. Recarregue e tente novamente."},409);
     }
     return json({location,synced_at:snapshot.synced_at,days_with_data:snapshot.metrics.daily.length});
-   }catch(error){return json({error:businessError(String((error as Error).message||""))},502);}
+   }catch(error){
+    if(error instanceof BusinessApiError)return json({error:error.message,code:error.details.code,stage:error.details.stage},502);
+    return json({error:"Não foi possível concluir a operação do Perfil da Empresa. Nenhuma ficha nova foi confirmada."},502);
+   }
   }
   if(req.method==="GET"&&q.get("mode")==="diagnostics"){
    const [{data:target},{data:connected},{data:lastRun},business]=await Promise.all([
