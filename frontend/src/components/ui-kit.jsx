@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 
-export function Modal({ open, onClose, title, children, onSubmit, submitLabel = "Salvar", testId, size = "wide" }) {
+export function Modal({ open, onClose, title, children, onSubmit, submitLabel = "Salvar", testId, size = "wide", hideFooter = false }) {
   useEffect(() => {
     if (!open) return undefined;
     const previous = document.body.style.overflow;
@@ -44,7 +44,7 @@ export function Modal({ open, onClose, title, children, onSubmit, submitLabel = 
           <div className="modal-workspace-grid grid gap-3 sm:grid-cols-2">{children}</div>
         </div>
 
-        <div className="auma-workspace-form-footer flex shrink-0 items-center justify-between gap-2 border-t border-border bg-card px-4 py-3 backdrop-blur sm:px-6 sm:py-4">
+        {!hideFooter && <div className="auma-workspace-form-footer flex shrink-0 items-center justify-between gap-2 border-t border-border bg-card px-4 py-3 backdrop-blur sm:px-6 sm:py-4">
           <button type="button" onClick={onClose} data-testid="modal-cancel"
             className="min-w-[108px] rounded-md border border-border px-4 py-2.5 text-sm font-semibold transition-colors hover:bg-secondary">
             Cancelar
@@ -53,7 +53,7 @@ export function Modal({ open, onClose, title, children, onSubmit, submitLabel = 
             className="min-w-[138px] rounded-md bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground transition-opacity hover:opacity-90">
             {submitLabel}
           </button>
-        </div>
+        </div>}
       </form>
     </div>
   );

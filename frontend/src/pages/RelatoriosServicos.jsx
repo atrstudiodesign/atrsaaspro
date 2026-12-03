@@ -1,32 +1,83 @@
-import { ModuleOverview, countRows } from "@/features/module-overviews/ModuleOverview";
-import { useEffect, useMemo, useState } from "react";
+import { ModuleOverview } from "@/features/module-overviews/ModuleOverview";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
-import { FileText, RefreshCw, Download, Send, CheckCircle2, Clock3, Users, ClipboardList } from "lucide-react";
+import { FileText, RefreshCw, Download, Send, CheckCircle2, Search, ArrowUpRight } from "lucide-react";
 import { http, apiError } from "@/lib/api";
-import { PageHeader, inputCls } from "@/components/ui-kit";
+import { Modal, PageHeader, inputCls } from "@/components/ui-kit";
 import { useAuth } from "@/context/AuthContext";
 import { documentIssuerFromUser, printAtrServiceReport } from "@/lib/documents";
 
-const statusLabel={draft:"Rascunho",issued:"Emitido",delivered:"Entregue ao cliente",archived:"Arquivado"};
+import { reportStatuses as statusLabel, filterServiceReports, summarizeServiceReports } from "@/features/service-reports/model.mjs";
+import "@/features/service-reports/reports.css";
 const dateBR=(value)=>value?new Date(String(value).length===10?String(value)+"T12:00:00":value).toLocaleDateString("pt-BR"):"—";
 const periodLabel=(r)=>r.period_start||r.period_end?dateBR(r.period_start)+" a "+dateBR(r.period_end):"Todo o histórico";
 const sourceLabel={project:"Projeto",task:"Atividade",service_order:"Ordem de serviço",ticket:"Atendimento",manual:"Registro manual"};
 const clientName=(report)=>report?.clients?.name||report?.client?.name||report?.client_name||report?.clientName||"Cliente";
-function Kpi({label,value,icon:Icon}){return <div className="rounded-xl border border-border bg-card p-4"><div className="flex items-center justify-between gap-3"><div><p className="text-xs text-muted-foreground">{label}</p><p className="mt-2 text-2xl font-bold">{value}</p></div><Icon size={19} className="text-primary"/></div></div>}
+const buttonCls = "inline-flex min-h-9 items-center gap-2 rounded-md border border-border px-3 py-1.5 text-sm disabled:opacity-50";
+const emptyHistory = "Nenhum relatório gerado para esta empresa.";
 export default function RelatoriosServicos(){
  const {user}=useAuth();
  const [clients,setClients]=useState([]),[reports,setReports]=useState([]),[selected,setSelected]=useState(null);
  const [clientId,setClientId]=useState(""),[periodStart,setPeriodStart]=useState(""),[periodEnd,setPeriodEnd]=useState("");
- const [loading,setLoading]=useState(true),[busy,setBusy]=useState("");
+ const [reportsSource,setReportsSource]=useState("loading"),[clientsSource,setClientsSource]=useState("loading");
+ const [busy,setBusy]=useState(""),[showGenerate,setShowGenerate]=useState(false);
+ const [query,setQuery]=useState(""),[filterClient,setFilterClient]=useState(""),[filterStatus,setFilterStatus]=useState("");
  const [manualTitle,setManualTitle]=useState(""),[manualDescription,setManualDescription]=useState(""),[manualDate,setManualDate]=useState("");
- const load=async()=>{setLoading(true);try{const [c,r]=await Promise.all([http.get("/service-reports/clients"),http.get("/service-reports/reports")]);setClients(Array.isArray(c.data)?c.data:[]);setReports(Array.isArray(r.data)?r.data:[]);}catch(e){toast.error(apiError(e.response?.data?.error,"Não foi possível carregar os relatórios."));}finally{setLoading(false);}};
- useEffect(()=>{load();},[]);
- const openReport=async(id)=>{setBusy("detail");try{const {data}=await http.get("/service-reports/reports/"+id);setSelected(data);}catch(e){toast.error(apiError(e.response?.data?.error,"Não foi possível abrir o relatório."));}finally{setBusy("");}};
- const generate=async(targetClient=clientId)=>{if(!targetClient){toast.error("Selecione um cliente.");return null;}setBusy("generate");try{const {data}=await http.post("/service-reports/reports",{client_id:targetClient,period_start:periodStart||null,period_end:periodEnd||null});setSelected(data);await load();toast.success("Relatório gerado como rascunho com dados operacionais vinculados.");return data;}catch(e){toast.error(apiError(e.response?.data?.error,"Não foi possível gerar o relatório."));return null;}finally{setBusy("");}};
- const generateAll=async()=>{if(!clients.length)return;setBusy("all");let ok=0,fail=0;for(const client of clients){try{await http.post("/service-reports/reports",{client_id:client.id,period_start:periodStart||null,period_end:periodEnd||null});ok++;}catch(_){fail++;}}await load();setBusy("");toast.success("Geração em lote concluída: "+ok+" criado(s), "+fail+" com falha.");};
- const action=async(id,kind)=>{setBusy(kind);try{const {data}=await http.post("/service-reports/reports/"+id+"/"+kind,{});setSelected(data);await load();toast.success(kind==="deliver"?"Relatório disponibilizado no portal do cliente.":"Relatório emitido.");}catch(e){toast.error(apiError(e.response?.data?.error,"Não foi possível atualizar o relatório."));}finally{setBusy("");}};
- const remove=async(id)=>{if(!window.confirm("Excluir este rascunho?"))return;try{await http.delete("/service-reports/reports/"+id);setSelected(null);await load();toast.success("Rascunho excluído.");}catch(e){toast.error(apiError(e.response?.data?.error,"Não foi possível excluir o rascunho."));}};
- const addManual=async()=>{if(!selected||!manualTitle.trim())return;setBusy("manual");try{const {data}=await http.post("/service-reports/reports/"+selected.id+"/items",{title:manualTitle,description:manualDescription,performed_at:manualDate||new Date().toISOString()});setSelected(data);setManualTitle("");setManualDescription("");setManualDate("");await load();toast.success("Entrega adicionada ao relatório.");}catch(e){toast.error(apiError(e.response?.data?.error,"Não foi possível adicionar a entrega."));}finally{setBusy("");}};
+ const loadVersion=useRef({number:0});
+ const lastDetailTrigger=useRef(null);
+ const canWrite=Boolean(user?.is_super_admin||["owner","admin"].includes(user?.role)||user?.permissions?.["reports.write"]===true);
+ const periodInvalid=Boolean(periodStart&&periodEnd&&periodStart>periodEnd);
+ function load(){
+  const version=++loadVersion.current.number;
+  setReportsSource("loading");
+  setClientsSource("loading");
+  const fetchRows=async(path, setRows, setState)=>{
+   try {
+    const {data}=await http.get(path);
+    if(!Array.isArray(data))throw new Error("Resposta inválida");
+    if(version===loadVersion.current.number){setRows(data);setState("ready");}
+   }catch{
+    if(version===loadVersion.current.number){setRows([]);setState("error");}
+   }
+  };
+  return Promise.all([fetchRows("/service-reports/clients",setClients,setClientsSource),fetchRows("/service-reports/reports",setReports,setReportsSource)]);
+ }
+ useEffect(()=>{const version=loadVersion.current;load();return()=>{version.number++;};},[]);
+ const names=useMemo(()=>new Map(clients.map(client=>[client.id,client.name])),[clients]);
+ const scoped=useMemo(()=>filterServiceReports(reports,names,{query,clientId:filterClient}),[reports,names,query,filterClient]);
+ const summary=useMemo(()=>summarizeServiceReports(scoped),[scoped]);
+ const filtered=useMemo(()=>filterServiceReports(scoped,names,{status:filterStatus}),[scoped,names,filterStatus]);
+ const displayName=report=>names.get(report?.client_id)||clientName(report);
+ const closeDetail=()=>{if(busy)return;setSelected(null);requestAnimationFrame(()=>lastDetailTrigger.current?.focus());};
+ const showDetail=(data)=>{setManualTitle("");setManualDescription("");setManualDate("");setSelected(data);};
+ const openReport=async(id,event)=>{
+  lastDetailTrigger.current=event.currentTarget;
+  setBusy("detail");
+  try{const {data}=await http.get("/service-reports/reports/"+id);showDetail(data);}
+  catch(e){toast.error(apiError(e.response?.data?.error,"Não foi possível abrir o relatório."));}
+  finally{setBusy("");}
+ };
+ const generate=async()=>{
+  if(!canWrite||busy||!clientId||periodInvalid||clientsSource!=="ready"||!names.has(clientId))return;
+  setBusy("generate");
+  try{
+   const {data}=await http.post("/service-reports/reports",{client_id:clientId,period_start:periodStart||null,period_end:periodEnd||null});
+   setShowGenerate(false);showDetail(data);await load();
+   toast.success("Relatório gerado como rascunho com dados operacionais vinculados.");
+  }catch(e){toast.error(apiError(e.response?.data?.error,"Não foi possível gerar o relatório."));}
+  finally{setBusy("");}
+ };
+ const generateAll=async()=>{
+  if(!canWrite||busy||!clients.length||periodInvalid||clientsSource!=="ready")return;
+  if(!window.confirm("Gerar um rascunho para cada um dos "+clients.length+" clientes? Nada será entregue automaticamente."))return;
+  setBusy("all");let ok=0,fail=0;
+  for(const client of clients){try{await http.post("/service-reports/reports",{client_id:client.id,period_start:periodStart||null,period_end:periodEnd||null});ok++;}catch{fail++;}}
+  await load();setBusy("");setShowGenerate(false);
+  toast[fail?"warning":"success"]("Geração em lote: "+ok+" criado(s), "+fail+" com falha.");
+ };
+ const action=async(id,kind)=>{if(!canWrite||busy)return;setBusy(kind);try{const {data}=await http.post("/service-reports/reports/"+id+"/"+kind,{});setSelected(data);await load();toast.success(kind==="deliver"?"Relatório disponibilizado no portal do cliente.":"Relatório emitido.");}catch(e){toast.error(apiError(e.response?.data?.error,"Não foi possível atualizar o relatório."));}finally{setBusy("");}};
+ const remove=async(id)=>{if(!canWrite||busy||!window.confirm("Excluir este rascunho?"))return;setBusy("remove");try{await http.delete("/service-reports/reports/"+id);setSelected(null);await load();toast.success("Rascunho excluído.");}catch(e){toast.error(apiError(e.response?.data?.error,"Não foi possível excluir o rascunho."));}finally{setBusy("");}};
+ const addManual=async()=>{if(!canWrite||busy||!selected||!manualTitle.trim())return;setBusy("manual");try{const {data}=await http.post("/service-reports/reports/"+selected.id+"/items",{title:manualTitle,description:manualDescription,performed_at:manualDate||new Date().toISOString()});showDetail(data);await load();toast.success("Entrega adicionada ao relatório.");}catch(e){toast.error(apiError(e.response?.data?.error,"Não foi possível adicionar a entrega."));}finally{setBusy("");}};
  const print=()=>{
   if(!selected)return;
   const items=Array.isArray(selected.service_report_items)?selected.service_report_items:[];
@@ -37,7 +88,7 @@ export default function RelatoriosServicos(){
   }));
   printAtrServiceReport({
    title:selected.title||"Relatório de serviços",
-   client:selected.clients?.name||clientName(selected),
+   client:displayName(selected),
    period:periodLabel(selected),
    objective:"Consolidar os serviços e entregas concluídos e registrados para o cliente no período.",
    summary:selected.summary||"Relatório consolidado a partir dos registros operacionais vinculados ao cliente.",
@@ -55,33 +106,63 @@ export default function RelatoriosServicos(){
    responsible:user?.name||user?.full_name||"ATR Studio",
   });
  };
- const filtered=useMemo(()=>reports,[reports]);
- return <div className="rise space-y-6" data-testid="service-reports-page">
-  <PageHeader title="Relatórios de serviços" subtitle="Consolide entregas concluídas de projetos, tarefas e ordens de serviço por cliente, com emissão e disponibilização no portal." action={<button onClick={load} className="inline-flex h-9 items-center gap-2 rounded-md border border-border px-3 text-sm"><RefreshCw size={14}/> Atualizar</button>}/>
-  <ModuleOverview loading={loading} cards={[["Relatórios",countRows(reports)],["Entregues aos clientes",countRows(reports,x=>x.status==="delivered")],["Clientes disponíveis",countRows(clients)]]}/>
-  <div id="module-details" className="atr-module-details-anchor" tabIndex={-1} aria-label="Detalhes do módulo"/>
-
-  <div className="grid gap-3 sm:grid-cols-3"><Kpi label="Clientes na carteira" value={clients.length} icon={Users}/><Kpi label="Relatórios gerados" value={reports.length} icon={FileText}/><Kpi label="Entregues ao cliente" value={reports.filter(r=>r.status==="delivered").length} icon={CheckCircle2}/></div>
-  <section className="rounded-xl border border-border bg-card p-4 space-y-4 print:hidden">
-   <div><h2 className="font-semibold">Gerar relatório</h2><p className="mt-1 text-xs text-muted-foreground">A leitura é feita no momento da geração. Somente itens concluídos e vinculados ao cliente selecionado entram no documento.</p></div>
-   <div className="grid gap-3 md:grid-cols-4">
-    <label className="text-xs text-muted-foreground md:col-span-2">Cliente<select value={clientId} onChange={e=>setClientId(e.target.value)} className={inputCls+" mt-1"}><option value="">Selecione um cliente</option>{clients.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
-    <label className="text-xs text-muted-foreground">Data inicial<input type="date" value={periodStart} onChange={e=>setPeriodStart(e.target.value)} className={inputCls+" mt-1"}/></label>
-    <label className="text-xs text-muted-foreground">Data final<input type="date" value={periodEnd} onChange={e=>setPeriodEnd(e.target.value)} className={inputCls+" mt-1"}/></label>
+ const value=n=>reportsSource==="ready"?n:null;
+ const reportItems=Array.isArray(selected?.service_report_items)?selected.service_report_items:[];
+ const clearFilters=()=>{setQuery("");setFilterClient("");setFilterStatus("");};
+ const stateLabel=status=>Object.hasOwn(statusLabel,status)?statusLabel[status]:"Situação não reconhecida";
+ return <div className="rise min-w-0 space-y-6" data-testid="service-reports-page">
+  <PageHeader title="Relatórios de serviços" subtitle="Acompanhe as entregas da empresa ativa e organize os relatórios enviados ao portal." action={<div className="flex flex-wrap gap-2"><button type="button" onClick={load} disabled={!!busy||reportsSource==="loading"||clientsSource==="loading"} className={buttonCls}><RefreshCw size={14}/> Atualizar</button>{canWrite&&<button type="button" data-testid="new-service-report" onClick={event=>{lastDetailTrigger.current=event.currentTarget;setShowGenerate(true);}} className={buttonCls+" border-primary bg-primary font-semibold text-primary-foreground"}><FileText size={15}/> Gerar relatório</button>}</div>}/>
+  <ModuleOverview title="Visão das entregas" description="Resumo do histórico conforme cliente e busca. O filtro de situação vale para os cartões." actionLabel="Ver histórico" loading={reportsSource==="loading"} cards={[["Relatórios da seleção",value(summary.total)],["Rascunhos",value(summary.stages.draft)],["Entregues no portal",value(summary.stages.delivered)],["Entregas nos relatórios",value(summary.items),"Soma dos itens dos documentos, não de entregas únicas."]]}>
+   <div className="atr-reports-overview">
+    <section className="atr-ops-box" aria-label="Relatórios por situação"><h3>Relatórios por situação</h3><small>Distribuição dos documentos carregados.</small>
+     {reportsSource==="error"?<p className="mt-3 text-sm">Dados dos relatórios não confirmados.</p>:reportsSource==="loading"?<p className="mt-3 text-sm">Consultando histórico…</p>:!summary.total?<p className="mt-3 text-sm">Nenhum relatório nesta seleção.</p>:<ul className="atr-reports-chart">{[...Object.entries(statusLabel),...(summary.other?[["other","Outras situações"]]:[])].map(([key,label])=>{
+      const count=key==="other"?summary.other:summary.stages[key];
+      return <li key={key}><span>{label}</span><strong>{count}</strong><span className="atr-reports-track" aria-hidden="true"><span style={{width:(count/summary.total*100)+"%"}}/></span></li>;
+     })}</ul>}
+    </section>
+    <section className="atr-ops-box"><h3>Do rascunho ao portal</h3><small>Emita, baixe o PDF timbrado ou disponibilize ao cliente. Gerar um relatório não envia nada automaticamente.</small></section>
    </div>
-   <div className="flex flex-wrap gap-2"><button disabled={!!busy||!clientId} onClick={()=>generate()} className="inline-flex h-10 items-center gap-2 rounded-md bg-primary px-4 text-sm font-semibold text-primary-foreground disabled:opacity-50"><FileText size={15}/> Gerar para cliente</button><button disabled={!!busy||!clients.length} onClick={generateAll} className="inline-flex h-10 items-center gap-2 rounded-md border border-border px-4 text-sm font-semibold disabled:opacity-50"><Users size={15}/> Gerar para todos os clientes</button></div>
+  </ModuleOverview>
+  {(reportsSource==="error"||clientsSource==="error")&&<div role="alert" className="rounded-lg border border-amber-500/30 p-3 text-sm">{reportsSource==="error"?"Não foi possível confirmar o histórico. ":""}{clientsSource==="error"?"Não foi possível confirmar os nomes dos clientes. ":""}<button type="button" onClick={load} className="text-primary underline">Tentar novamente</button></div>}
+  <section id="module-details" tabIndex={-1} className="atr-module-details-anchor min-w-0 space-y-4">
+   <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-lg font-bold">Histórico de relatórios</h2>{reportsSource==="ready"&&<span className="text-sm text-muted-foreground" aria-live="polite">{filtered.length} de {reports.length} relatórios</span>}</div>
+   <div className="grid min-w-0 gap-3 rounded-xl border border-border bg-card p-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-end">
+    <label className="relative min-w-0 text-xs text-muted-foreground">Buscar no histórico<Search size={15} className="pointer-events-none absolute bottom-3 left-3"/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Título, número ou cliente" className={inputCls+" mt-1 min-w-0 pl-9"} /></label>
+    <label className="min-w-0 text-xs text-muted-foreground">Cliente do histórico<select value={filterClient} onChange={e=>setFilterClient(e.target.value)} disabled={clientsSource!=="ready"} className={inputCls+" mt-1 min-w-0"}><option value="">Todos os clientes</option>{clients.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
+    <label className="min-w-0 text-xs text-muted-foreground">Situação<select value={filterStatus} onChange={e=>setFilterStatus(e.target.value)} className={inputCls+" mt-1 min-w-0"}><option value="">Todas as situações</option>{Object.entries(statusLabel).map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label>
+    <button type="button" className={buttonCls} disabled={!query&&!filterClient&&!filterStatus} onClick={clearFilters}>Limpar</button>
+   </div>
+   {reportsSource==="ready"&&!!filtered.length?<div className="atr-ops atr-reports-grid">
+    {filtered.map(report=><article key={report.id} className="atr-ops-box" data-testid={"report-card-"+report.id}>
+     <div className="flex flex-wrap items-center justify-between gap-2"><span className="text-xs font-medium text-muted-foreground">{report.report_number?"#"+report.report_number:"Relatório"}</span><span className="rounded-full border border-border px-2 py-1 text-[11px] font-semibold">{stateLabel(report.status)}</span></div>
+     <h3 className="mt-3">{report.title||"Relatório de serviços"}</h3><p className="text-sm text-muted-foreground">{displayName(report)}</p>
+     <dl className="my-3 grid gap-2 text-xs"><div><dt className="text-muted-foreground">Período coberto</dt><dd>{periodLabel(report)}</dd></div><div><dt className="text-muted-foreground">Entregas registradas</dt><dd>{report.total_items??"—"}</dd></div></dl>
+     <div className="mt-auto border-t border-border pt-3"><button type="button" onClick={event=>openReport(report.id,event)} disabled={!!busy} className="atr-ops-link disabled:opacity-50">Abrir relatório <ArrowUpRight size={14} aria-hidden="true"/></button></div>
+    </article>)}
+   </div>:<p className="rounded-xl border border-dashed border-border p-8 text-center text-sm text-muted-foreground">{reportsSource==="loading"?"Carregando relatórios…":reportsSource==="error"?"Histórico indisponível.":reports.length?"Nenhum relatório corresponde aos filtros.":emptyHistory}</p>}
   </section>
-  {selected&&<section className="rounded-xl border border-border bg-card p-5 space-y-4" data-testid="service-report-detail">
-   <div className="flex flex-wrap items-start justify-between gap-3"><div><p className="text-[10px] uppercase tracking-wider text-muted-foreground">Relatório #{selected.report_number||"—"} · {statusLabel[selected.status]||selected.status}</p><h2 className="mt-1 text-lg font-bold">{selected.title}</h2><p className="mt-1 text-sm text-muted-foreground">{selected.clients?.name||clientName(selected)} · {periodLabel(selected)}</p></div><div className="flex flex-wrap gap-2 print:hidden"><button onClick={print} className="inline-flex h-9 items-center gap-2 rounded-md border border-border px-3 text-sm"><Download size={14}/> PDF / Imprimir</button>{selected.status==="draft"&&<button disabled={!!busy} onClick={()=>action(selected.id,"issue")} className="inline-flex h-9 items-center gap-2 rounded-md border border-border px-3 text-sm"><CheckCircle2 size={14}/> Emitir</button>}{["draft","issued"].includes(selected.status)&&<button disabled={!!busy} onClick={()=>action(selected.id,"deliver")} className="inline-flex h-9 items-center gap-2 rounded-md bg-primary px-3 text-sm font-semibold text-primary-foreground"><Send size={14}/> Disponibilizar ao cliente</button>}{selected.status==="draft"&&<button onClick={()=>remove(selected.id)} className="h-9 rounded-md border border-destructive/30 px-3 text-sm text-destructive">Excluir rascunho</button>}<button onClick={()=>setSelected(null)} className="h-9 rounded-md border border-border px-3 text-sm">Fechar</button></div></div>
-   <p className="text-sm leading-6">{selected.summary}</p>
-   {selected.status==="draft"&&<div className="grid gap-2 rounded-lg border border-dashed border-border p-3 md:grid-cols-[1.2fr_1.5fr_170px_auto] print:hidden"><input value={manualTitle} onChange={e=>setManualTitle(e.target.value)} placeholder="Serviço / entrega adicional" className={inputCls}/><input value={manualDescription} onChange={e=>setManualDescription(e.target.value)} placeholder="Descrição visível ao cliente" className={inputCls}/><input type="date" value={manualDate} onChange={e=>setManualDate(e.target.value)} className={inputCls}/><button disabled={!!busy||!manualTitle.trim()} onClick={addManual} className="h-10 rounded-md border border-border px-3 text-xs font-semibold disabled:opacity-50">Adicionar entrega</button></div>}
-   <div className="overflow-x-auto rounded-lg border border-border"><table className="w-full min-w-[640px] text-sm"><thead><tr className="border-b border-border bg-secondary/30 text-left text-[11px] uppercase text-muted-foreground"><th className="px-3 py-2">Data</th><th className="px-3 py-2">Tipo</th><th className="px-3 py-2">Serviço / entrega</th><th className="px-3 py-2">Descrição</th><th className="px-3 py-2">Status</th></tr></thead><tbody>{(selected.service_report_items||[]).map(item=><tr key={item.id} className="border-b border-border/60"><td className="px-3 py-3 whitespace-nowrap">{dateBR(item.performed_at)}</td><td className="px-3 py-3">{sourceLabel[item.source_type]||item.source_type}</td><td className="px-3 py-3 font-medium">{item.title}</td><td className="px-3 py-3 text-muted-foreground">{item.public_notes||item.description||"—"}</td><td className="px-3 py-3">{item.status||"Concluído"}</td></tr>)}{!(selected.service_report_items||[]).length&&<tr><td colSpan="5" className="p-8 text-center text-sm text-muted-foreground">Nenhuma entrega concluída foi encontrada no período.</td></tr>}</tbody></table></div>
-   <div className="flex flex-wrap justify-between gap-2 border-t border-border pt-3 text-[11px] text-muted-foreground"><span>Emitido: {dateBR(selected.issued_at)}</span><span>Entregue: {dateBR(selected.delivered_at)}</span><span>Total de itens: {selected.total_items||0}</span></div>
-   <p className="text-[10px] text-muted-foreground">Documento gerado a partir dos registros operacionais vinculados ao cliente. Informações internas, financeiras e de outros clientes não são incluídas.</p>
-  </section>}
-  <section className="rounded-xl border border-border bg-card">
-   <div className="border-b border-border p-4"><h2 className="font-semibold">Histórico de relatórios</h2></div>
-   <div className="divide-y divide-border">{filtered.map(r=><div key={r.id} className="flex flex-wrap items-center justify-between gap-3 p-4"><div className="min-w-0"><p className="text-sm font-semibold">{r.title}</p><p className="mt-1 text-xs text-muted-foreground">{clientName(r)} · {periodLabel(r)} · {r.total_items||0} entrega(s)</p></div><div className="flex items-center gap-2"><span className="rounded-md border border-border px-2 py-1 text-[10px]">{statusLabel[r.status]||r.status}</span><button onClick={()=>openReport(r.id)} disabled={!!busy} className="h-8 rounded-md border border-border px-3 text-xs">Abrir</button></div></div>)}{!filtered.length&&<p className="p-10 text-center text-sm text-muted-foreground">{loading?"Carregando...":"Nenhum relatório gerado."}</p>}</div>
-  </section>
+
+  {canWrite&&<Modal open={showGenerate} hideFooter onSubmit={event=>event.preventDefault()} onClose={()=>{if(!busy){setShowGenerate(false);requestAnimationFrame(()=>lastDetailTrigger.current?.focus());}}} title="Gerar relatório de serviços" size="compact" testId="generate-service-report">
+   <div className="min-w-0 space-y-4 sm:col-span-2">
+    <p className="text-sm text-muted-foreground">Somente entregas concluídas e vinculadas ao cliente selecionado entram no relatório.</p>
+    <label className="block text-xs text-muted-foreground">Cliente<select value={clientId} disabled={clientsSource!=="ready"} onChange={e=>setClientId(e.target.value)} className={inputCls+" mt-1"}><option value="">Selecione um cliente</option>{clients.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
+    <div className="grid gap-3 sm:grid-cols-2"><label className="min-w-0 text-xs text-muted-foreground">Data inicial<input type="date" value={periodStart} onChange={e=>setPeriodStart(e.target.value)} className={inputCls+" mt-1"}/></label><label className="min-w-0 text-xs text-muted-foreground">Data final<input type="date" value={periodEnd} onChange={e=>setPeriodEnd(e.target.value)} className={inputCls+" mt-1"}/></label></div>
+    {periodInvalid&&<p role="alert" className="text-sm text-destructive">A data final deve ser igual ou posterior à inicial.</p>}
+    {clientsSource!=="ready"&&<p role="status" className="text-sm text-muted-foreground">{clientsSource==="loading"?"Carregando clientes…":"Não foi possível carregar clientes. Atualize o painel e tente novamente."}</p>}
+    <div className="flex flex-wrap gap-2"><button type="button" disabled={!!busy||!names.has(clientId)||periodInvalid||clientsSource!=="ready"} onClick={generate} className={buttonCls+" bg-primary font-semibold text-primary-foreground"}>{busy==="generate"?"Gerando…":"Gerar para cliente"}</button><button type="button" disabled={!!busy||!clients.length||periodInvalid||clientsSource!=="ready"} onClick={generateAll} className={buttonCls}>{busy==="all"?"Gerando em lote…":"Gerar para todos os clientes"}</button></div>
+   </div>
+  </Modal>}
+  {selected&&<Modal open hideFooter onSubmit={event=>event.preventDefault()} onClose={closeDetail} title="Detalhes do relatório" size="normal" testId="service-report-detail">
+   <div className="min-w-0 space-y-4 sm:col-span-2">
+    <div className="rounded-xl border border-border bg-card p-4">
+     <p className="text-xs font-semibold text-primary">{stateLabel(selected.status)}{selected.report_number?" · #"+selected.report_number:""}</p><h2 className="mt-1 break-words text-lg font-bold">{selected.title||"Relatório de serviços"}</h2>
+     <p className="mt-1 break-words text-sm text-muted-foreground">{displayName(selected)} · {periodLabel(selected)}</p>{selected.summary&&<p className="mt-3 break-words text-sm leading-6">{selected.summary}</p>}
+     <div className="mt-3 flex flex-wrap gap-2 print:hidden"><button type="button" onClick={print} className={buttonCls}><Download size={14}/> PDF / Imprimir</button>{canWrite&&selected.status==="draft"&&<button type="button" disabled={!!busy} onClick={()=>action(selected.id,"issue")} className={buttonCls}><CheckCircle2 size={14}/> Emitir</button>}{canWrite&&["draft","issued"].includes(selected.status)&&<button type="button" disabled={!!busy} onClick={()=>action(selected.id,"deliver")} className={buttonCls+" bg-primary font-semibold text-primary-foreground"}><Send size={14}/> Disponibilizar ao cliente</button>}{canWrite&&selected.status==="draft"&&<button type="button" disabled={!!busy} onClick={()=>remove(selected.id)} className={buttonCls+" border-destructive/30 text-destructive"}>Excluir rascunho</button>}</div>
+    </div>
+    {canWrite&&selected.status==="draft"&&<div className="grid min-w-0 gap-2 rounded-lg border border-dashed border-border p-3 sm:grid-cols-2 print:hidden"><label className="text-xs text-muted-foreground">Serviço / entrega adicional<input value={manualTitle} onChange={e=>setManualTitle(e.target.value)} className={inputCls+" mt-1"}/></label><label className="text-xs text-muted-foreground">Descrição visível ao cliente<input value={manualDescription} onChange={e=>setManualDescription(e.target.value)} className={inputCls+" mt-1"}/></label><label className="min-w-0 text-xs text-muted-foreground">Data da entrega<input type="date" value={manualDate} onChange={e=>setManualDate(e.target.value)} className={inputCls+" mt-1"}/></label><button type="button" disabled={!!busy||!manualTitle.trim()} onClick={addManual} className={buttonCls+" self-end justify-center"}>Adicionar entrega</button></div>}
+    <section aria-label="Entregas do relatório"><h3 className="mb-2 font-semibold">Entregas registradas</h3><div className="atr-ops atr-reports-grid">{reportItems.map(item=><article key={item.id} className="atr-ops-box"><p className="mb-1 text-xs text-muted-foreground">{dateBR(item.performed_at)} · {sourceLabel[item.source_type]||"Entrega"}</p><h3>{item.title}</h3><p className="text-sm text-muted-foreground">{item.public_notes||item.description||"Sem descrição."}</p><p className="mt-2 text-xs font-medium">{item.status||"Concluído"}</p></article>)}</div>{!reportItems.length&&<p className="rounded-lg border border-border p-5 text-sm text-muted-foreground">Nenhuma entrega concluída foi encontrada no período.</p>}</section>
+    <div className="flex flex-wrap justify-between gap-2 border-t border-border pt-3 text-xs text-muted-foreground"><span>Emitido: {dateBR(selected.issued_at)}</span><span>Entregue: {dateBR(selected.delivered_at)}</span><span>Total de itens: {selected.total_items??reportItems.length}</span></div>
+   </div>
+  </Modal>}
  </div>;
 }
