@@ -1,12 +1,14 @@
-import { ModuleOverview, countRows } from "@/features/module-overviews/ModuleOverview";
-import { useEffect, useState } from "react";
+import { ModuleOverview } from "@/features/module-overviews/ModuleOverview";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
-import { Activity, AlertTriangle, ArrowRight, CheckCircle2, Clock3, Play, Plus, Trash2, Workflow, Zap } from "lucide-react";
+import { ArrowRight, Clock3, Play, Plus, RefreshCw, Search, Trash2, Workflow, Zap } from "lucide-react";
 import { http, apiError } from "@/lib/api";
 import { Field, Modal, PageHeader, inputCls } from "@/components/ui-kit";
 import RecordActions from "@/components/RecordActions";
 import { useAuth } from "@/context/AuthContext";
 import { documentIssuerFromUser } from "@/lib/documents";
+
+import { canRunManually, dispatchStatus, filterAutomationRules, runLabels, summarizeAutomation } from "@/features/automation/model.mjs";
 
 const TRIGGERS = [
   ["lead.created", "CRM", "Lead criado"], ["lead.updated", "CRM", "Lead atualizado"],
@@ -33,14 +35,10 @@ const OPERATORS = [["eq", "igual a"], ["neq", "diferente de"], ["contains", "con
 const MODES = [["automatic", "Automático"], ["manual", "Manual"], ["both", "Automático + manual"]];
 const blankCondition = () => ({ field: "", operator: "eq", value: "" });
 const blankAction = () => ({ type: "notify", params: { title: "Automação executada", body: "" } });
-const blankForm = () => ({ name: "", module: "CRM", trigger_event: "lead.created", mode: "automatic", enabled: true, condition_mode: "all", conditions: [blankCondition()], actions: [blankAction()] });
+const blankForm = () => ({ name: "", module: "CRM", trigger_event: "lead.created", mode: "automatic", enabled: false, condition_mode: "all", conditions: [blankCondition()], actions: [blankAction()] });
 const triggerInfo = (id) => TRIGGERS.find(([key]) => key === id) || [id, "Outro", id];
 const actionInfo = (id) => ACTIONS.find(([key]) => key === id) || [id, id, ""];
 const fmtDate = (value) => value ? new Date(value).toLocaleString("pt-BR") : "—";
-
-function Kpi({ icon: Icon, label, value, detail, tone = "" }) {
-  return <div className="rounded-xl border border-border bg-card p-4"><div className="flex items-start justify-between gap-3"><div><p className="text-xs text-muted-foreground">{label}</p><p className={`mt-2 font-display text-xl font-bold ${tone}`}>{value}</p><p className="mt-1 text-[11px] text-muted-foreground">{detail}</p></div><div className="flex h-9 w-9 items-center justify-center rounded-lg border border-primary/20 bg-primary/5 text-primary"><Icon size={16} /></div></div></div>;
-}
 
 function ActionParams({ action, onChange }) {
   const p = action.params || {};
@@ -64,19 +62,27 @@ export default function Automacao() {
   const [running, setRunning] = useState("");
   const [editingId, setEditingId] = useState(null);
 
+  const [sources,setSources]=useState(null),[filter,setFilter]=useState({search:"",module:"",state:""}),[runFilter,setRunFilter]=useState("");
+  const revision=useRef({load:0,dispatch:false});
+  const canWrite=Boolean(user?.is_super_admin||user?.effective_permissions?.["automation.write"]===true);
   const load = async () => {
-    try {
-      const [ruleRes, runRes] = await Promise.all([http.get("/workflow_rules"), http.get("/workflow_runs")]);
-      setRules(Array.isArray(ruleRes.data) ? ruleRes.data : []);
-      setRuns(Array.isArray(runRes.data) ? runRes.data : []);
-    } catch (err) { toast.error(apiError(err.response?.data?.error, "Não foi possível carregar as automações.")); }
+    const stamp=++revision.current.load;
+    setSources(null);
+    const results=await Promise.allSettled([http.get("/workflow_rules"),http.get("/workflow_runs")]);
+    if(stamp!==revision.current.load)return;
+    const states=results.map(result=>result.status==="fulfilled"&&Array.isArray(result.value.data)?"ready":result.reason?.response?.status===403?"restricted":"error");
+    setRules(states[0]==="ready"?results[0].value.data:[]);
+    setRuns(states[1]==="ready"?results[1].value.data:[]);
+    setSources({rules:states[0],runs:states[1]});
   };
-  useEffect(() => { load(); }, []);
-
-  const active = rules.filter((item) => item.enabled).length;
-  const failed = runs.filter((item) => item.status === "failed").length;
-  const success = runs.filter((item) => item.status === "success").length;
-  const automatic = rules.filter((item) => ["automatic", "both"].includes(item.mode)).length;
+  useEffect(()=>{const guard=revision.current;load();return()=>{guard.load++;};},[]);
+  const stats=useMemo(()=>summarizeAutomation(rules,runs),[rules,runs]);
+  const selectedRules=useMemo(()=>filterAutomationRules(rules,filter),[rules,filter]);
+  const selectedRuns=useMemo(()=>runs.filter(run=>!runFilter||run.status===runFilter),[runs,runFilter]);
+  const modules=[...new Set(rules.map(rule=>rule.module).filter(Boolean))].sort();
+  const names=useMemo(()=>new Map(rules.map(rule=>[rule.id,rule.name])),[rules]);
+  const stateText=state=>!state?"Carregando…":state==="restricted"?"Sem acesso a esta fonte.":"Não foi possível confirmar esta fonte.";
+  const setField=(key,value)=>setFilter(previous=>({...previous,[key]:value}));
 
   const setTrigger = (event) => {
     const value = event.target.value; const info = triggerInfo(value);
@@ -91,6 +97,7 @@ export default function Automacao() {
 
   const saveRule = async (event) => {
     event.preventDefault();
+    if (!canWrite||saving)return;
     if (!form.name.trim()) return toast.error("Informe o nome da automação.");
     if (!form.actions.length) return toast.error("Adicione pelo menos uma ação.");
     const usableConditions = form.conditions.filter((item) => item.field.trim()).map((item) => ({ field: item.field.trim(), operator: item.operator, ...(item.operator === "exists" ? {} : { value: item.value }) }));
@@ -98,55 +105,80 @@ export default function Automacao() {
     try {
       const payload={name: form.name.trim(), module: form.module, trigger_event: form.trigger_event, mode: form.mode, enabled: form.enabled, conditions: usableConditions.length ? { [form.condition_mode]: usableConditions } : {}, actions: form.actions.map((item) => ({ type: item.type, params: item.params || {} }))};
       if(editingId) await http.put(`/workflow_rules/${editingId}`,payload); else await http.post("/workflow_rules",payload);
-      setOpen(false); setEditingId(null); setForm(blankForm()); await load(); toast.success(editingId?"Automação atualizada":"Automação criada e conectada ao fluxo");
+      setOpen(false); setEditingId(null); setForm(blankForm()); await load(); toast.success(editingId?"Automação atualizada":form.enabled?"Automação ativa criada":"Automação criada como pausada");
     } catch (err) { toast.error(apiError(err.response?.data?.error, "Não foi possível criar a automação.")); }
     finally { setSaving(false); }
   };
 
   const toggle = async (rule) => {
+    if(!canWrite)return;
     try { await http.put(`/workflow_rules/${rule.id}`, { enabled: !rule.enabled }); setRules((list) => list.map((item) => item.id === rule.id ? { ...item, enabled: !item.enabled } : item)); }
     catch (err) { toast.error(apiError(err.response?.data?.error, "Não foi possível alterar a regra.")); }
   };
   const remove = async (id) => {
+    if(!canWrite||!window.confirm("Excluir esta automação? Esta ação não apaga registros já gerados."))return;
     try { await http.delete(`/workflow_rules/${id}`); setRules((list) => list.filter((item) => item.id !== id)); toast.success("Automação removida"); }
     catch (err) { toast.error(apiError(err.response?.data?.error, "Não foi possível remover a automação.")); }
   };
-  const runManual = async (rule) => {
-    setRunning(rule.id);
-    try {
-      const { data } = await http.post("/workflow/dispatch", { rule_id: rule.id, event: "manual", input: { source: "manual", requested_at: new Date().toISOString() } });
-      const result = data?.results?.[0];
-      if (result?.status === "failed") toast.error(result.error || "A automação foi executada com falha."); else toast.success("Automação executada");
+  const runManual = async rule => {
+    if(!canWrite||!canRunManually(rule)||revision.current.dispatch)return;
+    if(!window.confirm("Executar "+rule.name+"? As ações configuradas podem criar registros ou enviar mensagens."))return;
+    revision.current.dispatch=true;setRunning(rule.id);
+    try{
+      const {data}=await http.post("/workflow/dispatch",{rule_id:rule.id,event:"manual",input:{source:"manual",requested_at:new Date().toISOString()}});
+      const result=dispatchStatus(data,rule.id);
+      if(result.status==="success")toast.success("Execução registrada com sucesso.");
+      else if(result.status==="failed")toast.error(result.error||"A automação registrou uma falha.");
+      else if(result.status==="skipped")toast.info("A regra não foi executada porque as condições não foram atendidas.");
+      else toast.warning("O servidor não confirmou a execução. Confira o histórico antes de tentar de novo.");
       await load();
-    } catch (err) { toast.error(apiError(err.response?.data?.error, "Não foi possível executar a automação.")); }
-    finally { setRunning(""); }
+    }catch(err){toast.error(apiError(err.response?.data?.error,"Não foi possível confirmar a execução. Confira o histórico antes de tentar de novo."));}
+    finally{revision.current.dispatch=false;setRunning("");}
   };
 
-  return <div className="rise space-y-6" data-testid="automacao-page">
-    <PageHeader title="Automação" subtitle="Eventos reais dos módulos acionam tarefas, projetos, financeiro, OS, notificações e WhatsApp." action={<button type="button" onClick={openCreate} className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:opacity-90" data-testid="new-workflow-button"><Plus size={15} /> Nova automação</button>} />
-  <ModuleOverview cards={[["Regras",countRows(rules)],["Regras ativas",rules.length?active:null],["Execuções com sucesso",runs.length?success:null],["Execuções com falha",runs.length?failed:null]]}/>
-  <div id="module-details" className="atr-module-details-anchor" tabIndex={-1} aria-label="Detalhes do módulo"/>
-
-
-    <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4"><Kpi icon={Zap} label="Regras ativas" value={active} detail={`${automatic} com disparo automático`} tone="text-primary" /><Kpi icon={CheckCircle2} label="Execuções OK" value={success} detail="Histórico concluído com sucesso" /><Kpi icon={AlertTriangle} label="Falhas" value={failed} detail="Execuções que precisam de revisão" tone={failed ? "text-destructive" : ""} /><Kpi icon={Activity} label="Execuções" value={runs.length} detail="Rastreamento total do workflow" /></div>
-
-    <div className="grid gap-4 xl:grid-cols-[1.35fr_.65fr]">
-      <section className="rounded-xl border border-border bg-card">
-        <div className="border-b border-border p-4"><h2 className="font-display font-semibold">Regras</h2><p className="text-xs text-muted-foreground">Cada regra pertence somente à empresa ativa e respeita as permissões do tenant.</p></div>
-        <div className="divide-y divide-border">
-          {rules.map((rule) => { const [, module, label] = triggerInfo(rule.trigger_event); return <article key={rule.id} className="p-4" data-testid={`workflow-rule-${rule.id}`}><div className="flex flex-col gap-4 md:flex-row md:items-center"><div className="min-w-0 flex-1"><div className="flex items-center gap-2"><span className={`h-2 w-2 rounded-full ${rule.enabled ? "bg-primary" : "bg-muted-foreground"}`} /><p className="truncate font-semibold">{rule.name}</p><span className="rounded border border-border bg-secondary/40 px-2 py-0.5 text-[9px] uppercase tracking-wide text-muted-foreground">{rule.mode}</span></div><div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-muted-foreground"><span>{module}</span><ArrowRight size={12} /><span className="text-foreground">{label}</span><ArrowRight size={12} /><span>{Array.isArray(rule.actions) ? rule.actions.length : 0} ação(ões)</span></div></div><div className="flex gap-2">{["manual", "both"].includes(rule.mode) && <button type="button" onClick={() => runManual(rule)} disabled={running === rule.id} className="inline-flex h-9 items-center gap-1.5 rounded-md border border-primary/30 px-3 text-xs font-semibold text-primary hover:bg-primary/5 disabled:opacity-50" data-testid={`workflow-run-${rule.id}`}><Play size={13} />{running === rule.id ? "Executando" : "Executar"}</button>}<RecordActions testIdPrefix={`workflow-${rule.id}`} title={rule.name} text={`${module} · ${label} · ${rule.mode} · ${rule.enabled?"ativa":"suspensa"}`} onEdit={()=>openEdit(rule)} onSuspend={rule.enabled?()=>toggle(rule):null} onResume={!rule.enabled?()=>toggle(rule):null} suspended={!rule.enabled} onDelete={()=>remove(rule.id)} document={{type:"AUTOMAÇÃO",number:String(rule.id).slice(0,8).toUpperCase(),title:rule.name,subtitle:`${module} · ${label}`,company:user?.tenant_name||"ATR Studio",issuer:documentIssuerFromUser(user),recipient:[{label:"Módulo",value:module},{label:"Disparo",value:label},{label:"Modo",value:rule.mode},{label:"Situação",value:rule.enabled?"Ativa":"Suspensa"}],sections:[{title:"Condições",content:JSON.stringify(rule.conditions||{},null,2)},{title:"Ações",content:JSON.stringify(rule.actions||[],null,2)}],responsible:user?.name||"Responsável"}}/></div></div></article>; })}
-          {!rules.length && <div className="p-10 text-center"><Workflow size={22} className="mx-auto text-primary" /><p className="mt-3 font-semibold">Nenhuma regra configurada</p><p className="mt-1 text-sm text-muted-foreground">Crie uma automação para conectar os módulos sem intervenção manual.</p></div>}
-        </div>
+  return <div className="rise min-w-0 space-y-6" data-testid="automacao-page">
+    <PageHeader title="Automação" subtitle="Gerencie as regras da empresa ativa e acompanhe o resultado das execuções." action={<div className="flex flex-wrap gap-2"><button type="button" onClick={load} disabled={!sources||!!running} className="inline-flex items-center gap-2 rounded-md border border-border px-3 py-2 text-sm disabled:opacity-50"><RefreshCw size={14}/> Atualizar</button>{canWrite&&<button type="button" onClick={openCreate} className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground" data-testid="new-workflow-button"><Plus size={15}/> Nova automação</button>}</div>} />
+    <ModuleOverview title="Central de automações" description="Contagens das regras e do histórico retornado para a empresa ativa." actionLabel="Ver regras" loading={!sources}
+      cards={[["Regras cadastradas",sources?.rules==="ready"?rules.length:null],["Regras ativas",sources?.rules==="ready"?stats.active:null,sources?.rules==="ready"?stats.automatic+" com disparo automático":null],["Execuções com sucesso",sources?.runs==="ready"?stats.groups.success:null],["Execuções com falha",sources?.runs==="ready"?stats.groups.failed:null]]}>
+      <section className="atr-ops-box min-w-0" aria-label="Resultado das execuções"><h3 className="text-sm font-semibold">Resultado das execuções</h3>
+       {sources?.runs!=="ready"?<p className="mt-2 text-sm text-muted-foreground">{stateText(sources?.runs)}</p>:!runs.length?<p className="mt-2 text-sm text-muted-foreground">Nenhuma execução registrada.</p>:<ul className="mt-3 grid gap-2 md:grid-cols-2" data-testid="workflow-run-distribution">{Object.entries(stats.groups).filter(([key,count])=>key!=="other"||count>0).map(([key,count])=><li key={key} className="grid min-w-0 grid-cols-[minmax(0,1fr)_minmax(32px,1fr)_auto] items-center gap-2 text-xs"><span>{runLabels[key]||"Outros resultados"}</span><span aria-hidden="true" className="h-1.5 rounded-full bg-muted"><span className={"block h-full rounded-full "+(key==="failed"?"bg-destructive":"bg-primary")} style={{width:count/runs.length*100+"%"}}/></span><strong>{count}</strong></li>)}</ul>}
       </section>
+    </ModuleOverview>
+    {(sources?.rules==="error"||sources?.runs==="error")&&<p role="alert" className="rounded-xl border border-amber-500/30 p-3 text-sm">Não foi possível confirmar {sources.rules==="error"&&sources.runs==="error"?"as regras e as execuções":sources.rules==="error"?"as regras":"o histórico de execuções"}. <button type="button" onClick={load} className="text-primary underline">Tentar novamente</button></p>}
 
-      <section className="rounded-xl border border-border bg-card"><div className="border-b border-border p-4"><h2 className="font-display font-semibold">Últimas execuções</h2><p className="text-xs text-muted-foreground">Sucesso, falha e contexto ficam auditáveis.</p></div><div className="max-h-[650px] divide-y divide-border overflow-y-auto">{runs.slice(0, 20).map((run) => <div key={run.id} className="p-4" data-testid={`workflow-run-history-${run.id}`}><div className="flex items-start justify-between gap-3"><div className="min-w-0"><p className="truncate text-sm font-semibold">{rules.find((r) => r.id === run.rule_id)?.name || "Regra"}</p><p className="mt-1 text-[11px] text-muted-foreground">{run.entity_type || run.input?.event || "manual"} · {fmtDate(run.created_at)}</p></div><span className={`rounded-md border px-2 py-1 text-[9px] font-semibold uppercase ${run.status === "success" ? "border-primary/25 bg-primary/5 text-primary" : run.status === "failed" ? "border-destructive/30 bg-destructive/5 text-destructive" : "border-border text-muted-foreground"}`}>{run.status}</span></div>{run.error && <p className="mt-2 rounded-md bg-destructive/5 p-2 text-[11px] text-destructive">{run.error}</p>}</div>)}{!runs.length && <div className="p-8 text-center text-sm text-muted-foreground"><Clock3 size={18} className="mx-auto mb-2" />As execuções aparecerão aqui.</div>}</div></section>
+    <div id="module-details" tabIndex={-1} className="atr-ops atr-module-details-anchor grid min-w-0 gap-4 xl:grid-cols-[minmax(0,1.3fr)_minmax(0,.7fr)]">
+      <section className="min-w-0 space-y-3">
+        <header><h2 className="text-lg font-bold">Regras</h2><p className="text-xs text-muted-foreground">{sources?.rules==="ready"?selectedRules.length+" de "+rules.length+" na seleção":"Automações da empresa"}</p></header>
+        <div className="grid min-w-0 gap-2 rounded-xl border border-border bg-card p-3 sm:grid-cols-3">
+         <label className="relative min-w-0 text-xs text-muted-foreground">Buscar regra<Search size={14} className="pointer-events-none absolute bottom-3 left-3"/><input value={filter.search} onChange={e=>setField("search",e.target.value)} className={inputCls+" mt-1 min-w-0 pl-9"} placeholder="Nome ou evento"/></label>
+         <label className="min-w-0 text-xs text-muted-foreground">Módulo<select value={filter.module} onChange={e=>setField("module",e.target.value)} className={inputCls+" mt-1 min-w-0"}><option value="">Todos</option>{modules.map(module=><option key={module}>{module}</option>)}</select></label>
+         <label className="min-w-0 text-xs text-muted-foreground">Estado da regra<select value={filter.state} onChange={e=>setField("state",e.target.value)} className={inputCls+" mt-1 min-w-0"}><option value="">Todas</option><option value="active">Ativas</option><option value="paused">Pausadas</option></select></label>
+        </div>
+        {sources?.rules!=="ready"?<p className="atr-ops-box text-sm">{stateText(sources?.rules)}</p>:!selectedRules.length?<div className="atr-ops-box text-center"><Workflow size={19} className="mx-auto mb-2 text-primary"/><p className="text-sm">{rules.length?"Nenhuma regra corresponde aos filtros.":"Nenhuma regra configurada."}</p></div>:<div className="grid gap-3 2xl:grid-cols-2">{selectedRules.map(rule=>{
+         const [,module,label]=triggerInfo(rule.trigger_event),mode=MODES.find(([key])=>key===rule.mode)?.[1]||"Modo não informado";
+         const actions=Array.isArray(rule.actions)?rule.actions:[];
+         return <article key={rule.id} className="atr-ops-box flex min-w-0 flex-col break-words" data-testid={"workflow-rule-"+rule.id}>
+          <div className="flex flex-wrap items-center gap-2"><span className={"rounded-full border border-border px-2 py-0.5 text-[10px] font-semibold "+(rule.enabled?"text-primary":"text-muted-foreground")}>{rule.enabled?"Ativa":"Pausada"}</span><span className="text-xs text-muted-foreground">{mode}</span></div>
+          <h3 className="mt-2 text-sm font-bold">{rule.name}</h3><p className="mt-1 flex flex-wrap items-center gap-1 text-xs text-muted-foreground">{module}<ArrowRight size={12} aria-hidden="true"/>{label}</p>
+          <ul className="mb-3 mt-2 flex flex-wrap gap-1" aria-label="Ações configuradas">{actions.map((action,index)=><li key={index} className="rounded-md border border-border px-2 py-1 text-[10px]">{actionInfo(action.type)[1]}</li>)}</ul>
+          <footer className="mt-auto flex flex-wrap items-center gap-2 border-t border-border pt-3">
+           {canWrite&&canRunManually(rule)&&<button type="button" onClick={()=>runManual(rule)} disabled={!!running} className="inline-flex h-9 items-center gap-1.5 rounded-md border border-primary/30 px-3 text-xs font-semibold text-primary disabled:opacity-50" data-testid={"workflow-run-"+rule.id}><Play size={13}/>{running===rule.id?"Executando…":"Executar"}</button>}
+           <RecordActions testIdPrefix={"workflow-"+rule.id} title={rule.name} text={module+" · "+label+" · "+mode} onEdit={canWrite?()=>openEdit(rule):null} onSuspend={canWrite&&rule.enabled?()=>toggle(rule):null} onResume={canWrite&&!rule.enabled?()=>toggle(rule):null} suspended={!rule.enabled} onDelete={canWrite?()=>remove(rule.id):null} document={{type:"AUTOMAÇÃO",number:String(rule.id).slice(0,8).toUpperCase(),title:rule.name,subtitle:module+" · "+label,company:user?.tenant_name||"ATR Studio",issuer:documentIssuerFromUser(user),recipient:[{label:"Módulo",value:module},{label:"Disparo",value:label},{label:"Modo",value:mode},{label:"Situação",value:rule.enabled?"Ativa":"Pausada"}],sections:[{title:"Condições",content:JSON.stringify(rule.conditions||{},null,2)},{title:"Ações",content:JSON.stringify(actions,null,2)}],responsible:user?.name||"Responsável"}}/>
+          </footer>
+         </article>;
+        })}</div>}
+      </section>
+      <section className="atr-ops-box min-w-0"><header className="mb-3 flex flex-wrap items-end justify-between gap-2"><div><h2 className="font-bold">Últimas execuções</h2><p className="text-xs text-muted-foreground">Até 20 por filtro do histórico disponível.</p></div><label className="text-xs text-muted-foreground">Resultado<select value={runFilter} onChange={event=>setRunFilter(event.target.value)} className={inputCls+" mt-1"}><option value="">Todos</option>{Object.entries(runLabels).map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label></header>
+       {sources?.runs!=="ready"?<p className="text-sm">{stateText(sources?.runs)}</p>:!selectedRuns.length?<p className="flex items-center gap-2 text-sm text-muted-foreground"><Clock3 size={14}/>{runs.length?"Nenhuma execução neste filtro.":"Nenhuma execução registrada."}</p>:<div className="max-h-[38rem] divide-y divide-border overflow-y-auto">{selectedRuns.slice(0,20).map(run=><article key={run.id} className="py-3" data-testid={"workflow-run-history-"+run.id}><div className="flex flex-wrap items-start justify-between gap-2"><div className="min-w-0"><h3 className="break-words text-sm font-semibold">{names.get(run.rule_id)||"Regra do histórico"}</h3><p className="text-xs text-muted-foreground">{run.entity_type||run.input?.event||"Origem não informada"} · {fmtDate(run.created_at)}</p></div><span className={"rounded-md border border-border px-2 py-1 text-[10px] font-semibold "+(run.status==="failed"?"text-destructive":"text-muted-foreground")}>{Object.hasOwn(runLabels,run.status)?runLabels[run.status]:"Resultado não reconhecido"}</span></div>{run.error&&<p className="mt-2 break-words rounded-md bg-destructive/5 p-2 text-xs text-destructive">{run.error}</p>}</article>)}</div>}
+      </section>
     </div>
 
-    <Modal open={open} onClose={() => {setOpen(false);setEditingId(null)}} title={editingId?"Alterar automação":"Nova automação"} onSubmit={saveRule} testId="workflow-modal">
+    <Modal open={open&&canWrite} hideFooter onClose={() => {if(!saving){setOpen(false);setEditingId(null)}}} title={editingId?"Alterar automação":"Nova automação"} onSubmit={saveRule} testId="workflow-modal">
       <Field label="Nome" span><input required value={form.name} onChange={(e) => setForm((s) => ({ ...s, name: e.target.value }))} className={inputCls} data-testid="workflow-name" /></Field>
       <Field label="Modo"><select value={form.mode} onChange={(e) => setForm((s) => ({ ...s, mode: e.target.value }))} className={inputCls} data-testid="workflow-mode">{MODES.map(([id, label]) => <option key={id} value={id}>{label}</option>)}</select></Field>
       <Field label="Quando"><select value={form.trigger_event} onChange={setTrigger} className={inputCls} data-testid="workflow-trigger">{TRIGGERS.map(([id, module, label]) => <option key={id} value={id}>{module} · {label}</option>)}</select></Field>
 
+      <label className="sm:col-span-2 flex items-start gap-2 rounded-lg border border-border bg-background p-3 text-sm"><input type="checkbox" checked={form.enabled} onChange={event=>setForm(current=>({...current,enabled:event.target.checked}))} className="mt-1 accent-primary"/><span><strong>Deixar regra ativa</strong><small className="block text-xs text-muted-foreground">Desmarque para revisar a configuração antes de ativar o disparo.</small></span></label>
       <div className="sm:col-span-2 mt-2 border-t border-border pt-4"><div className="flex items-center justify-between gap-3"><div><p className="text-xs font-semibold uppercase tracking-[.08em] text-muted-foreground">Condições</p><p className="mt-0.5 text-[11px] text-muted-foreground">Campos usam o payload do evento, por exemplo: status, amount, client_name, body.</p></div><select value={form.condition_mode} onChange={(e) => setForm((s) => ({ ...s, condition_mode: e.target.value }))} className="h-8 rounded-md border border-input bg-background px-2 text-xs"><option value="all">Todas</option><option value="any">Qualquer uma</option></select></div>
         <div className="mt-3 space-y-2">{form.conditions.map((condition, index) => <div key={index} className="grid gap-2 rounded-lg border border-border bg-background p-3 md:grid-cols-[1fr_150px_1fr_34px]"><input value={condition.field} onChange={(e) => patchCondition(index, "field", e.target.value)} placeholder="Campo: status" className={inputCls} data-testid={`workflow-condition-field-${index}`} /><select value={condition.operator} onChange={(e) => patchCondition(index, "operator", e.target.value)} className={inputCls}>{OPERATORS.map(([id,label]) => <option key={id} value={id}>{label}</option>)}</select><input disabled={condition.operator === "exists"} value={condition.value} onChange={(e) => patchCondition(index, "value", e.target.value)} placeholder="Valor" className={inputCls} /><button type="button" onClick={() => setForm((s) => ({ ...s, conditions: s.conditions.filter((_, i) => i !== index) }))} className="flex h-10 items-center justify-center rounded-md border border-border text-muted-foreground hover:text-destructive"><Trash2 size={14} /></button></div>)}</div><button type="button" onClick={() => setForm((s) => ({ ...s, conditions: [...s.conditions, blankCondition()] }))} className="mt-2 text-xs font-semibold text-primary">+ condição</button>
       </div>
