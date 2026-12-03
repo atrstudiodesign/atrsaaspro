@@ -1,10 +1,11 @@
 import { useEffect, useState } from "react";
-import { ClipboardList, Inbox, LayoutDashboard, ShoppingBag } from "lucide-react";
+import { Building2, ClipboardList, Inbox, LayoutDashboard, ShoppingBag } from "lucide-react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useAuth } from "@/context/AuthContext";
 import { PageHeader } from "@/components/ui-kit";
 import { ModuleOverview } from "@/features/module-overviews/ModuleOverview";
 import ShopDemandsPanel from "@/features/shop-demands/ShopDemandsPanel";
+import ShopPortfolioPanel from "@/features/shop-portfolio/ShopPortfolioPanel";
 import ShopOrdersPanel from "@/features/shop-orders/ShopOrdersPanel";
 import ShopCatalogPanel from "@/features/service-catalog/ShopCatalogPanel";
 import { catalogOverview, draftOverview, shopAdminAccess } from "@/features/shop-admin/model.mjs";
@@ -15,6 +16,7 @@ const sections = [
   ["catalogo", "Catálogo", ShoppingBag],
   ["pedidos", "Pedidos e preparação", ClipboardList],
   ["demandas", "Demandas do site", Inbox],
+  ["clientes-site", "Clientes do site", Building2],
 ];
 
 export default function ATRShopAdmin() {
@@ -25,7 +27,7 @@ export default function ATRShopAdmin() {
 function Workspace({ user }) {
   const access = shopAdminAccess(user);
   const [params] = useSearchParams();
-  const menu = sections.filter(([id]) => (id !== "pedidos" || access.orders) && (id !== "demandas" || access.demands));
+  const menu = sections.filter(([id]) => (id !== "pedidos" || access.orders) && (id !== "demandas" || access.demands) && (id !== "clientes-site" || access.portfolio));
   const tab = menu.some(([id]) => id === params.get("secao")) ? params.get("secao") : "resumo";
   if (!access.catalog) return null;
   return <div className="rise space-y-5" data-testid="atr-shop-admin-page">
@@ -40,6 +42,7 @@ function Workspace({ user }) {
     {tab==="catalogo"&&<Catalog writable={access.writable}/>}
     {tab==="pedidos"&&<ShopOrdersPanel writable={access.writable} initiallyExpanded/>}
     {tab==="demandas"&&<ShopDemandsPanel writable={access.demandsWritable}/>}
+    {tab==="clientes-site"&&<ShopPortfolioPanel writable={access.portfolioWritable}/>}
   </div>;
 }
 

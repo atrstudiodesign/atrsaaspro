@@ -6,9 +6,10 @@ export function shopAdminAccess(user) {
     && (user.is_super_admin === true || (!user.demo_active && (!user.subscription_required || user.subscription_active))));
   const has = (key) => contextAllowed && (user.is_super_admin === true || user.effective_permissions?.[key] === true);
   const catalog = has("services.read");
+  const portfolio = catalog && has("clients.read");
   const demands = catalog && has("crm.read");
   return { catalog, orders: catalog && has("clients.read"), writable: catalog && has("services.write"),
-    demands, demandsWritable: demands && has("crm.write") };
+    demands, demandsWritable: demands && has("crm.write"), portfolio, portfolioWritable: portfolio && has("clients.write") };
 }
 
 export function catalogOverview(services, response) {
