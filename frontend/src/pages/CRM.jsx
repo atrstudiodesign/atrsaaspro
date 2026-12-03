@@ -21,15 +21,15 @@ export default function CRM(){
  const {fields:opportunityFields,nicheName}=useNicheFields("opportunity_fields");
  const [tab,setTab]=useState("pipeline"),[opps,setOpps]=useState([]),[leads,setLeads]=useState([]),[proposals,setProposals]=useState([]),[services,setServices]=useState([]),[query,setQuery]=useState("");
  const [phase,setPhase]=useState("all"),[sources,setSources]=useState({}),[loading,setLoading]=useState(true);
- const initialView=useRef(false),requestSeq=useRef(0);
+ const initialView=useRef(false),requestSeq=useRef({value:0});
  const [openOpp,setOpenOpp]=useState(false),[openLead,setOpenLead]=useState(false),[openProposal,setOpenProposal]=useState(false),[proposalSource,setProposalSource]=useState(null),[proposalItems,setProposalItems]=useState([emptyItem()]),[savingProposal,setSavingProposal]=useState(false);
  const opp=useForm({title:"",client:"",value:"",stage:"oportunidade",expected_close:"",niche_data:{}}),lead=useForm({name:"",company:"",email:"",phone:"",source:"Site",status:"novo"}),proposal=useForm({title:"",client_name:"",valid_until:"",discount:"0",notes:"",terms:"Pagamento conforme condições comerciais acordadas. Validade sujeita ao prazo informado."});
  const setOppNicheValue=(key,value)=>opp.setForm(state=>({...state,niche_data:{...(state.niche_data||{}),[key]:value}}));
  const load=async()=>{
-  const token=++requestSeq.current;
+  const token=++requestSeq.current.value;
   setLoading(true);
   const results=await Promise.allSettled(["/opportunities","/leads","/commercial/proposals","/services"].map(path=>http.get(path)));
-  if(token!==requestSeq.current)return;
+  if(token!==requestSeq.current.value)return;
   const valid=(x)=>x.status==="fulfilled"&&Array.isArray(x.value.data);
   const data=results.map(x=>valid(x)?x.value.data:[]);
   setOpps(data[0]);setLeads(data[1]);setProposals(data[2]);setServices(data[3]);
@@ -40,7 +40,7 @@ export default function CRM(){
   }
   setLoading(false);
  };
- useEffect(()=>{load();return()=>{requestSeq.current++;};},[]);
+ useEffect(()=>{const seq=requestSeq.current;load();return()=>{seq.value++;};},[]);
  const nq=query.trim().toLowerCase(),filteredOpps=useMemo(()=>opps.filter(o=>!nq||`${o.title} ${o.client} ${Object.values(o.niche_data||{}).join(" ")}`.toLowerCase().includes(nq)),[opps,nq]),filteredLeads=useMemo(()=>leads.filter(l=>!nq||`${l.name} ${l.company||""} ${l.email||""} ${l.phone||""}`.toLowerCase().includes(nq)),[leads,nq]),filteredProposals=useMemo(()=>proposals.filter(p=>!nq||`${p.title} ${p.client_name} ${p.number}`.toLowerCase().includes(nq)),[proposals,nq]);
  const pipeline=summarizePipeline(filteredOpps);
  const visibleOpps=selectOpportunities(filteredOpps,phase);
