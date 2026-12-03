@@ -1,3 +1,5 @@
+import { useSearchParams } from "react-router-dom";
+import { originFocus } from "@/features/follow-up/model.mjs";
 import { CRM_STAGES as STAGES, selectOpportunities, summarizePipeline } from "@/features/crm-overview/model.mjs";
 import "@/features/crm-overview/crm.css";
 import { ModuleOverview } from "@/features/module-overviews/ModuleOverview";
@@ -19,9 +21,10 @@ const emptyItem=()=>({service_id:"",description:"",quantity:1,unit_price:0});
 export default function CRM(){
  const {user}=useAuth(),niche=user?.tenant?.niche_code||"servicos",profile=nicheProfile(niche),crmTitle=nicheLabel(niche,"crm","CRM");
  const {fields:opportunityFields,nicheName}=useNicheFields("opportunity_fields");
- const [tab,setTab]=useState("pipeline"),[opps,setOpps]=useState([]),[leads,setLeads]=useState([]),[proposals,setProposals]=useState([]),[services,setServices]=useState([]),[query,setQuery]=useState("");
+ const [params,setParams]=useSearchParams(),focus=originFocus(params,["lead","opportunity"]),focusId=focus?.id,focusType=focus?.kind;
+ const [tab,setTab]=useState(focusType==="lead"?"leads":"pipeline"),[opps,setOpps]=useState([]),[leads,setLeads]=useState([]),[proposals,setProposals]=useState([]),[services,setServices]=useState([]),[query,setQuery]=useState("");
  const [phase,setPhase]=useState("all"),[sources,setSources]=useState({}),[loading,setLoading]=useState(true);
- const initialView=useRef(false),requestSeq=useRef({value:0});
+ const initialView=useRef(Boolean(focus)),requestSeq=useRef({value:0});
  const [openOpp,setOpenOpp]=useState(false),[openLead,setOpenLead]=useState(false),[openProposal,setOpenProposal]=useState(false),[proposalSource,setProposalSource]=useState(null),[proposalItems,setProposalItems]=useState([emptyItem()]),[savingProposal,setSavingProposal]=useState(false);
  const opp=useForm({title:"",client:"",value:"",stage:"oportunidade",expected_close:"",niche_data:{}}),lead=useForm({name:"",company:"",email:"",phone:"",source:"Site",status:"novo"}),proposal=useForm({title:"",client_name:"",valid_until:"",discount:"0",notes:"",terms:"Pagamento conforme condições comerciais acordadas. Validade sujeita ao prazo informado."});
  const setOppNicheValue=(key,value)=>opp.setForm(state=>({...state,niche_data:{...(state.niche_data||{}),[key]:value}}));
@@ -41,7 +44,7 @@ export default function CRM(){
   setLoading(false);
  };
  useEffect(()=>{const seq=requestSeq.current;load();return()=>{seq.value++;};},[]);
- const nq=query.trim().toLowerCase(),filteredOpps=useMemo(()=>opps.filter(o=>!nq||`${o.title} ${o.client} ${Object.values(o.niche_data||{}).join(" ")}`.toLowerCase().includes(nq)),[opps,nq]),filteredLeads=useMemo(()=>leads.filter(l=>!nq||`${l.name} ${l.company||""} ${l.email||""} ${l.phone||""}`.toLowerCase().includes(nq)),[leads,nq]),filteredProposals=useMemo(()=>proposals.filter(p=>!nq||`${p.title} ${p.client_name} ${p.number}`.toLowerCase().includes(nq)),[proposals,nq]);
+ const nq=query.trim().toLowerCase(),filteredOpps=useMemo(()=>opps.filter(o=>(focusType!=="opportunity"||o.id===focusId)&&(!nq||`${o.title} ${o.client} ${Object.values(o.niche_data||{}).join(" ")}`.toLowerCase().includes(nq))),[opps,nq,focusId,focusType]),filteredLeads=useMemo(()=>leads.filter(l=>(focusType!=="lead"||l.id===focusId)&&(!nq||`${l.name} ${l.company||""} ${l.email||""} ${l.phone||""}`.toLowerCase().includes(nq))),[leads,nq,focusId,focusType]),filteredProposals=useMemo(()=>proposals.filter(p=>!nq||`${p.title} ${p.client_name} ${p.number}`.toLowerCase().includes(nq)),[proposals,nq]);
  const pipeline=summarizePipeline(filteredOpps);
  const visibleOpps=selectOpportunities(filteredOpps,phase);
  const upcoming=filteredProposals.filter(p=>p.valid_until&&["sent","draft"].includes(p.status)&&p.valid_until>=new Date().toISOString().slice(0,10)).sort((a,b)=>a.valid_until.localeCompare(b.valid_until)).slice(0,4);
@@ -71,6 +74,7 @@ export default function CRM(){
     </div>
   </ModuleOverview>
   {!loading&&Object.values(sources).some(v=>!v)&&<div role="status" className="rounded-lg border border-amber-500/35 p-3 text-sm">Uma ou mais fontes do Comercial não responderam. Números sem confirmação não são mostrados como zero. <button type="button" onClick={load} className="text-primary underline">Tentar novamente</button></div>}
+  {focus&&<div aria-label="Origem do follow-up" className="rounded-lg border border-primary/25 p-3 text-sm">Registro vinculado ao follow-up. <button type="button" onClick={()=>{const next=new URLSearchParams(params);next.delete("origem");next.delete("registro");setParams(next,{replace:true});}} className="text-primary underline">Limpar filtro de origem</button></div>}
   <section id="module-details" tabIndex={-1} aria-label="Filtros do Comercial" className="atr-module-details-anchor rounded-xl border border-border bg-card p-3 space-y-3">
     <div className="flex flex-wrap items-center justify-between gap-2"><div className="flex flex-wrap gap-1 rounded-md bg-secondary p-1">
       {[["pipeline","Pipeline"],["leads","Leads"],["propostas","Propostas"]].map(([id,label])=><button type="button" key={id} onClick={()=>{initialView.current=true;setTab(id);}} aria-pressed={tab===id} data-testid={`crm-tab-${id}`} className={`rounded px-3 py-1.5 text-sm font-medium ${tab===id?"bg-card text-foreground shadow-sm":"text-muted-foreground"}`}>{label}</button>)}
