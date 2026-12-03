@@ -1,0 +1,12 @@
+.atr-hunter-charts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.atr-hunter-title { display: flex; gap: 8px; align-items: center; margin-bottom: 12px; }
+.atr-hunter-title svg { color: var(--ops-accent); }
+.atr-hunter-title h3 { margin: 0; font-weight: 650; font-size: 13px; }
+.atr-hunter-breakdown > p { color: var(--ops-muted); }
+.atr-hunter-breakdown ul { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.atr-hunter-breakdown li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 3px 8px; }
+.atr-hunter-breakdown li > span:first-child { color: var(--ops-muted); }
+.atr-hunter-track { grid-column: 1 / -1; height: 5px; border-radius: 999px; background: var(--ops-border); overflow: hidden; }
+.atr-hunter-track > span { display: block; height: 100%; border-radius: inherit; background: var(--ops-accent); }
+.atr-hunter-breakdown + .atr-hunter-breakdown .atr-hunter-track > span { background: #5c90ed; }
+@media(max-width: 640px) { .atr-hunter-charts { grid-template-columns: minmax(0, 1fr); } }
