@@ -42,6 +42,7 @@ test("registered app routes have a module overview or the main dashboard", () =>
   assert.equal(registered.length, 40);
   for (const [, route, page] of registered) {
     const source = readFileSync(new URL(`../frontend/src/pages/${page}.jsx`, import.meta.url), "utf8");
-    assert.match(source, /<(?:ModuleOverview|LeadHunterOverview)\b/, route + " needs a summary");
+    const bespoke = { projetos: /<DirectorySummary\b/, tarefas: /<section aria-label="Resumo da fila"/ };
+    assert.match(source, bespoke[route] || /<(?:ModuleOverview|LeadHunterOverview)\b/, route + " needs a summary");
   }
 });
