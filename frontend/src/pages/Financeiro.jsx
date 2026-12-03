@@ -1,8 +1,10 @@
-import { ModuleOverview, countRows } from "@/features/module-overviews/ModuleOverview";
+import { MoneyBars } from "@/features/finance-overview/FinancePanels";
+import { inPeriod, matchesLedger, partitionFinance, periodFor, possibleRepeats, spToday } from "@/features/finance-overview/model.mjs";
+import { ModuleOverview } from "@/features/module-overviews/ModuleOverview";
 import SoftwarePortfolio from "@/components/SoftwarePortfolio";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
-import { Plus, Search, WalletCards, CircleDollarSign, AlertTriangle, TrendingUp } from "lucide-react";
+import { Plus, Search } from "lucide-react";
 import { http, brlFull, apiError } from "@/lib/api";
 import { Modal, Field, inputCls, PageHeader, useForm } from "@/components/ui-kit";
 import RecordActions from "@/components/RecordActions";
@@ -12,23 +14,6 @@ import { documentIssuerFromUser } from "@/lib/documents";
 
 const STATUS = ["pendente", "pago", "atrasado"];
 const STATUS_LABEL = { pendente: "Pendente", pago: "Pago", atrasado: "Atrasado" };
-
-function Kpi({ icon: Icon, label, value, detail, tone = "" }) {
-  return (
-    <div className="rounded-xl border border-border bg-card p-4">
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <p className="text-xs font-medium text-muted-foreground">{label}</p>
-          <p className={`mt-2 font-display text-xl font-bold tracking-tight ${tone}`}>{value}</p>
-          <p className="mt-1 text-[11px] text-muted-foreground">{detail}</p>
-        </div>
-        <div className="flex h-9 w-9 items-center justify-center rounded-lg border border-primary/15 bg-primary/5 text-primary">
-          <Icon size={16} />
-        </div>
-      </div>
-    </div>
-  );
-}
 
 export default function Financeiro() {
   const { user } = useAuth();
@@ -43,50 +28,47 @@ export default function Financeiro() {
   const [scheduleForm, setScheduleForm] = useState({description:"",kind:"receber",amount:"",first_due_date:"",installment_count:"",category:"Geral",project_id:"",client:""});
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
+  const [ledgerStatus,setLedgerStatus] = useState("open");
+  const [preset,setPreset] = useState("all"), [start,setStart] = useState(""), [end,setEnd] = useState("");
+  const [review,setReview] = useState(false);
+  const [loadState,setLoadState] = useState("loading");
+  const saveLock=useRef(false),scheduleLock=useRef(false);
+
   const [editingId, setEditingId] = useState(null);
   const f = useForm({ description: "", kind: "receber", amount: "", due_date: "", status: "pendente", category: "Geral", project_id: "", client: "" });
 
   const load = async () => {
-    try {
-      const [financeRes, projectsRes, schedulesRes] = await Promise.all([http.get("/finance"), http.get("/projects"), http.get("/finance-schedules")]);
-      setSchedules(Array.isArray(schedulesRes.data) ? schedulesRes.data : []);
-      setItems(Array.isArray(financeRes.data) ? financeRes.data : []);
-      setProjects(Array.isArray(projectsRes.data) ? projectsRes.data : []);
-    } catch (err) {
-      toast.error(apiError(err.response?.data?.detail || err.response?.data?.error, "Não foi possível carregar o financeiro."));
-    }
+    setLoadState("loading");
+    const [finance,projectList,scheduleList] = await Promise.allSettled([http.get("/finance"),http.get("/projects"),http.get("/finance-schedules")]);
+    const loaded=finance.status==="fulfilled" && Array.isArray(finance.value.data);
+    setItems(loaded?finance.value.data:[]);
+    if(projectList.status==="fulfilled")setProjects(Array.isArray(projectList.value.data)?projectList.value.data:[]);
+    if(scheduleList.status==="fulfilled")setSchedules(Array.isArray(scheduleList.value.data)?scheduleList.value.data:[]);
+    setLoadState(loaded?"ready":"error");
+    if(!loaded)toast.error("Não foi possível confirmar os lançamentos.");
+    else if(projectList.status==="rejected"||scheduleList.status==="rejected")toast.warning("Lançamentos carregados. Projetos ou recorrências não puderam ser confirmados.");
   };
 
   useEffect(() => {
     load();
   }, []);
 
-  const today = new Date().toISOString().slice(0, 10);
+  const today = spToday();
   const projectName = (id) => projects.find((p) => p.id === id)?.name || "—";
 
-  const filtered = useMemo(() => {
-    const term = query.trim().toLowerCase();
-    return items.filter((i) => {
-      if (i.kind !== tab) return false;
-      if (!term) return true;
-      const linkedProject = projects.find((project) => project.id === i.project_id)?.name || "";
-      return `${i.description} ${i.category || ""} ${i.client || ""} ${linkedProject}`.toLowerCase().includes(term);
-    });
-  }, [items, projects, query, tab]);
-
-  const stats = useMemo(() => {
-    const list = items.filter((i) => i.kind === tab);
-    const total = list.reduce((sum, item) => sum + Number(item.amount || 0), 0);
-    const paid = list.filter((i) => i.status === "pago").reduce((sum, item) => sum + Number(item.amount || 0), 0);
-    const overdue = list.filter((i) => i.status !== "pago" && i.due_date && i.due_date < today).reduce((sum, item) => sum + Number(item.amount || 0), 0);
-    return { total, paid, open: total - paid, overdue };
-  }, [items, tab, today]);
-
-  const netPosition = useMemo(() => {
-    const receivable = items.filter((i) => i.kind === "receber" && i.status !== "pago").reduce((sum, i) => sum + Number(i.amount || 0), 0);
-    const payable = items.filter((i) => i.kind === "pagar" && i.status !== "pago").reduce((sum, i) => sum + Number(i.amount || 0), 0);
-    return receivable - payable;
-  }, [items]);
+  const period=periodFor(today,preset,start,end);
+  const duplicates=useMemo(()=>possibleRepeats(items),[items]);
+  const scoped=useMemo(()=>{
+    const term=query.trim().toLowerCase();
+    return items.filter(i=>i.kind===tab && (!review||duplicates.ids.has(i.id)) && (!term ||
+      `${i.description} ${i.category||""} ${i.client||""} ${projects.find(p=>p.id===i.project_id)?.name||""}`.toLowerCase().includes(term)));
+  },[items,projects,query,tab,review,duplicates]);
+  const periodRows=scoped.filter(i=>inPeriod(i,period));
+  const filtered=periodRows.filter(i=>matchesLedger(i,ledgerStatus,today));
+  const stats=partitionFinance(periodRows,today);
+  const comparison=period?.previous ? partitionFinance(scoped.filter(i=>inPeriod(i,period.previous)),today) : null;
+  const delta=comparison?stats.total-comparison.total:0;
+  const money=value=>loadState==="ready"&&period?brlFull(value):null;
 
   const openCreate = () => { setEditingId(null); f.reset(); f.setForm((state) => ({ ...state, kind: tab })); setOpen(true); };
   const editSchedule=(item)=>{setScheduleEditingId(item.id);setScheduleMode(item.installment_count?"parcelado":"recorrente");setScheduleForm({description:item.description,kind:item.kind,amount:String(item.amount),first_due_date:item.first_due_date,installment_count:item.installment_count||"",category:item.category,project_id:item.project_id||"",client:item.client||""});setScheduleOpen(true);};
@@ -98,18 +80,20 @@ export default function Financeiro() {
   };
   const save = async (e) => {
     e.preventDefault();
+    if(saveLock.current)return;saveLock.current=true;
     try {
       const payload={ ...f.form, kind: f.form.kind || tab, amount:Number(f.form.amount)||0, project_id:f.form.project_id||null };
       if(editingId) await http.put(`/finance/${editingId}`, payload); else await http.post("/finance", payload);
       setOpen(false); setEditingId(null); f.reset(); await load(); toast.success(editingId ? "Lançamento atualizado" : "Lançamento criado");
     } catch (err) {
       toast.error(apiError(err.response?.data?.detail || err.response?.data?.error, "Não foi possível salvar o lançamento."));
-    }
+    } finally {saveLock.current=false;}
   };
 
 
   const createSchedule = async (event) => {
     event.preventDefault();
+    if(scheduleLock.current)return;scheduleLock.current=true;
     try {
       const payload={...scheduleForm,amount:Number(scheduleForm.amount),kind:scheduleForm.kind||tab,project_id:scheduleForm.project_id||null,installment_count:scheduleMode==="recorrente"?null:Number(scheduleForm.installment_count)};
       const wasEditing=Boolean(scheduleEditingId);
@@ -117,7 +101,7 @@ export default function Financeiro() {
       setScheduleEditingId(null);setScheduleOpen(false);
       await load();
       toast.success(wasEditing?"Mensalidade atualizada":"Cobrança cadastrada");
-    } catch(err){toast.error(apiError(err.response?.data?.error,"Falha ao cadastrar cobrança"));}
+    } catch(err){toast.error(apiError(err.response?.data?.error,"Falha ao cadastrar cobrança"));} finally {scheduleLock.current=false;}
   };
   const changeScheduleStatus = async (item, status) => {
     try {await http.put(`/finance-schedules/${item.id}`,{status});await load();toast.success("Recorrência atualizada");}
@@ -171,16 +155,13 @@ export default function Financeiro() {
           </div>
         }
       />
-  <ModuleOverview cards={[["A receber em aberto",countRows(items,x=>x.kind==="receber"&&x.status!=="pago")],["A pagar em aberto",countRows(items,x=>x.kind==="pagar"&&x.status!=="pago")],["Lançamentos pagos",countRows(items,x=>x.status==="pago")],["Programações",countRows(schedules)]]}/>
-  <div id="module-details" className="atr-module-details-anchor" tabIndex={-1} aria-label="Detalhes do módulo"/>
-
-
-      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        <Kpi icon={CircleDollarSign} label={tab === "receber" ? "Total a receber" : "Total a pagar"} value={brlFull(stats.total)} detail={`${filtered.length} lançamentos visíveis`} />
-        <Kpi icon={WalletCards} label="Liquidado" value={brlFull(stats.paid)} detail="Lançamentos marcados como pagos" tone="text-emerald-600 dark:text-emerald-400" />
-        <Kpi icon={AlertTriangle} label="Vencido" value={brlFull(stats.overdue)} detail="Valores em atraso" tone={stats.overdue > 0 ? "text-destructive" : ""} />
-        <Kpi icon={TrendingUp} label="Posição líquida" value={brlFull(netPosition)} detail="A receber em aberto menos a pagar" tone={netPosition < 0 ? "text-destructive" : ""} />
-      </div>
+      <ModuleOverview title="Painel financeiro" target={section==="lancamentos"?"module-details":null} description="Valores por vencimento, não por data de pagamento. Os cards incluem todos os status do período; o filtro de status vale para a lista." loading={loadState==="loading"} actionLabel="Ir para lançamentos"
+        cards={[[tab==="receber"?"Total a receber":"Total a pagar",money(stats.total)],[ "Liquidado",money(stats.paid)],["Em aberto",money(stats.open)],["Vencido",money(stats.late)]]}>
+        <div className="atr-finance-charts">
+          <MoneyBars title="Composição do período" subtitle="Liquidado, em aberto a vencer e vencido." values={[[ "Liquidado",stats.paid],["Em aberto sem atraso",stats.open-stats.late],["Vencido",stats.late]]} loading={loadState==="loading"} error={loadState==="error"||!period}/>
+          <MoneyBars title="Comparação por vencimento" subtitle={comparison?"Em relação ao período anterior equivalente.":"Escolha um período para comparar."} values={comparison?[["Período atual",stats.total],["Período anterior",comparison.total]]:[]} loading={loadState==="loading"} error={loadState==="error"||!period} comparison={comparison&&loadState==="ready"?{delta,label:delta===0?"Sem variação":`${delta>0?"Aumento":"Redução"} de ${brlFull(Math.abs(delta))}`}:null}/>
+        </div>
+      </ModuleOverview>
 
       <div className="flex flex-wrap gap-2 rounded-xl border border-border bg-card p-2" data-testid="finance-sections">
         {[
@@ -197,21 +178,19 @@ export default function Financeiro() {
       </div>
 
       {section==="lancamentos" && <>
-      <div className="flex flex-col gap-3 rounded-xl border border-border bg-card p-3 md:flex-row md:items-center md:justify-between">
-        <div className="flex gap-1 rounded-md border border-border bg-background p-0.5">
-          {[["receber", "Contas a receber"], ["pagar", "Contas a pagar"]].map(([id, label]) => (
-            <button key={id} onClick={() => setTab(id)} data-testid={`finance-tab-${id}`}
-              className={`rounded px-3 py-2 text-xs font-semibold ${tab === id ? "bg-secondary text-foreground" : "text-muted-foreground hover:text-foreground"}`}>
-              {label}
-            </button>
-          ))}
+      <section id="module-details" tabIndex={-1} className="atr-module-details-anchor rounded-xl border border-border bg-card p-4 space-y-3" aria-label="Filtros do financeiro">
+        <div className="flex flex-wrap items-center justify-between gap-2"><div className="flex gap-1 rounded-md border border-border bg-background p-0.5">
+          {[["receber","Contas a receber"],["pagar","Contas a pagar"]].map(([id,label])=><button type="button" key={id} onClick={()=>setTab(id)} aria-pressed={tab===id} data-testid={`finance-tab-${id}`} className={`rounded px-3 py-2 text-xs font-semibold ${tab===id?"bg-primary/15 text-primary":"text-muted-foreground"}`}>{label}</button>)}
+        </div><button type="button" onClick={()=>{setReview(x=>!x);setLedgerStatus(review?"open":"all");setPreset("all");setQuery("");}} aria-pressed={review} className="rounded-md border border-border px-3 py-2 text-xs font-semibold">Revisar possíveis repetições ({duplicates.groups})</button></div>
+        {review&&<p className="text-xs text-muted-foreground">Mostra registros parecidos pelo valor, vencimento, descrição e vínculo. São candidatos à revisão, não duplicidades confirmadas. Nenhum lançamento foi apagado ou excluído do cálculo geral.</p>}
+        <div className="atr-finance-filters">
+          <label className="text-xs font-semibold">Período<select value={preset} onChange={e=>setPreset(e.target.value)} className={inputCls}><option value="all">Todos os vencimentos</option><option value="month">Mês atual</option><option value="rolling">Últimos 30 dias</option><option value="custom">Datas específicas</option></select></label>
+          <label className="text-xs font-semibold">Status da lista<select value={ledgerStatus} onChange={e=>setLedgerStatus(e.target.value)} className={inputCls}><option value="open">Em aberto</option><option value="late">Vencidos</option><option value="paid">Pagos</option><option value="all">Todos os status</option></select></label>
+          {preset==="custom"&&<><label className="text-xs font-semibold">De<input type="date" value={start} onChange={e=>setStart(e.target.value)} className={inputCls}/></label><label className="text-xs font-semibold">Até<input type="date" value={end} onChange={e=>setEnd(e.target.value)} className={inputCls}/></label></>}
+          <label className="relative text-xs font-semibold">Buscar <Search aria-hidden="true" size={14} className="absolute right-2 bottom-3 text-muted-foreground"/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Lançamento, cliente ou projeto" data-testid="finance-search" className={inputCls+" pr-7"}/></label>
         </div>
-        <div className="relative w-full md:max-w-sm">
-          <Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
-          <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Buscar lançamento, projeto ou categoria..."
-            data-testid="finance-search" className="h-9 w-full rounded-md border border-input bg-background pl-9 pr-3 text-sm outline-none focus:border-primary focus:ring-2 focus:ring-primary/10" />
-        </div>
-      </div>
+        {!period&&<p role="alert" className="text-xs text-destructive">Informe um intervalo de datas válido.</p>}
+      </section>
 
       <div className="overflow-x-auto rounded-xl border border-border bg-card">
         <table className="w-full min-w-[920px] text-sm" data-testid="finance-table">
@@ -235,6 +214,7 @@ export default function Financeiro() {
                   <td className="px-5 py-3.5">
                     <p className="font-medium">{i.description}</p>
                     {i.client && <p className="mt-0.5 text-xs text-muted-foreground">{i.client}</p>}
+                    {duplicates.ids.has(i.id)&&<span className="text-xs text-amber-500">Possível repetição · confira antes de alterar</span>}
                   </td>
                   <td className="px-5 py-3.5 text-muted-foreground">{i.project_id ? projectName(i.project_id) : "—"}</td>
                   <td className="px-5 py-3.5 text-muted-foreground">{i.category || "Geral"}</td>
@@ -253,7 +233,7 @@ export default function Financeiro() {
               );
             })}
             {filtered.length === 0 && (
-              <tr><td colSpan={7} className="px-5 py-12 text-center text-sm text-muted-foreground">Nenhum lançamento encontrado.</td></tr>
+              <tr><td colSpan={7} className="px-5 py-12 text-center text-sm text-muted-foreground">{loadState==="loading"?"Carregando lançamentos…":loadState==="error"?"Não foi possível carregar os lançamentos.":!period?"Selecione datas válidas.":"Nenhum lançamento neste filtro."}</td></tr>
             )}
           </tbody>
         </table>
