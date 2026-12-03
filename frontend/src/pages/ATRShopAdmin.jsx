@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
-import { ClipboardList, LayoutDashboard, ShoppingBag } from "lucide-react";
+import { ClipboardList, Inbox, LayoutDashboard, ShoppingBag } from "lucide-react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useAuth } from "@/context/AuthContext";
 import { PageHeader } from "@/components/ui-kit";
 import { ModuleOverview } from "@/features/module-overviews/ModuleOverview";
+import ShopDemandsPanel from "@/features/shop-demands/ShopDemandsPanel";
 import ShopOrdersPanel from "@/features/shop-orders/ShopOrdersPanel";
 import ShopCatalogPanel from "@/features/service-catalog/ShopCatalogPanel";
 import { catalogOverview, draftOverview, shopAdminAccess } from "@/features/shop-admin/model.mjs";
@@ -13,6 +14,7 @@ const sections = [
   ["resumo", "Visão geral", LayoutDashboard],
   ["catalogo", "Catálogo", ShoppingBag],
   ["pedidos", "Pedidos e preparação", ClipboardList],
+  ["demandas", "Demandas do site", Inbox],
 ];
 
 export default function ATRShopAdmin() {
@@ -23,7 +25,7 @@ export default function ATRShopAdmin() {
 function Workspace({ user }) {
   const access = shopAdminAccess(user);
   const [params] = useSearchParams();
-  const menu = sections.filter(([id]) => id !== "pedidos" || access.orders);
+  const menu = sections.filter(([id]) => (id !== "pedidos" || access.orders) && (id !== "demandas" || access.demands));
   const tab = menu.some(([id]) => id === params.get("secao")) ? params.get("secao") : "resumo";
   if (!access.catalog) return null;
   return <div className="rise space-y-5" data-testid="atr-shop-admin-page">
@@ -37,6 +39,7 @@ function Workspace({ user }) {
     {tab==="resumo"&&<Overview ordersAllowed={access.orders}/>}
     {tab==="catalogo"&&<Catalog writable={access.writable}/>}
     {tab==="pedidos"&&<ShopOrdersPanel writable={access.writable} initiallyExpanded/>}
+    {tab==="demandas"&&<ShopDemandsPanel writable={access.demandsWritable}/>}
   </div>;
 }
 
@@ -66,7 +69,7 @@ function Overview({ ordersAllowed }) {
       actionLabel="Ver disponibilidade" description="Dados internos confirmados da empresa ativa. Rascunhos não são vendas."/>
     <div id="module-details" tabIndex={-1} className="atr-module-details-anchor rounded-xl border border-border bg-card p-4">
       <h2 className="font-display font-semibold">Disponibilidade</h2>
-      <p className="mt-1 text-sm text-muted-foreground">Catálogo interno e rascunhos. A importação do histórico da loja, o checkout e os pagamentos ainda não estão disponíveis nesta área.</p>
+      <p className="mt-1 text-sm text-muted-foreground">Catálogo interno, rascunhos e triagem manual de demandas. A importação do histórico da loja, o checkout e os pagamentos ainda não estão disponíveis nesta área.</p>
       {!loading&&(!catalog||(ordersAllowed&&!orders))&&<p role="alert" className="mt-2 text-sm">Parte dos dados não pôde ser confirmada. <button type="button" onClick={()=>setAttempt(x=>x+1)} className="text-primary underline">Atualizar resumo</button></p>}
     </div>
   </>;
