@@ -1,5 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import {createClient} from "https://esm.sh/@supabase/supabase-js@2";
+import {businessProvider,locationPattern,businessMetricsUrl,readBusinessMetrics} from "./business-profile.mjs";
 const base=Deno.env.get("SUPABASE_URL")||"",key=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")||"",anon=Deno.env.get("SUPABASE_ANON_KEY")||"";
 const db=createClient(base,key,{auth:{persistSession:false,autoRefreshToken:false}});
 const cors={"Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"authorization, content-type","Access-Control-Allow-Methods":"GET,PUT,POST,OPTIONS"};
@@ -11,6 +12,39 @@ async function googleGet(url:string,access:string,options:RequestInit={}){
  const data=await r.json().catch(()=>({}));
  if(!r.ok)throw new Error(String(data?.error?.message||data?.error_description||"Google API retornou erro").slice(0,250));
  return data;
+}
+const businessInfo="https://mybusinessbusinessinformation.googleapis.com/v1/";
+const businessAccount="https://mybusinessaccountmanagement.googleapis.com/v1/";
+async function businessConnection(tenant:string){
+ const {data,error}=await db.from("tenant_integrations").select("status,config,secret_refs,updated_at").eq("tenant_id",tenant).eq("provider",businessProvider).maybeSingle();
+ if(error)throw error;
+ return data;
+}
+async function setBusinessSnapshot(ref:string,value:string){
+ const {error}=await db.rpc("store_integration_secret",{secret_name:ref,secret_value:value});
+ if(error)throw error;
+}
+async function getBusinessSnapshot(connection:any){
+ if(connection?.status!=="connected"||!connection?.secret_refs?.snapshot)return null;
+ const data=await secret(connection.secret_refs.snapshot);
+ return data?JSON.parse(data):null;
+}
+async function listGooglePages(url:string,key:string,access:string,limit:number){
+ const list:any[]=[];let next="";
+ for(let page=0;page<limit;page++){
+  const result=await googleGet(url+(next?"&pageToken="+encodeURIComponent(next):""),access);
+  if(Array.isArray(result[key]))list.push(...result[key]);
+  next=String(result.nextPageToken||"");
+  if(!next)break;
+ }
+ return {list,truncated:Boolean(next)};
+}
+function businessError(message:string){
+ if(/quota|rate.?limit|has not been used|disabled|not been enabled|SERVICE_DISABLED/i.test(message))
+  return "A API do Perfil da Empresa está desabilitada, sem acesso aprovado ou atingiu a cota no Google Cloud. Confira o acesso das APIs do Perfil da Empresa no projeto OAuth.";
+ if(/permission|scope|forbidden|unauthenticated|not authorized/i.test(message))
+  return "O Google não autorizou a consulta. Confira se a conta conectada gerencia essa ficha e, se necessário, autorize novamente.";
+ return "O Google não confirmou a operação. Confira o acesso à ficha e tente novamente.";
 }
 Deno.serve(async(req)=>{
  if(req.method==="OPTIONS")return new Response("ok",{headers:cors});
@@ -26,17 +60,78 @@ Deno.serve(async(req)=>{
   const {data:profile}=await db.from("profiles").select("is_super_admin").eq("id",ud.user.id).maybeSingle();
   if((!member||member.role==="client")&&!profile?.is_super_admin)return json({error:"Acesso não autorizado."},403);
   const q=new URL(req.url).searchParams;
+  const mode=q.get("mode");
+  const canManage=profile?.is_super_admin===true||["owner","admin"].includes(member?.role||"");
+  if(mode?.startsWith("business-")){
+   const connected=await businessConnection(tenant);
+   const authorized=connected?.status==="connected"&&Boolean(connected.secret_refs?.refresh_token);
+   if(req.method==="GET"&&mode==="business-status"){
+    const snapshot=await getBusinessSnapshot(connected);
+    return json({authorized,can_manage:canManage,location:authorized?snapshot?.location||null:null,synced_at:authorized?snapshot?.synced_at||null:null});
+   }
+   if(!canManage)return json({error:"Somente administradores podem gerenciar o Perfil da Empresa."},403);
+   const discover=req.method==="GET"&&mode==="business-discover",sync=req.method==="POST"&&mode==="business-sync";
+   if(!discover&&!sync)return json({error:"Método ou ação não permitida."},405);
+   if(!authorized)return json({error:"Autorize o Perfil da Empresa com a conta Google que gerencia sua ficha."},409);
+   const {data:platform}=await db.from("platform_integrations").select("config,secret_refs").eq("provider","google_oauth").maybeSingle();
+   const clientId=safeId(platform?.config?.client_id);
+   const refresh=await secret(connected!.secret_refs.refresh_token);
+   const clientSecret=platform?.secret_refs?.client_secret?await secret(platform.secret_refs.client_secret):"";
+   if(!clientId||!clientSecret||!refresh)return json({error:"Credenciais ausentes. Autorize novamente o Perfil da Empresa."},409);
+   const tokenResponse=await fetch("https://oauth2.googleapis.com/token",{method:"POST",headers:{"Content-Type":"application/x-www-form-urlencoded"},body:new URLSearchParams({client_id:clientId,client_secret:clientSecret,refresh_token:refresh,grant_type:"refresh_token"})});
+   const tokens=await tokenResponse.json().catch(()=>({}));
+   if(!tokenResponse.ok||!tokens.access_token)return json({error:"O Google não renovou a autorização. Reconecte o Perfil da Empresa."},409);
+   const access=String(tokens.access_token);
+   try{
+    if(discover){
+     const accounts=await listGooglePages(businessAccount+"accounts?pageSize=20","accounts",access,2);
+     const properties=new Map<string,{id:string,label:string}>();
+     let truncated=accounts.truncated||accounts.list.length>20;
+     for (const account of accounts.list.slice(0,20)){
+      if(!/^accounts\/[0-9]{1,30}$/.test(account?.name||""))continue;
+      const result=await listGooglePages(businessInfo+account.name+"/locations?readMask=name,title,storeCode&pageSize=100","locations",access,2);
+      truncated ||= result.truncated;
+      for(const item of result.list){
+       if(locationPattern.test(item?.name||"")&&item.title)properties.set(item.name,{id:item.name,label:item.title+(item.storeCode?" · "+item.storeCode:"")});
+      }
+     }
+     return json({properties:[...properties.values()],truncated});
+    }
+    const {location_id}=await req.json().catch(()=>({}));
+    const id=safeId(location_id);
+    if(!locationPattern.test(id))return json({error:"Selecione uma ficha da lista autorizada pelo Google."},400);
+    const info=await googleGet(businessInfo+id+"?readMask=name,title,storeCode",access);
+    if(info.name!==id||!info.title)return json({error:"O Google não confirmou a ficha escolhida."},409);
+    const end=new Date(Date.now()-86400000).toISOString().slice(0,10),start=new Date(Date.now()-30*86400000).toISOString().slice(0,10);
+    const result=await googleGet(businessMetricsUrl(id,start,end),access);
+    const metrics=readBusinessMetrics(result,start,end);
+    const now=new Date().toISOString();
+    const location={id,label:String(info.title)+(info.storeCode?" · "+info.storeCode:"")};
+    const snapshot={source:"business_profile",property_id:id,period_start:start,period_end:end,metrics:{status:"ok",...metrics},synced_at:now};
+    const ref=`tenant_google_business_snapshot_${tenant}_${crypto.randomUUID()}`;
+    await setBusinessSnapshot(ref,JSON.stringify({...snapshot,location}));
+    const refs=connected!.secret_refs;
+    const {data:updated,error}=await db.from("tenant_integrations").update({secret_refs:{...refs,snapshot:ref},updated_at:now}).eq("tenant_id",tenant).eq("provider",businessProvider).eq("status","connected").eq("updated_at",connected!.updated_at).select("id").maybeSingle();
+    if(error||!updated)await setBusinessSnapshot(ref,"").catch(()=>{});
+    if(error)throw error;
+    if(!updated)return json({error:"A conexão mudou durante a consulta. Recarregue e tente novamente."},409);
+    if(refs.snapshot)await setBusinessSnapshot(refs.snapshot,"").catch(()=>{});
+    return json({location,synced_at:now,days_with_data:metrics.daily.length});
+   }catch(error){return json({error:businessError(String((error as Error).message||""))},502);}
+  }
   if(req.method==="GET"&&q.get("mode")==="diagnostics"){
-   const [{data:target},{data:connected},{data:platform},{data:lastRun}]=await Promise.all([
+   const [{data:target},{data:connected},{data:platform},{data:lastRun},business]=await Promise.all([
     db.from("google_sync_targets").select("enabled,gsc_property,ga4_property,ads_customer_id,last_sync_at,last_error").eq("tenant_id",tenant).maybeSingle(),
     db.from("tenant_integrations").select("status,secret_refs").eq("tenant_id",tenant).eq("provider","google").maybeSingle(),
     db.from("platform_integrations").select("secret_refs,config").eq("provider","google_oauth").maybeSingle(),
-    db.from("google_sync_runs").select("run_date,status,message").eq("tenant_id",tenant).order("run_date",{ascending:false}).limit(1).maybeSingle()
+    db.from("google_sync_runs").select("run_date,status,message").eq("tenant_id",tenant).order("run_date",{ascending:false}).limit(1).maybeSingle(),
+    businessConnection(tenant)
    ]);
+   const businessSnapshot=await getBusinessSnapshot(business).catch(()=>null);
    const gsc=Boolean(target?.gsc_property),ga4=Boolean(target?.ga4_property),ads=Boolean(target?.ads_customer_id);
    const oauth=connected?.status==="connected"&&Boolean(connected?.secret_refs?.refresh_token);
    return json({connected:connected?.status==="connected",offline_authorized:oauth,enabled:target?.enabled===true,
-    sources:{search_console:{configured:gsc,ready:oauth&&gsc},analytics:{configured:ga4,ready:oauth&&ga4},ads:{configured:ads,developer_token_configured:Boolean(platform?.secret_refs?.developer_token),ready:oauth&&ads&&Boolean(platform?.secret_refs?.developer_token)}},
+    sources:{business_profile:{authorized:business?.status==="connected"&&Boolean(business.secret_refs?.refresh_token),configured:Boolean(businessSnapshot?.property_id),location_id:businessSnapshot?.property_id||null},search_console:{configured:gsc,ready:oauth&&gsc},analytics:{configured:ga4,ready:oauth&&ga4},ads:{configured:ads,developer_token_configured:Boolean(platform?.secret_refs?.developer_token),ready:oauth&&ads&&Boolean(platform?.secret_refs?.developer_token)}},
     last_sync_at:target?.last_sync_at||null,last_error:target?.last_error||null,last_run:lastRun||null,
     automatic_collection_active:false,message:"A fila diária está agendada, mas ainda exige um executor autenticado para processar as métricas."});
   }
@@ -100,7 +195,9 @@ Deno.serve(async(req)=>{
   if(q.get("mode")==="history"){
    const {data:history,error:he}=await db.from("google_insight_snapshots").select("source,property_id,period_start,period_end,metrics,synced_at").eq("tenant_id",tenant).order("synced_at",{ascending:false}).limit(30);
    if(he)throw he;
-   return json({history:history||[]});
+   const business=await businessConnection(tenant);
+   const snapshot=await getBusinessSnapshot(business).catch(()=>null);
+   return json({history:[...(snapshot?[snapshot]:[]),...(history||[])]});
   }
   const {data:integ,error:ie}=await db.from("tenant_integrations").select("status,config,secret_refs").eq("tenant_id",tenant).eq("provider","google").maybeSingle();
   if(ie)throw ie;
