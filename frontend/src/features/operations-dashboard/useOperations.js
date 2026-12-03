@@ -35,7 +35,7 @@ export function useOperations(user) {
     const idle=setTimeout(()=>{
       if(controller.signal.aborted)return;
       setSecondary(true);
-      if(marketing) start([["diagnostics","/google-insights?mode=diagnostics"],["history","/google-insights?mode=history"],["targets","/google-insights?mode=targets"]]);
+      if(marketing) start([["diagnostics","/google-insights?mode=diagnostics"],["history","/google-insights?mode=history"],["targets","/google-insights?mode=targets"],["business","/google-insights?mode=business-metrics"]]);
     },180);
     return()=>{controller.abort();clearTimeout(idle);};
     // scopeLoaded is a render guard, not a request dependency.

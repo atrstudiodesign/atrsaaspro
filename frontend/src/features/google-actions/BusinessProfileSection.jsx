@@ -51,7 +51,7 @@ export default function BusinessProfileSection({onUpdated}) {
           const {data}=await http.post("/google-insights?mode=business-sync",{location_id:selected},{timeout:65000});
           await refresh();
           onUpdated?.();
-          setNotice({kind:"info",text:data.days_with_data?"Métricas recebidas e salvas no Dashboard.":"Ficha vinculada. O Google ainda não retornou métricas diárias para o período."});
+          setNotice({kind:"info",text:data.days_with_data?"Métricas confirmadas pelo Google e disponíveis no Dashboard.":"Ficha vinculada. O Google ainda não retornou métricas diárias para o período."});
         })}>{selected===status.location?.id?"Atualizar métricas":"Vincular ficha e coletar"}</button>
         <button className={button} type="button" disabled={Boolean(busy)} onClick={()=>{
           if(!window.confirm("Desvincular apenas o Perfil da Empresa e remover suas métricas do Dashboard? Search Console, Analytics e Google Ads não serão alterados."))return;
