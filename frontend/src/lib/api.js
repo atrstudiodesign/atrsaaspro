@@ -42,7 +42,7 @@ http.interceptors.request.use((config) => {
   config.withCredentials = false;
 
   if (/^\/api\/lead-hunter(?:\?|$)/.test(originalUrl)) config.url = originalUrl;
-  else if (originalUrl === "/dashboard") config.url = DASHBOARD_URL;
+  else if (originalUrl === "/dashboard" || originalUrl === "/dashboard?mode=realtime") config.url = DASHBOARD_URL + originalUrl.slice("/dashboard".length);
   else if (originalUrl === "/client-production") config.url = CLIENT_PRODUCTION_URL;
   else if (originalUrl === "/branding/logo") config.url = BRANDING_URL;
   else if (originalUrl === "/project-collaboration") config.url = PROJECT_COLLABORATION_URL;
