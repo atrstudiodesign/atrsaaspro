@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Suspense, lazy, useEffect, useMemo, useState } from "react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import {
   ResponsiveContainer,
   AreaChart,
@@ -190,7 +190,16 @@ const AttentionRow = ({ tone = "p1", title, value, helper, onClick }) => {
   );
 };
 
+const OperationsDashboard = lazy(() => import("@/features/operations-dashboard/OperationsDashboard"));
 export default function Dashboard() {
+  const { user } = useAuth();
+  const { search } = useLocation();
+  const eligible = ["marketing", "agencias"].includes(user?.tenant?.niche_code);
+  const management = new URLSearchParams(search).get("painel") === "gestao";
+  if (eligible && !management) return <Suspense fallback={<p role="status">Carregando Central de Operações…</p>}><OperationsDashboard key={user?.tenant_id || user?.tenant?.id}/></Suspense>;
+  return <>{eligible && <Link className="mb-3 inline-flex text-sm text-primary" to="/app">Voltar à Central de Operações</Link>}<LegacyDashboard key={user?.tenant_id || user?.tenant?.id}/></>;
+}
+function LegacyDashboard() {
   const [data, setData] = useState(null);
   const [error, setError] = useState("");
   const [quickOpen, setQuickOpen] = useState(false);

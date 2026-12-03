@@ -1,6 +1,7 @@
 import "@/components/archive-directory.css";
 import ClientBilling from "@/components/ClientBilling";
 import { useEffect, useMemo, useState } from "react";
+import { useLocation } from "react-router-dom";
 import { Plus, Search, UsersRound, MapPin, SlidersHorizontal, X, Target, FileSignature, FolderKanban, Wallet } from "lucide-react";
 import { toast } from "sonner";
 import { http, apiError } from "@/lib/api";
@@ -36,12 +37,13 @@ function DynamicField({ field, value, onChange }) {
 
 export default function Clientes() {
   const { user } = useAuth();
+  const { state } = useLocation();
   const [items, setItems] = useState([]);
   const [vercelProjects, setVercelProjects] = useState([]);
   const [vercelLoadError,setVercelLoadError] = useState("");
   const [linkingProject, setLinkingProject] = useState("");
   const [niches, setNiches] = useState([]);
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(() => typeof state?.dashboardSearch === "string" ? state.dashboardSearch : "");
   const [open, setOpen] = useState(false);
   const [editingId, setEditingId] = useState(null);
   const [saving, setSaving] = useState(false);
