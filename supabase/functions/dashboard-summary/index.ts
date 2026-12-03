@@ -6,7 +6,7 @@ const cors = {
   "Access-Control-Allow-Headers": "authorization, content-type",
   "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
 };
-const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json" } });
+const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...cors, "Content-Type": "application/json", "Cache-Control": "no-store" } });
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
@@ -27,6 +27,15 @@ Deno.serve(async (req) => {
 
     const { data: userData, error: userError } = await supabase.auth.getUser();
     if (userError || !userData.user) return json({ error: "Sessão inválida ou expirada" }, 401);
+
+    if (req.method === "GET" && new URL(req.url).searchParams.get("mode") === "realtime") {
+      const { data: tenantId, error: scopeError } = await supabase.rpc("current_tenant_id");
+      if (scopeError || !tenantId) return json({ error: "Empresa ativa não identificada." }, 403);
+      // Only the project's anonymous/publishable key, never a service key.
+      const publishableKey = Deno.env.get("SUPABASE_ANON_KEY") || "";
+      if (!publishableKey) return json({ error: "Atualização instantânea indisponível." }, 503);
+      return json({ tenant_id: tenantId, publishable_key: publishableKey });
+    }
 
     const { data, error } = await supabase.rpc("dashboard_summary");
     if (error) return json({ error: "Não foi possível carregar o Dashboard." }, 400);
