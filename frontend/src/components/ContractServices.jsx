@@ -1,3 +1,4 @@
+import {paymentRowsForLink} from "@/features/contracts-overview/model.mjs";
 import {useEffect,useMemo,useState} from "react";
 import {toast} from "sonner";
 import {http,brlFull,apiError} from "@/lib/api";
@@ -7,7 +8,7 @@ export default function ContractServices({contracts=[]}){
  const [form,setForm]=useState({contract_id:"",service_name:"",service_type:"hospedagem",schedule_id:"",domain:""});
  const load=async()=>{try{const r=await Promise.all([http.get("/commercial/contract-services"),http.get("/finance-schedules"),http.get("/finance")]);setLinks(r[0].data||[]);setSchedules(r[1].data||[]);setFinance(r[2].data||[]);}catch(e){toast.error(apiError(e.response?.data?.error,"Falha ao consultar vínculos"));}};
  useEffect(()=>{load()},[]);
- const metrics=useMemo(()=>links.map(l=>{const sc=schedules.find(s=>s.id===l.schedule_id);const rows=finance.filter(f=>f.schedule_id===l.schedule_id);const open=rows.filter(f=>f.status!=="pago");return {...l,schedule:sc,open:open.length,overdue:open.filter(f=>f.due_date&&f.due_date<new Date().toISOString().slice(0,10)).length,paid:rows.filter(f=>f.status==="pago").length};}),[links,schedules,finance]);
+ const metrics=useMemo(()=>links.map(l=>{const sc=schedules.find(s=>s.id===l.schedule_id);const rows=paymentRowsForLink(finance,l);const open=rows.filter(f=>f.status!=="pago");return {...l,schedule:sc,open:open.length,overdue:open.filter(f=>f.due_date&&f.due_date<new Date().toISOString().slice(0,10)).length,paid:rows.filter(f=>f.status==="pago").length};}),[links,schedules,finance]);
  const save=async e=>{e.preventDefault();setSaving(true);try{await http.post("/commercial/contract-services",{...form,schedule_id:form.schedule_id||null});await load();setForm({...form,service_name:"",schedule_id:"",domain:""});toast.success("Serviço vinculado ao contrato");}catch(e){toast.error(apiError(e.response?.data?.error,"Falha ao vincular serviço"));}finally{setSaving(false)}};
  const remove=async id=>{try{await http.delete("/commercial/contract-services/"+id);await load();toast.success("Vínculo removido sem excluir cobranças");}catch(e){toast.error(apiError(e.response?.data?.error));}};
  return <section className="space-y-4 rounded-xl border border-border bg-card p-4">
