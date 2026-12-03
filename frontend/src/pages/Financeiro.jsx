@@ -155,22 +155,15 @@ export default function Financeiro() {
           </div>
         }
       />
-      <ModuleOverview title="Painel financeiro" target={section==="lancamentos"?"module-details":null} description="Valores por vencimento, não por data de pagamento. Os cards incluem todos os status do período; o filtro de status vale para a lista." loading={loadState==="loading"} actionLabel="Ir para lançamentos"
-        cards={[[tab==="receber"?"Total a receber":"Total a pagar",money(stats.total)],[ "Liquidado",money(stats.paid)],["Em aberto",money(stats.open)],["Vencido",money(stats.late)]]}>
-        <div className="atr-finance-charts">
-          <MoneyBars title="Composição do período" subtitle="Liquidado, em aberto a vencer e vencido." values={[[ "Liquidado",stats.paid],["Em aberto sem atraso",stats.open-stats.late],["Vencido",stats.late]]} loading={loadState==="loading"} error={loadState==="error"||!period}/>
-          <MoneyBars title="Comparação por vencimento" subtitle={comparison?"Em relação ao período anterior equivalente.":"Escolha um período para comparar."} values={comparison?[["Período atual",stats.total],["Período anterior",comparison.total]]:[]} loading={loadState==="loading"} error={loadState==="error"||!period} comparison={comparison&&loadState==="ready"?{delta,label:delta===0?"Sem variação":`${delta>0?"Aumento":"Redução"} de ${brlFull(Math.abs(delta))}`}:null}/>
-        </div>
-      </ModuleOverview>
 
-      <div className="flex flex-wrap gap-2 rounded-xl border border-border bg-card p-2" data-testid="finance-sections">
+      <div className="finance-workspaces flex gap-2 rounded-xl border border-border bg-card p-2" role="group" aria-label="Áreas do financeiro" data-testid="finance-sections">
         {[
           ["lancamentos","Lançamentos"],
           ["automaticas","Cobranças automáticas"],
           ["hospedagens","Hospedagens"],
           ["sistemas","Vendas de sistemas"],
         ].map(([id,label])=>(
-          <button key={id} type="button" onClick={()=>setSection(id)}
+          <button key={id} type="button" onClick={()=>setSection(id)} aria-pressed={section===id}
             className={`rounded-md px-3 py-2 text-xs font-semibold ${section===id?"bg-primary text-primary-foreground":"text-muted-foreground hover:bg-secondary hover:text-foreground"}`}>
             {label}
           </button>
@@ -178,7 +171,8 @@ export default function Financeiro() {
       </div>
 
       {section==="lancamentos" && <>
-      <section id="module-details" tabIndex={-1} className="atr-module-details-anchor rounded-xl border border-border bg-card p-4 space-y-3" aria-label="Filtros do financeiro">
+      <section id="module-details" tabIndex={-1} className="atr-module-details-anchor rounded-xl border border-border bg-card p-4 space-y-3" aria-labelledby="finance-filter-title">
+        <h2 id="finance-filter-title" className="font-display text-sm font-semibold">Filtrar lançamentos</h2>
         <div className="flex flex-wrap items-center justify-between gap-2"><div className="flex gap-1 rounded-md border border-border bg-background p-0.5">
           {[["receber","Contas a receber"],["pagar","Contas a pagar"]].map(([id,label])=><button type="button" key={id} onClick={()=>setTab(id)} aria-pressed={tab===id} data-testid={`finance-tab-${id}`} className={`rounded px-3 py-2 text-xs font-semibold ${tab===id?"bg-primary/15 text-primary":"text-muted-foreground"}`}>{label}</button>)}
         </div><button type="button" onClick={()=>{setReview(x=>!x);setLedgerStatus(review?"open":"all");setPreset("all");setQuery("");}} aria-pressed={review} className="rounded-md border border-border px-3 py-2 text-xs font-semibold">Revisar possíveis repetições ({duplicates.groups})</button></div>
@@ -192,52 +186,67 @@ export default function Financeiro() {
         {!period&&<p role="alert" className="text-xs text-destructive">Informe um intervalo de datas válido.</p>}
       </section>
 
-      <div className="overflow-x-auto rounded-xl border border-border bg-card">
-        <table className="w-full min-w-[920px] text-sm" data-testid="finance-table">
-          <thead>
-            <tr className="border-b border-border bg-secondary/30 text-left text-[11px] uppercase tracking-[0.06em] text-muted-foreground">
-              <th className="px-5 py-3 font-semibold">Descrição</th>
-              <th className="px-5 py-3 font-semibold">Projeto</th>
-              <th className="px-5 py-3 font-semibold">Categoria</th>
-              <th className="px-5 py-3 font-semibold">Vencimento</th>
-              <th className="px-5 py-3 text-right font-semibold">Valor</th>
-              <th className="px-5 py-3 font-semibold">Status</th>
-              <th className="px-5 py-3" />
+      <ModuleOverview title="Painel financeiro" target="finance-ledger" description="Valores por vencimento, não por data de pagamento. Os cards incluem todos os status do período; o filtro de status vale para a lista." loading={loadState==="loading"} actionLabel="Ir para lançamentos"
+        cards={[[tab==="receber"?"Total a receber":"Total a pagar",money(stats.total)],[ "Liquidado",money(stats.paid)],["Em aberto",money(stats.open)],["Vencido",money(stats.late)]]}>
+        <div className="atr-finance-charts">
+          <MoneyBars title="Composição do período" subtitle="Liquidado, em aberto a vencer e vencido." values={[[ "Liquidado",stats.paid],["Em aberto sem atraso",stats.open-stats.late],["Vencido",stats.late]]} loading={loadState==="loading"} error={loadState==="error"||!period}/>
+          <MoneyBars title="Comparação por vencimento" subtitle={comparison?"Em relação ao período anterior equivalente.":"Escolha um período para comparar."} values={comparison?[["Período atual",stats.total],["Período anterior",comparison.total]]:[]} loading={loadState==="loading"} error={loadState==="error"||!period} comparison={comparison&&loadState==="ready"?{delta,label:delta===0?"Sem variação":`${delta>0?"Aumento":"Redução"} de ${brlFull(Math.abs(delta))}`}:null}/>
+        </div>
+      </ModuleOverview>
+
+      <section id="finance-ledger" tabIndex={-1} aria-labelledby="finance-ledger-title" className="atr-module-details-anchor rounded-xl border border-border bg-card">
+        <header className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-3">
+          <div><h2 id="finance-ledger-title" className="font-display text-base font-semibold">{tab==="receber"?"Lançamentos a receber":"Lançamentos a pagar"}</h2>
+            <p className="text-xs text-muted-foreground">Resultado dos filtros acima, por vencimento.</p></div>
+          {loadState==="ready"&&period&&<span role="status" className="rounded-lg border border-border px-2.5 py-1 text-xs text-muted-foreground">{filtered.length} {filtered.length===1?"lançamento":"lançamentos"}</span>}
+        </header>
+        <div className="finance-ledger-scroll">
+        <table role="table" aria-labelledby="finance-ledger-title" className="finance-ledger-table w-full text-sm" data-testid="finance-table">
+          <thead role="rowgroup">
+            <tr role="row" className="border-b border-border bg-secondary/30 text-left text-[11px] uppercase tracking-[0.06em] text-muted-foreground">
+              <th scope="col" role="columnheader" className="px-5 py-3 font-semibold">Descrição</th>
+              <th scope="col" role="columnheader" className="px-5 py-3 font-semibold">Projeto</th>
+              <th scope="col" role="columnheader" className="px-5 py-3 font-semibold">Categoria</th>
+              <th scope="col" role="columnheader" className="px-5 py-3 font-semibold">Vencimento</th>
+              <th scope="col" role="columnheader" className="px-5 py-3 text-right font-semibold">Valor</th>
+              <th scope="col" role="columnheader" className="px-5 py-3 font-semibold">Status</th>
+              <th scope="col" role="columnheader" className="px-5 py-3"><span className="sr-only">Ações</span></th>
             </tr>
           </thead>
-          <tbody>
+          <tbody role="rowgroup">
             {filtered.map((i) => {
               const late = i.status !== "pago" && i.due_date && i.due_date < today;
               const displayStatus = late && i.status !== "pago" ? "atrasado" : i.status;
               return (
-                <tr key={i.id} className="border-b border-border/60 last:border-0 hover:bg-secondary/30">
-                  <td className="px-5 py-3.5">
+                <tr role="row" key={i.id} className="border-b border-border/60 last:border-0 hover:bg-secondary/30">
+                  <td role="cell" className="finance-entry-name px-5 py-3.5">
                     <p className="font-medium">{i.description}</p>
                     {i.client && <p className="mt-0.5 text-xs text-muted-foreground">{i.client}</p>}
                     {duplicates.ids.has(i.id)&&<span className="text-xs text-amber-500">Possível repetição · confira antes de alterar</span>}
                   </td>
-                  <td className="px-5 py-3.5 text-muted-foreground">{i.project_id ? projectName(i.project_id) : "—"}</td>
-                  <td className="px-5 py-3.5 text-muted-foreground">{i.category || "Geral"}</td>
-                  <td className={`px-5 py-3.5 font-mono text-xs ${late ? "font-semibold text-destructive" : "text-muted-foreground"}`}>{i.due_date ? new Date(`${i.due_date}T12:00:00`).toLocaleDateString("pt-BR") : "—"}</td>
-                  <td className="px-5 py-3.5 text-right font-mono text-xs font-semibold">{brlFull(i.amount)}</td>
-                  <td className="px-5 py-3.5">
-                    <select value={i.status} onChange={(e) => update(i.id, { status: e.target.value })} data-testid={`finance-status-${i.id}`}
+                  <td role="cell" data-label="Projeto" className="px-5 py-3.5 text-muted-foreground">{i.project_id ? projectName(i.project_id) : "—"}</td>
+                  <td role="cell" data-label="Categoria" className="px-5 py-3.5 text-muted-foreground">{i.category || "Geral"}</td>
+                  <td role="cell" data-label="Vencimento" className={`px-5 py-3.5 font-mono text-xs ${late ? "font-semibold text-destructive" : "text-muted-foreground"}`}>{i.due_date ? new Date(`${i.due_date}T12:00:00`).toLocaleDateString("pt-BR") : "—"}</td>
+                  <td role="cell" data-label="Valor" className="finance-entry-value px-5 py-3.5 text-right font-mono text-xs font-semibold">{brlFull(i.amount)}</td>
+                  <td role="cell" data-label="Status" className="px-5 py-3.5">
+                    <select aria-label={`Status: ${i.description}`} value={i.status} onChange={(e) => update(i.id, { status: e.target.value })} data-testid={`finance-status-${i.id}`}
                       className={`h-8 rounded-md border px-2 text-xs outline-none ${displayStatus === "pago" ? "border-emerald-500/30 bg-emerald-500/5 text-emerald-600 dark:text-emerald-400" : displayStatus === "atrasado" ? "border-destructive/30 bg-destructive/5 text-destructive" : "border-input bg-background"}`}>
                       {STATUS.map((s) => <option key={s} value={s}>{STATUS_LABEL[s]}</option>)}
                     </select>
                   </td>
-                  <td className="px-5 py-3.5 text-right">
+                  <td role="cell" className="finance-entry-actions px-5 py-3.5 text-right">
                     <RecordActions testIdPrefix={`finance-${i.id}`} title={i.description} text={`${i.kind==="receber"?"A receber":"A pagar"} · ${brlFull(i.amount)} · venc. ${i.due_date||"sem data"}`} onEdit={()=>openEdit(i)} onDelete={()=>remove(i.id)} document={{type:i.kind==="receber"?"CONTA A RECEBER":"CONTA A PAGAR",number:String(i.id).slice(0,8).toUpperCase(),title:i.description,subtitle:i.category||"Financeiro",company:user?.tenant_name||"ATR Studio",issuer:documentIssuerFromUser(user),recipient:[{label:"Cliente",value:i.client||"Não informado"},{label:"Projeto",value:i.project_id?projectName(i.project_id):"Sem projeto"},{label:"Vencimento",value:i.due_date?new Date(`${i.due_date}T12:00:00`).toLocaleDateString("pt-BR"):"—"},{label:"Status",value:STATUS_LABEL[i.status]||i.status}],rows:[{description:i.description,quantity:1,unit:Number(i.amount||0),total:Number(i.amount||0)}],total:Number(i.amount||0),notes:`Categoria: ${i.category||"Geral"}`,responsible:user?.name||"Responsável"}}/>
                   </td>
                 </tr>
               );
             })}
             {filtered.length === 0 && (
-              <tr><td colSpan={7} className="px-5 py-12 text-center text-sm text-muted-foreground">{loadState==="loading"?"Carregando lançamentos…":loadState==="error"?"Não foi possível carregar os lançamentos.":!period?"Selecione datas válidas.":"Nenhum lançamento neste filtro."}</td></tr>
+              <tr role="row" className="finance-ledger-empty"><td role="cell" colSpan={7} className="px-5 py-12 text-center text-sm text-muted-foreground">{loadState==="loading"?"Carregando lançamentos…":loadState==="error"?"Não foi possível carregar os lançamentos.":!period?"Selecione datas válidas.":"Nenhum lançamento neste filtro."}</td></tr>
             )}
           </tbody>
         </table>
-      </div>
+        </div>
+      </section>
       </>}
 
       {section==="automaticas" && <section className="rounded-xl border border-border bg-card p-4 space-y-3">
