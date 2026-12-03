@@ -1,6 +1,7 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import {createClient} from "https://esm.sh/@supabase/supabase-js@2";
 import {businessProvider,locationPattern,businessMetricsUrl,readBusinessMetrics} from "./business-profile.mjs";
+import {collectAds,discoverAds,validAdsId} from "./google-ads.mjs";
 const base=Deno.env.get("SUPABASE_URL")||"",key=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")||"",anon=Deno.env.get("SUPABASE_ANON_KEY")||"";
 const db=createClient(base,key,{auth:{persistSession:false,autoRefreshToken:false}});
 const cors={"Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"authorization, content-type","Access-Control-Allow-Methods":"GET,PUT,POST,OPTIONS"};
@@ -123,10 +124,9 @@ Deno.serve(async(req)=>{
    }catch(error){return json({error:businessError(String((error as Error).message||""))},502);}
   }
   if(req.method==="GET"&&q.get("mode")==="diagnostics"){
-   const [{data:target},{data:connected},{data:platform},{data:lastRun},business]=await Promise.all([
+   const [{data:target},{data:connected},{data:lastRun},business]=await Promise.all([
     db.from("google_sync_targets").select("enabled,gsc_property,ga4_property,ads_customer_id,last_sync_at,last_error").eq("tenant_id",tenant).maybeSingle(),
     db.from("tenant_integrations").select("status,secret_refs").eq("tenant_id",tenant).eq("provider","google").maybeSingle(),
-    db.from("platform_integrations").select("secret_refs,config").eq("provider","google_oauth").maybeSingle(),
     db.from("google_sync_runs").select("run_date,status,message").eq("tenant_id",tenant).order("run_date",{ascending:false}).limit(1).maybeSingle(),
     businessConnection(tenant)
    ]);
@@ -134,7 +134,7 @@ Deno.serve(async(req)=>{
    const gsc=Boolean(target?.gsc_property),ga4=Boolean(target?.ga4_property),ads=Boolean(target?.ads_customer_id);
    const oauth=connected?.status==="connected"&&Boolean(connected?.secret_refs?.refresh_token);
    return json({connected:connected?.status==="connected",offline_authorized:oauth,enabled:target?.enabled===true,
-    sources:{business_profile:{authorized:business?.status==="connected"&&Boolean(business.secret_refs?.refresh_token),configured:Boolean(businessLocation),location_id:businessLocation||null},search_console:{configured:gsc,ready:oauth&&gsc},analytics:{configured:ga4,ready:oauth&&ga4},ads:{configured:ads,developer_token_configured:Boolean(platform?.secret_refs?.developer_token),ready:oauth&&ads&&Boolean(platform?.secret_refs?.developer_token)}},
+    sources:{business_profile:{authorized:business?.status==="connected"&&Boolean(business.secret_refs?.refresh_token),configured:Boolean(businessLocation),location_id:businessLocation||null},search_console:{configured:gsc,ready:oauth&&gsc},analytics:{configured:ga4,ready:oauth&&ga4},ads:{configured:ads,ready:oauth&&ads}},
     last_sync_at:target?.last_sync_at||null,last_error:target?.last_error||null,last_run:lastRun||null,
     automatic_collection_active:false,message:"A fila diária está agendada, mas ainda exige um executor autenticado para processar as métricas."});
   }
@@ -193,14 +193,15 @@ Deno.serve(async(req)=>{
    const {data,error}=await db.from("google_sync_targets").select("*").eq("tenant_id",tenant).maybeSingle();
    if(error)throw error;return json({target:data||null});
   }
-  if(req.method!=="GET")return json({error:"Método não permitido"},405);
+  if(mode?.startsWith("ads-")&&!canManage)return json({error:"Somente administradores podem gerenciar o Google Ads."},403);
+  if(req.method!=="GET"&&!(mode==="ads-link"&&req.method==="POST"))return json({error:"Método não permitido"},405);
 
   if(q.get("mode")==="history"){
    const {data:history,error:he}=await db.from("google_insight_snapshots").select("source,property_id,period_start,period_end,metrics,synced_at").eq("tenant_id",tenant).order("synced_at",{ascending:false}).limit(30);
    if(he)throw he;
    return json({history:history||[]});
   }
-  const {data:integ,error:ie}=await db.from("tenant_integrations").select("status,config,secret_refs").eq("tenant_id",tenant).eq("provider","google").maybeSingle();
+  const {data:integ,error:ie}=await db.from("tenant_integrations").select("status,config,secret_refs,updated_at").eq("tenant_id",tenant).eq("provider","google").maybeSingle();
   if(ie)throw ie;
   if(integ?.status!=="connected")return json({connected:false,message:"Conecte sua Conta Google antes de consultar as métricas."});
   const {data:platform}=await db.from("platform_integrations").select("config,secret_refs").eq("provider","google_oauth").maybeSingle();
@@ -212,6 +213,32 @@ Deno.serve(async(req)=>{
   const tk=await tr.json().catch(()=>({}));
   if(!tr.ok||!tk.access_token)return json({connected:true,requires_reconnect:true,message:"A autorização Google expirou ou foi revogada. Reconecte sua conta."},409);
   const access=String(tk.access_token);
+  if(mode==="ads-discover"&&req.method==="GET"){
+   try{
+    const ids=await discoverAds(access);
+    return json({connected:true,properties:ids.map(id=>({id,label:id.slice(0,3)+"-"+id.slice(3,6)+"-"+id.slice(6)}))});
+   }catch(e){return json({error:(e as Error).message},502);}
+  }
+  if(mode==="ads-link"&&req.method==="POST"){
+   if(!canManage)return json({error:"Somente administradores podem vincular uma conta."},403);
+   const b=await req.json().catch(()=>({}));
+   const id=safeId(b.customer_id).replace(/-/g,"");
+   if(!validAdsId(id))return json({error:"Selecione uma conta Google Ads válida."},400);
+   try{
+    const ids=await discoverAds(access);
+    if(!ids.includes(id))return json({error:"A conta escolhida não foi confirmada na lista do Google para este login."},403);
+    const end=new Date(Date.now()-86400000).toISOString().slice(0,10),start=new Date(Date.now()-30*86400000).toISOString().slice(0,10);
+    const metric=await collectAds(access,id,start,end);
+    const {data:current,error:currentError}=await db.from("tenant_integrations").select("status,updated_at").eq("tenant_id",tenant).eq("provider","google").maybeSingle();
+    if(currentError||current?.status!=="connected"||current.updated_at!==integ.updated_at)return json({error:"A Conta Google mudou. Abra novamente a conexão e tente de novo."},409);
+    const now=new Date().toISOString();
+    const {error:historyError}=await db.from("google_insight_snapshots").upsert({tenant_id:tenant,source:"ads",property_id:id,period_start:start,period_end:end,metrics:metric,synced_at:now},{onConflict:"tenant_id,source,property_id,period_start,period_end"});
+    if(historyError)return json({error:"O Google respondeu, mas o SaaS não confirmou o salvamento. A conta não foi vinculada."},502);
+    const {error:targetError}=await db.from("google_sync_targets").upsert({tenant_id:tenant,ads_customer_id:id},{onConflict:"tenant_id"});
+    if(targetError)return json({error:"O SaaS não conseguiu vincular a conta à empresa ativa."},502);
+    return json({customer_id:id,days_with_data:metric.daily.length,synced_at:now});
+   }catch(e){return json({error:(e as Error).message},502);}
+  }
   if(q.get("mode")==="discover"){
    const sources:Record<string,unknown>={};
    try{
@@ -250,16 +277,10 @@ Deno.serve(async(req)=>{
     sources.analytics={status:"ok",property:ga4,daily,users:daily.reduce((n:number,x:any)=>n+x.users,0),sessions:daily.reduce((n:number,x:any)=>n+x.sessions,0),views:daily.reduce((n:number,x:any)=>n+x.views,0),conversions:daily.reduce((n:number,x:any)=>n+x.conversions,0)};
    }catch(e){sources.analytics={status:"error",message:(e as Error).message};}
   }else sources.analytics={status:"needs_property",message:"Informe o ID numérico da propriedade GA4."};
-  const devRef=safeId(platform?.secret_refs?.developer_token);
-  if(adsId&&devRef){
-   try{
-    const developerToken=await secret(devRef);
-    const res=await googleGet("https://googleads.googleapis.com/v26/customers/"+adsId+"/googleAds:searchStream",access,{method:"POST",headers:{"Content-Type":"application/json","developer-token":developerToken},body:JSON.stringify({query:"SELECT metrics.clicks, metrics.impressions, metrics.cost_micros, metrics.conversions FROM customer WHERE segments.date BETWEEN '"+start+"' AND '"+end+"'"})});
-    const rows=(Array.isArray(res)?res:[res]).flatMap((batch:any)=>batch.results||[]);
-    const total=rows.reduce((v:any,r:any)=>({clicks:v.clicks+Number(r.metrics?.clicks||0),impressions:v.impressions+Number(r.metrics?.impressions||0),cost:v.cost+Number(r.metrics?.costMicros||0)/1000000,conversions:v.conversions+Number(r.metrics?.conversions||0)}),{clicks:0,impressions:0,cost:0,conversions:0});
-    sources.ads={status:"ok",customer_id:adsId,...total};
-   }catch(e){sources.ads={status:"error",message:(e as Error).message};}
-  }else sources.ads={status:"needs_configuration",message:adsId?"Google Ads requer developer token autorizado na plataforma.":"Informe o ID da conta Google Ads."};
+  if(adsId){
+   try{sources.ads=await collectAds(access,adsId,start,end);}
+   catch(e){sources.ads={status:"error",message:(e as Error).message};}
+  }else sources.ads={status:"needs_configuration",message:"Vincule uma conta Google Ads autorizada."};
   const records=Object.entries(sources).filter(([,value])=>(value as any)?.status==="ok").map(([source,value])=>({
    tenant_id:tenant,source,property_id:String((value as any).property||(value as any).customer_id||""),period_start:start,period_end:end,metrics:value,synced_at:results.synced_at as string
   })).filter(r=>r.property_id);

@@ -57,3 +57,10 @@
 .atr-ops-live{display:flex;align-items:center;gap:6px;color:var(--ops-muted);font-size:11px;min-width:0}
 .atr-ops-live span{width:7px;height:7px;border-radius:50%;background:currentColor;flex:none}
 .atr-ops-live[data-live-mode=live]{color:var(--ops-accent)}
+
+.atr-ops-plot{position:relative;min-width:0;border:1px solid var(--ops-border);border-radius:12px;background:radial-gradient(ellipse at 40% 110%,color-mix(in srgb,var(--ops-accent) 12%,transparent),transparent 68%),var(--ops-panel);color:var(--ops-muted)}
+.atr-ops-plot-motion{height:100%;width:100%;min-width:0;animation:atr-plot-reveal .48s cubic-bezier(.2,.65,.2,1) both}
+.atr-ops-plot .recharts-area-curve{filter:drop-shadow(0 0 3px currentColor)}
+.atr-ops-plot-empty{min-height:64px;display:grid;place-items:center;border:1px dashed var(--ops-border);border-radius:10px;color:var(--ops-muted);font-size:11px;padding:8px 10px;text-align:center}
+@keyframes atr-plot-reveal{from{opacity:0;transform:translateY(3px)}to{opacity:1;transform:translateY(0)}}
+@media(prefers-reduced-motion:reduce){.atr-ops-plot-motion{animation:none}}
