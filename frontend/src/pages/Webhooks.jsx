@@ -1,29 +1,79 @@
-import { ModuleOverview, countRows } from "@/features/module-overviews/ModuleOverview";
-import { useEffect, useMemo, useState } from "react";
-import { RefreshCw, Search, Copy, RotateCcw, Trash2, ShieldCheck } from "lucide-react";
+import { ModuleOverview } from "@/features/module-overviews/ModuleOverview";
+import { useEffect,useMemo,useRef,useState } from "react";
+import { RefreshCw,Search,Copy,RotateCcw,Trash2,ShieldCheck } from "lucide-react";
 import { toast } from "sonner";
-import { http, apiError } from "@/lib/api";
-import { PageHeader } from "@/components/ui-kit";
+import { http,apiError } from "@/lib/api";
+import { FUNCTIONS_BASE } from "@/lib/runtimeConfig";
+import { PageHeader,inputCls } from "@/components/ui-kit";
 import { useAuth } from "@/context/AuthContext";
+import {canRetryWebhook,displayDate,selectWebhooks,webhookState} from "@/features/billing-ops/model";
 
+const tones={ok:"bg-primary/10 text-primary",danger:"bg-destructive/10 text-destructive",wait:"bg-amber-500/10 text-amber-700 dark:text-amber-400",neutral:"bg-secondary text-muted-foreground"};
 export default function Webhooks(){
- const {user}=useAuth();const [items,setItems]=useState([]),[query,setQuery]=useState(""),[loading,setLoading]=useState(true);
- const load=async()=>{setLoading(true);try{const {data}=await http.get("/growth/webhooks");setItems(data||[])}catch(e){toast.error(apiError(e.response?.data?.error,"Não foi possível carregar webhooks."))}finally{setLoading(false)}};
+ const {user}=useAuth();
+ const [items,setItems]=useState([]),[query,setQuery]=useState(""),[provider,setProvider]=useState(""),[status,setStatus]=useState("");
+ const [state,setState]=useState("loading"),[limit,setLimit]=useState(12),[working,setWorking]=useState("");
+ const lock=useRef(false);
+ const load=async()=>{
+  setState("loading");
+  try{const {data}=await http.get("/growth/webhooks");if(!Array.isArray(data))throw new Error();setItems(data);setState("ready");}
+  catch(_){setItems([]);setState("error");}
+ };
  useEffect(()=>{load()},[]);
- const mpEndpoint=user?.tenant_id?`https://yieztrbgvkzfcghaqfcs.supabase.co/functions/v1/webhook-receiver?provider=mercado_pago&tenant=${user.tenant_id}`:"";
- const list=useMemo(()=>{const q=query.trim().toLowerCase();return items.filter(x=>!q||`${x.provider} ${x.event_key} ${x.external_id} ${x.status}`.toLowerCase().includes(q))},[items,query]);
- const copy=async()=>{try{await navigator.clipboard.writeText(mpEndpoint);toast.success("Endpoint copiado")}catch(_){toast.error("Não foi possível copiar.")}};
- const retry=async x=>{try{await http.post(`/growth/webhooks/${x.id}/retry`,{});toast.success("Evento recolocado na fila");await load()}catch(e){toast.error(apiError(e.response?.data?.error,"Não foi possível reenfileirar."))}};
- const remove=async x=>{if(!window.confirm("Excluir este log de webhook?"))return;try{await http.delete(`/growth/webhooks/${x.id}`);setItems(s=>s.filter(y=>y.id!==x.id))}catch(e){toast.error(apiError(e.response?.data?.error,"Não foi possível excluir."))}};
- const tone=s=>s==="received"||s==="processed"?"bg-primary/10 text-primary":s==="rejected"||s==="failed"?"bg-destructive/10 text-destructive":"bg-amber-500/10 text-amber-500";
- return <div className="rise space-y-6">
-  <PageHeader title="Webhooks" subtitle="Eventos externos, validação de assinatura, tentativas e reprocessamento por empresa." action={<button onClick={load} disabled={loading} className="inline-flex items-center gap-2 rounded-md border border-border px-3 py-2 text-sm font-semibold"><RefreshCw size={14} className={loading?"animate-spin":""}/>Atualizar</button>}/>
-  <ModuleOverview loading={loading} cards={[["Eventos registrados",countRows(items)],["Provedores",items.length?new Set(items.map(x=>x.provider).filter(Boolean)).size:null],["Resultados da busca",items.length?list.length:null]]}/>
+ const ready=state==="ready",pending=state==="loading";
+ const mpEndpoint=user?.tenant_id?`${FUNCTIONS_BASE}/webhook-receiver?provider=mercado_pago&tenant=${encodeURIComponent(user.tenant_id)}`:"";
+ const list=useMemo(()=>selectWebhooks(items,{query,provider,status}),[items,query,provider,status]);
+ const providers=[...new Set(items.map(x=>x.provider).filter(Boolean))].sort();
+ const copy=async()=>{try{await navigator.clipboard.writeText(mpEndpoint);toast.success("Endpoint copiado");}catch(_){toast.error("Não foi possível copiar.");}};
+ const perform=async(id,run)=>{
+  if(lock.current)return;lock.current=true;setWorking(id);
+  try{await run();}
+  catch(e){toast.error(apiError(e.response?.data?.error,"Não foi possível concluir a ação."));}
+  finally{lock.current=false;setWorking("");}
+ };
+ const retry=x=>{
+  if(!canRetryWebhook(x)||!window.confirm("Recolocar este evento na fila de processamento? Isso não confirma uma nova entrega."))return;
+  return perform(x.id,async()=>{await http.post(`/growth/webhooks/${x.id}/retry`,{});toast.success("Evento recolocado na fila. A entrega ainda não foi confirmada.");await load();});
+ };
+ const remove=x=>{
+  if(!window.confirm("Excluir apenas este log de webhook? O registro de origem não será removido."))return;
+  return perform(x.id,async()=>{await http.delete(`/growth/webhooks/${x.id}`);setItems(s=>s.filter(y=>y.id!==x.id));toast.success("Log excluído.");});
+ };
+ const cards=[
+  ["Eventos recentes",items.length],
+  ["Na fila ou em processamento",items.filter(x=>["pending","processing"].includes(x.status)).length],
+  ["Processados",items.filter(x=>x.status==="processed").length],
+  ["Falharam ou foram rejeitados",items.filter(x=>["failed","rejected"].includes(x.status)).length],
+ ].map(([label,value])=>[label,ready?value:null]);
+ return <div className="rise space-y-5" data-testid="webhooks-console">
+  <PageHeader title="Webhooks" subtitle="Acompanhe o recebimento e o processamento de eventos da empresa ativa." action={<button onClick={load} disabled={pending||Boolean(working)} className="inline-flex items-center gap-2 rounded-md border border-border px-3 py-2 text-sm font-semibold"><RefreshCw size={14} className={pending?"animate-spin":""}/>Atualizar</button>}/>
+  <ModuleOverview loading={pending} cards={cards}/>
   <div id="module-details" className="atr-module-details-anchor" tabIndex={-1} aria-label="Detalhes do módulo"/>
-
-  <section className="rounded-xl border border-primary/20 bg-primary/5 p-5"><div className="flex items-start gap-3"><ShieldCheck size={18} className="mt-0.5 text-primary"/><div className="min-w-0 flex-1"><p className="font-semibold">Mercado Pago · endpoint assinado</p><p className="mt-1 text-xs leading-5 text-muted-foreground">Use este endpoint na configuração de Webhooks do Mercado Pago. A origem é validada por HMAC SHA-256 usando o header x-signature antes de o evento entrar no painel.</p><div className="mt-3 flex flex-col gap-2 sm:flex-row"><code className="min-w-0 flex-1 overflow-x-auto rounded-md border border-border bg-background px-3 py-2 text-[10px]">{mpEndpoint||"Tenant indisponível"}</code><button onClick={copy} disabled={!mpEndpoint} className="inline-flex items-center justify-center gap-2 rounded-md border border-border px-3 py-2 text-xs font-semibold"><Copy size={13}/>Copiar</button></div></div></div></section>
-  <section className="rounded-xl border border-border bg-card"><div className="flex flex-col gap-3 border-b border-border p-4 sm:flex-row sm:items-center sm:justify-between"><div><h2 className="font-display font-semibold">Eventos recebidos</h2><p className="text-xs text-muted-foreground">Payloads ficam isolados por tenant e o painel não expõe secrets.</p></div><div className="relative"><Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground"/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Buscar evento" className="h-9 w-64 rounded-md border border-input bg-background pl-8 pr-3 text-xs"/></div></div>
-   <div className="overflow-x-auto"><table className="w-full min-w-[980px] text-sm"><thead><tr className="border-b border-border bg-secondary/30 text-left text-[10px] uppercase tracking-[.08em] text-muted-foreground"><th className="px-4 py-3">Data</th><th className="px-4 py-3">Provedor</th><th className="px-4 py-3">Evento</th><th className="px-4 py-3">ID externo</th><th className="px-4 py-3">Status</th><th className="px-4 py-3">Tentativas</th><th className="px-4 py-3 text-right">Ações</th></tr></thead><tbody>{list.map(x=><tr key={x.id} className="border-b border-border/60"><td className="px-4 py-3 text-xs">{new Date(x.received_at).toLocaleString("pt-BR")}</td><td className="px-4 py-3 font-semibold">{x.provider}</td><td className="px-4 py-3 text-xs">{x.event_key||"—"}</td><td className="px-4 py-3 font-mono text-xs">{x.external_id||"—"}</td><td className="px-4 py-3"><span className={`rounded-full px-2 py-1 text-[10px] font-semibold ${tone(x.status)}`}>{x.status}</span>{x.error&&<p className="mt-1 max-w-[260px] truncate text-[10px] text-destructive">{x.error}</p>}</td><td className="px-4 py-3">{x.attempts||0}</td><td className="px-4 py-3"><div className="flex justify-end gap-2"><button onClick={()=>retry(x)} title="Reprocessar" className="flex h-8 w-8 items-center justify-center rounded-md border border-border text-muted-foreground hover:text-primary"><RotateCcw size={13}/></button><button onClick={()=>remove(x)} title="Excluir log" className="flex h-8 w-8 items-center justify-center rounded-md border border-destructive/30 text-destructive"><Trash2 size={13}/></button></div></td></tr>)}{!loading&&!list.length&&<tr><td colSpan={7} className="p-10 text-center text-muted-foreground">Nenhum webhook recebido ainda.</td></tr>}</tbody></table></div>
+  <details className="rounded-xl border border-border bg-card p-4">
+   <summary className="cursor-pointer text-sm font-semibold"><ShieldCheck size={15} className="mr-2 inline text-primary"/>Endpoint do Mercado Pago</summary>
+   <p className="mt-2 text-xs text-muted-foreground">Use nas configurações do provedor. A assinatura é validada antes de aceitar o evento.</p>
+   <div className="mt-2 flex flex-wrap gap-2"><code className="min-w-0 flex-1 break-all rounded border border-border bg-background p-2 text-[10px]">{mpEndpoint||"Empresa indisponível"}</code><button onClick={copy} disabled={!mpEndpoint} className="inline-flex items-center gap-2 rounded-md border border-border px-3 py-2 text-xs font-semibold"><Copy size={13}/>Copiar</button></div>
+  </details>
+  <section className="space-y-3 rounded-xl border border-border bg-card p-4" aria-label="Histórico de webhooks">
+   <header><h2 className="font-display font-semibold">Histórico de eventos</h2><p className="text-xs text-muted-foreground">Últimos eventos retornados pelo sistema. Sem payload ou assinatura na tela.</p></header>
+   <div className="flex flex-wrap gap-2">
+    <div className="relative min-w-[180px] flex-1"><Search size={14} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-muted-foreground"/><input aria-label="Buscar evento" value={query} onChange={e=>{setQuery(e.target.value);setLimit(12);}} placeholder="Evento ou ID externo" className={`${inputCls} pl-8`}/></div>
+    <select aria-label="Provedor" value={provider} onChange={e=>{setProvider(e.target.value);setLimit(12);}} className={`${inputCls} !w-auto`}><option value="">Todos os provedores</option>{providers.map(p=><option key={p}>{p}</option>)}</select>
+    <select aria-label="Status do webhook" value={status} onChange={e=>{setStatus(e.target.value);setLimit(12);}} className={`${inputCls} !w-auto`}><option value="">Todos os status</option>{["pending","received","processing","processed","failed","rejected"].map(x=><option value={x} key={x}>{webhookState(x)[0]}</option>)}</select>
+   </div>
+   {pending&&<p role="status" className="text-xs text-muted-foreground">Consultando eventos…</p>}
+   {state==="error"&&<p role="alert" className="text-sm text-destructive">O histórico não carregou. Confirme suas permissões ou clique em Atualizar.</p>}
+   {ready&&!list.length&&<p className="rounded border border-dashed border-border p-4 text-sm text-muted-foreground">{items.length?"Nenhum evento corresponde a esses filtros.":"Nenhum evento registrado na empresa ativa."}</p>}
+   {ready&&list.slice(0,limit).map(x=>{
+     const [label,tone]=webhookState(x.status);
+     return <article key={x.id} className="grid min-w-0 gap-2 rounded-lg border border-border bg-background/55 p-3 md:grid-cols-[minmax(0,1fr)_auto]">
+      <div className="min-w-0"><p className="break-words text-sm font-semibold">{x.event_key||"Evento sem identificação"}</p><p className="break-all text-xs text-muted-foreground">{x.provider||"Provedor não informado"} · {displayDate(x.received_at)}{x.external_id?` · ID ${x.external_id}`:""}</p></div>
+      <div className="flex flex-wrap items-center gap-2"><span className={`rounded-full px-2 py-1 text-[10px] font-semibold ${tones[tone]}`}>{label}</span><span className="text-xs text-muted-foreground">Tentativas: {x.attempts??"—"}</span>
+      {canRetryWebhook(x)&&<button type="button" disabled={Boolean(working)} onClick={()=>retry(x)} aria-label="Reenfileirar evento" className="rounded-md border border-border p-2 text-muted-foreground"><RotateCcw size={13}/></button>}
+      <button type="button" disabled={Boolean(working)} onClick={()=>remove(x)} aria-label="Excluir log" className="rounded-md border border-destructive/30 p-2 text-destructive"><Trash2 size={13}/></button></div>
+     </article>
+   })}
+   {ready&&list.length>limit&&<button type="button" onClick={()=>setLimit(n=>n+12)} className="rounded-md border border-border px-3 py-2 text-xs font-semibold">Mostrar mais eventos ({list.length-limit})</button>}
   </section>
  </div>;
 }
