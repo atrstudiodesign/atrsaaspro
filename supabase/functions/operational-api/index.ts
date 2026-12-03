@@ -27,6 +27,57 @@ Deno.serve(async(req)=>{
     if(error)return json({error:"Não foi possível consultar a seleção da loja."},503);
     return json({service_ids:(data||[]).map((row:{service_id:string})=>row.service_id)});
   }
+  if(path==="/shop-orders"||path==="/shop-orders/options"||path.startsWith("/shop-orders/")){
+    const denied=(await requirePermission("clients.read"))||(await requirePermission("services.read"))||
+      (req.method!=="GET"||path==="/shop-orders/options"?await requirePermission("services.write"):null);
+    if(denied)return denied;
+    const uuid=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
+    if(path==="/shop-orders"&&req.method==="GET"){
+      const {data,error}=await supabase.from("shop_order_drafts")
+        .select("id,client_id,created_at,onboarding_contact,onboarding_brief,onboarding_scope,clients(name),shop_order_draft_items(service_id,service_name,quantity)")
+        .eq("tenant_id",tid).eq("clients.tenant_id",tid).order("created_at",{ascending:false}).limit(50);
+      if(error)return json({error:"Não foi possível carregar os rascunhos da loja."},503);
+      return json({orders:data||[]});
+    }
+    if(path==="/shop-orders/options"&&req.method==="GET"){
+      const [clients,offers]=await Promise.all([
+        supabase.from("clients").select("id,name").eq("tenant_id",tid).order("name").limit(250),
+        supabase.from("shop_catalog_selections").select("service_catalog!inner(id,name)").eq("tenant_id",tid).eq("service_catalog.active",true)
+          .or(`tenant_id.eq.${tid},tenant_id.is.null`,{referencedTable:"service_catalog"}).limit(500),
+      ]);
+      if(clients.error||offers.error)return json({error:"Não foi possível confirmar clientes e ofertas da empresa."},503);
+      return json({clients:clients.data||[],offers:(offers.data||[]).map((entry:{service_catalog:unknown})=>entry.service_catalog)});
+    }
+    if(path==="/shop-orders"&&req.method==="POST"){
+      const items=body?.items;
+      if(!body||Object.keys(body).length!==3||!uuid.test(body.id||"")||!uuid.test(body.client_id||"")||
+        !Array.isArray(items)||items.length<1||items.length>20||
+        items.some((item:any)=>!item||Object.keys(item).length!==2||!uuid.test(item.service_id||"")||!Number.isInteger(item.quantity)||item.quantity<1||item.quantity>99)||
+        new Set(items.map((item:{service_id:string})=>item.service_id.toLowerCase())).size!==items.length){
+        return json({error:"Escolha o cliente e até 20 ofertas distintas, com quantidade entre 1 e 99."},400);
+      }
+      const {data,error}=await supabase.rpc("shop_create_order_draft",{p_id:body.id,p_client:body.client_id,p_items:items});
+      if(error){
+        if(error.code==="42501")return json({error:"Cliente ou operação não disponível nesta empresa."},403);
+        if(error.code==="23505")return json({error:"Esse rascunho já existe com outros dados. Atualize a lista."},409);
+        if(error.code==="22023")return json({error:"Confira se todas as ofertas continuam ativas na seleção da loja."},422);
+        return json({error:"Não foi possível confirmar o rascunho."},503);
+      }
+      return json({id:data},201);
+    }
+    const intake=path.match(/^\/shop-orders\/([^/]+)\/onboarding$/);
+    if(intake&&uuid.test(intake[1])&&req.method==="PUT"){
+      if(!body||Object.keys(body).length!==2||!["contact","brief","scope"].includes(body.step)||typeof body.checked!=="boolean"){
+        return json({error:"Etapa de preparação inválida."},400);
+      }
+      const {data,error}=await supabase.from("shop_order_drafts").update({[`onboarding_${body.step}`]:body.checked})
+        .eq("tenant_id",tid).eq("id",intake[1]).select("id,onboarding_contact,onboarding_brief,onboarding_scope").maybeSingle();
+      if(error)return json({error:"Não foi possível salvar a preparação."},503);
+      if(!data)return json({error:"Rascunho não encontrado nesta empresa."},404);
+      return json(data);
+    }
+    return json({error:"Operação não disponível para pedidos da loja."},404);
+  }
   const shopSelection=path.match(/^\/shop-catalog\/([a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})$/i);
   if(shopSelection&&req.method==="PUT"){
     const denied=(await requirePermission("services.read"))||(await requirePermission("services.write"));if(denied)return denied;
