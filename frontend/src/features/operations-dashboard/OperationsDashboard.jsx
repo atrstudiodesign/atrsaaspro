@@ -1,13 +1,13 @@
-import { Suspense, lazy, useState } from "react";
+import { Suspense, lazy, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { createPortal } from "react-dom";
-import { ArrowRight, BadgeCheck, CalendarDays, CheckCircle2, CircleDollarSign, ClipboardList, FileText, LayoutDashboard, Plus, RefreshCw, Search, Settings, Sparkles, Users, Wrench } from "lucide-react";
-import { toast } from "sonner";
+import { ArrowRight, BadgeCheck, CalendarDays, CheckCircle2, CircleDollarSign, ClipboardList, FileText, LayoutDashboard, LoaderCircle, Plus, RefreshCw, Search, Settings, Sparkles, Users, Wrench } from "lucide-react";
 import { http, requestError } from "@/lib/api";
 import { useAuth } from "@/context/AuthContext";
 import { ActionDialog } from "@/features/google-actions/ActionDialog";
 import { amount, findSnapshot, meanDailyActiveUsers, periodDays, providers, snapshotMetrics, inPeriod } from "./model";
 import { useOperations } from "./useOperations";
+import { quickTaskInput } from "./task-form";
 
 const Charts = lazy(()=>import("./Charts"));
 const GoogleConnections = lazy(()=>import("@/pages/ContaGoogle"));
@@ -34,24 +34,42 @@ function statusText(data, snap, id, history) {
 }
 function sourceProblem(source){return source?.state==="forbidden"?"Sem permissão para consultar":source?.state==="error"?"Não foi possível consultar":!source?"Carregando…":null;}
 
-function TaskDialog({onClose, onSave}) {
-  return <dialog ref={node=>{if(node&&!node.open)node.showModal()}} onCancel={onClose} className="atr-ops-dialog"><TaskForm onClose={onClose} onSave={onSave}/></dialog>;
-}
-function TaskForm({onClose,onSave}) {
-  const [busy,setBusy]=useState(false);
-  const [error,setError]=useState("");
+function TaskDialog({onClose,onSave}) {
+  const [phase,setPhase]=useState("idle"),[message,setMessage]=useState("");
+  const lock=useRef(false),finished=useRef(false);
+  const busy=phase==="saving";
   const submit=async e=>{
     e.preventDefault();
-    const f=new FormData(e.currentTarget),title=String(f.get("title")||"").trim();
-    if(!title||busy)return;
-    setBusy(true);setError("");
+    if(lock.current||finished.current)return;
+    const input=quickTaskInput(new FormData(e.currentTarget));
+    if(input.error){setPhase("error");setMessage(input.error);return;}
+    lock.current=true;setPhase("saving");setMessage("");
     try{
-      await http.post("/tasks",{title,priority:f.get("priority"),status:"todo",project_id:null,due_date:f.get("due")||null,hours:0,niche_data:{}});
-      toast.success("Tarefa criada");onSave();onClose();
-    }catch(err){setError(requestError(err,"Não foi possível salvar a tarefa."));}
-    finally{setBusy(false);}
+      const {data}=await http.post("/tasks",input.payload);
+      finished.current=true;
+      if(data?.id){setPhase("saved");setMessage("A tarefa foi criada e já pode ser consultada na fila.");}
+      else{setPhase("unknown");setMessage("A API não confirmou o registro. Confira a fila antes de tentar de novo.");}
+    }catch(err){
+      if(!err?.response||err.response.status>=500){finished.current=true;setPhase("unknown");setMessage("Não consegui confirmar o salvamento. Confira a fila antes de reenviar.");}
+      else{setPhase("error");setMessage(requestError(err,"Não foi possível salvar a tarefa."));}
+    }finally{lock.current=false;}
+    if(finished.current)onSave();
   };
-  return <form onSubmit={submit}><h2>Nova tarefa</h2><p>O registro entra na fila de manutenções do SaaS.</p><label>Título<input name="title" autoFocus required maxLength="150"/></label><label>Prioridade<select name="priority" defaultValue="media"><option value="baixa">Baixa</option><option value="media">Média</option><option value="alta">Alta</option><option value="urgente">Urgente</option></select></label><label>Prazo<input name="due" type="date"/></label>{error&&<p role="alert">{error}</p>}<footer><button type="button" onClick={onClose} disabled={busy}>Cancelar</button><button className="atr-ops-new" disabled={busy}>{busy?"Salvando…":"Criar tarefa"}</button></footer></form>;
+  return <ActionDialog title="Nova tarefa" description="Crie um registro na fila de manutenções da empresa ativa." onDismiss={onClose} busy={busy}>
+    {phase==="saved"||phase==="unknown"?<>
+      <p role={phase==="saved"?"status":"alert"} className="atr-quick-task-result">{message}</p>
+      <footer className="atr-quick-task-actions"><Link className="atr-action-done" to="/app/tarefas" onClick={onClose}>Abrir fila de tarefas</Link><button className="atr-action-done" type="button" onClick={onClose}>Fechar</button></footer>
+    </>:<form className="atr-quick-task" onSubmit={submit}>
+      <fieldset disabled={busy} className="atr-quick-task-fields">
+        <label>Título<input name="title" required maxLength="150"/></label>
+        <label>Prioridade<select name="priority" defaultValue="media"><option value="baixa">Baixa</option><option value="media">Média</option><option value="alta">Alta</option><option value="urgente">Urgente</option></select></label>
+        <label>Prazo<input name="due" type="date"/></label>
+      </fieldset>
+      {phase==="error"&&<p role="alert" className="atr-quick-task-result">{message}</p>}
+      {busy&&<p role="status" className="atr-quick-task-progress"><LoaderCircle size={16} aria-hidden="true"/> Salvando no ATR SaaS…</p>}
+      <footer className="atr-quick-task-actions"><button type="button" className="atr-action-done" onClick={onClose} disabled={busy}>Cancelar</button><button type="submit" className="atr-action-done atr-quick-task-submit" disabled={busy}>{busy?"Salvando…":"Criar tarefa"}</button></footer>
+    </form>}
+  </ActionDialog>;
 }
 export default function OperationsDashboard(){
   const {user}=useAuth();
