@@ -54,3 +54,31 @@ export function readBusinessMetrics(response, start, end) {
   }
   return { ...totals, daily };
 }
+
+const apiNames={
+  accounts:"My Business Account Management API",
+  locations:"My Business Business Information API",
+  metrics:"Business Profile Performance API",
+};
+export function businessApiFailure(stage,status,body) {
+  const api=apiNames[stage]||"API do Perfil da Empresa";
+  const error=body?.error||{};
+  const details=Array.isArray(error.details)?error.details:[];
+  const reasons=details.map(d=>String(d.reason||""));
+  const message=String(error.message||"");
+  const statusName=String(error.status||"");
+  const quotaZero=details.some(d=>[d.metadata?.quota_limit_value,
+    ...(Array.isArray(d.violations)?d.violations.map(v=>v.quotaValue):[])].some(v=>v===0||v==="0"))
+    || /(?:quota|limit)[^\n]{0,60}\b(?:limit|value)\s*[:=]?\s*0\b/i.test(message);
+  if(reasons.some(r=>["SERVICE_DISABLED","API_DISABLED","SERVICE_NOT_ACTIVATED"].includes(r))||/has not been used|has not been enabled|api is disabled/i.test(message))
+    return {code:"api_disabled",stage,message:`${api}: o Google retornou API desativada nesse projeto OAuth. Se acabou de ativar, aguarde alguns minutos e tente novamente.`};
+  if((status===429||statusName==="RESOURCE_EXHAUSTED")&&quotaZero)
+    return {code:"access_not_approved",stage,message:`${api}: o Google informou limite de cota zero. Solicite acesso básico às APIs do Perfil da Empresa para o projeto OAuth; não é pedido de aumento de cota.`};
+  if(status===429||statusName==="RESOURCE_EXHAUSTED")
+    return {code:"quota_exceeded",stage,message:`${api}: o Google recusou a consulta por cota (HTTP 429). Confira o limite da API no Google Cloud: zero significa acesso básico ainda não aprovado.`};
+  if(status===401||reasons.includes("ACCESS_TOKEN_SCOPE_INSUFFICIENT"))
+    return {code:"authorization",stage,message:`${api}: o Google recusou a autorização. Confirme que autorizou com a conta que administra a ficha.`};
+  if(status===403)
+    return {code:"permission_denied",stage,message:`${api}: o Google recusou acesso (HTTP 403). Confira a aprovação do projeto e se a conta conectada gerencia a ficha.`};
+  return {code:"provider_error",stage,message:`${api}: o Google não confirmou a consulta. Tente novamente em instantes.`};
+}
