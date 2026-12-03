@@ -1,23 +1,19 @@
 import { Suspense, lazy, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { createPortal } from "react-dom";
-import { ArrowRight, BadgeCheck, CalendarDays, CheckCircle2, CircleDollarSign, ClipboardList, FileText, LayoutDashboard, LoaderCircle, Plus, RefreshCw, Search, Settings, Sparkles, Users, Wrench } from "lucide-react";
+import { ArrowRight, BadgeCheck, CalendarDays, CheckCircle2, CircleDollarSign, ClipboardList, LayoutDashboard, LoaderCircle, Plus, RefreshCw, Users, Wrench } from "lucide-react";
 import { http, requestError } from "@/lib/api";
 import { useAuth } from "@/context/AuthContext";
 import { ActionDialog } from "@/features/google-actions/ActionDialog";
 import { amount, findSnapshot, meanDailyActiveUsers, periodDays, providers, snapshotMetrics, inPeriod } from "./model";
 import { useOperations } from "./useOperations";
+import OperationsShortcuts from "./OperationsShortcuts";
 import { quickTaskInput } from "./task-form";
 
 const Charts = lazy(()=>import("./Charts"));
 const GoogleConnections = lazy(()=>import("@/pages/ContaGoogle"));
 const list = value=>Array.isArray(value)?value:[];
 const propertyKeys={ads:"ads_customer_id",search_console:"gsc_property",analytics:"ga4_property",business_profile:"business_profile_id"};
-const HomeNav=[
-  ["Visão Geral","/app",LayoutDashboard],["Clientes","/app/clientes",Users,"clients.read"],["Google Hub","/app/conta-google",Search,"crm.read"],
-  ["Manutenções","/app/tarefas",Wrench,"tasks.read"],["Auditor IA","/app/auditor-site",Sparkles,"super"],
-  ["Relatórios","/app/relatorios-servicos",FileText,"reports.read"],["Equipe","/app/equipe",Users],["Configurações","/app/configuracoes",Settings],
-];
 const providerIcons={ads:"/atr-providers/ads.png",business_profile:"/atr-providers/business.png",search_console:"/atr-providers/search.png",analytics:"/atr-providers/analytics.png"};
 function ProviderMark({provider}){return <img src={providerIcons[provider.id]} width="36" height="36" alt="" className="atr-ops-provider-logo"/>;}
 function Box({children,className="",...rest}){return <section className={`atr-ops-box ${className}`} {...rest}>{children}</section>;}
@@ -115,7 +111,7 @@ export default function OperationsDashboard(){
   const periodSlot=document.getElementById("atr-ops-period-slot");
   const periodControls=<div className="atr-ops-period"><label><CalendarDays size={16}/><select aria-label="Período das métricas" value={days} onChange={e=>setDays(Number(e.target.value))}>{[7,14,30].map(d=><option key={d} value={d}>Últimos {d} dias completos</option>)}</select></label><time>{period.start.split("-").reverse().join("/")} a {period.end.split("-").reverse().join("/")}</time><button type="button" onClick={reload} aria-label="Atualizar dados"><RefreshCw size={14}/></button></div>;
   return <div className="atr-ops" data-testid="operations-dashboard">
-    <div className="atr-ops-toolbar"><nav aria-label="Atalhos da Central de Operações">{HomeNav.filter(([, , , p])=>!p||(p==="super"?user?.is_super_admin:allowed(p))).map(([label,to,Icon])=><Link key={label} to={to} className={to==="/app"?"selected":undefined}><Icon size={16}/>{label}</Link>)}</nav><div className="atr-ops-actions"><Link className="atr-ops-management" to="/app?painel=gestao" aria-label="Visão de gestão" title="Visão de gestão"><LayoutDashboard size={16}/></Link>{taskCreate&&<button className="atr-ops-new" onClick={()=>setNewTask(true)}><Plus size={16}/>Nova Tarefa</button>}</div></div>
+    <div className="atr-ops-toolbar"><OperationsShortcuts user={user} home/><div className="atr-ops-actions"><Link className="atr-ops-management" to="/app?painel=gestao" aria-label="Visão de gestão" title="Visão de gestão"><LayoutDashboard size={16}/></Link>{taskCreate&&<button className="atr-ops-new" onClick={()=>setNewTask(true)}><Plus size={16}/>Nova Tarefa</button>}</div></div>
     {periodSlot?createPortal(periodControls,periodSlot):periodControls}
     {liveLabel&&<div className="atr-ops-live" data-live-mode={liveMode}><span aria-hidden="true"/><div role="status">{liveLabel}</div>{lastOperationalAt&&<time title="Última consulta bem-sucedida dos dados operacionais" dateTime={lastOperationalAt}>· {new Date(lastOperationalAt).toLocaleTimeString("pt-BR")}</time>}</div>}
     <div className="atr-ops-summary"><div className="atr-ops-kpis">{kpis.filter(x=>allowed(x[5])).map(([Icon,label,value,hint,to],i)=><Link key={label} to={to} className={"atr-ops-box atr-ops-kpi tone-"+i}><span className="atr-ops-kpiico"><Icon size={20}/></span><div><span>{label}</span><strong>{value}</strong><small>{hint}</small></div></Link>)}</div>

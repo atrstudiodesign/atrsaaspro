@@ -64,3 +64,18 @@
 .atr-ops-plot-empty{min-height:64px;display:grid;place-items:center;border:1px dashed var(--ops-border);border-radius:10px;color:var(--ops-muted);font-size:11px;padding:8px 10px;text-align:center}
 @keyframes atr-plot-reveal{from{opacity:0;transform:translateY(3px)}to{opacity:1;transform:translateY(0)}}
 @media(prefers-reduced-motion:reduce){.atr-ops-plot-motion{animation:none}}
+
+/* Keep the dashboard shortcuts recognizable when navigating into modules. */
+.atr-ops-toolbar .atr-ops-shortcuts{display:flex;flex:0 1 auto;min-width:0;overflow-x:auto;max-width:100%;scroll-padding-inline:4px}
+.atr-ops-shortcuts :is(a,[data-current-section]){flex:none;text-decoration:none}
+.atr-ops-shortcuts :is(a,[data-current-section]):focus-visible{outline:2px solid var(--ops-accent);outline-offset:-2px}
+.atr-ops-shortcuts a:hover{border-color:color-mix(in srgb,var(--ops-accent) 48%,var(--ops-border))}
+.atr-ops-workspace-toolbar{--ops-panel:var(--ops-sheet);--ops-border:var(--ops-border-color);--ops-accent:var(--ops-primary);margin-bottom:10px;color:var(--ops-ink);font-size:12px}
+.atr-ops-workspace-toolbar .atr-ops-shortcuts{width:100%;padding-block:2px 5px}
+.atr-ops-current-section{display:inline-flex;align-items:center;gap:6px;min-height:38px;padding:0 11px;border:1px solid var(--ops-border);border-radius:9px;background:var(--ops-highlight);color:var(--ops-accent);font-weight:650;white-space:nowrap}
+[data-operations-shell] [data-agency-module] .page-header-breadcrumb{display:flex;justify-content:flex-start;padding:0 2px 7px;margin-bottom:10px}
+[data-operations-shell] .atr-ops-sidebar-links details[data-child-active]>summary{color:#bdf7cd;background:#10221d}
+@media(max-width:790px){
+ .atr-ops-toolbar .atr-ops-shortcuts a,.atr-ops-current-section{min-height:42px}
+ .atr-ops-workspace-toolbar{margin-bottom:6px}
+}
