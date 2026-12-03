@@ -8,8 +8,8 @@ const button="inline-flex items-center gap-1.5 rounded-md border border-border p
 const newLine=()=>({key:crypto.randomUUID(),service_id:"",quantity:"1"});
 const msg=(e,fallback)=>apiError(e?.response?.data?.error,fallback);
 
-export default function ShopOrdersPanel({writable}) {
- const [expanded,setExpanded]=useState(false);
+export default function ShopOrdersPanel({writable,initiallyExpanded=false}) {
+ const [expanded,setExpanded]=useState(initiallyExpanded);
  return <section aria-labelledby="atr-shop-orders" className="rounded-xl border border-border bg-card p-4">
   <div className="flex flex-wrap items-start justify-between gap-3">
    <div><h2 id="atr-shop-orders" className="flex items-center gap-2 font-display font-semibold"><ClipboardList size={17} className="text-primary"/>Pedidos ATR Shop</h2>
