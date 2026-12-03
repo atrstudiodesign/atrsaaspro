@@ -27,6 +27,7 @@ export function Modal({ open, onClose, title, children, onSubmit, submitLabel = 
         aria-modal="true"
         aria-label={title}
         style={{ "--auma-dialog-width": ({ compact: "42rem", normal: "64rem", wide: "1140px", full: "min(97vw, 1680px)" })[size] }}
+        data-auma-dialog-size={size}
         data-testid={testId}
         onSubmit={onSubmit}
         className={`auma-workspace-form rise flex h-[100dvh] w-full min-w-0 flex-col overflow-hidden border border-border bg-card shadow-2xl sm:h-[min(94dvh,980px)] sm:rounded-xl ${widths[size] || widths.wide}`}
@@ -72,12 +73,12 @@ export const inputCls =
 
 export function PageHeader({ title, subtitle, action }) {
   return (
-    <div className="flex min-w-0 flex-col gap-4 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between">
+    <div className="auma-page-heading flex min-w-0 flex-col gap-4 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between">
       <div className="min-w-0 flex-1">
         <h1 className="font-display text-2xl font-bold tracking-tight sm:text-3xl">{title}</h1>
         <p className="mt-1.5 max-w-5xl text-sm leading-relaxed text-muted-foreground">{subtitle}</p>
       </div>
-      {action ? <div className="w-full min-w-0 sm:w-auto">{action}</div> : null}
+      {action ? <div className="auma-page-actions w-full min-w-0 sm:w-auto">{action}</div> : null}
     </div>
   );
 }
