@@ -19,13 +19,21 @@ export function findSnapshot(history, id, period, propertyId) {
   if (!propertyId) return null;
   if (id === "business_profile") return history.find(s => s.source === id && s.property_id === propertyId &&
     s.metrics?.status === "ok" && s.period_start <= period.end && s.period_end >= period.start) ?? null;
-  return history.find(s => s.source === id && String(s.property_id) === String(propertyId) && s.period_start === period.start && s.period_end === period.end && s.metrics?.status === "ok") ??
-    history.find(s => s.source === id && String(s.property_id) === String(propertyId) && s.period_start <= period.start && s.period_end >= period.end && s.metrics?.status === "ok" && Array.isArray(s.metrics.daily)) ?? null;
+  const eligible = history.filter(s => s.source === id && String(s.property_id) === String(propertyId) && s.metrics?.status === "ok");
+  return eligible.find(s => s.period_start === period.start && s.period_end === period.end) ??
+    eligible.find(s => s.period_start <= period.start && s.period_end >= period.end && Array.isArray(s.metrics.daily)) ??
+    (["analytics","search_console"].includes(id) ? eligible.filter(s => s.period_start <= period.start &&
+      s.period_end >= period.start && s.period_end < period.end && Array.isArray(s.metrics.daily) &&
+      s.metrics.daily.some(row=>inPeriod(dailyDate(row.date),{start:period.start,end:s.period_end})))
+      .sort((a,b)=>b.period_end.localeCompare(a.period_end))[0] : null) ?? null;
 }
 export function snapshotMetrics(record, period) {
   if (!record) return null;
   if (record.period_start === period.start && record.period_end === period.end) return record.metrics;
-  const daily = record.metrics.daily.map(row=>({...row,date:dailyDate(row.date)})).filter(row=>inPeriod(row.date,period));
+  const covered = {start:record.period_start > period.start ? record.period_start : period.start,
+    end:record.period_end < period.end ? record.period_end : period.end};
+  const daily = (Array.isArray(record.metrics.daily) ? record.metrics.daily : [])
+    .map(row=>({...row,date:dailyDate(row.date)})).filter(row=>inPeriod(row.date,covered));
   const sums = {};
   const hasRows = daily.length > 0;
   for (const key of ["clicks","impressions","sessions","views","conversions","cost"]) {
