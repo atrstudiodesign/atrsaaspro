@@ -1,6 +1,6 @@
 import { ModuleOverview } from "@/features/module-overviews/ModuleOverview";
 import "@/features/clients/portfolio.css";
-import { clientKind, clientTags, hasClientContact, matchesClientRecord, selectClients, summarizeClients } from "@/features/clients/portfolio.mjs";
+import { clientKind, clientTags, hasClientContact, matchesClientRecord, paginateClients, selectClients, summarizeClients } from "@/features/clients/portfolio.mjs";
 import ClientBilling from "@/components/ClientBilling";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocation } from "react-router-dom";
@@ -39,9 +39,15 @@ function DynamicField({ field, value, onChange }) {
 
 export default function Clientes() {
   const { user } = useAuth();
+  return <ClientDirectory key={JSON.stringify([user?.id, user?.tenant_id])} user={user}/>;
+}
+
+function ClientDirectory({user}) {
   const { state } = useLocation();
   const [items, setItems] = useState([]);
   const [source,setSource]=useState("loading");
+  const [page,setPage]=useState(1);
+  const resultsHeading=useRef(null);
   const [kindFilter,setKindFilter]=useState(""),[contactFilter,setContactFilter]=useState(""),[sort,setSort]=useState("name");
   const requests=useRef({clients:0,detail:0});
   const canEdit=Boolean(user?.is_super_admin||user?.effective_permissions?.["clients.write"]===true);
@@ -87,14 +93,16 @@ export default function Clientes() {
     http.get("/niches").then(({data})=>{if(active&&Array.isArray(data))setNiches(data);}).catch(()=>{});
     return ()=>{active=false;guard.clients++;guard.detail++;};
   },[]);
-  useEffect(()=>{if(typeof state?.dashboardSearch==="string")setQuery(state.dashboardSearch);},[state?.dashboardSearch]);
+  useEffect(()=>{if(typeof state?.dashboardSearch==="string"){setQuery(state.dashboardSearch);setPage(1);}},[state?.dashboardSearch]);
   const nicheConfig = useMemo(() => niches.find((item) => item.code === niche), [niches, niche]);
   const configuredFields = nicheConfig?.field_schema?.client_fields;
   const clientFields = Array.isArray(configuredFields) ? configuredFields.filter(field => field && typeof field.key === "string" && field.key) : fallbackFields;
   const filtered=useMemo(()=>selectClients(items,{query,kind:kindFilter,contact:contactFilter,sort}),[items,query,kindFilter,contactFilter,sort]);
+  const paging=paginateClients(filtered,page);
+  const changePage=next=>{setPage(next);resultsHeading.current?.focus();};
   const metrics=useMemo(()=>summarizeClients(items),[items]);
   const metric=value=>source==="ready"?value:null;
-  const clearFilters=()=>{setQuery("");setKindFilter("");setContactFilter("");setSort("name");};
+  const clearFilters=()=>{setPage(1);setQuery("");setKindFilter("");setContactFilter("");setSort("name");};
   const kindLabels={company:"Empresa",person:"Pessoa física",unknown:"Tipo não informado"};
   const setNiche = (key) => (event) => f.setForm((state) => ({ ...state, niche_data: { ...(state.niche_data || {}), [key]: event.target.value } }));
   const setAddress = (key) => (event) => f.setForm((state) => ({ ...state, address: { ...(state.address || {}), [key]: event.target.value } }));
@@ -260,30 +268,26 @@ export default function Clientes() {
 
   return (
     <div className="rise customers-management-page min-w-0 space-y-6" data-testid="clientes-page">
-      <ModuleOverview title="Carteira de clientes" description="Dados do cadastro da empresa ativa. Os filtros valem para os cartões abaixo." actionLabel="Ir para os clientes" loading={source==="loading"}
-        cards={[["Clientes cadastrados",metric(metrics.count)],["Com WhatsApp",metric(metrics.whatsapp)],["Sem contato cadastrado",metric(metrics.noContact)],["Resultados da seleção",metric(filtered.length)]]}>
-        <div className="atr-clients-overview">
-          <section className="atr-ops-box" aria-label="Clientes por tipo"><h3 className="mb-1 text-sm font-semibold">Clientes por tipo</h3><small>Distribuição dos cadastros carregados.</small>
-            {source==="loading"?<p className="mt-2 text-sm">Carregando carteira…</p>:source==="error"?<p className="mt-2 text-sm">Dados da carteira não confirmados.</p>:!metrics.count?<p className="mt-2 text-sm">Nenhum cliente cadastrado.</p>:<ul className="atr-client-chart">{Object.entries(kindLabels).filter(([key])=>key!=="unknown"||metrics.unknown>0).map(([key,label])=><li key={key}><span>{label}</span><strong>{metrics[key]}</strong><span className="atr-client-track" aria-hidden="true"><i style={{width:metrics[key]/metrics.count*100+"%"}}/></span></li>)}</ul>}
-          </section>
-          <section className="atr-ops-box"><h3 className="mb-1 text-sm font-semibold">Perfil operacional</h3><small>{nicheConfig?.name||niche}</small><p className="mt-2 text-xs text-muted-foreground">A visão 360° reúne os registros vinculados ao cliente, de acordo com o seu acesso.</p></section>
-        </div>
-      </ModuleOverview>
+      <ModuleOverview title="Carteira de clientes" description="Indicadores da empresa ativa. A busca e os filtros atualizam apenas a seleção." actionLabel="Ir para os clientes" loading={source==="loading"}
+        cards={[["Clientes cadastrados",metric(metrics.count)],["Com WhatsApp",metric(metrics.whatsapp)],["Sem contato cadastrado",metric(metrics.noContact)],["Resultados da seleção",metric(filtered.length)]]}/>
+
       {source==="error"&&<div role="alert" className="rounded-xl border border-destructive/30 p-3 text-sm">Não foi possível confirmar a carteira. <button type="button" onClick={reload} className="text-primary underline">Tentar novamente</button></div>}
+      <div className="atr-clients-workspace">
       <section id="module-details" tabIndex={-1} className="atr-module-details-anchor min-w-0 space-y-4">
-        <header className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-lg font-bold">Clientes cadastrados</h2>{source==="ready"&&<p className="text-xs text-muted-foreground" aria-live="polite">{filtered.length} de {items.length} na seleção</p>}</div>
+        <header className="flex flex-wrap items-center justify-between gap-3"><div><h2 ref={resultsHeading} tabIndex={-1} className="text-lg font-bold">Clientes cadastrados</h2>{source==="ready"&&<p className="text-xs text-muted-foreground" aria-live="polite">{filtered.length} de {items.length} na seleção</p>}</div>
           <div className="flex flex-wrap gap-2"><button type="button" onClick={reload} disabled={source==="loading"} className="inline-flex items-center gap-2 rounded-md border border-border px-3 py-2 text-sm disabled:opacity-50"><RefreshCw size={14}/> Atualizar</button>
           {canEdit&&<button type="button" onClick={openCreate} data-testid="new-client-button" className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground"><Plus size={15}/> Novo cliente</button>}</div>
         </header>
-        <div className="grid min-w-0 gap-3 rounded-xl border border-border bg-card p-3 md:grid-cols-2 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_minmax(0,1fr)_auto] xl:items-end">
-          <label className="relative min-w-0 text-xs text-muted-foreground">Buscar cliente<Search size={15} className="pointer-events-none absolute bottom-3 left-3"/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Nome, documento, contato ou cidade" className={inputCls+" mt-1 min-w-0 pl-9"} data-testid="clients-search"/></label>
-          <label className="min-w-0 text-xs text-muted-foreground">Tipo de cliente<select value={kindFilter} onChange={e=>setKindFilter(e.target.value)} className={inputCls+" mt-1 min-w-0"}><option value="">Todos os tipos</option>{Object.entries(kindLabels).map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label>
-          <label className="min-w-0 text-xs text-muted-foreground">Contato<select value={contactFilter} onChange={e=>setContactFilter(e.target.value)} className={inputCls+" mt-1 min-w-0"}><option value="">Todos os contatos</option><option value="whatsapp">Com WhatsApp</option><option value="missing">Sem contato</option></select></label>
-          <label className="min-w-0 text-xs text-muted-foreground">Ordenar por<select value={sort} onChange={e=>setSort(e.target.value)} className={inputCls+" mt-1 min-w-0"}><option value="name">Nome (A–Z)</option><option value="recent">Mais recentes</option></select></label>
+        <div className="atr-clients-filters grid min-w-0 items-end gap-3 rounded-xl border border-border bg-card p-3 sm:grid-cols-2">
+          <label className="relative min-w-0 text-xs text-muted-foreground">Buscar cliente<Search size={15} className="pointer-events-none absolute bottom-3 left-3"/><input value={query} onChange={e=>{setQuery(e.target.value);setPage(1);}} placeholder="Nome, documento, contato ou cidade" className={inputCls+" mt-1 min-w-0 pl-9"} data-testid="clients-search"/></label>
+          <label className="min-w-0 text-xs text-muted-foreground">Tipo de cliente<select value={kindFilter} onChange={e=>{setKindFilter(e.target.value);setPage(1);}} className={inputCls+" mt-1 min-w-0"}><option value="">Todos os tipos</option>{Object.entries(kindLabels).map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label>
+          <label className="min-w-0 text-xs text-muted-foreground">Contato<select value={contactFilter} onChange={e=>{setContactFilter(e.target.value);setPage(1);}} className={inputCls+" mt-1 min-w-0"}><option value="">Todos os contatos</option><option value="whatsapp">Com WhatsApp</option><option value="missing">Sem contato</option></select></label>
+          <label className="min-w-0 text-xs text-muted-foreground">Ordenar por<select value={sort} onChange={e=>{setSort(e.target.value);setPage(1);}} className={inputCls+" mt-1 min-w-0"}><option value="name">Nome (A–Z)</option><option value="recent">Mais recentes</option></select></label>
           <button type="button" onClick={clearFilters} disabled={!query&&!kindFilter&&!contactFilter&&sort==="name"} className="rounded-md border border-border px-3 py-2 text-sm disabled:opacity-50">Limpar</button>
         </div>
-        {source==="ready"&&filtered.length>0?<div className="atr-ops atr-clients-grid">
-          {filtered.map(item=>{
+        {source==="ready"&&filtered.length>0?<>
+        <div className="atr-ops atr-clients-grid">
+          {paging.rows.map(item=>{
             const kind=clientKind(item),Icon=kind==="company"?Building2:UserRound;
             const location=[item.address?.city,item.address?.state].filter(Boolean).join(" / ");
             const tags=clientTags(item.tags);
@@ -301,9 +305,25 @@ export default function Clientes() {
               </footer>
             </article>;
           })}
-        </div>:<p className="rounded-xl border border-dashed border-border p-8 text-center text-sm text-muted-foreground">{source==="loading"?"Carregando clientes…":source==="error"?"Carteira indisponível.":items.length?"Nenhum cliente corresponde aos filtros.":"Nenhum cliente cadastrado nesta empresa."}</p>}
+        </div>
+        {paging.pageCount>1&&<nav aria-label="Paginação dos clientes" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card p-3">
+          <p className="text-sm text-muted-foreground" aria-live="polite">{paging.from} a {paging.to} de {filtered.length} clientes</p>
+          <div className="flex flex-wrap items-center gap-2">
+            <button type="button" className="rounded-md border border-border px-3 py-2 text-sm disabled:opacity-50" disabled={paging.page===1} onClick={()=>changePage(paging.page-1)}>Anterior</button>
+            <span className="text-xs">Página {paging.page} de {paging.pageCount}</span>
+            <button type="button" className="rounded-md border border-border px-3 py-2 text-sm disabled:opacity-50" disabled={paging.page===paging.pageCount} onClick={()=>changePage(paging.page+1)}>Próxima</button>
+          </div>
+        </nav>}
+        </>:<p className="rounded-xl border border-dashed border-border p-8 text-center text-sm text-muted-foreground">{source==="loading"?"Carregando clientes…":source==="error"?"Carteira indisponível.":items.length?"Nenhum cliente corresponde aos filtros.":"Nenhum cliente cadastrado nesta empresa."}</p>}
       </section>
-      <section className="rounded-xl border border-primary/30 bg-card p-4" data-testid="vercel-projects-summary"><div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-lg font-bold">Projetos Vercel dos clientes</h2><p className="text-sm text-muted-foreground">{vercelLoading?"Consultando inventário…":vercelLoadError?"Inventário não confirmado.":vercelProjects.length+" projetos no inventário · "+vercelProjects.filter(p=>p.client_id).length+" vinculados."} {canEdit&&"Para vincular: escolha um cliente e clique em Editar."}</p></div><button type="button" onClick={loadVercelProjects} className="rounded-md border border-border px-3 py-2 text-sm font-semibold">Atualizar projetos</button></div>{vercelLoadError&&<p role="alert" className="mt-3 text-sm text-destructive">Erro ao consultar a Vercel: {vercelLoadError}</p>}</section>
+      <aside className="atr-ops atr-clients-support" aria-label="Dados de apoio da carteira">
+          <section className="atr-ops-box" aria-label="Clientes por tipo"><h3 className="mb-1 text-sm font-semibold">Carteira por tipo</h3><small>Distribuição dos cadastros carregados, sem filtros.</small>
+            {source==="loading"?<p className="mt-2 text-sm">Carregando carteira…</p>:source==="error"?<p className="mt-2 text-sm">Dados da carteira não confirmados.</p>:!metrics.count?<p className="mt-2 text-sm">Nenhum cliente cadastrado.</p>:<ul className="atr-client-chart">{Object.entries(kindLabels).filter(([key])=>key!=="unknown"||metrics.unknown>0).map(([key,label])=><li key={key}><span>{label}</span><strong>{metrics[key]}</strong><span className="atr-client-track" aria-hidden="true"><i style={{width:metrics[key]/metrics.count*100+"%"}}/></span></li>)}</ul>}
+          </section>
+      <section className="atr-ops-box" data-testid="vercel-projects-summary"><div className="flex flex-wrap items-center justify-between gap-3"><div><h3 className="text-sm font-semibold">Projetos Vercel dos clientes</h3><p className="text-sm text-muted-foreground">{vercelLoading?"Consultando inventário…":vercelLoadError?"Inventário não confirmado.":vercelProjects.length+" projetos no inventário · "+vercelProjects.filter(p=>p.client_id).length+" vinculados."} {canEdit&&"Para vincular: escolha um cliente e clique em Editar."}</p></div><button type="button" onClick={loadVercelProjects} className="rounded-md border border-border px-3 py-2 text-sm font-semibold">Atualizar projetos</button></div>{vercelLoadError&&<p role="alert" className="mt-3 text-sm text-destructive">Erro ao consultar a Vercel: {vercelLoadError}</p>}</section>
+      <section className="atr-ops-box"><h3 className="text-sm font-semibold">Perfil operacional</h3><small>{nicheConfig?.name||niche}. A visão 360° reúne os registros vinculados ao cliente que você pode acessar.</small></section>
+      </aside>
+      </div>
       {detail && <div className="fixed inset-0 z-[90] bg-black/70 p-2 backdrop-blur-sm sm:p-4" onMouseDown={(e) => { if (e.target === e.currentTarget) close360(); }}>
         <div className="mx-auto flex max-h-[calc(100dvh-1rem)] w-full max-w-5xl flex-col overflow-hidden rounded-xl border border-border bg-card shadow-2xl sm:mt-6">
           <div className="flex items-start justify-between border-b border-border p-4 sm:p-5">
