@@ -3,6 +3,7 @@ import "@/features/clients/portfolio.css";
 import { clientKind, clientTags, hasClientContact, matchesClientRecord, paginateClients, selectClients, summarizeClients } from "@/features/clients/portfolio.mjs";
 import ClientBilling from "@/components/ClientBilling";
 import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useLocation } from "react-router-dom";
 import { Plus, Search, Building2, UserRound, RefreshCw, MapPin, SlidersHorizontal, X, Target, FileSignature, FolderKanban, Wallet } from "lucide-react";
 import { toast } from "sonner";
@@ -324,13 +325,10 @@ function ClientDirectory({user}) {
       <section className="atr-ops-box"><h3 className="text-sm font-semibold">Perfil operacional</h3><small>{nicheConfig?.name||niche}. A visão 360° reúne os registros vinculados ao cliente que você pode acessar.</small></section>
       </aside>
       </div>
-      {detail && <div className="fixed inset-0 z-[90] bg-black/70 p-2 backdrop-blur-sm sm:p-4" onMouseDown={(e) => { if (e.target === e.currentTarget) close360(); }}>
-        <div className="mx-auto flex max-h-[calc(100dvh-1rem)] w-full max-w-5xl flex-col overflow-hidden rounded-xl border border-border bg-card shadow-2xl sm:mt-6">
-          <div className="flex items-start justify-between border-b border-border p-4 sm:p-5">
-            <div><button type="button" onClick={exportGrowthReport} disabled={detailLoading || !!detailLoadError} className="mb-2 rounded-md border border-border px-3 py-1 text-xs font-semibold disabled:opacity-50">Exportar relatório CSV</button><p className="text-[10px] font-semibold uppercase tracking-[.12em] text-primary">Cliente 360°</p><h2 className="mt-1 font-display text-xl font-bold">{detail.name}</h2><p className="mt-1 text-xs text-muted-foreground">{detail.email || detail.whatsapp || detail.phone || "Sem contato cadastrado"}</p></div>
-            <button onClick={close360} aria-label="Fechar"><X size={19}/></button>
-          </div>
-          <div className="flex flex-wrap items-end gap-2 border-b border-border px-4 py-3"><label className="text-xs">De<input aria-label="Data inicial do relatório" type="date" className="mt-1 block rounded-md border border-input bg-background p-2" value={reportFrom} onChange={e=>setReportFrom(e.target.value)}/></label><label className="text-xs">Até<input aria-label="Data final do relatório" type="date" className="mt-1 block rounded-md border border-input bg-background p-2" value={reportTo} onChange={e=>setReportTo(e.target.value)}/></label><button type="button" onClick={exportCompanyReport} disabled={detailLoading||!!detailLoadError||!!(reportFrom&&reportTo&&reportFrom>reportTo)} className="rounded-md border border-primary px-3 py-2 text-xs font-semibold disabled:opacity-50">Relatório por empresa CSV</button><button type="button" onClick={()=>open360(detail)} disabled={detailLoading} className="rounded-md border border-border px-3 py-2 text-xs">Atualizar dados</button></div><div className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-5">
+      {detail && <Client360Dialog onDismiss={close360} header={
+            <div className="min-w-0 break-words"><button type="button" onClick={exportGrowthReport} disabled={detailLoading || !!detailLoadError} className="mb-2 rounded-md border border-border px-3 py-1 text-xs font-semibold disabled:opacity-50">Exportar relatório CSV</button><p className="text-[10px] font-semibold uppercase tracking-[.12em] text-primary">Cliente 360°</p><h2 id="atr-client360-title" className="mt-1 font-display text-xl font-bold">{detail.name}</h2><p className="mt-1 text-xs text-muted-foreground">{detail.email || detail.whatsapp || detail.phone || "Sem contato cadastrado"}</p></div>
+          }>
+          <div className="flex flex-wrap items-end gap-2 border-b border-border px-4 py-3"><label className="text-xs">De<input aria-label="Data inicial do relatório" type="date" className="mt-1 block rounded-md border border-input bg-background p-2" value={reportFrom} onChange={e=>setReportFrom(e.target.value)}/></label><label className="text-xs">Até<input aria-label="Data final do relatório" type="date" className="mt-1 block rounded-md border border-input bg-background p-2" value={reportTo} onChange={e=>setReportTo(e.target.value)}/></label><button type="button" onClick={exportCompanyReport} disabled={detailLoading||!!detailLoadError||!!(reportFrom&&reportTo&&reportFrom>reportTo)} className="rounded-md border border-primary px-3 py-2 text-xs font-semibold disabled:opacity-50">Relatório por empresa CSV</button><button type="button" onClick={()=>open360(detail)} disabled={detailLoading} className="rounded-md border border-border px-3 py-2 text-xs">Atualizar dados</button></div><div className="p-4 sm:p-5">
             {detailLoading ? <p className="py-16 text-center text-sm text-muted-foreground">Carregando visão 360°…</p> : detailLoadError ? <div role="alert" className="rounded-lg border border-destructive p-4"><p className="text-sm font-semibold">Relatório indisponível: dados incompletos</p><p className="mt-2 text-xs">{detailLoadError}</p><button type="button" className="mt-3 rounded-md border border-border px-3 py-2 text-xs" onClick={() => open360(detail)}>Tentar novamente</button></div> : <>
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                 <div className="rounded-lg border border-border bg-background p-4"><Target size={15} className="text-primary"/><p className="mt-3 text-xs text-muted-foreground">Oportunidades</p><p className="mt-1 font-display text-2xl font-bold">{detailData.opportunities.length}</p></div>
@@ -346,8 +344,7 @@ function ClientDirectory({user}) {
               </div>
             </>}
           </div>
-        </div>
-      </div>}
+      </Client360Dialog>}
 
       <Modal open={open} onClose={() => { if (!saving) setOpen(false); }} title={editingId ? "Editar cliente" : "Novo cliente"} onSubmit={save} testId="client-modal">
         <Field label="Tipo"><select value={f.form.kind} onChange={f.set("kind")} className={inputCls} data-testid="client-kind"><option value="company">Empresa</option><option value="person">Pessoa física</option></select></Field>
@@ -390,5 +387,29 @@ function ClientDirectory({user}) {
         <Field label="Observações" span><textarea rows="4" value={f.form.notes} onChange={f.set("notes")} className={inputCls} data-testid="client-notes" /></Field>
       </Modal>
     </div>
+  );
+}
+
+function Client360Dialog({header,children,onDismiss}) {
+  const ref=useRef(null),closeRef=useRef(null);
+  useEffect(()=>{
+    const node=ref.current,trigger=document.activeElement;
+    if(!node.open)node.showModal();
+    closeRef.current?.focus();
+    return()=>{
+      if(node.open)node.close();
+      if(trigger instanceof HTMLElement&&trigger.isConnected)trigger.focus();
+    };
+  },[]);
+  return createPortal(
+    <dialog ref={ref} aria-labelledby="atr-client360-title" data-testid="client360-dialog"
+      className="atr-client360 rounded-xl border border-border bg-card text-foreground shadow-2xl"
+      onCancel={event=>{event.preventDefault();onDismiss();}}>
+      <header className="atr-client360-header flex items-start justify-between gap-3 border-b border-border p-4 sm:p-5">
+        {header}
+        <button ref={closeRef} type="button" onClick={onDismiss} aria-label="Fechar visão 360°" className="shrink-0 rounded-md border border-border p-2 hover:bg-secondary"><X size={19} aria-hidden="true"/></button>
+      </header>
+      <div className="atr-client360-scroll" data-testid="client360-scroll">{children}</div>
+    </dialog>,document.body
   );
 }
