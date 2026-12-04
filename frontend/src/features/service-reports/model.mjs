@@ -21,3 +21,8 @@ export function summarizeServiceReports(reports) {
   }
   return { total: reports.length, stages, other, items };
 }
+
+export function toggleReportStatus(current, selected) {
+  if (!Object.hasOwn(reportStatuses, selected)) return current;
+  return current === selected ? "" : selected;
+}

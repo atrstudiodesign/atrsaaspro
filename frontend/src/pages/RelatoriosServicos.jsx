@@ -7,7 +7,7 @@ import { Modal, PageHeader, inputCls } from "@/components/ui-kit";
 import { useAuth } from "@/context/AuthContext";
 import { documentIssuerFromUser, printAtrServiceReport } from "@/lib/documents";
 
-import { reportStatuses as statusLabel, filterServiceReports, summarizeServiceReports } from "@/features/service-reports/model.mjs";
+import { reportStatuses as statusLabel, filterServiceReports, summarizeServiceReports, toggleReportStatus } from "@/features/service-reports/model.mjs";
 import "@/features/service-reports/reports.css";
 const dateBR=(value)=>value?new Date(String(value).length===10?String(value)+"T12:00:00":value).toLocaleDateString("pt-BR"):"—";
 const periodLabel=(r)=>r.period_start||r.period_end?dateBR(r.period_start)+" a "+dateBR(r.period_end):"Todo o histórico";
@@ -113,7 +113,7 @@ function ServiceReportsWorkspace({user}){
  const value=n=>reportsSource==="ready"?n:null;
  const reportItems=Array.isArray(selected?.service_report_items)?selected.service_report_items:[];
  const clearFilters=()=>{setQuery("");setFilterClient("");setFilterStatus("");};
- const selectChartStatus=status=>setFilterStatus(current=>current===status?"":status);
+ const selectChartStatus=status=>setFilterStatus(current=>toggleReportStatus(current,status));
  const stateLabel=status=>Object.hasOwn(statusLabel,status)?statusLabel[status]:"Situação não reconhecida";
  return <div className="rise min-w-0 space-y-6" data-testid="service-reports-page">
   <PageHeader title="Relatórios de serviços" subtitle="Acompanhe as entregas da empresa ativa e organize os relatórios enviados ao portal." action={<div className="flex flex-wrap gap-2"><button type="button" onClick={load} disabled={!!busy||reportsSource==="loading"||clientsSource==="loading"} className={buttonCls}><RefreshCw size={14}/> Atualizar</button>{canWrite&&<button type="button" data-testid="new-service-report" onClick={event=>{lastDetailTrigger.current=event.currentTarget;setShowGenerate(true);}} className={buttonCls+" border-primary bg-primary font-semibold text-primary-foreground"}><FileText size={15}/> Gerar relatório</button>}</div>}/>
