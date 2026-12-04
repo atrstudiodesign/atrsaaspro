@@ -21,6 +21,48 @@ Deno.serve(async(req)=>{
   const crud:Record<string,string>={projects:"projects",tasks:"tasks",finance:"finance",products:"products",tickets:"tickets",purchases:"purchases",equipments:"equipments",rentals:"rentals",automations:"automations",measurements:"project_measurements","measurement-items":"measurement_items",hosting:"hosting_services","vercel-inventory":"vercel_project_inventory","software-products":"software_products","software-sales":"software_sales"};
   const modules:Record<string,string>={projects:"projects",tasks:"tasks",finance:"finance",products:"inventory",tickets:"support",purchases:"purchases",equipments:"rentals",rentals:"rentals",automations:"automation",measurements:"projects","measurement-items":"projects",hosting:"finance","vercel-inventory":"finance","software-products":"finance","software-sales":"finance"};
 
+  if(path==="/shop-locations"||path.startsWith("/shop-locations/")){
+    const denied=(await requirePermission("services.read"))||
+      (req.method!=="GET"?await requirePermission("services.write"):null);
+    if(denied)return denied;
+    const fields="id,name,slug,kind,city,region,seo_title,seo_description,seo_intro,active,featured,sort_order,updated_at";
+    const table=()=>supabase.from("shop_service_areas");
+    const invalid=()=>json({error:"Confira os dados do local."},422);
+    const failed=(code:string)=>["22007","22008","23514","23502","22001"].includes(code)?invalid():
+      code==="23505"?json({error:"O identificador já está em uso. Atualize a lista."},409):
+      code==="42501"?json({error:"Operação não permitida."},403):json({error:"Não foi possível confirmar os locais."},503);
+    if(path==="/shop-locations"&&req.method==="GET"){
+      const offset=Number(url.searchParams.get("offset")||0);
+      if(!Number.isSafeInteger(offset)||offset<0||offset>100000)return invalid();
+      const {data,error}=await table().select(fields).eq("tenant_id",tid)
+        .order("sort_order").order("name").order("id").range(offset,offset+50);
+      return error?failed(error.code):json({entries:(data||[]).slice(0,50),more:(data||[]).length>50});
+    }
+    const uuid=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
+    const id=path.slice("/shop-locations/".length);
+    const create=path==="/shop-locations"&&req.method==="POST";
+    if(!create&&!(uuid.test(id)&&req.method==="PUT"))return json({error:"Operação indisponível."},404);
+    const limits={name:160,slug:160,kind:16,city:100,region:100,seo_title:160,seo_description:320,seo_intro:2000};
+    const values:Record<string,string>={};
+    for(const [key,max] of Object.entries(limits)){
+      if(typeof body?.[key]!=="string"||body[key].trim().length>max)return invalid();
+      values[key]=body[key].trim();
+    }
+    if(!values.name||!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(values.slug)||!["city","neighborhood","region","state"].includes(values.kind)||
+      typeof body.active!=="boolean"||typeof body.featured!=="boolean"||
+      !Number.isInteger(body.sort_order)||body.sort_order<0||body.sort_order>9999)return invalid();
+    const payload={...values,active:body.active,featured:body.featured,sort_order:body.sort_order};
+    if(create){
+      if(typeof body.id!=="string"||!uuid.test(body.id))return invalid();
+      const {data,error}=await table().insert({...payload,id:body.id,tenant_id:tid}).select(fields).single();
+      return error?failed(error.code):json(data,201);
+    }
+    const version=typeof body?.updated_at==="string"?body.updated_at:"";
+    if(!version||version.length>50||!Number.isFinite(Date.parse(version)))return invalid();
+    const {data,error}=await table().update(payload).eq("tenant_id",tid).eq("id",id).eq("updated_at",version).select(fields).maybeSingle();
+    return error?failed(error.code):data?json(data):json({error:"O local mudou ou não está disponível. Atualize a lista."},409);
+  }
+
   if(path==="/shop-portfolio"||path.startsWith("/shop-portfolio/")){
     const denied=(await requirePermission("clients.read"))||(await requirePermission("services.read"))||
       (req.method!=="GET"?await requirePermission("clients.write"):null);
