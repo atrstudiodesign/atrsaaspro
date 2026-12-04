@@ -6,15 +6,15 @@ import "./workspace.css";
 
 const primaryModules = ["clientes", "crm", "projetos", "tarefas", "financeiro", "conta-google"];
 
-export function DashboardLauncher() {
+export function DashboardLauncher({ hideHeading = false }) {
   const groups = useOutletContext() || [];
   const modules = groups.flatMap(({ items }) => items);
   const primary = primaryModules.map(id => modules.find(item => item.id === id)).filter(Boolean);
   if (!modules.length) return null;
 
   return (
-    <section className="dashboard-launcher" aria-labelledby="dashboard-launcher-title">
-      <h2 id="dashboard-launcher-title"><LayoutGrid size={16} aria-hidden="true" /> Aplicativos</h2>
+    <section className="dashboard-launcher" aria-labelledby={hideHeading ? undefined : "dashboard-launcher-title"}>
+      {!hideHeading && <h2 id="dashboard-launcher-title"><LayoutGrid size={16} aria-hidden="true" /> Aplicativos</h2>}
       {primary.length > 0 && <div className="dashboard-launcher-tiles">
         {primary.map(({ id, to, label, icon: Icon }) => (
           <Link key={id} to={to} className="dashboard-app-tile dashboard-tilt" {...dashboardTilt}>

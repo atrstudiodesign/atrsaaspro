@@ -1,10 +1,12 @@
 import { Suspense, lazy, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { createPortal } from "react-dom";
-import { AlertTriangle, ArrowRight, BadgeCheck, CalendarDays, CheckCircle2, ClipboardList, LayoutDashboard, LayoutGrid, LoaderCircle, Plus, RefreshCw, Users, Wrench } from "lucide-react";
+import { AlertTriangle, ArrowRight, CalendarDays, CheckCircle2, ClipboardList, FolderKanban, FileSignature, Wallet, LayoutDashboard, LayoutGrid, LoaderCircle, Plus, RefreshCw, Wrench } from "lucide-react";
 import { http, requestError } from "@/lib/api";
 import { useAuth } from "@/context/AuthContext";
-import { dashboardTilt } from "@/features/dashboard-workspace/motion";
+import { matchesLedger, moveDay, spToday } from "@/features/finance-overview/model.mjs";
+import { originLink } from "@/features/follow-up/model.mjs";
+import { proposalState } from "@/features/proposal-overview/model.mjs";
 import { ActionDialog } from "@/features/google-actions/ActionDialog";
 import { amount, findSnapshot, meanDailyActiveUsers, periodDays, providers, snapshotMetrics, inPeriod } from "./model";
 import { useOperations } from "./useOperations";
@@ -78,6 +80,9 @@ export default function OperationsDashboard(){
   const {user,accessToken}=useAuth();
   const {sources,secondary,liveMode,lastOperationalAt,allowed,taskCreate,marketing,reload,refreshOperational}=useOperations(user,accessToken);
   const [days,setDays]=useState(30),[queueFilter,setQueueFilter]=useState("open"),[activityFilter,setActivityFilter]=useState("all"),[newTask,setNewTask]=useState(false),[googleOpen,setGoogleOpen]=useState(false);
+  const [metricKey,setMetricKey]=useState("conversions");
+  const [attentionKey,setAttentionKey]=useState(null);
+  const [appsOpen,setAppsOpen]=useState(false);
   const period=periodDays(days);
   const clients=list(sources.clients?.data),tasks=list(sources.tasks?.data),projects=list(sources.projects?.data);
   const history=list(sources.history?.data?.history),target=sources.targets?.data?.target;
@@ -93,7 +98,6 @@ export default function OperationsDashboard(){
   const ads=feeds.find(x=>x.id==="ads"), ga4=feeds.find(x=>x.id==="analytics");
   const ga4Visitors=meanDailyActiveUsers(ga4?.metric?.daily);
   const synchronized=feeds.filter(x=>x.status[1]==="ok").length;
-  const running=tasks.filter(x=>["doing","review"].includes(x.status));
   const open = tasks.filter(task => task.status !== "done");
   const priorityTasks = open.filter(task => ["alta", "urgente"].includes(task.priority));
   const queue = [...(queueFilter === "open" ? open : queueFilter === "done" ? tasks.filter(task => task.status === "done") : priorityTasks)]
@@ -105,14 +109,45 @@ export default function OperationsDashboard(){
   const changes=tasks.filter(t=>inPeriod(t.updated_at??t.created_at,period)).map(t=>({id:t.id,to:"/app/tarefas",title:t.title,detail:t.status==="done"?"Tarefa concluída":"Registro de tarefa",when:t.updated_at??t.created_at,kind:"tasks"}));
   const synced=feeds.filter(x=>x.snap?.synced_at).map(x=>({id:x.id,to:x.link,title:x.name,detail:"Métricas sincronizadas",when:x.snap.synced_at,kind:"google"}));
   const activities=[...changes,...synced].filter(x=>activityFilter==="all"||x.kind===activityFilter).sort((a,b)=>b.when.localeCompare(a.when));
-  const chartSeries=series.filter(s=>[...times.values()].some(row=>typeof row[s.key]==="number"&&Number.isFinite(row[s.key])));
+  const chartMetric = series.find(item => item.key === metricKey);
+  const chartRows = [...times.values()].filter(row => typeof row[metricKey] === "number").sort((a,b) => a.date.localeCompare(b.date));
   const clicks=x=><span>{amount(x)}</span>;
-  const kpis=[
-    [Users,"Clientes cadastrados",sources.clients?.state==="ready"?amount(clients.length):"—",sourceProblem(sources.clients)||"Base da empresa ativa","/app/clientes","clients.read"],
-    [BadgeCheck,"Fontes Google sincronizadas",sources.history?.state==="ready"&&sources.diagnostics?.state==="ready"?String(synchronized):"—","No período selecionado","/app/conta-google","crm.read"],
-    [ClipboardList,"Tarefas em andamento",sources.tasks?.state==="ready"?amount(running.length):"—",sourceProblem(sources.tasks)||`${running.filter(x=>x.status==="review").length} em revisão`,"/app/tarefas","tasks.read"],
-    [AlertTriangle,"Tarefas prioritárias",sources.tasks?.state==="ready"?amount(priorityTasks.length):"—",sourceProblem(sources.tasks)||"Abertas com prioridade alta ou urgente","/app/tarefas","tasks.read"],
-  ];
+  const today = spToday();
+  const riskLimit = moveDay(today, 7);
+  const attention = [
+    {key:"tasks", icon:ClipboardList, label:"Tarefas vencidas", hint:"Abertas com prazo vencido", permission:"tasks.read", to:"/app/tarefas",
+      rows:open.filter(task => task.due_date && task.due_date.slice(0,10) < today).map(task => ({
+        id:task.id, title:task.title, date:task.due_date, owner:task.assignee, level:0,
+        state:{dashboardSearch:task.title},
+      }))},
+    {key:"projects", icon:FolderKanban, label:"Projetos em risco", hint:"Em aberto com prazo até 7 dias", permission:"projects.read", to:"/app/projetos",
+      rows:projects.filter(project => !["concluido","completed"].includes(project.status) && project.end_date && project.end_date.slice(0,10) <= riskLimit).map(project => ({
+        id:project.id, title:project.name, date:project.end_date, owner:[...new Set(open.filter(task => task.project_id === project.id).map(task => task.assignee).filter(Boolean))].join(", "), level:project.end_date.slice(0,10) < today ? 0 : 1,
+        state:{dashboardSearch:project.name},
+      }))},
+    {key:"proposals", icon:FileSignature, label:"Aprovações pendentes", hint:"Propostas enviadas aguardando retorno", permission:"crm.read", to:"/app/propostas",
+      rows:list(sources.proposals?.data).filter(proposal => proposalState(proposal)==="sent").map(proposal => ({
+        id:proposal.id, title:proposal.title, date:proposal.valid_until, owner:proposal.client_name, level:2,
+        to:originLink("proposal",proposal.id),
+      }))},
+    {key:"finance", icon:Wallet, label:"Recebíveis em atraso", hint:"Contas a receber vencidas", permission:"finance.read", to:"/app/financeiro",
+      rows:list(sources.finance?.data).filter(row => row.kind==="receber" && matchesLedger(row,"late",today)).map(row => ({
+        id:row.id, title:row.description, date:row.due_date, owner:row.client, level:0,
+        state:{dashboardSearch:row.description,dashboardLedgerStatus:"late"},
+      }))},
+  ].filter(item => allowed(item.permission));
+  const attentionRows = attention.flatMap(group => group.rows.map(row => ({
+    ...row, key:group.key + row.id, category:group.label, to:row.to || group.to,
+  }))).sort((a,b) => a.level-b.level || (a.date || "9999").localeCompare(b.date || "9999"));
+  const selectedAttention = attention.find(group => group.key === attentionKey);
+  const renderAttentionRow = row => (
+    <Link key={row.key} to={row.to} state={row.state} className="atr-ops-attention-row">
+      <AlertTriangle size={15} aria-hidden="true" />
+      <div><b>{row.title || row.category}</b><small>{[row.category,row.owner].filter(Boolean).join(" · ")}</small></div>
+      <time dateTime={row.date}>{row.date ? row.date.slice(0,10).split("-").reverse().join("/") : "Sem prazo"}</time>
+      <ArrowRight size={14} aria-hidden="true" />
+    </Link>
+  );
   const liveLabel={live:"Operação em tempo real",fallback:"Atualização automática · 30 s",offline:"Sem conexão",initial:"Conectando…"}[liveMode];
   const periodSlot=document.getElementById("atr-ops-period-slot");
   const periodControls=<div className="atr-ops-period"><label><CalendarDays size={16}/><select aria-label="Período das métricas" value={days} onChange={e=>setDays(Number(e.target.value))}>{[7,14,30].map(d=><option key={d} value={d}>Últimos {d} dias completos</option>)}</select></label><time>{period.start.split("-").reverse().join("/")} a {period.end.split("-").reverse().join("/")}</time><button type="button" onClick={reload} aria-label="Atualizar dados"><RefreshCw size={14}/></button></div>;
@@ -127,18 +162,46 @@ export default function OperationsDashboard(){
         </div>
       )}
       <div className="atr-ops-actions">
-        <a className="atr-ops-command-link" href="#dashboard-launcher-title"><LayoutGrid size={15} aria-hidden="true" /> Aplicativos</a>
+        <button className="atr-ops-command-link" type="button" onClick={() => setAppsOpen(true)}><LayoutGrid size={15} aria-hidden="true" /> Aplicativos</button>
         <Link className="atr-ops-command-link" to="/app?painel=gestao"><LayoutDashboard size={15} aria-hidden="true" /> Visão de gestão</Link>
         {taskCreate && <button className="atr-ops-new" onClick={() => setNewTask(true)}><Plus size={15} aria-hidden="true" /> Nova tarefa</button>}
       </div>
     </div>
-    <section className="atr-ops-kpis" aria-label="Indicadores operacionais">{kpis.map(([Icon,label,value,hint,to,permission],i)=>allowed(permission)&&<Link key={label} to={to} className={"atr-ops-box atr-ops-kpi dashboard-tilt tone-"+i} {...dashboardTilt}><span className="atr-ops-kpiico"><Icon size={20}/></span><div><span>{label}</span><strong>{value}</strong><small>{hint}</small></div></Link>)}</section>
-    {marketing&&<section className="atr-ops-content" aria-label="Desempenho e integrações">
-      <Box><header className="atr-ops-paneltitle"><div><h2>Desempenho dos Clientes</h2><small>Propriedades configuradas nesta empresa</small></div><div className="atr-ops-legend">{chartSeries.map(s=><span key={s.key} style={{"--series":s.color}}>{s.name}</span>)}</div></header><Suspense fallback={<div className="atr-ops-chart"/>}>{secondary&&times.size>0?<Charts daily={[...times.values()].sort((a,b)=>a.date.localeCompare(b.date))} series={chartSeries}/>:<p className="atr-ops-chart atr-ops-blank">{secondary?"Sem séries sincronizadas para o período selecionado.":"Carregando desempenho…"}</p>}</Suspense></Box>
-      <Box className="atr-ops-sync"><h2>Status da integração</h2>{feeds.map(x=><div key={x.id}><ProviderMark provider={x}/><span>{x.name}</span><small className={x.status[1]}>{x.status[0]}</small></div>)}</Box>
-    </section>}
-    <DashboardLauncher />
-    {marketing&&<div className="atr-ops-providers">{feeds.map(p=><Box key={p.id}><header><ProviderMark provider={p}/><div><h2>{p.name}</h2><small>{p.caption}</small></div></header><div className="atr-ops-metrics">{p.stats.map(([key,label])=><div key={key}><strong>{key==="cost"?amount(p.metric?.cost,p.metric?.currency):clicks(p.metric?.[key])}</strong><small>{label}</small></div>)}{p.id==="analytics"&&<div className="atr-ops-visitors"><strong>{amount(ga4Visitors.mean)}</strong><small>Visitantes ativos por dia{ga4Visitors.days?" · média dos dias com dados":""}</small></div>}</div>{p.dataThrough&&<small className="atr-ops-blank">Dados disponíveis até <time dateTime={p.dataThrough}>{p.dataThrough.split("-").reverse().join("/")}</time></small>}{p.id==="business_profile"&&p.metric?.daily?.length>0&&<small className="atr-ops-blank">Dias com dados no filtro: {p.metric.daily.length} · até {p.metric.daily.at(-1).date.split("-").reverse().join("/")}</small>}<Suspense fallback={<div className="atr-ops-spark"/>}>{secondary&&p.metric?.daily?.length?<Charts compact daily={p.metric.daily} series={p.stats.slice(0,2).map(([key,name],i)=>({key,name,color:i?"#8ea3fb":p.tone,currency:key==="cost"?p.metric.currency:null}))}/>:<div className="atr-ops-plot-empty">{p.status[0]==="Sincronizado"?"Sem série diária no período":p.status[0]}</div>}</Suspense>{(p.id==="business_profile"||(p.id==="ads"&&!target?.ads_customer_id))?<button type="button" className="atr-ops-link" onClick={()=>setGoogleOpen(true)}>{p.id==="ads"?"Conectar Google Ads":p.action}<ArrowRight size={15}/></button>:<ButtonLink to={p.link}>{p.action}</ButtonLink>}</Box>)}</div>}
+    <section className="atr-ops-kpis" aria-label="O que precisa de atenção">
+      {attention.map(({key,icon:Icon,label,hint,rows},index) => (
+        <button key={key} type="button" onClick={() => setAttentionKey(key)} className={`atr-ops-box atr-ops-kpi atr-ops-attention-kpi tone-${index}`}>
+          <span className="atr-ops-kpiico"><Icon size={19} aria-hidden="true" /></span>
+          <span><span>{label}</span><strong>{sources[key]?.state==="ready" ? amount(rows.length) : "—"}</strong><small>{sourceProblem(sources[key]) || hint}</small></span>
+        </button>
+      ))}
+    </section>
+    <section className="atr-ops-content" data-client-panel={marketing ? undefined : false} aria-label="Desempenho e pendências">
+      {marketing && <Box>
+        <header className="atr-ops-paneltitle">
+          <h2>Desempenho dos clientes</h2>
+          <select aria-label="Métrica do gráfico" value={metricKey} onChange={event => setMetricKey(event.target.value)}>
+            {series.map(metric => <option key={metric.key} value={metric.key}>{metric.name}</option>)}
+          </select>
+        </header>
+        <Suspense fallback={<div className="atr-ops-chart" />}>
+          {chartRows.length ? <Charts daily={chartRows} series={[chartMetric]} /> : <p className="atr-ops-chart atr-ops-blank">{secondary ? "Sem dados para a métrica e o período selecionados." : "Carregando desempenho…"}</p>}
+        </Suspense>
+      </Box>}
+      <Box>
+        <header className="atr-ops-paneltitle"><h2>Pendências</h2></header>
+        {attentionRows.slice(0,5).map(renderAttentionRow)}
+        {!attentionRows.length && <p className="atr-ops-blank">{attention.some(item => !sources[item.key]) ? "Consultando pendências…" : attention.some(item => sources[item.key]?.state !== "ready") ? "Nenhuma pendência nas fontes confirmadas." : "Nenhuma pendência neste momento."}</p>}
+      </Box>
+    </section>
+    {marketing && <details className="atr-ops-box atr-ops-integrations">
+      <summary>Status do Google <small>{synchronized} de {feeds.length} fontes sincronizadas</small></summary>
+      {marketing&&<div className="atr-ops-providers">{feeds.map(p=><Box key={p.id}><header><ProviderMark provider={p}/><div><h2>{p.name}</h2><small>{p.caption}</small></div></header><div className="atr-ops-metrics">{p.stats.map(([key,label])=><div key={key}><strong>{key==="cost"?amount(p.metric?.cost,p.metric?.currency):clicks(p.metric?.[key])}</strong><small>{label}</small></div>)}{p.id==="analytics"&&<div className="atr-ops-visitors"><strong>{amount(ga4Visitors.mean)}</strong><small>Visitantes ativos por dia{ga4Visitors.days?" · média dos dias com dados":""}</small></div>}</div>{p.dataThrough&&<small className="atr-ops-blank">Dados disponíveis até <time dateTime={p.dataThrough}>{p.dataThrough.split("-").reverse().join("/")}</time></small>}{p.id==="business_profile"&&p.metric?.daily?.length>0&&<small className="atr-ops-blank">Dias com dados no filtro: {p.metric.daily.length} · até {p.metric.daily.at(-1).date.split("-").reverse().join("/")}</small>}<Suspense fallback={<div className="atr-ops-spark"/>}>{secondary&&p.metric?.daily?.length?<Charts compact daily={p.metric.daily} series={p.stats.slice(0,2).map(([key,name],i)=>({key,name,color:i?"#8ea3fb":p.tone,currency:key==="cost"?p.metric.currency:null}))}/>:<div className="atr-ops-plot-empty">{p.status[0]==="Sincronizado"?"Sem série diária no período":p.status[0]}</div>}</Suspense>{(p.id==="business_profile"||(p.id==="ads"&&!target?.ads_customer_id))?<button type="button" className="atr-ops-link" onClick={()=>setGoogleOpen(true)}>{p.id==="ads"?"Conectar Google Ads":p.action}<ArrowRight size={15}/></button>:<ButtonLink to={p.link}>{p.action}</ButtonLink>}</Box>)}</div>}
+    </details>}
+    {appsOpen && <ActionDialog wide title="Aplicativos" onDismiss={() => setAppsOpen(false)}><DashboardLauncher hideHeading /></ActionDialog>}
+    {selectedAttention && <ActionDialog wide title={selectedAttention.label} onDismiss={() => setAttentionKey(null)}>
+      {attentionRows.filter(row => row.category === selectedAttention.label).map(renderAttentionRow)}
+      {!selectedAttention.rows.length && <p className="atr-ops-blank">{sourceProblem(sources[selectedAttention.key]) || (sources[selectedAttention.key]?.state === "ready" ? "Nenhum item nesta lista." : "Consultando pendências…")}</p>}
+    </ActionDialog>}
     <div className="atr-ops-content" data-client-panel={allowed("clients.read")}>
       {allowed("clients.read")&&<div className="atr-ops-column">
       <Box><header className="atr-ops-paneltitle"><h2>Clientes em Destaque</h2><ButtonLink to="/app/clientes">Ver todos os clientes</ButtonLink></header><div className="atr-ops-table"><table><thead><tr><th>Cliente</th><th>Plataformas cadastradas</th><th>Projetos</th><th>Ações</th></tr></thead><tbody>{clients.slice(0,6).map((c)=><tr key={c.id}><td><span className="atr-ops-clienticon">{String(c.name||"?").split(" ").slice(0,2).map(x=>x[0]).join("")}</span>{c.name}</td><td>{[["growth_business_profile","Perfil da Empresa"],["growth_ga4_measurement_id","GA4"],["growth_gsc_property","Search Console"],["growth_ads_customer_id","Ads"]].filter(([k])=>c.niche_data?.[k]).map(([,label])=>label).join(" · ")||"—"}</td><td>{sources.projects?.state==="ready"?projects.filter(p=>p.client_id===c.id).length:"—"}</td><td><Link to="/app/clientes" state={{dashboardSearch:c.name}}>Ver <ArrowRight size={13}/></Link></td></tr>)}</tbody></table>{!clients.length&&<p className="atr-ops-blank">{sourceProblem(sources.clients)||"Nenhum cliente cadastrado."}</p>}</div></Box>

@@ -202,3 +202,38 @@
   .atr-ops-command-link, .atr-ops-command .atr-ops-new { min-height: 40px; }
   .atr-ops .atr-ops-chart { height: 205px; }
 }
+
+.atr-ops .atr-ops-attention-kpi {
+  text-align: left;
+  min-width: 0;
+}
+
+.atr-ops .atr-ops-attention-kpi:hover { transform: none; }
+
+.atr-ops-attention-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 4px;
+  border-block-start: 1px solid var(--ops-border, hsl(var(--border)));
+  text-decoration: none;
+  font-size: 12px;
+}
+
+.atr-ops-attention-row:hover { background: hsl(var(--secondary) / 0.5); }
+.atr-ops-attention-row > svg:first-child { color: #d3a248; }
+.atr-ops-attention-row small,
+.atr-ops-attention-row time {
+  display: block;
+  font-size: 10px;
+  color: var(--ops-muted, hsl(var(--muted-foreground)));
+}
+
+.atr-ops-integrations > summary {
+  cursor: pointer;
+  font-weight: 650;
+}
+
+.atr-ops-integrations > summary small { display: inline; margin-inline-start: 8px; }
+.atr-ops-integrations[open] > summary { margin-block-end: 10px; }
