@@ -2,12 +2,14 @@
   --workspace-glow: #3b7f47;
   --workspace-bar-start: #197f69;
   --workspace-bar-end: #529215;
+  --workspace-card-shadow: 0 6px 18px #14251212;
 }
 
 .dark [data-atr-workspace] {
   --workspace-glow: #b5fa21;
   --workspace-bar-start: #23d8af;
   --workspace-bar-end: #b5fa21;
+  --workspace-card-shadow: 0 7px 20px #03080538;
   --ops-sheet: #142019;
   --ops-canvas: #0a110e;
   --ops-border-color: #354832;
@@ -105,10 +107,6 @@
 }
 
 @media (hover: hover) {
-  .dark [data-atr-workspace] .app-page :is(.atr-ops-box, .archive-card, .dashboard-cockpit-metric, .auma-page-heading, .bg-card.border):hover {
-    border-color: color-mix(in srgb, var(--workspace-glow) 55%, var(--ops-border-color));
-    box-shadow: 0 0 14px color-mix(in srgb, var(--workspace-glow) 16%, transparent);
-  }
   [data-atr-workspace] :is(.atr-finance-chart li:hover .atr-finance-track > div, .atr-proposal-tracks li:hover .atr-proposal-track > span) {
     filter: brightness(1.28);
   }
@@ -116,4 +114,53 @@
 
 [data-atr-workspace] :is(.app-page, #workspace-navigation, .dashboard-taskbar) :is(a, button, input, select, textarea, summary, [role="tab"]):focus-visible {
   outline-color: var(--workspace-glow);
+}
+
+[data-atr-workspace].auma-system .app-page :is(.atr-ops-box, .archive-card, .dashboard-cockpit-metric, .auma-page-heading, .atr-client-project-panel, .bg-card.border) {
+  box-shadow: var(--workspace-card-shadow);
+}
+
+.dark [data-atr-workspace].auma-system #workspace-navigation {
+  box-shadow: 5px 0 24px #02060345;
+}
+
+[data-atr-workspace].auma-system .auma-workspace-form {
+  box-shadow: 0 22px 65px #02060365, 0 3px 14px #02060330;
+}
+
+.dark .atr-action-dialog {
+  --dialog-bg: #152019;
+  --dialog-border: #354832;
+  --dialog-text: #edf5e9;
+  --dialog-muted: #adbea8;
+  --dialog-accent: #b5fa21;
+  box-shadow: 0 22px 65px #02060380, 0 3px 14px #02060355;
+}
+
+.dark [data-atr-workspace] :is(.dashboard-taskbar-item[data-active="true"], .atr-client-project-nav button[aria-pressed="true"]) {
+  background-color: #26351d;
+  box-shadow: inset 2px 2px 5px #0c140a90, inset -2px -2px 5px #47553d75;
+}
+
+.dark [data-atr-workspace] .atr-ops-period button {
+  box-shadow: -2px -2px 5px #394e2c52, 2px 3px 6px #0308058a;
+}
+
+.dark [data-atr-workspace] .atr-ops-period button:active {
+  box-shadow: inset -2px -2px 4px #394e2c52, inset 2px 3px 6px #0308058a;
+}
+
+.dark [data-atr-workspace] .atr-client-project { background: var(--ops-canvas); color: var(--ops-ink); }
+.dark [data-atr-workspace] .atr-client-project-nav { background: var(--ops-header); border-color: var(--ops-border-color); }
+.dark [data-atr-workspace] .atr-client-project-panel {
+  background-image: linear-gradient(140deg, #192519, #112018);
+  border-color: var(--ops-border-color);
+}
+.dark [data-atr-workspace] .atr-client-project :is(.text-slate-400, .text-slate-500) { color: var(--ops-subtle); }
+
+@media (hover: hover) {
+  .dark [data-atr-workspace].auma-system .app-page :is(.atr-ops-box, .archive-card, .dashboard-cockpit-metric, .auma-page-heading, .atr-client-project-panel, .bg-card.border):hover {
+    border-color: color-mix(in srgb, var(--workspace-glow) 43%, var(--ops-border-color));
+    box-shadow: var(--workspace-card-shadow), 0 0 10px color-mix(in srgb, var(--workspace-glow) 11%, transparent);
+  }
 }
