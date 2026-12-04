@@ -1,30 +1,35 @@
 import { memo,useId } from "react";
-import { Area,AreaChart,CartesianGrid,ResponsiveContainer,Tooltip,XAxis,YAxis } from "recharts";
+import { Area,AreaChart,Bar,BarChart,CartesianGrid,ResponsiveContainer,Tooltip,XAxis,YAxis } from "recharts";
 import { useDashboardAnimations } from "@/features/dashboard-workspace/motion";
 import { amount,dailyDate } from "./model";
 
 const shortDay=date=>String(date||"").slice(5).split("-").reverse().join("/");
 const hasNumber=value=>typeof value==="number"&&Number.isFinite(value);
-function DashboardChart({daily=[],series=[],compact=false}) {
+function DashboardChart({daily=[],series=[],compact=false,view="area"}) {
   const animate = useDashboardAnimations();
   const uid=useId().replace(/[^\w-]/g,"");
   const data=daily.map(row=>({...row,date:dailyDate(row.date)}));
   const visible=series.filter(s=>data.some(d=>hasNumber(d[s.key])));
+  const bars = view === "bar";
+  const Plot = bars ? BarChart : AreaChart;
   if(!visible.length)return <div className="atr-ops-plot-empty"><span>Sem série diária no período</span></div>;
   return <div role="img" aria-label={visible.map(s=>s.name).join(", ")+" no período selecionado"} className={`atr-ops-plot ${compact?"atr-ops-spark":"atr-ops-chart"}`}>
-    <div className="atr-ops-plot-motion">
+    <div className="atr-ops-plot-motion" key={view}>
       <ResponsiveContainer width="100%" height="100%" minWidth={0}>
-        <AreaChart data={data} margin={{top:compact?7:15,bottom:compact?2:8,left:compact?1:4,right:compact?5:12}}>
+        <Plot data={data} margin={{top:compact?7:15,bottom:compact?2:8,left:compact?1:4,right:compact?5:12}}>
           <defs>{visible.map((s,i)=><linearGradient key={s.key} id={`${uid}-area-${i}`} x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor={s.color} stopOpacity={.36}/><stop offset="100%" stopColor={s.color} stopOpacity={.025}/></linearGradient>)}</defs>
           <CartesianGrid stroke="currentColor" strokeOpacity={.13} strokeDasharray="3 5" vertical={false}/>
           <XAxis dataKey="date" hide={compact} tickFormatter={shortDay} stroke="currentColor" tick={{fontSize:10}} tickLine={false} axisLine={false} minTickGap={22}/>
           {visible.map((s,i)=><YAxis key={s.key} yAxisId={s.key} orientation={i%2===0?"left":"right"} hide={compact||i>1} stroke={s.color} tick={{fontSize:10}} tickFormatter={n=>new Intl.NumberFormat("pt-BR",{notation:"compact",maximumFractionDigits:1}).format(n)} tickLine={false} axisLine={false} width={37}/>)}
-          <Tooltip cursor={{stroke:"currentColor",strokeDasharray:"3 4",strokeOpacity:.55}} labelFormatter={shortDay} formatter={(value,name,entry)=>[amount(value,visible.find(s=>s.key===entry?.dataKey)?.currency),name]} wrapperStyle={{zIndex:2}} contentStyle={{background:"var(--ops-panel)",border:"1px solid var(--ops-border)",borderRadius:"9px",color:"var(--ops-text)",fontSize:"11px"}} isAnimationActive={false}/>
+          <Tooltip cursor={bars ? { fill:"currentColor", opacity:.08 } : { stroke:"currentColor", strokeDasharray:"3 4", strokeOpacity:.38 }} labelFormatter={shortDay} formatter={(value,name,entry)=>[amount(value,visible.find(s=>s.key===entry?.dataKey)?.currency),name]} wrapperStyle={{zIndex:2}} contentStyle={{background:"var(--ops-panel)",border:"1px solid var(--ops-border)",borderRadius:"9px",color:"var(--ops-text)",fontSize:"11px"}} isAnimationActive={animate} animationDuration={160}/>
           {visible.map((s,i)=>{
+            if (bars) return <Bar key={s.key} yAxisId={s.key} dataKey={s.key} name={s.name} fill={s.color} fillOpacity={.62}
+              radius={[4,4,0,0]} maxBarSize={34} activeBar={{ className:"atr-ops-bar-active", fill:s.color, fillOpacity:1, stroke:s.color, strokeWidth:1 }}
+              isAnimationActive={animate} animationDuration={500} animationEasing="ease-out" />;
             const count=data.filter(d=>hasNumber(d[s.key])).length;
-            return <Area key={s.key} yAxisId={s.key} dataKey={s.key} name={s.name} stroke={s.color} fill={`url(#${uid}-area-${i})`} type="linear" strokeWidth={compact?2:2.5} connectNulls={false} dot={count===1?{r:3.5,fill:s.color,strokeWidth:0}:false} activeDot={{r:4,stroke:"var(--ops-panel)",strokeWidth:2}} isAnimationActive={animate} animationDuration={compact?420:620} animationEasing="ease-out"/>;
+            return <Area key={s.key} yAxisId={s.key} dataKey={s.key} name={s.name} stroke={s.color} fill={`url(#${uid}-area-${i})`} type={compact?"linear":"monotone"} strokeWidth={compact?2:2.5} connectNulls={false} dot={count===1?{r:3.5,fill:s.color,strokeWidth:0}:false} activeDot={{r:4,stroke:"var(--ops-panel)",strokeWidth:2}} isAnimationActive={animate} animationDuration={compact?420:620} animationEasing="ease-out"/>;
           })}
-        </AreaChart>
+        </Plot>
       </ResponsiveContainer>
     </div>
   </div>;

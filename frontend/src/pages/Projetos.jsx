@@ -1,3 +1,4 @@
+import { useLocation } from "react-router-dom";
 import {projectPortfolio} from "@/features/work-views/model";
 import { DirectorySummary } from "@/components/DirectorySummary";
 import { useEffect, useMemo, useState } from "react";
@@ -16,7 +17,8 @@ const statusLabel=v=>COLS.find(x=>x.id===v)?.label||v,costs=p=>Number(p.material
 
 export default function Projetos(){
   const {user}=useAuth();
-  const [view,setView]=useState("portfolio"),[items,setItems]=useState([]),[open,setOpen]=useState(false),[query,setQuery]=useState(""),[editingId,setEditingId]=useState(null);
+  const {state}=useLocation();
+  const [view,setView]=useState("portfolio"),[items,setItems]=useState([]),[open,setOpen]=useState(false),[query,setQuery]=useState(() => typeof state?.dashboardSearch === "string" ? state.dashboardSearch : ""),[editingId,setEditingId]=useState(null);
   const [stage,setStage]=useState("all"),[order,setOrder]=useState("due"),[visible,setVisible]=useState(8),[loadState,setLoadState]=useState("loading");
   const [measureProject,setMeasureProject]=useState(null),[measurements,setMeasurements]=useState([]),[selectedMeasurement,setSelectedMeasurement]=useState(null),[loadingMeasurements,setLoadingMeasurements]=useState(false);
   const {fields:projectFields,nicheName}=useNicheFields("project_fields");

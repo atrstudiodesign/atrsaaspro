@@ -15,7 +15,8 @@ export function useOperations(user,accessToken) {
   const allowed = permission => Boolean(user?.is_super_admin || user?.effective_permissions?.[permission] === true);
   const clients = allowed("clients.read"), tasks = allowed("tasks.read"), projects = allowed("projects.read");
   const marketing = allowed("crm.read"), taskCreate = tasks && allowed("tasks.write");
-  const scopeKey=scope?`${scope}:${user?.id}:${Number(clients)}${Number(tasks)}${Number(projects)}${Number(marketing)}`:"";
+  const finance = allowed("finance.read");
+  const scopeKey=scope?`${scope}:${user?.id}:${Number(clients)}${Number(tasks)}${Number(projects)}${Number(marketing)}${Number(finance)}`:"";
   const [sources,setSources]=useState({}),[scopeLoaded,setScopeLoaded]=useState("");
   const [secondary,setSecondary]=useState(false),[liveMode,setLiveMode]=useState("initial");
   const [lastOperationalAt,setLastOperationalAt]=useState(null);
@@ -52,12 +53,17 @@ export function useOperations(user,accessToken) {
       if(entries.length){lastOperational=Date.now();fetchPaths(entries);}
     };
     const batch=createChangeBatch(changed=>{if(!document.hidden&&navigator.onLine!==false)loadOperational(changed);});
-    const loadAll=()=>{loadOperational();if(marketing)fetchPaths(googlePaths);};
+    const attentionPaths = [
+      ...(marketing ? [["proposals", "/commercial/proposals"]] : []),
+      ...(finance ? [["finance", "/finance"]] : []),
+    ];
+    const loadAll=()=>{loadOperational();fetchPaths([...attentionPaths,...(marketing?googlePaths:[])]);};
     const ref=changed=>changed?loadOperational(changed):loadAll();
     reloadRef.current=ref;
 
     setScopeLoaded(scopeKey);setSources({});setSecondary(false);setLastOperationalAt(null);status(keys.length?(navigator.onLine===false?"offline":"initial"):"none");
     loadOperational();
+    fetchPaths(attentionPaths);
     const idle=setTimeout(()=>{if(!ended){setSecondary(true);if(marketing)fetchPaths(googlePaths);}},180);
     const wake=()=>{if(!document.hidden&&navigator.onLine!==false&&Date.now()-lastOperational>=1500)loadOperational();};
     const poll=setInterval(()=>{if(activeMode!=="live"||Date.now()-lastOperational>=120_000)wake();},fallbackInterval);
@@ -93,7 +99,7 @@ export function useOperations(user,accessToken) {
       window.removeEventListener("focus",wake);window.removeEventListener("online",online);window.removeEventListener("offline",offline);
       document.removeEventListener("visibilitychange",wake);
     };
-  },[scope,scopeKey,signedIn,clients,tasks,projects,marketing]);
+  },[scope,scopeKey,signedIn,clients,tasks,projects,marketing,finance]);
   const isCurrent=scopeLoaded===scopeKey&&signedIn;
   return {sources:isCurrent?sources:{},secondary:isCurrent&&secondary,lastOperationalAt:isCurrent?lastOperationalAt:null,liveMode:isCurrent?liveMode:"initial",allowed,taskCreate,marketing,reload,refreshOperational};
 }

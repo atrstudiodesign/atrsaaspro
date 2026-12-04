@@ -4,7 +4,7 @@ import {http,apiError} from "@/lib/api";
 import ProjectCollaboration from "@/components/ProjectCollaboration";
 
 const labels={pending:"Pendente",in_progress:"Em andamento",editing:"Em edição",in_review:"Em revisão",done:"Concluída",approved:"Aprovada"};
-const panel="rounded-2xl border border-white/10 bg-[#10151b] shadow-[0_12px_50px_rgba(0,0,0,.16)]";
+const panel="atr-client-project-panel rounded-2xl border border-white/10 bg-[#10151b] shadow-[0_12px_50px_rgba(0,0,0,.16)]";
 const fmt=value=>value?new Date(String(value).slice(0,10)+"T12:00:00").toLocaleDateString("pt-BR"):"Sem prazo";
 
 export default function ClientProjectDashboard({projects=[]}){
@@ -20,11 +20,11 @@ export default function ClientProjectDashboard({projects=[]}){
  const progress=tasks.length?Math.round(done/tasks.length*100):0;
  const selected=projects.find(p=>p.id===id);
  const nav=[["overview",LayoutDashboard,"Visão geral"],["tasks",SquareCheckBig,"Checklist"],["products",Package,"Produtos"],["messages",MessageCircle,"Conversas"],["files",FolderOpen,"Arquivos"]];
- return <><style>{`@media print{body *{visibility:hidden!important} #client-project-print,#client-project-print *{visibility:visible!important} #client-project-print{display:block!important;position:absolute;left:0;top:0;width:100%;color:#111;background:#fff;font:12px sans-serif} #client-project-print table{width:100%;border-collapse:collapse} #client-project-print th,#client-project-print td{border-bottom:1px solid #ddd;padding:7px;text-align:left} #client-project-print img{max-width:140px} @page{size:A4;margin:14mm}}`}</style><div className="overflow-hidden rounded-2xl bg-[#080c10] text-[#eef4f7]" data-testid="client-project-dashboard"><div className="lg:flex">
-  <aside className="border-b border-white/10 bg-[#0c1117] p-5 lg:w-[220px] lg:shrink-0 lg:border-b-0 lg:border-r">
+ return <><style>{`@media print{body *{visibility:hidden!important} #client-project-print,#client-project-print *{visibility:visible!important} #client-project-print{display:block!important;position:absolute;left:0;top:0;width:100%;color:#111;background:#fff;font:12px sans-serif} #client-project-print table{width:100%;border-collapse:collapse} #client-project-print th,#client-project-print td{border-bottom:1px solid #ddd;padding:7px;text-align:left} #client-project-print img{max-width:140px} @page{size:A4;margin:14mm}}`}</style><div className="atr-client-project overflow-hidden rounded-2xl bg-[#080c10] text-[#eef4f7]" data-testid="client-project-dashboard"><div className="lg:flex">
+  <aside className="atr-client-project-nav border-b border-white/10 bg-[#0c1117] p-5 lg:w-[220px] lg:shrink-0 lg:border-b-0 lg:border-r">
    <img src="/atrstudio-client-logo.svg" alt="ATR Studio" className="mb-8 h-12 max-w-[175px] object-contain"/>
    <p className="mb-3 text-[10px] font-bold uppercase tracking-[.18em] text-slate-500">Área do projeto</p>
-   <nav className="flex flex-wrap gap-2 lg:flex-col">{nav.map(([key,Icon,label])=><button type="button" key={key} onClick={()=>{setView(key);setStatus("all");}} className={`flex items-center gap-3 rounded-xl px-4 py-3 text-left text-sm ${view===key?"bg-emerald-500/15 font-semibold text-emerald-300 ring-1 ring-emerald-500/20":"text-slate-400 hover:bg-white/5 hover:text-white"}`}><Icon size={17}/>{label}{key==="tasks"&&tasks.length>0&&<span className="ml-auto text-xs opacity-60">{tasks.length}</span>}</button>)}</nav>
+   <nav className="flex flex-wrap gap-2 lg:flex-col">{nav.map(([key,Icon,label])=><button type="button" key={key} aria-pressed={view===key} onClick={()=>{setView(key);setStatus("all");}} className={`flex items-center gap-3 rounded-xl px-4 py-3 text-left text-sm ${view===key?"bg-emerald-500/15 font-semibold text-emerald-300 ring-1 ring-emerald-500/20":"text-slate-400 hover:bg-white/5 hover:text-white"}`}><Icon size={17}/>{label}{key==="tasks"&&tasks.length>0&&<span className="ml-auto text-xs opacity-60">{tasks.length}</span>}</button>)}</nav>
    <div className="mt-8 rounded-xl border border-emerald-500/20 bg-emerald-500/5 p-4 text-xs text-slate-400"><span className="font-semibold text-emerald-300">Acesso privado</span><p className="mt-2">Acompanhamento disponível para o cliente autenticado.</p></div>
   </aside>
   <div className="min-w-0 flex-1 p-4 sm:p-7 lg:p-10">

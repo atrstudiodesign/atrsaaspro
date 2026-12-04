@@ -200,8 +200,8 @@ export default function Dashboard() {
   const { search } = useLocation();
   const eligible = ["marketing", "agencias"].includes(user?.tenant?.niche_code);
   const management = new URLSearchParams(search).get("painel") === "gestao";
-  if (eligible && !management) return <><DashboardLauncher /><Suspense fallback={<p role="status">Carregando Central de Operações…</p>}><OperationsDashboard key={user?.tenant_id || user?.tenant?.id}/></Suspense></>;
-  return <><DashboardLauncher />{eligible && <Link className="mb-3 inline-flex text-sm text-primary" to="/app">Voltar à Central de Operações</Link>}<LegacyDashboard key={user?.tenant_id || user?.tenant?.id}/></>;
+  if (eligible && !management) return <Suspense fallback={<p role="status">Carregando Central de Operações…</p>}><OperationsDashboard key={user?.tenant_id || user?.tenant?.id}/></Suspense>;
+  return <>{eligible && <Link className="mb-3 inline-flex text-sm text-primary" to="/app">Voltar à Central de Operações</Link>}<LegacyDashboard key={user?.tenant_id || user?.tenant?.id}/></>;
 }
 function LegacyDashboard() {
   const animateCharts = useDashboardAnimations();
@@ -594,6 +594,7 @@ function LegacyDashboard() {
           </div>
         </div>
       </div>
+      <DashboardLauncher />
           <div className="archive-sales-detail">
             <section className="rounded-xl border border-border/70 bg-card">
         <div className="flex items-center justify-between border-b border-border/70 px-5 py-4 sm:px-6">
@@ -663,7 +664,7 @@ function LegacyDashboard() {
                 <XAxis dataKey="stage" tick={{ fontSize: 9 }} tickLine={false} axisLine={false} stroke="hsl(var(--muted-foreground))" />
                 <YAxis tick={{ fontSize: 10 }} tickLine={false} axisLine={false} stroke="hsl(var(--muted-foreground))" tickFormatter={(v) => `${v / 1000}k`} />
                 <Tooltip content={<ChartTooltip />} />
-                <Bar isAnimationActive={animateCharts} animationDuration={520} dataKey="total" radius={[5, 5, 2, 2]} name="Valor" barSize={30}>
+                <Bar activeBar={{ className: "atr-ops-bar-active", stroke: "hsl(var(--primary))", strokeWidth: 2 }} isAnimationActive={animateCharts} animationDuration={520} dataKey="total" radius={[5, 5, 2, 2]} name="Valor" barSize={30}>
                   {metrics.pipelineData.map((_, i) => <Cell key={i} fill={i === metrics.pipelineData.length - 1 ? "hsl(var(--foreground))" : "hsl(var(--primary))"} />)}
                 </Bar>
               </BarChart>

@@ -136,3 +136,115 @@
 }
 
 .atr-ops-content[data-client-panel="false"] { grid-template-columns: minmax(0, 1fr); }
+
+.atr-ops-command {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 7px 12px;
+}
+
+.atr-ops-command .atr-ops-actions {
+  flex-wrap: wrap;
+  margin-inline-start: auto;
+  gap: 6px;
+}
+
+.atr-ops-command-link,
+.atr-ops-command .atr-ops-new {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 5px 9px;
+  border-radius: 6px;
+}
+
+.atr-ops-command-link {
+  border: 1px solid var(--ops-border);
+  background: var(--ops-panel);
+}
+
+.atr-ops-command-link:hover { border-color: var(--ops-accent); }
+
+.atr-ops-command .atr-ops-live {
+  border: 0;
+  padding-inline: 0;
+  background: transparent;
+}
+
+.atr-ops .atr-ops-kpi {
+  min-height: 86px;
+  align-items: center;
+}
+
+.atr-ops .atr-ops-chart { height: 245px; }
+
+.atr-ops .atr-ops-plot .recharts-area-curve { filter: none; }
+
+.atr-ops .atr-ops-sync > div {
+  min-height: 39px;
+  grid-template-columns: 18px minmax(0, 1fr) auto;
+  font-size: 11px;
+}
+
+.atr-ops .atr-ops-sync small { white-space: normal; }
+
+.dark [data-operations-shell] .auma-workspace:has([data-testid="operations-dashboard"]) .topbar {
+  background: #101823;
+  border-color: #263342;
+}
+
+@media (max-width: 535px) {
+  .atr-ops-command .atr-ops-actions { margin-inline-start: 0; }
+  .atr-ops-command-link, .atr-ops-command .atr-ops-new { min-height: 40px; }
+  .atr-ops .atr-ops-chart { height: 205px; }
+}
+
+.atr-ops .atr-ops-attention-kpi {
+  text-align: left;
+  min-width: 0;
+}
+
+.atr-ops .atr-ops-attention-kpi:hover { transform: none; }
+
+.atr-ops-attention-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 4px;
+  border-block-start: 1px solid var(--ops-border, hsl(var(--border)));
+  text-decoration: none;
+  font-size: 12px;
+}
+
+.atr-ops-attention-row:hover { background: hsl(var(--secondary) / 0.5); }
+.atr-ops-attention-row > svg:first-child { color: #d3a248; }
+.atr-ops-attention-row small,
+.atr-ops-attention-row time {
+  display: block;
+  font-size: 10px;
+  color: var(--ops-muted, hsl(var(--muted-foreground)));
+}
+
+.atr-ops-integrations > summary {
+  cursor: pointer;
+  font-weight: 650;
+}
+
+.atr-ops-integrations > summary small { display: inline; margin-inline-start: 8px; }
+.atr-ops-integrations[open] > summary { margin-block-end: 10px; }
+
+.atr-ops-chart-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.atr-ops-bar-active {
+  filter: drop-shadow(0 0 5px currentColor);
+  color: hsl(var(--primary));
+}

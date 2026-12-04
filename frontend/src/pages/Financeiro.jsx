@@ -1,3 +1,4 @@
+import { useLocation } from "react-router-dom";
 import { MoneyBars } from "@/features/finance-overview/FinancePanels";
 import { inPeriod, matchesLedger, partitionFinance, periodFor, possibleRepeats, spToday } from "@/features/finance-overview/model.mjs";
 import { ModuleOverview } from "@/features/module-overviews/ModuleOverview";
@@ -17,6 +18,7 @@ const STATUS_LABEL = { pendente: "Pendente", pago: "Pago", atrasado: "Atrasado" 
 
 export default function Financeiro() {
   const { user } = useAuth();
+  const { state } = useLocation();
   const [tab, setTab] = useState("receber");
   const [section, setSection] = useState("lancamentos");
   const [items, setItems] = useState([]);
@@ -27,8 +29,8 @@ export default function Financeiro() {
   const [scheduleMode, setScheduleMode] = useState("recorrente");
   const [scheduleForm, setScheduleForm] = useState({description:"",kind:"receber",amount:"",first_due_date:"",installment_count:"",category:"Geral",project_id:"",client:""});
   const [open, setOpen] = useState(false);
-  const [query, setQuery] = useState("");
-  const [ledgerStatus,setLedgerStatus] = useState("open");
+  const [query, setQuery] = useState(() => typeof state?.dashboardSearch === "string" ? state.dashboardSearch : "");
+  const [ledgerStatus,setLedgerStatus] = useState(() => state?.dashboardLedgerStatus === "late" ? "late" : "open");
   const [preset,setPreset] = useState("all"), [start,setStart] = useState(""), [end,setEnd] = useState("");
   const [review,setReview] = useState(false);
   const [loadState,setLoadState] = useState("loading");
