@@ -17,17 +17,17 @@ export function useDashboardAnimations() {
   return useSyncExternalStore(subscribe, animationsAllowed, () => false);
 }
 
-export function useWorkspaceTransition(route, enabled) {
+export function useWorkspaceTransition(route) {
   const ref = useRef(null);
   const animate = useDashboardAnimations();
   useLayoutEffect(() => {
-    if (!enabled || !animate) return undefined;
+    if (!animate) return undefined;
     const animation = ref.current?.animate?.(
       [{ opacity: 0.45 }, { opacity: 1 }],
       { duration: 230, easing: "ease-out" },
     );
     return () => animation?.cancel();
-  }, [route, enabled, animate]);
+  }, [route, animate]);
   return ref;
 }
 

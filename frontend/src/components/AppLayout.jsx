@@ -4,6 +4,7 @@ import "./auma-system-skin.css";
 import "./archive-nav.css";
 import "@/features/operations-dashboard/operations.css";
 import "./operations-module-skin.css";
+import "./workspace-analytics.css";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { PanelLeftClose, PanelLeftOpen, LayoutDashboard, Users, UserRound, BriefcaseBusiness, FolderKanban, CheckSquare, Wallet, Boxes, Headphones, ShoppingCart, Truck, Workflow, Settings, Menu, X, Moon, Sun, LogOut, ChevronRight, MessageCircle, CreditCard, ShieldCheck, PanelTop, Files, UserCog, FileSignature, KanbanSquare, BarChart3, CalendarDays, ReceiptText, ScrollText, Clock3, Gauge, HeartPulse, Bot, Megaphone, Search, PlugZap, Webhook, Chrome, LockKeyhole } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
@@ -92,8 +93,8 @@ export default function AppLayout(){
  },[groups,isClient,subscriptionLocked,user?.is_super_admin]);
  const workspacePage = useWorkspaceTransition(
   location.pathname === "/app" && !operationsHome ? "/app?painel=gestao" : location.pathname,
-  operationsShell && !isClient,
  );
+ const workspaceAccent = /^#[0-9a-f]{6}$/i.test(brand.accent_color || "") ? hexToHsl(brand.accent_color) : undefined;
  const workspaceKey=`${user?.id}:${user?.tenant_id}:${user?.role}`;
  const labels=useMemo(()=>Object.fromEntries(groups.flatMap(g=>g.items.map(i=>[i.to,i.label]))),[groups]);
  const mobileItems=useMemo(()=>{const flat=groups.flatMap(g=>g.items);if(isClient||subscriptionLocked)return flat.slice(0,5);return["dashboard","crm","projetos","producao","atendimento","whatsapp"].map(id=>flat.find(i=>i.id===id)).filter(Boolean).slice(0,5);},[groups,isClient,subscriptionLocked]);
@@ -102,7 +103,7 @@ export default function AppLayout(){
  const handleLogout=async()=>{await logout();navigate("/login");};
  const handleTenantChange=async(e)=>{const tenantId=e.target.value;if(!tenantId||tenantId===user?.tenant_id||switchingTenant)return;setSwitchingTenant(true);try{await switchTenant(tenantId);window.location.assign("/app");}catch(_){setSwitchingTenant(false);}};
  const tenantLogo=brand.logo_url?<div className="flex min-w-0 items-center gap-3"><div className="flex h-10 w-14 shrink-0 items-center justify-center overflow-hidden rounded-md border border-border bg-white p-1"><img src={brand.logo_url} alt={user?.tenant_name||"Logo da empresa"} className="max-h-full max-w-full object-contain"/></div><div className="min-w-0"><p className="truncate text-sm font-bold text-white">{user?.tenant_name}</p><p className="truncate text-[9px] uppercase tracking-[.13em] text-primary">ATR SAAS</p></div></div>:<AtrLogo subtitle={isClient?"Área do cliente":user?.tenant_name}/>;
- return <div data-operations-shell={operationsShell||undefined} data-sidebar-expanded={expanded} data-theme-color={theme} className="auma-system min-h-screen overflow-x-hidden bg-[#020403] text-foreground">
+ return <div data-atr-workspace style={workspaceAccent ? {"--workspace-brand-accent":workspaceAccent} : undefined} data-operations-shell={operationsShell||undefined} data-sidebar-expanded={expanded} data-theme-color={theme} className="auma-system min-h-screen overflow-x-hidden bg-[#020403] text-foreground">
   <aside id="workspace-navigation" data-testid="app-sidebar" className={`sidenav-menu fixed inset-y-0 left-0 z-50 flex w-[min(86vw,248px)] flex-col border-r border-[#1d2420] bg-[#030504] transition-transform duration-200 lg:w-[248px] lg:translate-x-0 ${open?"translate-x-0":"-translate-x-full"}`}>
    <div className="sidenav-menu-header flex min-h-[76px] items-center border-b border-[#1d2420] px-4 sm:min-h-[92px] sm:px-5">{operationsShell&&!isClient&&!brand.logo_url?<img className="atr-ops-brand" src="/atr-providers/atr-operations-logo.png" alt="ATR Studio" width="137" height="50"/>:tenantLogo}<button aria-label="Fechar menu" className="ml-auto flex h-9 w-9 items-center justify-center rounded-md text-muted-foreground hover:bg-secondary lg:hidden" onClick={()=>setOpen(false)} data-testid="mobile-close-menu"><X size={18}/></button></div>
    {subscriptionLocked?<div className="mx-3 mt-3 rounded-lg border border-primary/25 bg-primary/5 p-3"><p className="text-xs font-semibold text-primary">Ativação pendente</p><p className="mt-1 text-[10px] leading-relaxed text-muted-foreground">Escolha e pague a mensalidade para liberar as ferramentas do seu nicho.</p></div>:!isClient&&!operationsShell&&<div className="mx-3 mt-3 rounded-lg border border-border bg-[#080b09] p-3"><p className="text-[10px] font-semibold uppercase tracking-[.12em] text-primary">{profile.name}</p><p className="mt-1 text-[10px] leading-relaxed text-[#7f8a84]">{profile.tagline}</p></div>}
