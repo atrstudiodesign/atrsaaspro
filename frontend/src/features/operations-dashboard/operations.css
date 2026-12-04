@@ -42,8 +42,9 @@
 .atr-ops-toolbar nav a.selected{box-shadow:inset 0 -1px #e6ff74}
 .atr-ops-kpi{align-items:flex-start;padding:12px;min-height:100px}.atr-ops-kpi strong{margin-top:3px}.atr-ops-kpi small{margin-top:4px}
 .atr-ops-kpis{min-height:102px}
-.atr-ops-providers>.atr-ops-box{display:grid;grid-template-rows:auto auto minmax(52px,1fr) auto}
-.atr-ops-providers .atr-ops-metrics{min-height:44px}
+.atr-ops-providers>.atr-ops-box{display:flex;flex-direction:column;gap:7px}
+.atr-ops-providers .atr-ops-metrics{min-height:44px;margin-top:7px}
+.atr-ops-providers .atr-ops-link{margin-top:auto}
 .atr-ops-sync small{max-width:100px;line-height:1.1;text-align:right}
 .dark [data-operations-shell] .app-main{background:#090f11!important}
 @media(max-width:1100px){[data-operations-shell] .atr-ops-global-search .atr-ops-search-label{display:none}}
