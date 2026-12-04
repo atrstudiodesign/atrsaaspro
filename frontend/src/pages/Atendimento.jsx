@@ -1,4 +1,4 @@
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { originFocus } from "@/features/follow-up/model.mjs";
 import { ModuleOverview, countRows } from "@/features/module-overviews/ModuleOverview";
 import { useEffect, useMemo, useState } from "react";
@@ -21,6 +21,7 @@ export default function Atendimento(){
  const {fields:ticketFields,nicheName}=useNicheFields("ticket_fields");
  const [params,setParams]=useSearchParams(),osFocus=originFocus(params,["os"])?.id;
  const canOpenFollowUp=user?.is_super_admin===true||user?.effective_permissions?.["crm.read"]===true;
+ const canOpenClients=user?.is_super_admin===true||user?.effective_permissions?.["clients.read"]===true;
  const [tab,setTab]=useState(osFocus?"os":"tickets"),[items,setItems]=useState([]),[orders,setOrders]=useState([]),[open,setOpen]=useState(false),[openOS,setOpenOS]=useState(false),[editingOS,setEditingOS]=useState(null),[editingTicketId,setEditingTicketId]=useState(null),[query,setQuery]=useState("");
  const f=useForm({subject:"",client:"",description:"",priority:"media",sla_hours:"24",technician:"",status:"aberto",niche_data:{}}),os=useForm({title:"",client_name:"",ticket_id:"",technician:"",scheduled_at:"",problem_reported:"",diagnosis:"",solution:"",notes:"",status:"open"});
  const setNicheValue=(key,value)=>f.setForm(state=>({...state,niche_data:{...(state.niche_data||{}),[key]:value}}));
@@ -38,7 +39,10 @@ export default function Atendimento(){
  return <div data-testid="atendimento-page" className="rise space-y-6">
   <PageHeader title={supportTitle} subtitle={`${profile.tagline}. Chamados, SLA e execução técnica. Retornos de vendas e pós-venda ficam no Follow-up comercial.`} action={<button onClick={openTicketCreate} data-testid="new-ticket-button" className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground"><Plus size={15}/> Novo chamado</button>}/>
   <ModuleOverview cards={[["Chamados",countRows(items)],["Em aberto",countRows(items,x=>x.status!=="resolvido")],["Ordens de serviço",countRows(orders)],["SLA vencido",items.length?breached:null]]}/>
+  {(canOpenFollowUp||canOpenClients)&&<nav aria-label="Atalhos do atendimento" className="flex flex-wrap gap-2">
+    {canOpenClients&&<Link className="inline-flex rounded-md border border-border px-3 py-2 text-sm hover:bg-secondary" to="/app/clientes">Painéis dos clientes (360°)</Link>}
   {canOpenFollowUp&&<a className="inline-flex rounded-md border border-border px-3 py-2 text-sm hover:bg-secondary" href="/app/follow-up">Ir para Follow-up comercial</a>}
+  </nav>}
   {osFocus&&<div aria-label="Origem do follow-up" className="rounded-lg border border-primary/25 p-3 text-sm">Ordem vinculada ao pós-venda. <button type="button" className="text-primary underline" onClick={()=>{const next=new URLSearchParams(params);next.delete("origem");next.delete("registro");setParams(next,{replace:true});}}>Limpar filtro de origem</button></div>}
   <div id="module-details" className="atr-module-details-anchor" tabIndex={-1} aria-label="Detalhes do módulo"/>
 
