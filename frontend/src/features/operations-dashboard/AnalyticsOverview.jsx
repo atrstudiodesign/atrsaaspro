@@ -13,7 +13,7 @@ function Sparkline({ daily, metric }) {
   ).join(" ");
   return <svg className="atr-analytics-spark" viewBox="0 0 108 36" aria-hidden="true">
     <polygon points={`2,36 ${points} 106,36`} />
-    <polyline points={points} />
+    <polyline className="atr-motion-spark-stroke" key={points} points={points} pathLength="1" />
   </svg>;
 }
 
@@ -27,10 +27,12 @@ export function AnalyticsIndicators({ analytics, ads, search }) {
   return <section className="atr-analytics-indicators" aria-label="Indicadores de marketing">
     {cards.map(({label,icon:Icon,feed,field}) => {
       const value = feed?.metric?.[field];
+      const displayValue = Number.isFinite(value) && field !== "cost"
+        ? compactNumber.format(value) : amount(value, feed?.metric?.currency);
       return <article key={field} className="atr-ops-box atr-analytics-indicator">
         <span><Icon size={14} aria-hidden="true" />{label}</span>
-        <strong title={amount(value, field === "cost" ? feed?.metric?.currency : undefined)}>
-          {Number.isFinite(value) && field !== "cost" ? compactNumber.format(value) : amount(value, feed?.metric?.currency)}
+        <strong className="atr-motion-value" key={displayValue} title={amount(value, field === "cost" ? feed?.metric?.currency : undefined)}>
+          {displayValue}
         </strong>
         <Sparkline daily={feed?.metric?.daily} metric={field} />
       </article>;

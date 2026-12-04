@@ -214,12 +214,13 @@ export default function OperationsDashboard(){
       </Box>
     </section>
     <section className="atr-ops-kpis" aria-label="O que precisa de atenção">
-      {attention.map(({key,icon:Icon,label,hint,rows},index) => (
-        <button key={key} type="button" onClick={() => setAttentionKey(key)} className={`atr-ops-box atr-ops-kpi atr-ops-attention-kpi tone-${index}`}>
+      {attention.map(({key,icon:Icon,label,hint,rows},index) => {
+        const displayValue = sources[key]?.state === "ready" ? amount(rows.length) : "—";
+        return <button key={key} type="button" onClick={() => setAttentionKey(key)} className={`atr-ops-box atr-ops-kpi atr-ops-attention-kpi tone-${index}`}>
           <span className="atr-ops-kpiico"><Icon size={19} aria-hidden="true" /></span>
-          <span><span>{label}</span><strong>{sources[key]?.state==="ready" ? amount(rows.length) : "—"}</strong><small>{sourceProblem(sources[key]) || hint}</small></span>
-        </button>
-      ))}
+          <span><span>{label}</span><strong className="atr-motion-value" key={displayValue}>{displayValue}</strong><small>{sourceProblem(sources[key]) || hint}</small></span>
+        </button>;
+      })}
     </section>
     {marketing && <details className="atr-ops-box atr-ops-integrations">
       <summary>Status do Google <small>{synchronized} de {feeds.length} fontes sincronizadas</small></summary>

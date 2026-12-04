@@ -25,9 +25,11 @@ export function ModuleOverview({ cards, loading = false, title = "Visão geral d
       <div className="atr-ops-kpis" style={{"--overview-columns": Math.min(cards.length, 4)}}>
         {cards.map(([label, value, detail], index) => {
           const Icon = icons[index % icons.length];
+          const displayValue = loading ? "…" : value ?? "—";
+          const motionKey = typeof displayValue === "string" || typeof displayValue === "number" ? displayValue : undefined;
           return <article className={`atr-ops-box atr-ops-kpi tone-${index % 3}`} key={label}>
             <span className="atr-ops-kpiico" aria-hidden="true"><Icon size={18}/></span>
-            <div><small>{label}</small><strong>{loading ? "…" : value ?? "—"}</strong>{detail && <small>{detail}</small>}</div>
+            <div><small>{label}</small><strong className="atr-motion-value" key={motionKey}>{displayValue}</strong>{detail && <small>{detail}</small>}</div>
           </article>;
         })}
       </div>

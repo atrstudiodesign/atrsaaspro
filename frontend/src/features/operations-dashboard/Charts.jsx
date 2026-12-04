@@ -21,13 +21,13 @@ function DashboardChart({daily=[],series=[],compact=false,view="area"}) {
           <CartesianGrid stroke="currentColor" strokeOpacity={.13} strokeDasharray="3 5" vertical={false}/>
           <XAxis dataKey="date" hide={compact} tickFormatter={shortDay} stroke="currentColor" tick={{fontSize:10}} tickLine={false} axisLine={false} minTickGap={22}/>
           {visible.map((s,i)=><YAxis key={s.key} yAxisId={s.key} orientation={i%2===0?"left":"right"} hide={compact||i>1} stroke={s.color} tick={{fontSize:10}} tickFormatter={n=>new Intl.NumberFormat("pt-BR",{notation:"compact",maximumFractionDigits:1}).format(n)} tickLine={false} axisLine={false} width={37}/>)}
-          <Tooltip cursor={bars ? { fill:"currentColor", opacity:.08 } : { stroke:"currentColor", strokeDasharray:"3 4", strokeOpacity:.38 }} labelFormatter={shortDay} formatter={(value,name,entry)=>[amount(value,visible.find(s=>s.key===entry?.dataKey)?.currency),name]} wrapperStyle={{zIndex:2}} contentStyle={{background:"var(--ops-panel)",border:"1px solid var(--ops-border)",borderRadius:"9px",color:"var(--ops-text)",fontSize:"11px"}} isAnimationActive={animate} animationDuration={160}/>
+          <Tooltip cursor={bars ? { fill:"currentColor", opacity:.08 } : { stroke:"currentColor", strokeDasharray:"3 4", strokeOpacity:.38 }} labelFormatter={shortDay} formatter={(value,name,entry)=>[amount(value,visible.find(s=>s.key===entry?.dataKey)?.currency),name]} wrapperStyle={{zIndex:2}} contentStyle={{background:"var(--ops-panel)",border:"1px solid var(--ops-border)",borderRadius:"9px",color:"var(--ops-text)",fontSize:"11px"}} isAnimationActive={animate} animationDuration={120}/>
           {visible.map((s,i)=>{
             if (bars) return <Bar key={s.key} yAxisId={s.key} dataKey={s.key} name={s.name} fill={s.color} fillOpacity={.62}
               radius={[4,4,0,0]} maxBarSize={34} activeBar={{ className:"atr-ops-bar-active", fill:s.color, fillOpacity:1, stroke:s.color, strokeWidth:1 }}
-              isAnimationActive={animate} animationDuration={500} animationEasing="ease-out" />;
+              isAnimationActive={animate} animationDuration={350} animationEasing="ease-out" />;
             const count=data.filter(d=>hasNumber(d[s.key])).length;
-            return <Area key={s.key} yAxisId={s.key} dataKey={s.key} name={s.name} stroke={s.color} fill={`url(#${uid}-area-${i})`} type={compact?"linear":"monotone"} strokeWidth={compact?2:2.5} connectNulls={false} dot={count===1?{r:3.5,fill:s.color,strokeWidth:0}:false} activeDot={{r:4,stroke:"var(--ops-panel)",strokeWidth:2}} isAnimationActive={animate} animationDuration={compact?420:620} animationEasing="ease-out"/>;
+            return <Area key={s.key} yAxisId={s.key} dataKey={s.key} name={s.name} stroke={s.color} fill={`url(#${uid}-area-${i})`} type={compact?"linear":"monotone"} strokeWidth={compact?2:2.5} connectNulls={false} dot={count===1?{r:3.5,fill:s.color,strokeWidth:0}:false} activeDot={{r:4,stroke:"var(--ops-panel)",strokeWidth:2}} isAnimationActive={animate} animationDuration={compact?260:360} animationEasing="ease-out"/>;
           })}
         </Plot>
       </ResponsiveContainer>
