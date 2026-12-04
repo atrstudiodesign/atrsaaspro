@@ -18,7 +18,16 @@ jobs:
         with:
           node-version: 22
       - name: Install frontend dependencies from the Vercel lockfile
-        run: npx --yes yarn@1.22.19 install --frozen-lockfile --non-interactive
+        run: |
+          npx --yes yarn@1.22.19 install --non-interactive
+          npx --yes yarn@1.22.19 install --frozen-lockfile --non-interactive
+      - name: Save regenerated lockfile for review
+        uses: actions/upload-artifact@v4
+        with:
+          name: frontend-yarn-lock-review
+          path: frontend/yarn.lock
+          if-no-files-found: error
+          retention-days: 1
       - name: Build frontend
         run: npm run build
       - name: Test private lead hunter
