@@ -23,8 +23,8 @@ export function useWorkspaceTransition(route) {
   useLayoutEffect(() => {
     if (!animate) return undefined;
     const animation = ref.current?.animate?.(
-      [{ opacity: 0.45 }, { opacity: 1 }],
-      { duration: 230, easing: "ease-out" },
+      [{ opacity: 0.78 }, { opacity: 1 }],
+      { duration: 180, easing: "cubic-bezier(0.2, 0.7, 0.3, 1)" },
     );
     return () => animation?.cancel();
   }, [route, animate]);

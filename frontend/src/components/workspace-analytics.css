@@ -164,3 +164,54 @@
     box-shadow: var(--workspace-card-shadow), 0 0 10px color-mix(in srgb, var(--workspace-glow) 11%, transparent);
   }
 }
+
+.atr-motion-value { font-variant-numeric: tabular-nums; }
+
+@media (prefers-reduced-motion: no-preference) {
+  [data-atr-workspace] {
+    --atr-motion-feedback: 120ms;
+    --atr-motion-ease: cubic-bezier(.2, .7, .3, 1);
+  }
+
+  [data-atr-workspace] .atr-motion-value {
+    animation: atr-value-update 200ms var(--atr-motion-ease) both;
+  }
+
+  [data-atr-workspace] .atr-motion-spark-stroke {
+    stroke-dasharray: 1;
+    animation: atr-spark-update 350ms var(--atr-motion-ease) both;
+  }
+
+  [data-atr-workspace] :is(
+    .atr-ops-command button,
+    .atr-ops-attention-kpi,
+    .finance-workspaces button,
+    .dashboard-cockpit-metric,
+    .dashboard-taskbar-item a
+  ) {
+    transition: translate var(--atr-motion-feedback) var(--atr-motion-ease),
+      background-color var(--atr-motion-feedback) ease-out,
+      border-color var(--atr-motion-feedback) ease-out,
+      box-shadow var(--atr-motion-feedback) ease-out;
+  }
+
+  [data-atr-workspace] :is(
+    .atr-ops-command button,
+    .atr-ops-attention-kpi,
+    .finance-workspaces button,
+    .dashboard-cockpit-metric,
+    .dashboard-taskbar-item a
+  ):active:not(:disabled) {
+    translate: 0 1px;
+  }
+
+  @keyframes atr-value-update {
+    from { opacity: .76; }
+    to { opacity: 1; }
+  }
+
+  @keyframes atr-spark-update {
+    from { stroke-dashoffset: 1; }
+    to { stroke-dashoffset: 0; }
+  }
+}
