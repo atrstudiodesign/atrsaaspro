@@ -136,6 +136,7 @@ test('unconfigured provider reports unavailable rather than an empty successful 
   const { handler } = mockServer(), res = response();
   await handler({ method: 'POST', url: '/api/lead-hunter?path=/search', headers: { authorization: 'Bearer test' }, body: JSON.stringify({ product_code: 'adegapro', niche: 'Adegas', region: 'SP' }) }, res);
   assert.equal(res.code, 503);
+  assert.equal(res.data.code, 'connection_required');
 });
 test('signed streamed callbacks use database signature verification and preserve UTF-8 split boundaries', async () => {
   const raw = JSON.stringify({ event_id: 'event-fixture-01', prospect_id: actor, qualification: { ...goodQualification, need: 'Gestão de estoque' } });
@@ -227,4 +228,33 @@ test('Resend webhook preserves the lead reference and provider event timestamp',
   assert.equal(inserted.details.provider_message_id,providerId);
   assert.equal(inserted.details.status,'delivered');
   assert.equal(inserted.details.provider_event_at,'2026-11-11T18:00:00.000Z');
+});
+
+test('search distinguishes previously stored fichas using a tenant-scoped lookup', async () => {
+  const row={id:'existing-fixture'};
+  const handler=createHandler({env:{SUPABASE_URL:'https://database.example',SUPABASE_SERVICE_ROLE_KEY:'fixture',
+    HUNTER_DISCOVERY_URL:'https://provider.example/search',HUNTER_DISCOVERY_KEY:'fixture'},
+    fetchImpl:async(url,init)=>{
+      url=String(url);
+      if(url.endsWith('/auth/v1/user')) return Response.json({id:actor});
+      if(url.includes('/profiles?')) return Response.json([profile]);
+      if(url.includes('/atr_hunter_config?')) return Response.json([config]);
+      if(url.includes('/platform_integrations?')) return Response.json([{config:{auto_validate:false}}]);
+      if(url.includes('/rpc/atr_hunter_claim_search')) return Response.json(true);
+      if(url==='https://provider.example/search') return Response.json({storage_allowed:true,provider:'custom',results:[
+        {source_id:'enterprise-fixture',name:'Empresa fixture',city:'SP',source_url:'https://source.example/fixture'}]});
+      if(url.includes('/atr_hunter_prospects?')) {
+        assert.match(url,new RegExp('tenant_id=eq.'+tenant));
+        assert.match(url,/dedupe_key=in\.\([a-f0-9]{64}\)&select=id$/);
+        return Response.json([row]);
+      }
+      if(url.includes('/rpc/atr_hunter_import')) return Response.json([row]);
+      throw new Error(`Unexpected request ${url}`);
+    }});
+  const res=response();
+  await handler({method:'POST',url:'/api/lead-hunter?path=/search',headers:{authorization:'Bearer fixture'},
+    body:{product_code:'adegapro',niche:'Adegas',region:'SP'}},res);
+  assert.equal(res.code,200);
+  assert.equal(res.data.previously_saved,1);
+  assert.equal(res.data.results.length,1);
 });

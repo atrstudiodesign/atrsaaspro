@@ -151,6 +151,7 @@ export function createHandler({ env = process.env, fetchImpl = fetch, verify = v
     };
   }
   return async function handler(req, res) {
+    let searchStage = '';
     res.setHeader('Cache-Control', 'private, no-store');
     res.setHeader('X-Robots-Tag', 'noindex, nofollow');
     try {
@@ -292,10 +293,28 @@ export function createHandler({ env = process.env, fetchImpl = fetch, verify = v
         const niche = text(body.niche, 100), region = text(body.region, 160), radiusKm = [0,5,10,25,50].includes(Number(body.radius_km)) ? Number(body.radius_km) : 0;
         const center = body.center && Number.isFinite(Number(body.center.latitude)) && Number.isFinite(Number(body.center.longitude)) ? {latitude:Number(body.center.latitude),longitude:Number(body.center.longitude)} : null;
         if (!product || !product.niches.includes(niche) || !region) fail('Selecione produto, nicho e região.');
-        if (!providerConfigured) fail('Conecte a busca e IA no painel de integrações do caçador.',503);
+        if (!providerConfigured) { searchStage = 'connection_required'; fail('Conecte uma fonte no painel do caçador.',503); }
         // Claim the quota atomically before the external request; failed calls also consume quota.
+        searchStage = 'quota';
         await rpc('atr_hunter_claim_search', { p_actor: ctx.user.id, p_product: product.code, p_niche: niche, p_region: region });
+        searchStage = 'provider_unavailable';
         let result,autoImported=[],autoAudits=[];
+        const priorIds = new Set(), importedIds = new Set();
+        let priorCountKnown = true;
+        async function importSearchRows(rows) {
+          if (!rows.length) return [];
+          searchStage = 'storage_unavailable';
+          const keys = [...new Set(rows.map(row => row.dedupe_key).filter(key => /^[a-f0-9]{64}$/.test(key)))];
+          if (!keys.length) priorCountKnown = false;
+          else try {
+            const prior = await db(`/rest/v1/atr_hunter_prospects?tenant_id=eq.${enc(ctx.tid)}&dedupe_key=in.(${keys.join(',')})&select=id`);
+            if (!Array.isArray(prior)) priorCountKnown = false;
+            else for (const row of prior) if (row.id && !importedIds.has(row.id)) priorIds.add(row.id);
+          } catch { priorCountKnown = false; }
+          const saved = await rpc('atr_hunter_import', { p_actor: ctx.user.id, p_rows: rows });
+          for (const row of saved) if (row.id) importedIds.add(row.id);
+          return saved;
+        }
         if(state.provider==='places'){
           const secrets=await connectionSecrets(state,rpc,env);
           try{
@@ -304,7 +323,7 @@ export function createHandler({ env = process.env, fetchImpl = fetch, verify = v
             const message=String(error?.providerMessage || error?.message || '');
             const googleBlocked=[401,403].includes(Number(error.statusCode || error.status))
               || /billing|permission_denied|caller does not have permission|request_denied/i.test(message);
-            if(!googleBlocked || !state.safe.ai_ready) fail(intelligenceError(error),error.statusCode || error.status || 502);
+            if(!googleBlocked || !state.safe.ai_ready || !state.gateway_auth) fail(intelligenceError(error),error.statusCode || error.status || 502);
             try {
               result=await nativeSearch({provider:'gateway',key:'',gatewayKey:secrets.gatewayKey,model:state.model,product,niche,region,limit:10,fetchImpl});
               result={...result,fallback_reason:'google_places_unavailable',requested_radius_km:radiusKm};
@@ -320,7 +339,7 @@ export function createHandler({ env = process.env, fetchImpl = fetch, verify = v
               analyzed++;
               try{
                 const rows=await inspectPlace({placeId:candidate.place_id,key:secrets.placesKey,geminiKey:secrets.geminiKey,gatewayKey:secrets.gatewayKey,model:state.model,product,niche,region,fetchImpl});
-                const saved=rows.length?await rpc('atr_hunter_import',{p_actor:ctx.user.id,p_rows:rows}):[];
+                const saved=await importSearchRows(rows);
                 if(saved?.[0]){
                   const useAi=state.safe.auto_ai&&state.safe.ai_ready&&aiUsed<2;if(useAi)aiUsed++;
                   prospect=state.safe.auto_validate?await auditRecord(ctx,saved[0],state,useAi):saved[0];
@@ -343,14 +362,14 @@ export function createHandler({ env = process.env, fetchImpl = fetch, verify = v
           try {result=await nativeSearch({provider:state.provider,key:secrets.tavilyKey,gatewayKey:secrets.gatewayKey,model:state.model,product,niche,region,limit:5,fetchImpl});}
           catch(error) {fail(intelligenceError(error),error.status || 502);}
         }
-        const imported = result.rows.length ? await rpc('atr_hunter_import', { p_actor: ctx.user.id, p_rows: result.rows }) : [];
+        const imported = await importSearchRows(result.rows);
         const audits=[...autoAudits],auditBudget=state.safe.auto_ai&&state.safe.ai_ready?2:5;
         if (state.safe.auto_validate) for (const p of imported.slice(0,auditBudget)) {
           try {const updated=await auditRecord(ctx,p,state,state.safe.auto_ai);audits.push({id:p.id,state:updated.validation?.state || 'unverified'});}
           catch(error) {audits.push({id:p.id,state:'failed',error:text(error.message,300)});}
         }
         const results=[...autoImported,...imported].filter((item,index,all)=>item?.id&&all.findIndex(x=>x?.id===item.id)===index);
-        return res.status(200).json({results,candidates:result.candidates || [],next_cursor:result.next_cursor || '',provider:result.provider,excluded:result.excluded || 0,audits,audits_pending:state.safe.auto_validate?Math.max(0,imported.length-auditBudget):imported.length,auto_analyzed:autoImported.length,center:result.center || null,radius_km:result.radius_km || radiusKm,fallback_reason:result.fallback_reason || '',requested_radius_km:result.requested_radius_km ?? radiusKm});
+        return res.status(200).json({results,previously_saved:priorCountKnown ? results.filter(row => priorIds.has(row.id)).length : null,candidates:result.candidates || [],next_cursor:result.next_cursor || '',provider:result.provider,excluded:result.excluded || 0,audits,audits_pending:state.safe.auto_validate?Math.max(0,imported.length-auditBudget):imported.length,auto_analyzed:autoImported.length,center:result.center || null,radius_km:result.radius_km || radiusKm,fallback_reason:result.fallback_reason || '',requested_radius_km:result.requested_radius_km ?? radiusKm});
       }
       if(path==='/places/inspect' && req.method==='POST'){
         const product=products.find(p=>p.code===body.product_code),niche=text(body.niche,100),region=text(body.region,160);
@@ -470,7 +489,9 @@ export function createHandler({ env = process.env, fetchImpl = fetch, verify = v
       fail('Rota não encontrada.', 404);
     } catch (error) {
       const status = Number(error.status) || 500;
-      return res.status(status).json({ error: status === 500 ? 'Não foi possível concluir a solicitação.' : error.message });
+      const code = searchStage === 'quota' ? (status === 429 ? 'daily_limit' : 'storage_unavailable')
+        : searchStage === 'provider_unavailable' && status === 429 ? 'provider_rate_limit' : searchStage;
+      return res.status(status).json({ error: status === 500 ? 'Não foi possível concluir a solicitação.' : error.message, ...(code ? {code} : {}) });
     }
   };
 }
