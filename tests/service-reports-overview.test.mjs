@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { filterServiceReports, summarizeServiceReports } from "../frontend/src/features/service-reports/model.mjs";
+import { filterServiceReports, summarizeServiceReports, toggleReportStatus } from "../frontend/src/features/service-reports/model.mjs";
 
 const names = new Map([["a", "Loja São José"], ["b", "Loja São José"]]);
 const reports = [
@@ -20,4 +20,11 @@ test("report filters combine client ID, status and accent-insensitive query", ()
 test("totals reflect indexed report rows and keep unknown statuses out of known stages", () => {
   assert.deepEqual(summarizeServiceReports(reports), {total:3, stages:{draft:1, issued:0, delivered:1, archived:0}, other:1, items:4});
   assert.deepEqual(summarizeServiceReports([]), {total:0, stages:{draft:0, issued:0, delivered:0, archived:0}, other:0, items:0});
+});
+
+test("status graph selects a recognized filter and deselects on a second click",()=>{
+ assert.equal(toggleReportStatus("", "draft"), "draft");
+ assert.equal(toggleReportStatus("draft", "draft"), "");
+ assert.equal(toggleReportStatus("draft", "issued"), "issued");
+ assert.equal(toggleReportStatus("issued", "other"), "issued");
 });

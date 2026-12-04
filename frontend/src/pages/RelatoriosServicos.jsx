@@ -7,7 +7,7 @@ import { Modal, PageHeader, inputCls } from "@/components/ui-kit";
 import { useAuth } from "@/context/AuthContext";
 import { documentIssuerFromUser, printAtrServiceReport } from "@/lib/documents";
 
-import { reportStatuses as statusLabel, filterServiceReports, summarizeServiceReports } from "@/features/service-reports/model.mjs";
+import { reportStatuses as statusLabel, filterServiceReports, summarizeServiceReports, toggleReportStatus } from "@/features/service-reports/model.mjs";
 import "@/features/service-reports/reports.css";
 const dateBR=(value)=>value?new Date(String(value).length===10?String(value)+"T12:00:00":value).toLocaleDateString("pt-BR"):"—";
 const periodLabel=(r)=>r.period_start||r.period_end?dateBR(r.period_start)+" a "+dateBR(r.period_end):"Todo o histórico";
@@ -17,6 +17,10 @@ const buttonCls = "inline-flex min-h-9 items-center gap-2 rounded-md border bord
 const emptyHistory = "Nenhum relatório gerado para esta empresa.";
 export default function RelatoriosServicos(){
  const {user}=useAuth();
+ return <ServiceReportsWorkspace key={JSON.stringify([user?.id,user?.tenant_id])} user={user}/>;
+}
+
+function ServiceReportsWorkspace({user}){
  const [clients,setClients]=useState([]),[reports,setReports]=useState([]),[selected,setSelected]=useState(null);
  const [clientId,setClientId]=useState(""),[periodStart,setPeriodStart]=useState(""),[periodEnd,setPeriodEnd]=useState("");
  const [reportsSource,setReportsSource]=useState("loading"),[clientsSource,setClientsSource]=useState("loading");
@@ -109,24 +113,17 @@ export default function RelatoriosServicos(){
  const value=n=>reportsSource==="ready"?n:null;
  const reportItems=Array.isArray(selected?.service_report_items)?selected.service_report_items:[];
  const clearFilters=()=>{setQuery("");setFilterClient("");setFilterStatus("");};
+ const selectChartStatus=status=>setFilterStatus(current=>toggleReportStatus(current,status));
  const stateLabel=status=>Object.hasOwn(statusLabel,status)?statusLabel[status]:"Situação não reconhecida";
  return <div className="rise min-w-0 space-y-6" data-testid="service-reports-page">
   <PageHeader title="Relatórios de serviços" subtitle="Acompanhe as entregas da empresa ativa e organize os relatórios enviados ao portal." action={<div className="flex flex-wrap gap-2"><button type="button" onClick={load} disabled={!!busy||reportsSource==="loading"||clientsSource==="loading"} className={buttonCls}><RefreshCw size={14}/> Atualizar</button>{canWrite&&<button type="button" data-testid="new-service-report" onClick={event=>{lastDetailTrigger.current=event.currentTarget;setShowGenerate(true);}} className={buttonCls+" border-primary bg-primary font-semibold text-primary-foreground"}><FileText size={15}/> Gerar relatório</button>}</div>}/>
-  <ModuleOverview title="Visão das entregas" description="Resumo do histórico conforme cliente e busca. O filtro de situação vale para os cartões." actionLabel="Ver histórico" loading={reportsSource==="loading"} cards={[["Relatórios da seleção",value(summary.total)],["Rascunhos",value(summary.stages.draft)],["Entregues no portal",value(summary.stages.delivered)],["Entregas nos relatórios",value(summary.items),"Soma dos itens dos documentos, não de entregas únicas."]]}>
-   <div className="atr-reports-overview">
-    <section className="atr-ops-box" aria-label="Relatórios por situação"><h3>Relatórios por situação</h3><small>Distribuição dos documentos carregados.</small>
-     {reportsSource==="error"?<p className="mt-3 text-sm">Dados dos relatórios não confirmados.</p>:reportsSource==="loading"?<p className="mt-3 text-sm">Consultando histórico…</p>:!summary.total?<p className="mt-3 text-sm">Nenhum relatório nesta seleção.</p>:<ul className="atr-reports-chart">{[...Object.entries(statusLabel),...(summary.other?[["other","Outras situações"]]:[])].map(([key,label])=>{
-      const count=key==="other"?summary.other:summary.stages[key];
-      return <li key={key}><span>{label}</span><strong>{count}</strong><span className="atr-reports-track" aria-hidden="true"><span style={{width:(count/summary.total*100)+"%"}}/></span></li>;
-     })}</ul>}
-    </section>
-    <section className="atr-ops-box"><h3>Do rascunho ao portal</h3><small>Emita, baixe o PDF timbrado ou disponibilize ao cliente. Gerar um relatório não envia nada automaticamente.</small></section>
-   </div>
-  </ModuleOverview>
+  <ModuleOverview title="Visão das entregas" description="Indicadores da busca e do cliente selecionado. O filtro de situação afeta apenas o histórico." actionLabel="Ver histórico" loading={reportsSource==="loading"} cards={[["Relatórios da seleção",value(summary.total)],["Rascunhos",value(summary.stages.draft)],["Entregues no portal",value(summary.stages.delivered)],["Entregas nos relatórios",value(summary.items),"Soma dos itens dos documentos, não de entregas únicas."]]}/>
+
   {(reportsSource==="error"||clientsSource==="error")&&<div role="alert" className="rounded-lg border border-amber-500/30 p-3 text-sm">{reportsSource==="error"?"Não foi possível confirmar o histórico. ":""}{clientsSource==="error"?"Não foi possível confirmar os nomes dos clientes. ":""}<button type="button" onClick={load} className="text-primary underline">Tentar novamente</button></div>}
+  <div className="atr-reports-workspace">
   <section id="module-details" tabIndex={-1} className="atr-module-details-anchor min-w-0 space-y-4">
    <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-lg font-bold">Histórico de relatórios</h2>{reportsSource==="ready"&&<span className="text-sm text-muted-foreground" aria-live="polite">{filtered.length} de {reports.length} relatórios</span>}</div>
-   <div className="grid min-w-0 gap-3 rounded-xl border border-border bg-card p-3 sm:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_minmax(0,1fr)_auto] sm:items-end">
+   <div className="atr-reports-filters grid min-w-0 items-end gap-3 rounded-xl border border-border bg-card p-3 sm:grid-cols-2">
     <label className="relative min-w-0 text-xs text-muted-foreground">Buscar no histórico<Search size={15} className="pointer-events-none absolute bottom-3 left-3"/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Título, número ou cliente" className={inputCls+" mt-1 min-w-0 pl-9"} /></label>
     <label className="min-w-0 text-xs text-muted-foreground">Cliente do histórico<select value={filterClient} onChange={e=>setFilterClient(e.target.value)} disabled={clientsSource!=="ready"} className={inputCls+" mt-1 min-w-0"}><option value="">Todos os clientes</option>{clients.map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label>
     <label className="min-w-0 text-xs text-muted-foreground">Situação<select value={filterStatus} onChange={e=>setFilterStatus(e.target.value)} className={inputCls+" mt-1 min-w-0"}><option value="">Todas as situações</option>{Object.entries(statusLabel).map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label>
@@ -141,6 +138,17 @@ export default function RelatoriosServicos(){
     </article>)}
    </div>:<p className="rounded-xl border border-dashed border-border p-8 text-center text-sm text-muted-foreground">{reportsSource==="loading"?"Carregando relatórios…":reportsSource==="error"?"Histórico indisponível.":reports.length?"Nenhum relatório corresponde aos filtros.":emptyHistory}</p>}
   </section>
+   <aside className="atr-ops atr-reports-overview" aria-label="Resumo de apoio dos relatórios">
+    <section className="atr-ops-box" aria-label="Relatórios por situação"><h3>Relatórios por situação</h3><small>Distribuição pela busca e pelo cliente. Selecione uma situação para filtrar o histórico.</small>
+     {reportsSource==="error"?<p className="mt-3 text-sm">Dados dos relatórios não confirmados.</p>:reportsSource==="loading"?<p className="mt-3 text-sm">Consultando histórico…</p>:!summary.total?<p className="mt-3 text-sm">Nenhum relatório nesta seleção.</p>:<ul className="atr-reports-chart">{[...Object.entries(statusLabel),...(summary.other?[["other","Outras situações"]]:[])].map(([key,label])=>{
+      const count=key==="other"?summary.other:summary.stages[key];
+      return <li key={key}>{key==="other"?<div className="atr-reports-chart-row"><span>{label}</span><strong>{count}</strong><span className="atr-reports-track" aria-hidden="true"><span style={{width:(count/summary.total*100)+"%"}}/></span></div>:
+       <button type="button" className="atr-reports-chart-row rounded-md px-2 py-1.5 text-left hover:bg-primary/5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary" aria-pressed={filterStatus===key} onClick={()=>selectChartStatus(key)}><span>{label}</span><strong>{count}</strong><span className="atr-reports-track" aria-hidden="true"><span style={{width:(count/summary.total*100)+"%"}}/></span></button>}</li>;
+     })}</ul>}
+    </section>
+    <section className="atr-ops-box"><h3>Do rascunho ao portal</h3><small>Emita, baixe o PDF timbrado ou disponibilize ao cliente. Gerar um relatório não envia nada automaticamente.</small></section>
+   </aside>
+  </div>
 
   {canWrite&&<Modal open={showGenerate} hideFooter onSubmit={event=>event.preventDefault()} onClose={()=>{if(!busy){setShowGenerate(false);requestAnimationFrame(()=>lastDetailTrigger.current?.focus());}}} title="Gerar relatório de serviços" size="compact" testId="generate-service-report">
    <div className="min-w-0 space-y-4 sm:col-span-2">
