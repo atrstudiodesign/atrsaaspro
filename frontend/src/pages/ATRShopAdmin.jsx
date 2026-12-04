@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
-import { Building2, ClipboardCheck, ClipboardList, Inbox, LayoutDashboard, ShoppingBag } from "lucide-react";
+import { Activity, Building2, ClipboardCheck, ClipboardList, Inbox, LayoutDashboard, ShoppingBag } from "lucide-react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useAuth } from "@/context/AuthContext";
 import { PageHeader } from "@/components/ui-kit";
 import { ModuleOverview } from "@/features/module-overviews/ModuleOverview";
+import ShopHealthPanel from "@/features/shop-health/ShopHealthPanel";
 import ShopDemandsPanel from "@/features/shop-demands/ShopDemandsPanel";
 import ShopPortfolioPanel from "@/features/shop-portfolio/ShopPortfolioPanel";
 import ShopOnboardingPanel from "@/features/shop-onboarding/ShopOnboardingPanel";
@@ -19,6 +20,7 @@ const sections = [
   ["onboarding", "Onboarding", ClipboardCheck],
   ["demandas", "Demandas do site", Inbox],
   ["clientes-site", "Clientes do site", Building2],
+  ["saude", "Saúde da operação", Activity],
 ];
 
 export default function ATRShopAdmin() {
@@ -46,6 +48,7 @@ function Workspace({ user }) {
     {tab==="onboarding"&&<ShopOnboardingPanel/>}
     {tab==="demandas"&&<ShopDemandsPanel writable={access.demandsWritable}/>}
     {tab==="clientes-site"&&<ShopPortfolioPanel writable={access.portfolioWritable}/>}
+    {tab==="saude"&&<ShopHealthPanel catalog={access.catalog} orders={access.orders} demands={access.demands} portfolio={access.portfolio}/>}
   </div>;
 }
 
