@@ -1,0 +1,87 @@
+.dashboard-cockpit {
+  --dashboard-revenue: #347738;
+  --dashboard-expenses: #99600d;
+  --dashboard-panel: hsl(var(--card));
+  --dashboard-line: hsl(var(--border));
+  container-type: inline-size;
+}
+
+.dark .dashboard-cockpit {
+  --dashboard-revenue: #b7ea53;
+  --dashboard-expenses: #f0b457;
+  --dashboard-panel: #141e29;
+  --dashboard-line: #2a3848;
+  --card: 211 33% 12%;
+  --border: 212 26% 22%;
+  --muted-foreground: 213 19% 70%;
+}
+
+.dark .auma-system .app-main:has(.dashboard-cockpit) {
+  background: #0d131d;
+}
+
+.dashboard-cockpit-header,
+.dashboard-cockpit .archive-card {
+  background: var(--dashboard-panel);
+  border: 1px solid var(--dashboard-line);
+  border-radius: 9px;
+}
+
+.dashboard-cockpit-header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
+  padding: 12px 16px;
+  border-inline-start: 3px solid var(--dashboard-revenue);
+}
+
+.dashboard-cockpit-metrics,
+.dashboard-cockpit-overview {
+  display: grid;
+  gap: 12px;
+}
+
+.dashboard-cockpit-overview > * {
+  min-width: 0;
+}
+
+.dashboard-cockpit-metrics,
+.dashboard-cockpit .archive-sales-detail {
+  gap: 12px;
+}
+
+.dashboard-cockpit-metric {
+  --metric-color: #3d9972;
+  border-inline-start: 3px solid var(--metric-color);
+}
+
+.dashboard-cockpit-metric:nth-child(2) { --metric-color: #82a939; }
+.dashboard-cockpit-metric:nth-child(3) { --metric-color: #c58d36; }
+.dashboard-cockpit-metric:nth-child(4) { --metric-color: #528bd0; }
+
+.dashboard-cockpit .archive-card-header {
+  padding: 12px 16px;
+  border-block-end-color: var(--dashboard-line);
+}
+
+.dashboard-cockpit .archive-card-body {
+  padding: 12px 16px;
+}
+
+@container (min-width: 480px) {
+  .dashboard-cockpit-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@container (min-width: 950px) {
+  .dashboard-cockpit-overview {
+    grid-template-columns: minmax(0, 1.8fr) minmax(0, 1fr);
+  }
+
+  .dashboard-cockpit-metrics {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}

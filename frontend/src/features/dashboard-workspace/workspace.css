@@ -1,0 +1,181 @@
+.dashboard-launcher,
+.dashboard-taskbar {
+  --launcher-panel: hsl(var(--card));
+  --launcher-border: hsl(var(--border));
+  --launcher-accent: #247240;
+  color: hsl(var(--foreground));
+}
+
+.dark .dashboard-launcher,
+.dark .dashboard-taskbar {
+  --launcher-panel: #151f2a;
+  --launcher-border: #2a3848;
+  --launcher-accent: #b8eb61;
+}
+
+.dashboard-launcher {
+  margin: 0 auto 12px;
+  max-width: 1600px;
+  padding: 12px;
+  border: 1px solid var(--launcher-border);
+  border-radius: 9px;
+  background: var(--launcher-panel);
+}
+
+.dashboard-launcher h2,
+.dashboard-launcher summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.dashboard-launcher h2 svg { color: var(--launcher-accent); }
+
+.dashboard-launcher-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(126px, 1fr));
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.dashboard-app-tile {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-content: space-between;
+  text-decoration: none;
+  gap: 9px;
+  min-height: 73px;
+  padding: 10px;
+  border: 1px solid var(--launcher-border);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--tile-accent, var(--launcher-accent)) 7%, var(--launcher-panel));
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.dashboard-app-tile > svg:first-child { grid-column: 1 / -1; color: var(--tile-accent, var(--launcher-accent)); }
+.dashboard-app-tile > svg:last-child { color: hsl(var(--muted-foreground)); }
+
+.dark .dashboard-app-tile:nth-child(1) { --tile-accent: #6be0a9; }
+.dark .dashboard-app-tile:nth-child(2) { --tile-accent: #85bcff; }
+.dark .dashboard-app-tile:nth-child(3) { --tile-accent: #b8eb61; }
+.dark .dashboard-app-tile:nth-child(4) { --tile-accent: #bca5ff; }
+.dark .dashboard-app-tile:nth-child(5) { --tile-accent: #f1b957; }
+.dark .dashboard-app-tile:nth-child(6) { --tile-accent: #68d5e8; }
+
+.dashboard-launcher summary {
+  justify-content: space-between;
+  margin-top: 10px;
+  cursor: pointer;
+  list-style: none;
+  padding: 7px 4px 2px;
+}
+
+.dashboard-launcher summary::-webkit-details-marker { display: none; }
+.dashboard-launcher details[open] summary svg { transform: rotate(180deg); }
+
+.dashboard-launcher-groups {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 12px;
+  margin-top: 12px;
+}
+
+.dashboard-launcher-groups h3 {
+  margin-bottom: 4px;
+  padding-inline: 5px;
+  font-size: 11px;
+  font-weight: 650;
+  color: hsl(var(--muted-foreground));
+}
+
+.dashboard-launcher-groups a {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 5px;
+  border-radius: 5px;
+  font-size: 12px;
+  text-decoration: none;
+}
+
+.dashboard-launcher-groups svg { flex: none; }
+
+.dashboard-taskbar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  overflow-x: auto;
+  scrollbar-width: thin;
+  min-width: 0;
+  padding: 5px 8px;
+  background: var(--launcher-panel);
+  border-bottom: 1px solid var(--launcher-border);
+}
+
+.dashboard-taskbar-item,
+.dashboard-taskbar :is(a, button) {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  white-space: nowrap;
+  text-decoration: none;
+}
+
+.dashboard-taskbar-item {
+  border: 1px solid var(--launcher-border);
+  border-radius: 6px;
+  font-size: 11px;
+}
+
+.dashboard-taskbar-item[data-active="true"] {
+  border-color: var(--launcher-accent);
+  color: var(--launcher-accent);
+}
+
+.dashboard-taskbar :is(a, button) { min-height: 28px; padding: 4px 7px; }
+.dashboard-taskbar-item button:hover,
+.dashboard-launcher-groups a:hover { background: hsl(var(--secondary)); }
+
+.dashboard-launcher :is(a, summary):focus-visible,
+.dashboard-taskbar :is(a, button):focus-visible {
+  outline: 2px solid var(--launcher-accent);
+  outline-offset: -2px;
+}
+
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .dashboard-tilt {
+    position: relative;
+    isolation: isolate;
+    transition: transform 180ms ease-out, box-shadow 180ms ease-out, border-color 180ms ease-out;
+  }
+
+  .dashboard-tilt::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    pointer-events: none;
+    opacity: 0;
+    background: radial-gradient(circle at var(--light-x, 50%) var(--light-y, 50%), #81b8ff24, transparent 72%);
+    transition: opacity 180ms ease-out;
+  }
+
+  .dashboard-tilt:hover,
+  .atr-ops .dashboard-tilt:hover {
+    transform: perspective(720px) rotateX(var(--tilt-x, 0deg)) rotateY(var(--tilt-y, 0deg)) translateY(-2px);
+    box-shadow: 0 10px 24px #0004;
+  }
+
+  .dashboard-tilt:hover::after { opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dashboard-tilt,
+  .dashboard-tilt:hover,
+  .atr-ops .dashboard-tilt:hover { transition: none; transform: none; }
+}

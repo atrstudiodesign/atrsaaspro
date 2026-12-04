@@ -37,6 +37,9 @@ import {
 import { http, brl, requestError } from "@/lib/api";
 import { useAuth } from "@/context/AuthContext";
 import { calendarMonth } from "@/lib/calendar-month";
+import "./dashboard-cockpit.css";
+import { DashboardLauncher } from "@/features/dashboard-workspace/DashboardWorkspace";
+import { dashboardTilt, useDashboardAnimations } from "@/features/dashboard-workspace/motion";
 
 const PIPELINE_STAGES = [
   { id: "lead", label: "Lead" },
@@ -122,12 +125,13 @@ const KPI = ({ label, value, icon: Icon, helper, tone = "", onClick }) => (
   <button
     type="button"
     onClick={onClick}
-    className="auma-sales-metric group min-w-0 rounded-xl border border-border/70 bg-card p-4 text-left transition-[transform,box-shadow,border-color] duration-200 hover:-translate-y-0.5 hover:border-primary/25 hover:shadow-sm"
+    {...dashboardTilt}
+    className="dashboard-tilt dashboard-cockpit-metric group min-w-0 rounded-xl border border-border/70 bg-card p-4 text-left transition-[transform,box-shadow,border-color] duration-200 hover:border-primary/25 hover:shadow-sm"
   >
     <div className="flex items-start justify-between gap-3">
       <div className="min-w-0">
         <p className="text-[10px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">{label}</p>
-        <p className={`mt-2 truncate font-display text-2xl font-bold tracking-tight ${tone || "text-foreground"}`}>{value}</p>
+        <p className={`mt-2 break-words font-display text-2xl font-bold tabular-nums tracking-tight ${tone || "text-foreground"}`}>{value}</p>
         {helper && <p className="mt-2 text-[11px] leading-relaxed text-muted-foreground">{helper}</p>}
       </div>
       <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-border/80 bg-background text-muted-foreground transition-colors group-hover:border-primary/25 group-hover:text-primary">
@@ -196,10 +200,11 @@ export default function Dashboard() {
   const { search } = useLocation();
   const eligible = ["marketing", "agencias"].includes(user?.tenant?.niche_code);
   const management = new URLSearchParams(search).get("painel") === "gestao";
-  if (eligible && !management) return <Suspense fallback={<p role="status">Carregando Central de Operações…</p>}><OperationsDashboard key={user?.tenant_id || user?.tenant?.id}/></Suspense>;
-  return <>{eligible && <Link className="mb-3 inline-flex text-sm text-primary" to="/app">Voltar à Central de Operações</Link>}<LegacyDashboard key={user?.tenant_id || user?.tenant?.id}/></>;
+  if (eligible && !management) return <><DashboardLauncher /><Suspense fallback={<p role="status">Carregando Central de Operações…</p>}><OperationsDashboard key={user?.tenant_id || user?.tenant?.id}/></Suspense></>;
+  return <><DashboardLauncher />{eligible && <Link className="mb-3 inline-flex text-sm text-primary" to="/app">Voltar à Central de Operações</Link>}<LegacyDashboard key={user?.tenant_id || user?.tenant?.id}/></>;
 }
 function LegacyDashboard() {
+  const animateCharts = useDashboardAnimations();
   const [data, setData] = useState(null);
   const [error, setError] = useState("");
   const [quickOpen, setQuickOpen] = useState(false);
@@ -484,8 +489,6 @@ function LegacyDashboard() {
     };
   }, [data]);
 
-  const firstName = user?.name?.trim()?.split(" ")?.[0] || "ATR";
-
   if (error && !data) {
     return (
       <div className="mx-auto flex min-h-[55vh] max-w-[1500px] items-center justify-center">
@@ -521,18 +524,21 @@ function LegacyDashboard() {
   ];
 
   return (
-    <div data-testid="dashboard-page" className="rise mx-auto max-w-[1600px] space-y-7">
-
-
+    <div data-testid="dashboard-page" className="dashboard-cockpit rise mx-auto max-w-[1600px] space-y-3">
       {data.excludedSources?.length > 0 && <p className="text-xs text-muted-foreground">Módulos não habilitados para este acesso: {data.excludedSources.join(", ")}. Indicadores dessas áreas não se aplicam à empresa ativa.</p>}
       {data.failedSources?.length > 0 && <div className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-4 text-sm"><div className="flex items-start gap-3"><AlertTriangle size={17} className="mt-0.5 shrink-0 text-amber-500"/><div><p className="font-semibold text-amber-500">Dashboard com dados parciais</p><p className="mt-1 text-xs text-muted-foreground">Falha ao carregar: {data.failedSources.join(", ")}. Valores dependentes dessas fontes podem aparecer como zero e não devem ser tratados como confirmados.</p></div></div></div>}
 
-      
-      <div className="archive-sales-layout">
-        <div className="archive-sales-column">
-          <article className="sales-main-card"><div className="sales-card-intro"><strong>Olá, {firstName}</strong><p>Resumo financeiro</p></div><div className="sales-updates-card"><span>Faturamento realizado</span><strong>{brl(metrics.faturamento)}</strong><button type="button" onClick={() => navigate("/app/financeiro")}>Ver financeiro →</button></div>
+      <header className="dashboard-cockpit-header">
+        <div>
+          <h1 className="font-display text-lg font-semibold">Visão de gestão</h1>
+          <p className="text-xs text-muted-foreground">{user?.tenant_name || "Empresa ativa"}</p>
+        </div>
+        <button type="button" className="text-left" onClick={() => navigate("/app/financeiro")}>
+          <span className="block text-xs text-muted-foreground">Faturamento realizado</span>
+          <strong className="text-lg tabular-nums">{brl(metrics.faturamento)}</strong>
+        </button>
         <div className="relative flex items-center gap-2">
-          <button type="button" onClick={load} className="hidden items-center gap-2 rounded-md border border-border bg-card px-3 py-2 text-[11px] text-muted-foreground sm:flex">
+          <button type="button" onClick={load} className="inline-flex items-center gap-2 rounded-md border border-border bg-card px-3 py-2 text-[11px] text-muted-foreground">
             <Activity size={13} className="text-emerald-500" /> Atualizar dados
           </button>
           <button type="button" onClick={() => setQuickOpen((value) => !value)} className="inline-flex h-10 items-center gap-2 rounded-md bg-primary px-4 text-sm font-semibold text-primary-foreground">
@@ -548,11 +554,35 @@ function LegacyDashboard() {
             </div>
           )}
         </div>
-
-          </article>
+      </header>
+      <section className="dashboard-cockpit-metrics" aria-label="Indicadores financeiros">
+        <KPI label="Resultado realizado" value={brl(metrics.lucroReal)} icon={CircleDollarSign} helper="Receitas pagas menos despesas pagas" tone={metrics.lucroReal < 0 ? "text-destructive" : "text-emerald-600 dark:text-emerald-400"} onClick={() => navigate("/app/financeiro")} />
+        <KPI label="A receber" value={brl(metrics.aReceber)} icon={Wallet} helper="Contas ainda não liquidadas" onClick={() => navigate("/app/financeiro")} />
+        <KPI label="Despesas do mês" value={brl(metrics.despesasMes)} icon={TrendingDown} helper="Contas a pagar com vencimento no mês" onClick={() => navigate("/app/financeiro")} />
+        <KPI label="Saldo realizado" value={brl(metrics.caixa)} icon={Banknote} helper="Entradas pagas menos saídas pagas; não é saldo bancário conciliado" tone={metrics.caixa < 0 ? "text-destructive" : ""} onClick={() => navigate("/app/financeiro")} />
+      </section>
+      <div className="dashboard-cockpit-overview">
+          <section className="archive-card"><header className="archive-card-header"><SectionTitle eyebrow="Financeiro" title="Receitas x despesas" description="Evolução dos últimos 6 meses." action={<span className="text-[11px] text-muted-foreground">Valores em R$</span>} /></header><div className="archive-card-body"><div className="h-[260px]">
+            <ResponsiveContainer width="100%" height="100%">
+              <AreaChart data={metrics.cashflow} margin={{ top: 8, right: 8, left: -18, bottom: 0 }}>
+                <defs>
+                  <linearGradient id="dashboard-revenue-fill" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="0%" stopColor="var(--dashboard-revenue)" stopOpacity={0.32} />
+                    <stop offset="100%" stopColor="var(--dashboard-revenue)" stopOpacity={0.03} />
+                  </linearGradient>
+                </defs>
+                <CartesianGrid strokeDasharray="2 5" stroke="hsl(var(--border))" vertical={false} />
+                <XAxis dataKey="mes" tick={{ fontSize: 10 }} tickLine={false} axisLine={false} stroke="hsl(var(--muted-foreground))" />
+                <YAxis tick={{ fontSize: 10 }} tickLine={false} axisLine={false} stroke="hsl(var(--muted-foreground))" tickFormatter={(v) => `${v / 1000}k`} />
+                <Tooltip content={<ChartTooltip />} />
+                <Area isAnimationActive={animateCharts} animationDuration={520} type="monotone" dataKey="receita" stroke="var(--dashboard-revenue)" fill="url(#dashboard-revenue-fill)" strokeWidth={2.5} name="Receita" />
+                <Area isAnimationActive={animateCharts} animationDuration={520} type="monotone" dataKey="despesa" stroke="var(--dashboard-expenses)" fill="transparent" strokeWidth={2} name="Despesa" />
+              </AreaChart>
+            </ResponsiveContainer>
+          </div></div></section>
           <div className="overflow-hidden rounded-xl border border-border/70 bg-card">
           <div className="border-b border-border/70 px-5 py-4">
-            <SectionTitle eyebrow="Centro de atenção" title="O que precisa de ação agora" description="Pendências objetivas, sem espalhar avisos pelo painel." />
+            <SectionTitle title="Pendências operacionais" />
           </div>
           <div className="grid">
             <AttentionRow tone="p1" title="Propostas sem avanço" value={metrics.pendingProposals.length} helper="Pendentes há mais de 3 dias" onClick={() => navigate("/app/propostas")} />
@@ -563,26 +593,7 @@ function LegacyDashboard() {
             <AttentionRow tone="p1" title="Leads sem retorno" value={metrics.staleLeads.length} helper="Novo/contato há mais de 7 dias" onClick={() => navigate("/app/crm")} />
           </div>
         </div>
-        </div>
-        <div className="archive-sales-column">
-          <section className="auma-sales-metrics" aria-label="Indicadores financeiros">
-            <KPI label="Resultado realizado" value={brl(metrics.lucroReal)} icon={CircleDollarSign} helper="Receitas pagas menos despesas pagas" tone={metrics.lucroReal < 0 ? "text-destructive" : "text-emerald-600 dark:text-emerald-400"} onClick={() => navigate("/app/financeiro")} />
-            <KPI label="A receber" value={brl(metrics.aReceber)} icon={Wallet} helper="Contas ainda não liquidadas" onClick={() => navigate("/app/financeiro")} />
-            <KPI label="Despesas do mês" value={brl(metrics.despesasMes)} icon={TrendingDown} helper="Contas a pagar com vencimento no mês" onClick={() => navigate("/app/financeiro")} />
-            <KPI label="Saldo realizado" value={brl(metrics.caixa)} icon={Banknote} helper="Entradas pagas menos saídas pagas; não é saldo bancário conciliado" tone={metrics.caixa < 0 ? "text-destructive" : ""} onClick={() => navigate("/app/financeiro")} />
-          </section>
-          <section className="archive-card"><header className="archive-card-header"><SectionTitle eyebrow="Financeiro" title="Receitas x despesas" description="Evolução dos últimos 6 meses." action={<span className="text-[11px] text-muted-foreground">Valores em R$</span>} /></header><div className="archive-card-body"><div className="h-[260px]">
-            <ResponsiveContainer width="100%" height="100%">
-              <AreaChart data={metrics.cashflow} margin={{ top: 8, right: 8, left: -18, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="2 5" stroke="hsl(var(--border))" vertical={false} />
-                <XAxis dataKey="mes" tick={{ fontSize: 10 }} tickLine={false} axisLine={false} stroke="hsl(var(--muted-foreground))" />
-                <YAxis tick={{ fontSize: 10 }} tickLine={false} axisLine={false} stroke="hsl(var(--muted-foreground))" tickFormatter={(v) => `${v / 1000}k`} />
-                <Tooltip content={<ChartTooltip />} />
-                <Area type="monotone" dataKey="receita" stroke="hsl(var(--primary))" fill="hsl(var(--primary) / 0.12)" strokeWidth={2.5} name="Receita" />
-                <Area type="monotone" dataKey="despesa" stroke="hsl(var(--destructive))" fill="transparent" strokeWidth={2} name="Despesa" />
-              </AreaChart>
-            </ResponsiveContainer>
-          </div></div></section>
+      </div>
           <div className="archive-sales-detail">
             <section className="rounded-xl border border-border/70 bg-card">
         <div className="flex items-center justify-between border-b border-border/70 px-5 py-4 sm:px-6">
@@ -610,14 +621,12 @@ function LegacyDashboard() {
           </div>
         </div>
           </div>
-        </div>
-      </div>
-      <section className="grid gap-5 sm:grid-cols-3" aria-label="Indicadores complementares">
+      <section className="grid gap-3 sm:grid-cols-3" aria-label="Indicadores complementares">
         <KPI label="Pipeline" value={brl(metrics.pipeline)} icon={Target} helper="Oportunidades ainda abertas" tone="text-primary" onClick={() => navigate("/app/crm")} />
         <KPI label="Inadimplência" value={brl(metrics.inadimplencia)} icon={AlertTriangle} helper="Recebíveis vencidos" tone={metrics.inadimplencia > 0 ? "text-destructive" : ""} onClick={() => navigate("/app/financeiro")} />
         <KPI label="Previsão 30d" value={brl(metrics.previsao)} icon={CalendarDays} helper="Recebimentos com vencimento em 30 dias" onClick={() => navigate("/app/financeiro")} />
       </section>
-      <section className="grid gap-5 xl:grid-cols-2">
+      <section className="grid gap-3 xl:grid-cols-2">
         <div className="rounded-xl border border-border/70 bg-card p-5 sm:p-6">
           <SectionTitle eyebrow="Fluxo projetado" title="Próximos 3 meses" description="Contas abertas por vencimento." />
           <div className="mt-5 space-y-4">
@@ -654,7 +663,7 @@ function LegacyDashboard() {
                 <XAxis dataKey="stage" tick={{ fontSize: 9 }} tickLine={false} axisLine={false} stroke="hsl(var(--muted-foreground))" />
                 <YAxis tick={{ fontSize: 10 }} tickLine={false} axisLine={false} stroke="hsl(var(--muted-foreground))" tickFormatter={(v) => `${v / 1000}k`} />
                 <Tooltip content={<ChartTooltip />} />
-                <Bar dataKey="total" radius={[5, 5, 2, 2]} name="Valor" barSize={30}>
+                <Bar isAnimationActive={animateCharts} animationDuration={520} dataKey="total" radius={[5, 5, 2, 2]} name="Valor" barSize={30}>
                   {metrics.pipelineData.map((_, i) => <Cell key={i} fill={i === metrics.pipelineData.length - 1 ? "hsl(var(--foreground))" : "hsl(var(--primary))"} />)}
                 </Bar>
               </BarChart>
@@ -675,7 +684,7 @@ function LegacyDashboard() {
           </div>
         </div>
       </section>
-      <section className="grid gap-5 xl:grid-cols-2">
+      <section className="grid gap-3 xl:grid-cols-2">
         <div className="rounded-xl border border-border/70 bg-card p-5">
           <SectionTitle eyebrow="Clientes" title="Saúde da carteira" description="Atividade, recorrência, cobrança e oportunidades." action={<button type="button" onClick={() => navigate("/app/clientes")} className="text-[11px] text-muted-foreground hover:text-primary">Abrir clientes →</button>} />
           <div className="mt-5 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">

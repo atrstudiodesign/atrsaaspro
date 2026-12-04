@@ -1,10 +1,12 @@
 import { memo,useId } from "react";
 import { Area,AreaChart,CartesianGrid,ResponsiveContainer,Tooltip,XAxis,YAxis } from "recharts";
+import { useDashboardAnimations } from "@/features/dashboard-workspace/motion";
 import { amount,dailyDate } from "./model";
 
 const shortDay=date=>String(date||"").slice(5).split("-").reverse().join("/");
 const hasNumber=value=>typeof value==="number"&&Number.isFinite(value);
 function DashboardChart({daily=[],series=[],compact=false}) {
+  const animate = useDashboardAnimations();
   const uid=useId().replace(/[^\w-]/g,"");
   const data=daily.map(row=>({...row,date:dailyDate(row.date)}));
   const visible=series.filter(s=>data.some(d=>hasNumber(d[s.key])));
@@ -20,7 +22,7 @@ function DashboardChart({daily=[],series=[],compact=false}) {
           <Tooltip cursor={{stroke:"currentColor",strokeDasharray:"3 4",strokeOpacity:.55}} labelFormatter={shortDay} formatter={(value,name,entry)=>[amount(value,visible.find(s=>s.key===entry?.dataKey)?.currency),name]} wrapperStyle={{zIndex:2}} contentStyle={{background:"var(--ops-panel)",border:"1px solid var(--ops-border)",borderRadius:"9px",color:"var(--ops-text)",fontSize:"11px"}} isAnimationActive={false}/>
           {visible.map((s,i)=>{
             const count=data.filter(d=>hasNumber(d[s.key])).length;
-            return <Area key={s.key} yAxisId={s.key} dataKey={s.key} name={s.name} stroke={s.color} fill={`url(#${uid}-area-${i})`} type="linear" strokeWidth={compact?2:2.5} connectNulls={false} dot={count===1?{r:3.5,fill:s.color,strokeWidth:0}:false} activeDot={{r:4,stroke:"var(--ops-panel)",strokeWidth:2}} isAnimationActive={false}/>;
+            return <Area key={s.key} yAxisId={s.key} dataKey={s.key} name={s.name} stroke={s.color} fill={`url(#${uid}-area-${i})`} type="linear" strokeWidth={compact?2:2.5} connectNulls={false} dot={count===1?{r:3.5,fill:s.color,strokeWidth:0}:false} activeDot={{r:4,stroke:"var(--ops-panel)",strokeWidth:2}} isAnimationActive={animate} animationDuration={compact?420:620} animationEasing="ease-out"/>;
           })}
         </AreaChart>
       </ResponsiveContainer>
