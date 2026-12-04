@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
-import { Activity, Building2, ClipboardCheck, ClipboardList, Inbox, LayoutDashboard, ShoppingBag } from "lucide-react";
+import { Activity, Building2, ClipboardCheck, ClipboardList, Inbox, LayoutDashboard, MapPin, ShoppingBag } from "lucide-react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useAuth } from "@/context/AuthContext";
 import { PageHeader } from "@/components/ui-kit";
 import { ModuleOverview } from "@/features/module-overviews/ModuleOverview";
 import ShopHealthPanel from "@/features/shop-health/ShopHealthPanel";
 import ShopDemandsPanel from "@/features/shop-demands/ShopDemandsPanel";
+import ShopLocationsPanel from "@/features/shop-locations/ShopLocationsPanel";
 import ShopPortfolioPanel from "@/features/shop-portfolio/ShopPortfolioPanel";
 import ShopOnboardingPanel from "@/features/shop-onboarding/ShopOnboardingPanel";
 import ShopOrdersPanel from "@/features/shop-orders/ShopOrdersPanel";
@@ -20,6 +21,7 @@ const sections = [
   ["onboarding", "Onboarding", ClipboardCheck],
   ["demandas", "Demandas do site", Inbox],
   ["clientes-site", "Clientes do site", Building2],
+  ["locais", "Locais", MapPin],
   ["saude", "Saúde da operação", Activity],
 ];
 
@@ -48,6 +50,7 @@ function Workspace({ user }) {
     {tab==="onboarding"&&<ShopOnboardingPanel/>}
     {tab==="demandas"&&<ShopDemandsPanel writable={access.demandsWritable}/>}
     {tab==="clientes-site"&&<ShopPortfolioPanel writable={access.portfolioWritable}/>}
+    {tab==="locais"&&<ShopLocationsPanel key={String(access.writable)} writable={access.writable}/>}
     {tab==="saude"&&<ShopHealthPanel catalog={access.catalog} orders={access.orders} demands={access.demands} portfolio={access.portfolio}/>}
   </div>;
 }
