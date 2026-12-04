@@ -1,3 +1,5 @@
+import { AnalyticsIndicators, AnalyticsSearch, AnalyticsSync } from "./AnalyticsOverview";
+import "./analytics.css";
 import { Suspense, lazy, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { createPortal } from "react-dom";
@@ -97,6 +99,8 @@ export default function OperationsDashboard(){
     return {...provider,snap,metric:snapshotMetrics(snap,period),dataThrough,status:dataThrough&&status[1]==="ok"?["Dados parciais","warn"]:status};
   });
   const ads=feeds.find(x=>x.id==="ads"), ga4=feeds.find(x=>x.id==="analytics");
+  const search = feeds.find(feed => feed.id === "search_console");
+  const business = feeds.find(feed => feed.id === "business_profile");
   const ga4Visitors=meanDailyActiveUsers(ga4?.metric?.daily);
   const synchronized=feeds.filter(x=>x.status[1]==="ok").length;
   const open = tasks.filter(task => task.status !== "done");
@@ -104,7 +108,7 @@ export default function OperationsDashboard(){
   const queue = [...(queueFilter === "open" ? open : queueFilter === "done" ? tasks.filter(task => task.status === "done") : priorityTasks)]
     .sort((a,b) => (a.due_date || "9999").localeCompare(b.due_date || "9999"));
   const projectLabel=id=>projects.find(p=>p.id===id)?.name;
-  const series=[{key:"cost",name:"Investimento Ads",color:"#67ee78",feed:ads,currency:ads?.metric?.currency},{key:"conversions",name:"Conversões Ads",color:"#f6df53",feed:ads},{key:"views",name:"Visualizações GA4",color:"#62b6ff",feed:ga4}];
+  const series=[{key:"cost",name:"Investimento Ads",color:"#67ee78",feed:ads,currency:ads?.metric?.currency},{key:"conversions",name:"Conversões Ads",color:"#b7fa25",feed:ads},{key:"views",name:"Visualizações GA4",color:"#29e9c3",feed:ga4}];
   const times=new Map();
   for(const s of series)for(const row of s.feed?.metric?.daily||[])if(typeof row[s.key]==="number"){const day=String(row.date).replace(/^(\d{4})(\d{2})(\d{2})$/,"$1-$2-$3");if(inPeriod(day,period))times.set(day,{...times.get(day),date:day,[s.key]:row[s.key]});}
   const changes=tasks.filter(t=>inPeriod(t.updated_at??t.created_at,period)).map(t=>({id:t.id,to:"/app/tarefas",title:t.title,detail:t.status==="done"?"Tarefa concluída":"Registro de tarefa",when:t.updated_at??t.created_at,kind:"tasks"}));
@@ -149,10 +153,19 @@ export default function OperationsDashboard(){
       <ArrowRight size={14} aria-hidden="true" />
     </Link>
   );
+  const smallChart = (feed, key, title, view = "area") => (
+    <Box className="atr-analytics-mini">
+      <h2>{title}</h2>
+      <small>{feed?.name}</small>
+      <Suspense fallback={<div className="atr-ops-chart" />}>
+        <Charts daily={feed?.metric?.daily} series={[{key,name:title,color:"#9afa26"}]} view={view} />
+      </Suspense>
+    </Box>
+  );
   const liveLabel={live:"Operação em tempo real",fallback:"Atualização automática · 30 s",offline:"Sem conexão",initial:"Conectando…"}[liveMode];
   const periodSlot=document.getElementById("atr-ops-period-slot");
   const periodControls=<div className="atr-ops-period"><label><CalendarDays size={16}/><select aria-label="Período das métricas" value={days} onChange={e=>setDays(Number(e.target.value))}>{[7,14,30].map(d=><option key={d} value={d}>Últimos {d} dias completos</option>)}</select></label><time>{period.start.split("-").reverse().join("/")} a {period.end.split("-").reverse().join("/")}</time><button type="button" onClick={reload} aria-label="Atualizar dados"><RefreshCw size={14}/></button></div>;
-  return <div className="atr-ops" data-testid="operations-dashboard">
+  return <div className="atr-ops atr-analytics" data-testid="operations-dashboard">
     {periodSlot ? createPortal(periodControls, periodSlot) : periodControls}
     <div className="atr-ops-command">
       {liveLabel && (
@@ -168,15 +181,8 @@ export default function OperationsDashboard(){
         {taskCreate && <button className="atr-ops-new" onClick={() => setNewTask(true)}><Plus size={15} aria-hidden="true" /> Nova tarefa</button>}
       </div>
     </div>
-    <section className="atr-ops-kpis" aria-label="O que precisa de atenção">
-      {attention.map(({key,icon:Icon,label,hint,rows},index) => (
-        <button key={key} type="button" onClick={() => setAttentionKey(key)} className={`atr-ops-box atr-ops-kpi atr-ops-attention-kpi tone-${index}`}>
-          <span className="atr-ops-kpiico"><Icon size={19} aria-hidden="true" /></span>
-          <span><span>{label}</span><strong>{sources[key]?.state==="ready" ? amount(rows.length) : "—"}</strong><small>{sourceProblem(sources[key]) || hint}</small></span>
-        </button>
-      ))}
-    </section>
-    <section className="atr-ops-content" data-client-panel={marketing ? undefined : false} aria-label="Desempenho e pendências">
+    {marketing && <AnalyticsIndicators analytics={ga4} ads={ads} search={search} />}
+    <section className={marketing ? "atr-analytics-main" : "atr-ops-content"} data-client-panel={marketing ? undefined : false} aria-label="Desempenho e operações">
       {marketing && <Box>
         <header className="atr-ops-paneltitle">
           <h2>Desempenho dos clientes</h2>
@@ -194,11 +200,26 @@ export default function OperationsDashboard(){
           {chartRows.length ? <Charts daily={chartRows} series={[chartMetric]} view={chartView} /> : <p className="atr-ops-chart atr-ops-blank">{secondary ? "Sem dados para a métrica e o período selecionados." : "Carregando desempenho…"}</p>}
         </Suspense>
       </Box>}
+      {marketing && smallChart(ga4, "sessions", "Sessões no período")}
+      {marketing && <AnalyticsSync feeds={feeds} synchronized={synchronized} />}
+    </section>
+    <section className={marketing ? "atr-analytics-bottom" : "atr-ops-content"} data-client-panel={marketing ? undefined : false} aria-label="Detalhes e pendências">
+      {marketing && smallChart(ads, "conversions", "Conversões por dia", "bar")}
+      {marketing && <AnalyticsSearch feed={search} />}
+      {marketing && smallChart(business, "search_views", "Impressões na Pesquisa", "bar")}
       <Box>
         <header className="atr-ops-paneltitle"><h2>Pendências</h2></header>
         {attentionRows.slice(0,5).map(renderAttentionRow)}
         {!attentionRows.length && <p className="atr-ops-blank">{attention.some(item => !sources[item.key]) ? "Consultando pendências…" : attention.some(item => sources[item.key]?.state !== "ready") ? "Nenhuma pendência nas fontes confirmadas." : "Nenhuma pendência neste momento."}</p>}
       </Box>
+    </section>
+    <section className="atr-ops-kpis" aria-label="O que precisa de atenção">
+      {attention.map(({key,icon:Icon,label,hint,rows},index) => (
+        <button key={key} type="button" onClick={() => setAttentionKey(key)} className={`atr-ops-box atr-ops-kpi atr-ops-attention-kpi tone-${index}`}>
+          <span className="atr-ops-kpiico"><Icon size={19} aria-hidden="true" /></span>
+          <span><span>{label}</span><strong>{sources[key]?.state==="ready" ? amount(rows.length) : "—"}</strong><small>{sourceProblem(sources[key]) || hint}</small></span>
+        </button>
+      ))}
     </section>
     {marketing && <details className="atr-ops-box atr-ops-integrations">
       <summary>Status do Google <small>{synchronized} de {feeds.length} fontes sincronizadas</small></summary>
