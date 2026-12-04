@@ -182,3 +182,32 @@
 
 .atr-ops > .dashboard-launcher { margin: 0; }
 .dashboard-launcher h2 { scroll-margin-top: 100px; }
+
+.dark :is(.dashboard-app-tile, .dashboard-cockpit-metric, .atr-ops-box) {
+  --edge-glow: var(--tile-accent, var(--metric-accent, #78caff));
+  transition: border-color 180ms ease-out, box-shadow 180ms ease-out, transform 180ms ease-out;
+}
+
+@media (hover: hover) {
+  .dark :is(.dashboard-app-tile, .dashboard-cockpit-metric, .atr-ops-box):hover {
+    border-color: color-mix(in srgb, var(--edge-glow) 70%, #253342);
+    box-shadow: 0 0 14px color-mix(in srgb, var(--edge-glow) 23%, transparent), inset 0 0 8px color-mix(in srgb, var(--edge-glow) 12%, transparent);
+  }
+}
+
+.dark :is(.dashboard-app-tile, .dashboard-cockpit-metric, .atr-ops-box):focus-visible {
+  border-color: var(--edge-glow);
+  box-shadow: 0 0 14px color-mix(in srgb, var(--edge-glow) 23%, transparent);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .atr-action-dialog[open]:has(.dashboard-launcher) { animation: atr-launcher-in 200ms ease-out; }
+  @keyframes atr-launcher-in {
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dark :is(.dashboard-app-tile, .dashboard-cockpit-metric, .atr-ops-box) { transition: none; }
+}

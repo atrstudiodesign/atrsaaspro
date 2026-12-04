@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from "react";
+import { useLayoutEffect, useRef, useSyncExternalStore } from "react";
 
 const reducedMotion = "(prefers-reduced-motion: reduce)";
 const parallaxPointer = "(hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference)";
@@ -15,6 +15,20 @@ function animationsAllowed() {
 
 export function useDashboardAnimations() {
   return useSyncExternalStore(subscribe, animationsAllowed, () => false);
+}
+
+export function useWorkspaceTransition(route, enabled) {
+  const ref = useRef(null);
+  const animate = useDashboardAnimations();
+  useLayoutEffect(() => {
+    if (!enabled || !animate) return undefined;
+    const animation = ref.current?.animate?.(
+      [{ opacity: 0.45 }, { opacity: 1 }],
+      { duration: 230, easing: "ease-out" },
+    );
+    return () => animation?.cancel();
+  }, [route, enabled, animate]);
+  return ref;
 }
 
 function moveCard(event) {

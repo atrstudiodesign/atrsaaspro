@@ -237,3 +237,14 @@
 
 .atr-ops-integrations > summary small { display: inline; margin-inline-start: 8px; }
 .atr-ops-integrations[open] > summary { margin-block-end: 10px; }
+
+.atr-ops-chart-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.atr-ops-bar-active {
+  filter: drop-shadow(0 0 5px currentColor);
+  color: hsl(var(--primary));
+}

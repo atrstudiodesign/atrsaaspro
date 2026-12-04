@@ -81,6 +81,7 @@ export default function OperationsDashboard(){
   const {sources,secondary,liveMode,lastOperationalAt,allowed,taskCreate,marketing,reload,refreshOperational}=useOperations(user,accessToken);
   const [days,setDays]=useState(30),[queueFilter,setQueueFilter]=useState("open"),[activityFilter,setActivityFilter]=useState("all"),[newTask,setNewTask]=useState(false),[googleOpen,setGoogleOpen]=useState(false);
   const [metricKey,setMetricKey]=useState("conversions");
+  const [chartView,setChartView]=useState("area");
   const [attentionKey,setAttentionKey]=useState(null);
   const [appsOpen,setAppsOpen]=useState(false);
   const period=periodDays(days);
@@ -179,12 +180,18 @@ export default function OperationsDashboard(){
       {marketing && <Box>
         <header className="atr-ops-paneltitle">
           <h2>Desempenho dos clientes</h2>
-          <select aria-label="Métrica do gráfico" value={metricKey} onChange={event => setMetricKey(event.target.value)}>
-            {series.map(metric => <option key={metric.key} value={metric.key}>{metric.name}</option>)}
-          </select>
+          <div className="atr-ops-chart-controls">
+            <select aria-label="Métrica do gráfico" value={metricKey} onChange={event => setMetricKey(event.target.value)}>
+              {series.map(metric => <option key={metric.key} value={metric.key}>{metric.name}</option>)}
+            </select>
+            <select aria-label="Visualização do gráfico" value={chartView} onChange={event => setChartView(event.target.value)}>
+              <option value="area">Área</option>
+              <option value="bar">Barras</option>
+            </select>
+          </div>
         </header>
         <Suspense fallback={<div className="atr-ops-chart" />}>
-          {chartRows.length ? <Charts daily={chartRows} series={[chartMetric]} /> : <p className="atr-ops-chart atr-ops-blank">{secondary ? "Sem dados para a métrica e o período selecionados." : "Carregando desempenho…"}</p>}
+          {chartRows.length ? <Charts daily={chartRows} series={[chartMetric]} view={chartView} /> : <p className="atr-ops-chart atr-ops-blank">{secondary ? "Sem dados para a métrica e o período selecionados." : "Carregando desempenho…"}</p>}
         </Suspense>
       </Box>}
       <Box>
