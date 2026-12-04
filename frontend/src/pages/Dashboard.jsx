@@ -123,7 +123,7 @@ const KPI = ({ label, value, icon: Icon, helper, tone = "", onClick }) => (
   <button
     type="button"
     onClick={onClick}
-    className="auma-sales-metric group min-w-0 rounded-xl border border-border/70 bg-card p-4 text-left transition-[transform,box-shadow,border-color] duration-200 hover:-translate-y-0.5 hover:border-primary/25 hover:shadow-sm"
+    className="dashboard-cockpit-metric group min-w-0 rounded-xl border border-border/70 bg-card p-4 text-left transition-[transform,box-shadow,border-color] duration-200 hover:-translate-y-0.5 hover:border-primary/25 hover:shadow-sm"
   >
     <div className="flex items-start justify-between gap-3">
       <div className="min-w-0">
@@ -551,12 +551,12 @@ function LegacyDashboard() {
           )}
         </div>
       </header>
-          <section className="auma-sales-metrics" aria-label="Indicadores financeiros">
-            <KPI label="Resultado realizado" value={brl(metrics.lucroReal)} icon={CircleDollarSign} helper="Receitas pagas menos despesas pagas" tone={metrics.lucroReal < 0 ? "text-destructive" : "text-emerald-600 dark:text-emerald-400"} onClick={() => navigate("/app/financeiro")} />
-            <KPI label="A receber" value={brl(metrics.aReceber)} icon={Wallet} helper="Contas ainda não liquidadas" onClick={() => navigate("/app/financeiro")} />
-            <KPI label="Despesas do mês" value={brl(metrics.despesasMes)} icon={TrendingDown} helper="Contas a pagar com vencimento no mês" onClick={() => navigate("/app/financeiro")} />
-            <KPI label="Saldo realizado" value={brl(metrics.caixa)} icon={Banknote} helper="Entradas pagas menos saídas pagas; não é saldo bancário conciliado" tone={metrics.caixa < 0 ? "text-destructive" : ""} onClick={() => navigate("/app/financeiro")} />
-          </section>
+      <section className="dashboard-cockpit-metrics" aria-label="Indicadores financeiros">
+        <KPI label="Resultado realizado" value={brl(metrics.lucroReal)} icon={CircleDollarSign} helper="Receitas pagas menos despesas pagas" tone={metrics.lucroReal < 0 ? "text-destructive" : "text-emerald-600 dark:text-emerald-400"} onClick={() => navigate("/app/financeiro")} />
+        <KPI label="A receber" value={brl(metrics.aReceber)} icon={Wallet} helper="Contas ainda não liquidadas" onClick={() => navigate("/app/financeiro")} />
+        <KPI label="Despesas do mês" value={brl(metrics.despesasMes)} icon={TrendingDown} helper="Contas a pagar com vencimento no mês" onClick={() => navigate("/app/financeiro")} />
+        <KPI label="Saldo realizado" value={brl(metrics.caixa)} icon={Banknote} helper="Entradas pagas menos saídas pagas; não é saldo bancário conciliado" tone={metrics.caixa < 0 ? "text-destructive" : ""} onClick={() => navigate("/app/financeiro")} />
+      </section>
       <div className="dashboard-cockpit-overview">
           <section className="archive-card"><header className="archive-card-header"><SectionTitle eyebrow="Financeiro" title="Receitas x despesas" description="Evolução dos últimos 6 meses." action={<span className="text-[11px] text-muted-foreground">Valores em R$</span>} /></header><div className="archive-card-body"><div className="h-[260px]">
             <ResponsiveContainer width="100%" height="100%">
