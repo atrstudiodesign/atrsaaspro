@@ -106,3 +106,25 @@
 @media (hover:hover) {
   .dark .atr-analytics .atr-ops-box:hover { border-color: #91d532; box-shadow: 0 0 14px #9eff2736; }
 }
+
+/* Show the working summary directly; keep the heavy detail views in dialogs. */
+.atr-dashboard-heading { margin: 0; font-size: 1.375rem; font-weight: 700; }
+.atr-dashboard-summary { display: grid; gap: 10px; min-width: 0; }
+.atr-dashboard-summary > h2 { margin: 0; font-size: 1rem; font-weight: 650; }
+.atr-dashboard-totals { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.atr-dashboard-total { display: flex; align-items: flex-start; gap: 8px; padding: 9px 12px; }
+.atr-dashboard-total > svg { flex-shrink: 0; margin-top: 3px; color: var(--ops-accent); }
+.atr-dashboard-total strong { display: block; font-size: 1.125rem; font-variant-numeric: tabular-nums; }
+.atr-dashboard-total small { display: block; color: var(--ops-muted); }
+.atr-dashboard-columns, .atr-analytics-main.atr-dashboard-detail-grid {
+  display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 10px;
+}
+.atr-dashboard-columns .atr-ops-chart { height: 165px; }
+@media (max-width: 900px) {
+  .atr-dashboard-columns, .atr-analytics-main.atr-dashboard-detail-grid { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 480px) {
+  .atr-dashboard-totals { grid-template-columns: minmax(0, 1fr); }
+  .atr-dashboard-total { align-items: center; }
+  .atr-dashboard-total > div { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+}

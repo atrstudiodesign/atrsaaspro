@@ -2,7 +2,7 @@ import { AnalyticsIndicators, AnalyticsSearch, AnalyticsSync } from "./Analytics
 import "./analytics.css";
 import { Suspense, lazy, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { AlertTriangle, ArrowRight, CalendarDays, CheckCircle2, ClipboardList, FolderKanban, FileSignature, Wallet, LayoutDashboard, LayoutGrid, LoaderCircle, Plus, RefreshCw, Wrench } from "lucide-react";
+import { AlertTriangle, ArrowRight, CalendarDays, CheckCircle2, ClipboardList, FolderKanban, FileSignature, Wallet, LayoutDashboard, LayoutGrid, LoaderCircle, Plus, RefreshCw, Users, Wrench } from "lucide-react";
 import { http, requestError } from "@/lib/api";
 import { useAuth } from "@/context/AuthContext";
 import { matchesLedger, moveDay, spToday } from "@/features/finance-overview/model.mjs";
@@ -155,7 +155,7 @@ export default function OperationsDashboard(){
   const smallChart = (feed, key, title, view = "area") => (
     <Box className="atr-analytics-mini">
       <h2>{title}</h2>
-      <small>{feed?.name}</small>
+      <small>{feed?.name}{feed?.dataThrough && <> · Dados até <time dateTime={feed.dataThrough}>{feed.dataThrough.split("-").reverse().join("/")}</time></>}</small>
       <Suspense fallback={<div className="atr-ops-chart" />}>
         <Charts daily={feed?.metric?.daily} series={[{key,name:title,color:"#9afa26"}]} view={view} />
       </Suspense>
@@ -163,9 +163,15 @@ export default function OperationsDashboard(){
   );
   const liveLabel={live:"Operação em tempo real",fallback:"Atualização automática · 30 s",offline:"Sem conexão",initial:"Conectando…"}[liveMode];
   const periodControls=<div className="atr-ops-period"><label><CalendarDays size={16}/><select aria-label="Período das métricas" value={days} onChange={e=>setDays(Number(e.target.value))}>{[7,14,30].map(d=><option key={d} value={d}>Últimos {d} dias completos</option>)}</select></label><time>{period.start.split("-").reverse().join("/")} a {period.end.split("-").reverse().join("/")}</time><button type="button" onClick={reload} aria-label="Atualizar dados"><RefreshCw size={14}/></button></div>;
+  const overview = [
+    { key:"clients", label:"Clientes", icon:Users, count:clients.length },
+    { key:"projects", label:"Projetos cadastrados", icon:FolderKanban, count:projects.length },
+    { key:"tasks", label:"Tarefas abertas", icon:ClipboardList, count:open.length },
+  ].filter(({key}) => allowed(key + ".read"));
   const [analyticsOpen,setAnalyticsOpen]=useState(false);
   const [trackingOpen,setTrackingOpen]=useState(false),[categoriesOpen,setCategoriesOpen]=useState(false);
   return <div className="atr-ops atr-analytics" data-testid="operations-dashboard">
+    <h1 className="atr-dashboard-heading">Dashboard</h1>
     <div className="atr-ops-command">
       {liveLabel && (
         <div className="atr-ops-live" data-live-mode={liveMode}>
@@ -182,11 +188,28 @@ export default function OperationsDashboard(){
         {taskCreate && <button type="button" className="atr-ops-new" onClick={() => setNewTask(true)}><Plus size={15} aria-hidden="true" /> Nova tarefa</button>}
       </div>
     </div>
+    <section className="atr-dashboard-summary" aria-labelledby="atr-dashboard-summary-heading">
+      <h2 id="atr-dashboard-summary-heading">Resumo da operação</h2>
+      {overview.length > 0 && <div className="atr-dashboard-totals">
+        {overview.map(({key, icon:Icon, label, count}) => <Box key={key} className="atr-dashboard-total" aria-label={label}>
+          <Icon size={16} aria-hidden="true" />
+          <div><span>{label}</span><strong>{sources[key]?.state === "ready" ? amount(count) : "—"}</strong>
+          {sourceProblem(sources[key]) && <small>{sourceProblem(sources[key])}</small>}</div>
+        </Box>)}
+      </div>}
+      {marketing && <>
+        {periodControls}
+        <AnalyticsIndicators analytics={ga4} ads={ads} search={search} />
+      </>}
+    </section>
+    <div className={marketing ? "atr-dashboard-columns" : undefined}>
       <Box>
         <header className="atr-ops-paneltitle"><h2>O que precisa de atenção agora</h2>{attention.length>0&&<button type="button" className="atr-ops-command-link" aria-haspopup="dialog" onClick={()=>setCategoriesOpen(true)}>Ver por categoria</button>}</header>
         {attentionRows.slice(0,5).map(renderAttentionRow)}
         {!attentionRows.length && <p className="atr-ops-blank">{attention.some(item => !sources[item.key]) ? "Consultando pendências…" : attention.some(item => sources[item.key]?.state !== "ready") ? "Nenhuma pendência nas fontes confirmadas." : "Nenhuma pendência neste momento."}</p>}
       </Box>
+      {marketing && smallChart(ga4, "sessions", "Sessões no período")}
+    </div>
     {categoriesOpen && <ActionDialog wide title="Pendências por categoria" onDismiss={()=>setCategoriesOpen(false)}>
     <div className="atr-ops atr-operator-window">
     <section className="atr-ops-kpis" aria-label="O que precisa de atenção">
@@ -202,8 +225,7 @@ export default function OperationsDashboard(){
     {marketing && analyticsOpen && <ActionDialog wide title="Métricas e desempenho" onDismiss={()=>setAnalyticsOpen(false)}>
     <div className="atr-ops atr-analytics atr-operator-window">
       {periodControls}
-    {marketing && <AnalyticsIndicators analytics={ga4} ads={ads} search={search} />}
-    <section className="atr-analytics-main" aria-label="Desempenho e operações">
+    <section className="atr-analytics-main atr-dashboard-detail-grid" aria-label="Desempenho e operações">
       {marketing && <Box>
         <header className="atr-ops-paneltitle">
           <h2>Desempenho dos clientes</h2>
@@ -221,7 +243,6 @@ export default function OperationsDashboard(){
           {chartRows.length ? <Charts daily={chartRows} series={[chartMetric]} view={chartView} /> : <p className="atr-ops-chart atr-ops-blank">{secondary ? "Sem dados para a métrica e o período selecionados." : "Carregando desempenho…"}</p>}
         </Suspense>
       </Box>}
-      {marketing && smallChart(ga4, "sessions", "Sessões no período")}
       {marketing && <AnalyticsSync feeds={feeds} synchronized={synchronized} />}
     </section>
     <section className="atr-analytics-bottom" aria-label="Detalhes do Google">
