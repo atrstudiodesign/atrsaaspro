@@ -14,7 +14,7 @@ test("operations dashboard renders the summary, marketing cards and session char
 });
 
 test("summary uses permitted sources and detailed workflows stay in on-demand windows", () => {
-  assert.match(dashboard, /\.filter\(\(\{key\}\) => allowed\(key \+ "\.read"\)\)/);
+  assert.match(dashboard, /\.filter\(\(\{key,permit\}\) => allowed\(permit \|\| key \+ "\.read"\)\)/);
   assert.match(dashboard, /sources\[key\]\?\.state === "ready" \? amount\(count\) : "—"/);
   for (const [state,title] of [["analyticsOpen","Métricas e desempenho"],["trackingOpen","Acompanhamento"],["categoriesOpen","Pendências por categoria"]]) {
     assert.match(dashboard, new RegExp(state + ' && <ActionDialog wide title="' + title + '"'));

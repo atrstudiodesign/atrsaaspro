@@ -1,3 +1,4 @@
+import ModuleDigest from "./ModuleDigest";
 import { AnalyticsIndicators, AnalyticsSearch, AnalyticsSync } from "./AnalyticsOverview";
 import "./analytics.css";
 import { Suspense, lazy, useRef, useState } from "react";
@@ -167,7 +168,9 @@ export default function OperationsDashboard(){
     { key:"clients", label:"Clientes", icon:Users, count:clients.length },
     { key:"projects", label:"Projetos cadastrados", icon:FolderKanban, count:projects.length },
     { key:"tasks", label:"Tarefas abertas", icon:ClipboardList, count:open.length },
-  ].filter(({key}) => allowed(key + ".read"));
+    { key:"proposals", label:"Propostas aguardando aprovação", icon:FileSignature, count:attention.find(group=>group.key==="proposals")?.rows.length, permit:"crm.read" },
+    { key:"finance", label:"Recebíveis em atraso", icon:Wallet, count:attention.find(group=>group.key==="finance")?.rows.length },
+  ].filter(({key,permit}) => allowed(permit || key + ".read"));
   const [analyticsOpen,setAnalyticsOpen]=useState(false);
   const [trackingOpen,setTrackingOpen]=useState(false),[categoriesOpen,setCategoriesOpen]=useState(false);
   return <div className="atr-ops atr-analytics" data-testid="operations-dashboard">
@@ -188,6 +191,7 @@ export default function OperationsDashboard(){
         {taskCreate && <button type="button" className="atr-ops-new" onClick={() => setNewTask(true)}><Plus size={15} aria-hidden="true" /> Nova tarefa</button>}
       </div>
     </div>
+    <ModuleDigest user={user} sources={sources} allowed={allowed} today={today} days={days} ads={ads} feeds={feeds} synchronized={synchronized} overview={<>
     <section className="atr-dashboard-summary" aria-labelledby="atr-dashboard-summary-heading">
       <h2 id="atr-dashboard-summary-heading">Resumo da operação</h2>
       {overview.length > 0 && <div className="atr-dashboard-totals">
@@ -210,6 +214,7 @@ export default function OperationsDashboard(){
       </Box>
       {marketing && smallChart(ga4, "sessions", "Sessões no período")}
     </div>
+    </>} />
     {categoriesOpen && <ActionDialog wide title="Pendências por categoria" onDismiss={()=>setCategoriesOpen(false)}>
     <div className="atr-ops atr-operator-window">
     <section className="atr-ops-kpis" aria-label="O que precisa de atenção">
