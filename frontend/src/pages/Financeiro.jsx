@@ -1,3 +1,4 @@
+import { ActionDialog } from "@/features/google-actions/ActionDialog";
 import { useLocation } from "react-router-dom";
 import { MoneyBars } from "@/features/finance-overview/FinancePanels";
 import { inPeriod, matchesLedger, partitionFinance, periodFor, possibleRepeats, spToday } from "@/features/finance-overview/model.mjs";
@@ -21,6 +22,7 @@ export default function Financeiro() {
   const { state } = useLocation();
   const [tab, setTab] = useState("receber");
   const [section, setSection] = useState("lancamentos");
+  const [chartsOpen,setChartsOpen]=useState(false);
   const [items, setItems] = useState([]);
   const [projects, setProjects] = useState([]);
   const [schedules, setSchedules] = useState([]);
@@ -190,11 +192,14 @@ export default function Financeiro() {
 
       <ModuleOverview title="Painel financeiro" target="finance-ledger" description="Valores por vencimento, não por data de pagamento. Os cards incluem todos os status do período; o filtro de status vale para a lista." loading={loadState==="loading"} actionLabel="Ir para lançamentos"
         cards={[[tab==="receber"?"Total a receber":"Total a pagar",money(stats.total)],[ "Liquidado",money(stats.paid)],["Em aberto",money(stats.open)],["Vencido",money(stats.late)]]}>
+        <button type="button" aria-haspopup="dialog" className="rounded-md border border-border px-3 py-2 text-sm" onClick={()=>setChartsOpen(true)}>Ver gráficos do período</button>
+      </ModuleOverview>
+      {chartsOpen&&<ActionDialog wide title="Gráficos do período" description="Valores agrupados por vencimento." onDismiss={()=>setChartsOpen(false)}>
         <div className="atr-finance-charts">
           <MoneyBars title="Composição do período" subtitle="Liquidado, em aberto a vencer e vencido." values={[[ "Liquidado",stats.paid],["Em aberto sem atraso",stats.open-stats.late],["Vencido",stats.late]]} loading={loadState==="loading"} error={loadState==="error"||!period}/>
           <MoneyBars title="Comparação por vencimento" subtitle={comparison?"Em relação ao período anterior equivalente.":"Escolha um período para comparar."} values={comparison?[["Período atual",stats.total],["Período anterior",comparison.total]]:[]} loading={loadState==="loading"} error={loadState==="error"||!period} comparison={comparison&&loadState==="ready"?{delta,label:delta===0?"Sem variação":`${delta>0?"Aumento":"Redução"} de ${brlFull(Math.abs(delta))}`}:null}/>
         </div>
-      </ModuleOverview>
+      </ActionDialog>}
 
       <section id="finance-ledger" tabIndex={-1} aria-labelledby="finance-ledger-title" className="atr-module-details-anchor rounded-xl border border-border bg-card">
         <header className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-3">
