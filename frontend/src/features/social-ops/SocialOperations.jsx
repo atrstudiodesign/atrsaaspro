@@ -2,7 +2,8 @@ import { useState } from "react";
 import { Line, LineChart, ResponsiveContainer } from "recharts";
 import { useDashboardAnimations } from "@/features/dashboard-workspace/motion";
 import { moveDay, spToday } from "@/features/finance-overview/model.mjs";
-import "./editorial-console.css";
+import { summarizeEditorial } from "./model.mjs";
+import "./social-ops.css";
 
 const tones = {
   idea:"#9aacda", draft:"#65e6ff", review:"#ffd481", revision:"#ffaadb",
@@ -21,7 +22,7 @@ const displayDate = (value, format) => value && Number.isFinite(Date.parse(value
 const shortTime = new Intl.DateTimeFormat("pt-BR",{timeZone:"America/Sao_Paulo",day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"});
 const dayInSaoPaulo = new Intl.DateTimeFormat("sv-SE",{timeZone:"America/Sao_Paulo",year:"numeric",month:"2-digit",day:"2-digit"});
 
-export default function EditorialConsole({ posts, statuses, loading, error, clientName, onEdit }) {
+export function SocialOperations({ posts, statuses, loading, error, clientName, onEdit }) {
   const animate=useDashboardAnimations();
   const [days,setDays]=useState(7);
   const [search,setSearch]=useState("");
@@ -32,7 +33,8 @@ export default function EditorialConsole({ posts, statuses, loading, error, clie
   const rows=posts.map(post=>({...post,date:displayDate(post.scheduled_at,dayInSaoPaulo)}));
   const active=rows.filter(post=>post.status!=="cancelled"&&(!post.date||post.date<=dates.at(-1)));
   const dated=active.filter(post=>post.date>=today&&post.date<=dates.at(-1));
-  const count=status=>active.filter(post=>post.status===status).length;
+  const counts=summarizeEditorial(active,statuses,Date.now()).counts;
+  const count=status=>counts[status]??0;
   const ready=post=>["approved","scheduled"].includes(post.status);
   const coverage=dated.length?Math.round(100*dated.filter(ready).length/dated.length):null;
   const visible=(filter==="cancelled"?rows.filter(post=>post.status==="cancelled"):active)
@@ -43,7 +45,7 @@ export default function EditorialConsole({ posts, statuses, loading, error, clie
   const trend=dateCounts.map(group=>({planned:group.length,ready:group.filter(ready).length}));
   const max=Math.max(1,...dateCounts.map(group=>group.length));
   const deadlines=[...dated].sort((a,b)=>a.date.localeCompare(b.date)).slice(0,3);
-  const updates=rows.filter(post=>post.updated_at).sort((a,b)=>b.updated_at.localeCompare(a.updated_at)).slice(0,4);
+  const updates=summarizeEditorial(rows,statuses,Date.now()).recent;
   const metrics=[["all","Na fila",active.length,"#65e6ff"],["review","Em revisão",count("review"),tones.review],["approved","Aprovados",count("approved"),tones.approved],["scheduled","Agendados",count("scheduled"),tones.scheduled]];
   const chooseStage=status=>{setFilter(filter===status?"all":status);setDateFilter("");};
   const value=n=>loading||error?"—":n;
@@ -96,7 +98,7 @@ export default function EditorialConsole({ posts, statuses, loading, error, clie
         </section>
         <section className="editorial-panel">
           <h2>Alterações recentes</h2><small>Última atualização de cada conteúdo</small>
-          {loading||error||!updates.length?<p className="editorial-empty">{loading||error?"—":"Nenhuma atualização."}</p>:updates.map(post=><button className="editorial-rail-row" type="button" key={post.id} onClick={()=>onEdit(post)}><span>{post.title}<small>{labels[post.status]||post.status} · {displayDate(post.updated_at,shortTime)}</small></span></button>)}
+          {loading||error||!updates.length?<p className="editorial-empty">{loading||error?"—":"Nenhuma atualização."}</p>:updates.map(post=><button className="editorial-rail-row" type="button" key={post.id} onClick={()=>onEdit(post)}><span>{post.title}<small>{labels[post.status]||post.status} · {displayDate(post.updated_at||post.created_at,shortTime)}</small></span></button>)}
         </section>
       </aside>
     </div>

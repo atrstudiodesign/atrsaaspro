@@ -1,4 +1,4 @@
-import EditorialConsole from "@/features/social-studio/EditorialConsole";
+import { SocialOperations } from "@/features/social-ops/SocialOperations";
 import { ActionDialog } from "@/features/google-actions/ActionDialog";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Plus, Save, Trash2, RefreshCw, ExternalLink, Sparkles, WandSparkles, ClipboardList, CheckCircle2, Columns3 } from "lucide-react";
@@ -27,6 +27,11 @@ const fieldCls="w-full rounded-lg border border-border bg-background p-3 text-sm
 export default function SocialStudio(){
  const {user}=useAuth();
  const permitted=user?.is_super_admin===true&&String(user?.email||"").toLowerCase()==="tramposshop@gmail.com";
+ if(!permitted)return <p className="p-8 text-sm text-destructive">Acesso exclusivo do Super Admin ATR Studio.</p>;
+ return <SocialWorkspace key={JSON.stringify([user?.id,user?.tenant_id])}/>;
+}
+
+function SocialWorkspace(){
  const [items,setItems]=useState([]),[selected,setSelected]=useState(""),[form,setForm]=useState(empty()),[busy,setBusy]=useState(false),[loading,setLoading]=useState(true);
  const [generation,setGeneration]=useState({action:"planning",month:new Date().toISOString().slice(0,7),count:8,subject:""});
  const [draft,setDraft]=useState(""),[generating,setGenerating]=useState(false),[draftAction,setDraftAction]=useState("");
@@ -34,7 +39,7 @@ export default function SocialStudio(){
  const [postForm,setPostForm]=useState(blankPost);
  const [view,setView]=useState("overview");
  const [editorOpen,setEditorOpen]=useState(false);
- const [boardError,setBoardError]=useState(false);
+ const [boardError,setBoardError]=useState(false),[listError,setListError]=useState(false);
  const [editPost,setEditPost]=useState(null);
  const [postBusy,setPostBusy]=useState(false);
  const [creatingBatch,setCreatingBatch]=useState(false);
@@ -82,7 +87,7 @@ export default function SocialStudio(){
  };
 
  const draftOutputKey={planning:"planning",captions:"captions",profile:"planning",reels:"reels",cards:"cards"};
- const generate=async()=>{if(!selected)return toast.error("Cadastre e salve o cliente primeiro.");if(generating)return;setGenerating(true);setDraft("");try{const {data}=await http.post("/social-studio?id="+encodeURIComponent(selected)+"&action=generate",generation,{timeout:55000});if(!data?.draft)throw new Error("A IA não retornou conteúdo.");setDraft(data.draft);setDraftAction(generation.action);toast.success("Rascunho gerado. Revise antes de salvar.");}catch(e){toast.error(apiError(e.response?.data?.error||e.message,"Não foi possível gerar o conteúdo."));}finally{setGenerating(false);}};
+ const generate=async()=>{if(!selected)return toast.error("Cadastre e salve o cliente primeiro.");if(generating)return;setGenerating(true);setDraft("");try{const {data}=await http.post("/social-studio?id="+encodeURIComponent(selected)+"&action=generate",generation,{timeout:55000});if(!data?.draft)throw new Error("A IA não retornou conteúdo.");if(activeWorkspace.current!==selected)return;setDraft(data.draft);setDraftAction(generation.action);toast.success("Rascunho gerado. Revise antes de salvar.");}catch(e){toast.error(apiError(e.response?.data?.error||e.message,"Não foi possível gerar o conteúdo."));}finally{setGenerating(false);}};
  const createEditorialBatch=async()=>{
   if(!selected||batchLock.current||generating||busy)return;
   if(!generation.month){toast.error("Selecione o mês do lote.");return;}
@@ -107,13 +112,12 @@ export default function SocialStudio(){
  const acceptDraft=()=>{if(!draft.trim())return;const key=draftOutputKey[draftAction]||"planning";updateOutput(key,draft);setDraft("");toast.info("Rascunho inserido no formulário. Clique em Salvar entregáveis para guardar.");};
 
  const open=useCallback((item)=>{activeWorkspace.current=item?.id||"";setPosts([]);setUsage([]);setSelected(item?.id||"");fetchBoard(item?.id||"");setEditPost(null);setDraft("");setDraftAction("");setForm(item?{...empty(),...item,deliverables:item.deliverables||{}}:empty());},[fetchBoard]);
- const load=useCallback(async(initial=false)=>{setLoading(true);try{const {data}=await http.get("/social-studio");const next=Array.isArray(data?.items)?data.items:[];setItems(next);if(initial&&!activeWorkspace.current&&next.length)open(next[0]);}catch(e){toast.error(apiError(e.response?.data?.error,"Falha ao consultar o Social Studio."));}finally{setLoading(false);}},[open]);
- useEffect(()=>{if(permitted)load(true);else setLoading(false);},[permitted,load]);
+ const load=useCallback(async(initial=false)=>{setLoading(true);setListError(false);try{const {data}=await http.get("/social-studio");const next=Array.isArray(data?.items)?data.items:[];setItems(next);if(initial&&!activeWorkspace.current&&next.length)open(next[0]);}catch(e){setListError(true);toast.error(apiError(e.response?.data?.error,"Falha ao consultar o Social Studio."));}finally{setLoading(false);}},[open]);
+ useEffect(()=>{load(true);},[load]);
  const update=(key,value)=>setForm(f=>({...f,[key]:value}));
  const updateOutput=(key,value)=>setForm(f=>({...f,deliverables:{...f.deliverables,[key]:value}}));
  const save=async(e)=>{e.preventDefault();if(!form.client_name.trim())return toast.error("Informe o cliente.");setBusy(true);try{const body={client_name:form.client_name,instagram_url:form.instagram_url,briefing:form.briefing,knowledge_base:form.knowledge_base,drive_url:form.drive_url,competitor_notes:form.competitor_notes,meeting_notes:form.meeting_notes,deliverables:form.deliverables};const {data}=selected?await http.put("/social-studio?id="+encodeURIComponent(selected),body):await http.post("/social-studio",body);await load();open(data.item);toast.success("Dados salvos no banco.");}catch(e){toast.error(apiError(e.response?.data?.error,"Falha ao salvar."));}finally{setBusy(false);}};
  const remove=async()=>{if(!selected||!window.confirm("Excluir este espaço de trabalho e seus conteúdos?"))return;setBusy(true);try{await http.delete("/social-studio?id="+encodeURIComponent(selected));open(null);setView("context");await load();toast.success("Registro excluído.");}catch(e){toast.error(apiError(e.response?.data?.error,"Falha ao excluir."));}finally{setBusy(false);}};
- if(!permitted)return <p className="p-8 text-sm text-destructive">Acesso exclusivo do Super Admin ATR Studio.</p>;
  const workspaceBusy=busy||generating||creatingBatch||postBusy;
  const tabs=[["overview","Visão geral"],["board","Quadro"],["calendar","Calendário"],["production","Produção"],["context","Contexto do cliente"]];
  const calendar=posts.filter(post=>post.scheduled_at&&post.status!=="cancelled").sort((a,b)=>a.scheduled_at.localeCompare(b.scheduled_at));
@@ -122,7 +126,7 @@ export default function SocialStudio(){
    <div><h1 className="text-2xl font-bold">Social Studio</h1><p className="text-xs text-muted-foreground">Central editorial · planejamento, produção e revisão por cliente</p></div>
    <div className="flex flex-wrap items-end gap-2">
     <label className="text-xs text-muted-foreground">Cliente
-      <select aria-label="Cliente" disabled={workspaceBusy||loading} value={selected} onChange={e=>open(items.find(item=>item.id===e.target.value))} className="ml-2 rounded-md border border-border bg-card px-2 py-2 text-sm text-foreground">
+      <select aria-label="Cliente" disabled={workspaceBusy||loading||listError} value={selected} onChange={e=>open(items.find(item=>item.id===e.target.value))} className="ml-2 rounded-md border border-border bg-card px-2 py-2 text-sm text-foreground">
         <option value="">Selecione um cliente</option>{items.map(item=><option key={item.id} value={item.id}>{item.client_name}</option>)}
       </select>
     </label>
@@ -134,7 +138,7 @@ export default function SocialStudio(){
   <nav className="flex flex-wrap gap-1" aria-label="Seções do Social Studio">
     {tabs.map(([id,label])=><button key={id} type="button" aria-current={view===id?"page":undefined} className={`rounded-md border px-3 py-2 text-xs ${view===id?"border-primary/50 bg-primary/10 text-primary":"border-border bg-card text-muted-foreground"}`} onClick={()=>setView(id)}>{label}</button>)}
   </nav>
-  {view==="overview"&&(selected?<EditorialConsole key={selected} posts={posts} statuses={statuses} loading={boardLoading} error={boardError} clientName={form.client_name} onEdit={editExistingPost}/>:<p className="rounded-lg border border-border bg-card p-4 text-sm text-muted-foreground">{loading?"Carregando clientes…":"Selecione ou cadastre um cliente para abrir a central editorial."}</p>)}
+  {view==="overview"&&(selected?<SocialOperations key={selected} posts={posts} statuses={statuses} loading={boardLoading} error={boardError} clientName={form.client_name} onEdit={editExistingPost}/>:<p className="rounded-lg border border-border bg-card p-4 text-sm text-muted-foreground">{loading?"Carregando clientes…":listError?"Não foi possível carregar a lista de clientes. Use Atualizar para tentar novamente.":"Selecione ou cadastre um cliente para abrir a central editorial."}</p>)}
   {view==="board"&&<section className="space-y-2"><h2 className="font-semibold">Quadro editorial</h2>{!selected?<p className="text-sm text-muted-foreground">Selecione um cliente.</p>:boardLoading||boardError?<p role="status">{boardLoading?"Carregando quadro…":"Não foi possível carregar o quadro."}</p>:<div className="flex snap-x gap-3 overflow-x-auto pb-3">
     {statuses.map(([id,label])=><section className="min-w-[195px] flex-1 rounded-lg border border-border bg-card p-3" key={id}><h3 className="mb-2 text-xs font-semibold">{label} · {posts.filter(post=>post.status===id).length}</h3>
       {posts.filter(post=>post.status===id).map(post=><button type="button" key={post.id} className="mb-1 block w-full rounded-md border border-border bg-background p-2 text-left text-xs hover:border-primary/60" onClick={()=>editExistingPost(post)}>{post.title}<small className="block text-muted-foreground">{post.channel} · {post.format}</small></button>)}
