@@ -42,7 +42,7 @@ export default function WorkspaceEffects() {
           ["glow", "Brilho das bordas", 0, 35, "%"],
         ].map(([id,label,min,max,unit]) => <label key={id} className="block text-sm">
           <span className="flex justify-between gap-3"><span>{label}</span><output>{settings[id]}{unit}</output></span>
-          <input className="mt-3 w-full accent-primary disabled:opacity-40" type="range" min={min} max={max} step={1} disabled={!settings.enabled}
+          <input className="mt-3 w-full accent-primary disabled:opacity-40" type="range" aria-label={label} min={min} max={max} step={1} disabled={!settings.enabled}
             value={settings[id]} onChange={event => setSettings({...settings,[id]:Number(event.target.value)})}/>
         </label>)}
         <button type="button" className="rounded-md border border-border px-3 py-2 text-sm" onClick={() => setSettings({...defaults})}>Restaurar padrão</button>
