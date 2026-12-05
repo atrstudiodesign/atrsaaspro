@@ -1,0 +1,22 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+
+const dashboard = readFileSync(new URL("../frontend/src/features/operations-dashboard/OperationsDashboard.jsx", import.meta.url), "utf8");
+
+test("operations dashboard renders the summary, marketing cards and session chart on entry", () => {
+  const initialView = dashboard.slice(dashboard.indexOf('data-testid="operations-dashboard"'), dashboard.indexOf("{categoriesOpen &&"));
+  assert.match(initialView, /<h1[^>]*>Dashboard<\/h1>/);
+  assert.match(initialView, /Resumo da operação/);
+  assert.match(initialView, /<AnalyticsIndicators analytics=\{ga4\}/);
+  assert.match(initialView, /smallChart\(ga4, "sessions", "Sessões no período"\)/);
+  assert.match(initialView, /O que precisa de atenção agora/);
+});
+
+test("summary uses permitted sources and detailed workflows stay in on-demand windows", () => {
+  assert.match(dashboard, /\.filter\(\(\{key\}\) => allowed\(key \+ "\.read"\)\)/);
+  assert.match(dashboard, /sources\[key\]\?\.state === "ready" \? amount\(count\) : "—"/);
+  for (const [state,title] of [["analyticsOpen","Métricas e desempenho"],["trackingOpen","Acompanhamento"],["categoriesOpen","Pendências por categoria"]]) {
+    assert.match(dashboard, new RegExp(state + ' && <ActionDialog wide title="' + title + '"'));
+  }
+});
