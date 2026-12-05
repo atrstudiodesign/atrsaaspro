@@ -69,8 +69,15 @@ export function monitorConfig(body:any, domain:string){
 export async function runMonitor(svc:any, site:any, priorityOnly=false){
   const base={site_id:site.id,tenant_id:site.tenant_id,site_domain:site.domain};
   const hour_bucket=new Date(Math.floor(Date.now()/3600000)*3600000).toISOString();
-  const {data:run,error}=await svc.from("seo_monitor_runs").insert({...base,hour_bucket}).select("id").single();
-  if(error?.code==="23505")return null;
+  let {data:run,error}=await svc.from("seo_monitor_runs").insert({...base,hour_bucket}).select("id").single();
+  if(error?.code==="23505"){
+    const retry=await svc.from("seo_monitor_runs").update({status:"running",errors:[]})
+      .match({...base,hour_bucket}).in("status",["partial","failed"]).select("id").maybeSingle();
+    if(retry.error)throw retry.error;
+    if(!retry.data)return null;
+    run=retry.data;
+    error=null;
+  }
   if(error)throw error;
   const errors:string[]=[];
   let collected=0;
@@ -96,11 +103,11 @@ export async function runMonitor(svc:any, site:any, priorityOnly=false){
         await Promise.all(urls.slice(start,start+4).map(async url=>{
           try{
             const snapshot=await collectPage(url,allowed);
-            const recent=await svc.from("seo_page_observations").select("snapshot,observed_at").match(base).eq("url",url.href).order("observed_at",{ascending:false}).limit(1).maybeSingle();
+            const recent=await svc.from("seo_page_observations").select("snapshot,observed_at").match(base).eq("url",url.href).neq("run_id",run.id).order("observed_at",{ascending:false}).limit(1).maybeSingle();
             if(recent.error)throw recent.error;
             const changed=recent.data&&changedFields(recent.data.snapshot,snapshot).length>0;
-            const {error:saveError}=await svc.from("seo_page_observations").insert({...base,run_id:run.id,url:url.href,
-              source:index?origin.origin:"site",snapshot,previous:changed?recent.data.snapshot:null,previous_at:recent.data?.observed_at||null,alerts:alerts(snapshot)});
+            const {error:saveError}=await svc.from("seo_page_observations").upsert({...base,run_id:run.id,url:url.href,
+              source:index?origin.origin:"site",snapshot,previous:changed?recent.data.snapshot:null,previous_at:recent.data?.observed_at||null,alerts:alerts(snapshot)},{onConflict:"run_id,url",ignoreDuplicates:true});
             if(saveError)throw saveError;
             collected++;
           }catch(e){errors.push(url.href+": "+String((e as Error).message||"Falha na coleta").slice(0,170));}
