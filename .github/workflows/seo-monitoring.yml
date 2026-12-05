@@ -1,0 +1,27 @@
+name: SEO Monitoring
+on:
+  schedule:
+    - cron: '8,23,38,53 * * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: production-seo-monitor
+  cancel-in-progress: false
+
+jobs:
+  collect:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - name: Execute bounded SEO collection
+        env:
+          SEO_MONITOR_WORKER_KEY: ${{ secrets.SEO_MONITOR_WORKER_KEY }}
+        run: |
+          if [ -z "$SEO_MONITOR_WORKER_KEY" ]; then
+            echo "::notice::SEO monitoring worker secret is not configured."
+            exit 0
+          fi
+          response=$(curl --silent --show-error --fail-with-body --max-time 140 \
+            --request POST --header "Authorization: Bearer $SEO_MONITOR_WORKER_KEY" \
+            'https://yieztrbgvkzfcghaqfcs.supabase.co/functions/v1/growth-admin-api?path=/seo-monitor-worker')
+          printf '%s' "$response" | jq -e '.failed == 0'

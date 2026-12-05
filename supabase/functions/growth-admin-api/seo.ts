@@ -17,13 +17,13 @@ export async function assertPublic(host:string){
  if(!ips.length||ips.some((ip:string)=>!publicV4(ip)))throw new Error('O domínio não resolve exclusivamente para endereços públicos IPv4.');
  if(v6.some((ip:string)=>!/^2[0-9a-f]{3}:/i.test(ip)))throw new Error('Endereço IPv6 não público.');
 }
-export async function publicFetch(value:URL, accept='text/html,application/xhtml+xml,text/plain,application/xml'){
+export async function publicFetch(value:URL, accept='text/html,application/xhtml+xml,text/plain,application/xml', allowRedirect?:(url:URL)=>boolean){
  let u=value;
  for(let i=0;i<5;i++){
   siteUrl(u.href);await assertPublic(u.hostname);
   const r=await fetch(u,{redirect:'manual',signal:AbortSignal.timeout(7000),headers:{Accept:accept,'User-Agent':'ATRStudioSEO/1.0'}});
   if([301,302,303,307,308].includes(r.status)){
-   const loc=r.headers.get('location');await r.body?.cancel();if(!loc)throw new Error('Redirecionamento sem destino.');u=new URL(loc,u);continue;
+   const loc=r.headers.get('location');await r.body?.cancel();if(!loc)throw new Error('Redirecionamento sem destino.');u=new URL(loc,u);if(allowRedirect&&!allowRedirect(u))throw new Error('Destino fora do escopo da coleta.');continue;
   }
   const reader=r.body?.getReader();let bytes=0,body='';const decoder=new TextDecoder();
   try{if(reader)while(true){const chunk=await reader.read();if(chunk.done)break;bytes+=chunk.value.length;if(bytes>1500000)throw new Error('Página excede o limite de 1,5 MB.');body+=decoder.decode(chunk.value,{stream:true});}body+=decoder.decode();}finally{await reader?.cancel().catch(()=>{});}
@@ -79,7 +79,7 @@ export function editableSite(body:any){
  if('client_id' in out)out.client_id=out.client_id||null;
  return out;
 }
-export async function googleAudit(svc:any,tenant:string,site:any){
+export async function googleAudit(svc:any,tenant:string,site:any,monitor=false){
  const checked_at=new Date().toISOString(),target=siteUrl(site.domain),host=target.hostname;
  const {data:integ}=await svc.from('tenant_integrations').select('status,secret_refs').eq('tenant_id',tenant).eq('provider','google').maybeSingle();
  const pending=(message:string)=>({checked_at,sources:{search_console:{status:'needs_connection',message},analytics:{status:'needs_connection',message},indexation:{status:'needs_connection',message}}});
@@ -99,6 +99,25 @@ export async function googleAudit(svc:any,tenant:string,site:any){
  const safe=async(name:string,run:()=>Promise<any>)=>{try{sources[name]={status:'ok',...await run()};}catch(e){sources[name]={status:'error',message:(e as Error).message};}};
  const jobs:Promise<void>[]=[];
  if(property&&propertyMatches){
+  if(monitor){
+   const begin=new Date(Date.now()-92*86400000).toISOString().slice(0,10);
+   const filter={dimension:'page',operator:'includingRegex',expression:'^https?://'+host.replaceAll('.','[.]')+'(?:/|$)'};
+   const endpoint='https://searchconsole.googleapis.com/webmasters/v3/sites/'+encodeURIComponent(property)+'/searchAnalytics/query';
+   for(const channel of ['web','image']){
+    jobs.push(safe(channel,async()=>{
+     const args={startDate:begin,endDate:end,type:channel,dataState:'final',dimensionFilterGroups:[{filters:[filter]}]};
+     const [days,pages]=await Promise.all([
+      call(endpoint,{...args,dimensions:['date'],rowLimit:100}),
+      call(endpoint,{...args,dimensions:['date','page'],rowLimit:25000})
+     ]);
+     const points=(pages.rows||[]).map((r:any)=>({channel,date:r.keys[0],url:r.keys[1],clicks:r.clicks}));
+     const daily=(days.rows||[]).map((r:any)=>({date:r.keys[0],clicks:r.clicks,impressions:r.impressions,position:r.position}));
+     return {daily,points,truncated:points.length===25000,completeThrough:daily.at(-1)?.date||null};
+    }));
+   }
+   await Promise.all(jobs);
+   return {checked_at,property,sources};
+  }
   jobs.push(safe('search_console',async()=>{
    const filter={dimension:'page',operator:'includingRegex',expression:'^https?://'+host.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+'(?:/|$)'};
    const endpoint='https://searchconsole.googleapis.com/webmasters/v3/sites/'+encodeURIComponent(property)+'/searchAnalytics/query';
