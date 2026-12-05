@@ -38,9 +38,11 @@ Deno.serve(async(req)=>{
  if(req.method==="OPTIONS")return new Response("ok",{headers:cors});
  try{
    if(pathOf(req)==="/seo-monitor-worker"&&req.method==="POST"){
-     const key=Deno.env.get("SEO_MONITOR_WORKER_KEY");
-     if(!key||req.headers.get("Authorization")!==`Bearer ${key}`)return json({error:"Credencial inválida."},401);
+     const candidate=(req.headers.get("Authorization")||"").replace(/^Bearer /,"");
+     if(!/^[a-f0-9-]{72}$/.test(candidate))return json({error:"Credencial inválida."},401);
      const svc=admin();
+     const auth=await svc.rpc("seo_monitor_worker_authorized",{candidate});
+     if(auth.error||auth.data!==true)return json({error:"Credencial inválida."},401);
      const {data,error}=await svc.rpc("seo_monitor_due_sites");
      if(error)throw error;
      const hour=new Date().getUTCHours();

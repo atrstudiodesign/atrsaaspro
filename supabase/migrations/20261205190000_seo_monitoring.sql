@@ -99,3 +99,29 @@ language sql stable security invoker set search_path=public as $$
 $$;
 revoke all on function public.seo_monitor_portfolio(uuid) from public, anon, authenticated;
 grant execute on function public.seo_monitor_portfolio(uuid) to service_role;
+
+-- Store the shared scheduler credential in Vault. Never return it to callers.
+do $$
+begin
+  if not exists(select 1 from vault.secrets where name='atr_seo_monitor_worker') then
+    perform vault.create_secret(gen_random_uuid()::text || gen_random_uuid()::text, 'atr_seo_monitor_worker');
+  end if;
+end
+$$;
+
+create or replace function public.seo_monitor_worker_authorized(candidate text)
+returns boolean language sql stable security invoker set search_path=public as $$
+  select coalesce(public.read_integration_secret('atr_seo_monitor_worker')=candidate,false)
+$$;
+revoke all on function public.seo_monitor_worker_authorized(text) from public, anon, authenticated;
+grant execute on function public.seo_monitor_worker_authorized(text) to service_role;
+
+select cron.schedule('atr-seo-monitor-worker','8,23,38,53 * * * *',$job$
+  select net.http_post(
+    url:='https://yieztrbgvkzfcghaqfcs.supabase.co/functions/v1/growth-admin-api?path=/seo-monitor-worker',
+    headers:=jsonb_build_object('Authorization','Bearer '||decrypted_secret,'Content-Type','application/json'),
+    timeout_milliseconds:=120000
+  )
+  from vault.decrypted_secrets
+  where name='atr_seo_monitor_worker' and exists(select 1 from public.seo_monitor_due_sites());
+$job$);
