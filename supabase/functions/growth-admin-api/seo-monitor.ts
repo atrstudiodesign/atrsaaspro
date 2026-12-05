@@ -90,7 +90,8 @@ export async function runMonitor(svc:any, site:any, priorityOnly=false){
           candidates.push(...Array.from(sitemap.body.matchAll(/<loc>\s*([^<]+)\s*<\/loc>/gi)).slice(0,8).map(m=>m[1].trim()));
         }
       }
-      const urls=[...new Set(candidates)].map(value=>hostUrl(value,origin)).filter((u):u is URL=>Boolean(u)).slice(0,index?4:12);
+      const normalized=candidates.map(value=>hostUrl(value,origin)).filter((u):u is URL=>Boolean(u));
+      const urls=[...new Map(normalized.map(url=>[url.href,url])).values()].slice(0,index?4:12);
       for(let start=0;start<urls.length;start+=4){
         await Promise.all(urls.slice(start,start+4).map(async url=>{
           try{
