@@ -138,7 +138,7 @@
   }
 }
 @media (prefers-reduced-motion:no-preference) {
-  .social-studio-view, .editorial-console, .atr-action-dialog.social-dialog[open] { animation: social-enter .22s ease-out both; }
+  .social-studio-screen, .atr-action-dialog.social-dialog[open] { animation: social-enter .22s ease-out both; }
   .social-studio-motion :is(button,.editorial-panel,.social-studio-surface,.social-studio-item),
   .editorial-table tbody tr, .editorial-progress i { transition: background-color .18s, border-color .18s, box-shadow .18s, transform .18s; }
   .editorial-bars button i { animation: editorial-bar-in .32s ease-out both; transform-origin: bottom; transition: box-shadow .18s, transform .18s; }
@@ -157,4 +157,20 @@
     background-image: radial-gradient(circle at var(--glow-x,50%) var(--glow-y,50%),
       color-mix(in srgb,var(--accent) 14%,transparent),transparent 100px);
   }
+}
+
+@media (prefers-reduced-motion:no-preference) {
+  .social-studio-screen { view-transition-name: social-studio-screen; }
+  html:active-view-transition-type(social-studio-screen) .social-studio-screen { animation: none; }
+  html:active-view-transition-type(social-studio-screen)::view-transition-old(root),
+  html:active-view-transition-type(social-studio-screen)::view-transition-new(root) { animation: none; }
+  html:active-view-transition-type(social-studio-screen)::view-transition-old(root) { display: none; }
+  ::view-transition-group(social-studio-screen) { animation-duration: 240ms; }
+  ::view-transition-old(social-studio-screen) { animation: social-screen-out 170ms ease-in both; }
+  ::view-transition-new(social-studio-screen) { animation: social-screen-in 240ms ease-out both; }
+  .atr-action-dialog.social-dialog[data-exiting] { animation: social-screen-out 160ms ease-in both; pointer-events: none; }
+  .atr-action-dialog.social-dialog[data-exiting]::backdrop { animation: social-backdrop-out 160ms ease-in both; }
+  @keyframes social-screen-out { to { opacity: 0; transform: translateY(-5px); } }
+  @keyframes social-screen-in { from { opacity: 0; transform: translateY(8px); } }
+  @keyframes social-backdrop-out { to { opacity: 0; } }
 }
