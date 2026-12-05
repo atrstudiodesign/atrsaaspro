@@ -1,4 +1,7 @@
-import { SocialOperations } from "@/features/social-ops/SocialOperations";
+import { SocialOperations, ArtworkAction } from "@/features/social-ops/SocialOperations";
+import { SocialChannel, channelLabels } from "@/features/social-ops/SocialChannel";
+import { ArtworkDialog } from "@/features/social-ops/ArtworkDialog";
+import { artworkUrl, readArtwork, writeArtwork } from "@/features/social-ops/artwork.mjs";
 import { ActionDialog } from "@/features/google-actions/ActionDialog";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Plus, Save, Trash2, RefreshCw, ExternalLink, Sparkles, WandSparkles, ClipboardList, CheckCircle2, Columns3 } from "lucide-react";
@@ -16,7 +19,7 @@ const outputs=[
  ["cards","Cards para o quadro de execução"]
 ];
 const empty=()=>({client_name:"",instagram_url:"",briefing:"",knowledge_base:"",drive_url:"",competitor_notes:"",meeting_notes:"",deliverables:{}});
-const blankPost=()=>({title:"",channel:"instagram",format:"post",production_text:"",caption:"",scheduled_at:"",notes:"",status:"idea"});
+const blankPost=()=>({title:"",channel:"instagram",format:"post",production_text:"",caption:"",scheduled_at:"",notes:"",artwork:"",status:"idea"});
 function dateInput(value) {
  const date=new Date(value);
  if(!value||!Number.isFinite(date.getTime()))return "";
@@ -39,6 +42,8 @@ function SocialWorkspace(){
  const [postForm,setPostForm]=useState(blankPost);
  const [view,setView]=useState("overview");
  const [editorOpen,setEditorOpen]=useState(false);
+ const [artworkPreview,setArtworkPreview]=useState(null);
+ const artworkInput=useRef(null);
  const [boardError,setBoardError]=useState(false),[listError,setListError]=useState(false);
  const [editPost,setEditPost]=useState(null);
  const [postBusy,setPostBusy]=useState(false);
@@ -65,10 +70,14 @@ function SocialWorkspace(){
   e.preventDefault();
   if(!selected||postBusy)return;
   const workspace=selected;
+  const link=postForm.artwork.trim() ? artworkUrl(postForm.artwork.trim()) : "";
+  if(postForm.artwork.trim()&&!link)return toast.error("Informe um link HTTPS válido para a arte.");
+  const notes=writeArtwork(postForm.notes,link);
+  if(notes.length>2000)return toast.error("O link excede o espaço disponível no conteúdo. Use um link mais curto.");
   setPostBusy(true);
   try{
-   const {status,scheduled_at,...fields}=postForm;
-   const payload={...fields,scheduled_at:scheduled_at?new Date(scheduled_at).toISOString():null,...(editPost?{status}: {})};
+   const {status,scheduled_at,title,channel,format,production_text,caption}=postForm;
+   const payload={title,channel,format,production_text,caption,notes,scheduled_at:scheduled_at?new Date(scheduled_at).toISOString():null,...(editPost?{status}: {})};
    const path="/social-studio?id="+encodeURIComponent(workspace)+"&resource=posts"+(editPost?"&post_id="+encodeURIComponent(editPost.id):"");
    const {data}=editPost?await http.put(path,payload):await http.post(path,payload);
    if(data.audit_warning)toast.error(data.audit_warning);
@@ -78,13 +87,23 @@ function SocialWorkspace(){
   }catch(e){toast.error(apiError(e.response?.data?.error,"Falha ao salvar o conteúdo."));}
   finally{setPostBusy(false);}
  };
- const editExistingPost=(post=null,suggestedStatus)=>{
+ const editExistingPost=(post=null,suggestedStatus,focusArtwork=false)=>{
+  artworkInput.current=focusArtwork;
   setEditPost(post);
   setPostForm(post?{...blankPost(),title:post.title,channel:post.channel,format:post.format,
-   production_text:post.production_text||"",caption:post.caption||"",notes:post.notes||"",
+   production_text:post.production_text||"",caption:post.caption||"",notes:post.notes||"",artwork:readArtwork(post.notes),
    scheduled_at:dateInput(post.scheduled_at),status:suggestedStatus||post.status}:blankPost());
   setEditorOpen(true);
  };
+
+ const openArtwork=(post)=>{
+  const url=readArtwork(post.notes);
+  if(url)setArtworkPreview({title:post.title,url});
+  else editExistingPost(post,undefined,true);
+ };
+ useEffect(()=>{
+  if(editorOpen&&artworkInput.current)document.getElementById("social-artwork-link")?.focus();
+ },[editorOpen]);
 
  const draftOutputKey={planning:"planning",captions:"captions",profile:"planning",reels:"reels",cards:"cards"};
  const generate=async()=>{if(!selected)return toast.error("Cadastre e salve o cliente primeiro.");if(generating)return;setGenerating(true);setDraft("");try{const {data}=await http.post("/social-studio?id="+encodeURIComponent(selected)+"&action=generate",generation,{timeout:55000});if(!data?.draft)throw new Error("A IA não retornou conteúdo.");if(activeWorkspace.current!==selected)return;setDraft(data.draft);setDraftAction(generation.action);toast.success("Rascunho gerado. Revise antes de salvar.");}catch(e){toast.error(apiError(e.response?.data?.error||e.message,"Não foi possível gerar o conteúdo."));}finally{setGenerating(false);}};
@@ -111,7 +130,7 @@ function SocialWorkspace(){
  };
  const acceptDraft=()=>{if(!draft.trim())return;const key=draftOutputKey[draftAction]||"planning";updateOutput(key,draft);setDraft("");toast.info("Rascunho inserido no formulário. Clique em Salvar entregáveis para guardar.");};
 
- const open=useCallback((item)=>{activeWorkspace.current=item?.id||"";setPosts([]);setUsage([]);setSelected(item?.id||"");fetchBoard(item?.id||"");setEditPost(null);setDraft("");setDraftAction("");setForm(item?{...empty(),...item,deliverables:item.deliverables||{}}:empty());},[fetchBoard]);
+ const open=useCallback((item)=>{activeWorkspace.current=item?.id||"";setPosts([]);setUsage([]);setSelected(item?.id||"");fetchBoard(item?.id||"");setEditPost(null);setArtworkPreview(null);setDraft("");setDraftAction("");setForm(item?{...empty(),...item,deliverables:item.deliverables||{}}:empty());},[fetchBoard]);
  const load=useCallback(async(initial=false)=>{setLoading(true);setListError(false);try{const {data}=await http.get("/social-studio");const next=Array.isArray(data?.items)?data.items:[];setItems(next);if(initial&&!activeWorkspace.current&&next.length)open(next[0]);}catch(e){setListError(true);toast.error(apiError(e.response?.data?.error,"Falha ao consultar o Social Studio."));}finally{setLoading(false);}},[open]);
  useEffect(()=>{load(true);},[load]);
  const update=(key,value)=>setForm(f=>({...f,[key]:value}));
@@ -121,7 +140,7 @@ function SocialWorkspace(){
  const workspaceBusy=busy||generating||creatingBatch||postBusy;
  const tabs=[["overview","Visão geral"],["board","Quadro"],["calendar","Calendário"],["production","Produção"],["context","Contexto do cliente"]];
  const calendar=posts.filter(post=>post.scheduled_at&&post.status!=="cancelled").sort((a,b)=>a.scheduled_at.localeCompare(b.scheduled_at));
- return <div className="rise space-y-3" data-testid="social-studio-page">
+ return <div className="social-studio-motion space-y-3" data-testid="social-studio-page">
   <header className="flex flex-wrap items-end justify-between gap-3">
    <div><h1 className="text-2xl font-bold">Social Studio</h1><p className="text-xs text-muted-foreground">Central editorial · planejamento, produção e revisão por cliente</p></div>
    <div className="flex flex-wrap items-end gap-2">
@@ -135,25 +154,25 @@ function SocialWorkspace(){
     <button type="button" aria-label="Atualizar" disabled={loading||boardLoading||workspaceBusy} onClick={()=>{load();if(selected)fetchBoard(selected);}} className="rounded-lg border border-border p-2"><RefreshCw size={15}/></button>
    </div>
   </header>
-  <nav className="flex flex-wrap gap-1" aria-label="Seções do Social Studio">
+  <nav className="social-studio-tabs flex flex-wrap gap-1" aria-label="Seções do Social Studio">
     {tabs.map(([id,label])=><button key={id} type="button" aria-current={view===id?"page":undefined} className={`rounded-md border px-3 py-2 text-xs ${view===id?"border-primary/50 bg-primary/10 text-primary":"border-border bg-card text-muted-foreground"}`} onClick={()=>setView(id)}>{label}</button>)}
   </nav>
-  {view==="overview"&&(selected?<SocialOperations key={selected} posts={posts} statuses={statuses} loading={boardLoading} error={boardError} clientName={form.client_name} onEdit={editExistingPost}/>:<p className="rounded-lg border border-border bg-card p-4 text-sm text-muted-foreground">{loading?"Carregando clientes…":listError?"Não foi possível carregar a lista de clientes. Use Atualizar para tentar novamente.":"Selecione ou cadastre um cliente para abrir a central editorial."}</p>)}
-  {view==="board"&&<section className="space-y-2"><h2 className="font-semibold">Quadro editorial</h2>{!selected?<p className="text-sm text-muted-foreground">Selecione um cliente.</p>:boardLoading||boardError?<p role="status">{boardLoading?"Carregando quadro…":"Não foi possível carregar o quadro."}</p>:<div className="flex snap-x gap-3 overflow-x-auto pb-3">
-    {statuses.map(([id,label])=><section className="min-w-[195px] flex-1 rounded-lg border border-border bg-card p-3" key={id}><h3 className="mb-2 text-xs font-semibold">{label} · {posts.filter(post=>post.status===id).length}</h3>
-      {posts.filter(post=>post.status===id).map(post=><button type="button" key={post.id} className="mb-1 block w-full rounded-md border border-border bg-background p-2 text-left text-xs hover:border-primary/60" onClick={()=>editExistingPost(post)}>{post.title}<small className="block text-muted-foreground">{post.channel} · {post.format}</small></button>)}
+  {view==="overview"&&(selected?<SocialOperations key={selected} posts={posts} statuses={statuses} loading={boardLoading} error={boardError} clientName={form.client_name} onEdit={editExistingPost} onArtwork={openArtwork}/>:<p className="rounded-lg border border-border bg-card p-4 text-sm text-muted-foreground">{loading?"Carregando clientes…":listError?"Não foi possível carregar a lista de clientes. Use Atualizar para tentar novamente.":"Selecione ou cadastre um cliente para abrir a central editorial."}</p>)}
+  {view==="board"&&<section className="social-studio-view space-y-2"><h2 className="font-semibold">Quadro editorial</h2>{!selected?<p className="text-sm text-muted-foreground">Selecione um cliente.</p>:boardLoading||boardError?<p role="status">{boardLoading?"Carregando quadro…":"Não foi possível carregar o quadro."}</p>:<div className="flex snap-x gap-3 overflow-x-auto pb-3">
+    {statuses.map(([id,label])=><section className="social-studio-surface min-w-[195px] flex-1 rounded-lg border border-border bg-card p-3" key={id}><h3 className="mb-2 text-xs font-semibold">{label} · {posts.filter(post=>post.status===id).length}</h3>
+      {posts.filter(post=>post.status===id).map(post=><article key={post.id} className="social-studio-item mb-2 rounded-md border border-border bg-background p-2 text-xs"><button type="button" className="mb-1 block w-full text-left font-semibold" onClick={()=>editExistingPost(post)}>{post.title}</button><div className="mb-2 flex flex-wrap items-center gap-2"><SocialChannel channel={post.channel}/><span>{post.format}</span></div><ArtworkAction post={post} onArtwork={openArtwork}/></article>)}
     </section>)}
   </div>}</section>}
-  {view==="calendar"&&<section className="rounded-lg border border-border bg-card p-4">
+  {view==="calendar"&&<section className="social-studio-view social-studio-surface rounded-lg border border-border bg-card p-4">
     <h2 className="font-semibold">Calendário editorial</h2><p className="text-xs text-muted-foreground">Datas planejadas para publicação manual.</p>
-    {boardLoading||boardError?<p role="status">{boardLoading?"Carregando calendário…":"Não foi possível carregar o calendário."}</p>:calendar.length?<ul className="mt-3 space-y-2">{calendar.map(post=><li key={post.id}><button type="button" className="flex w-full flex-wrap justify-between gap-2 rounded-md border border-border p-2 text-left text-xs hover:border-primary/60" onClick={()=>editExistingPost(post)}><span>{post.title}</span><time dateTime={post.scheduled_at}>{new Date(post.scheduled_at).toLocaleString("pt-BR")}</time></button></li>)}</ul>:<p className="mt-3 text-sm text-muted-foreground">Nenhum conteúdo com data planejada.</p>}
+    {boardLoading||boardError?<p role="status">{boardLoading?"Carregando calendário…":"Não foi possível carregar o calendário."}</p>:calendar.length?<ul className="mt-3 space-y-2">{calendar.map(post=><li key={post.id} className="social-studio-item flex flex-wrap items-center gap-2 rounded-md border border-border p-2"><button type="button" className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-2 text-left text-xs" onClick={()=>editExistingPost(post)}><span>{post.title}</span><SocialChannel channel={post.channel}/><time dateTime={post.scheduled_at}>{new Date(post.scheduled_at).toLocaleString("pt-BR")}</time></button><ArtworkAction post={post} onArtwork={openArtwork}/></li>)}</ul>:<p className="mt-3 text-sm text-muted-foreground">Nenhum conteúdo com data planejada.</p>}
   </section>}
-  {view==="context"&&<form onSubmit={save} className="space-y-5 rounded-xl border bg-card p-5">
+  {view==="context"&&<form onSubmit={save} className="social-studio-view social-studio-surface space-y-5 rounded-xl border bg-card p-5">
     <div><label className="mb-2 block text-sm font-semibold">Nome do cliente</label><input required maxLength={140} value={form.client_name} onChange={e=>update("client_name",e.target.value)} className={fieldCls} placeholder="Nome da empresa"/></div>
     <div><h2 className="mb-1 text-lg font-bold">O que a agência já sabe</h2><p className="mb-4 text-xs text-muted-foreground">Seis fontes reais de contexto, preenchidas manualmente. URLs não significam que a plataforma importou dados externos.</p><div className="grid gap-4 md:grid-cols-2">{sources.map(([key,label,type])=><label key={key} className="block"><span className="mb-2 block text-sm font-medium">{label}</span>{type==="textarea"?<textarea rows={4} maxLength={15000} value={form[key]||""} onChange={e=>update(key,e.target.value)} className={fieldCls}/>:<div className="flex gap-2"><input type="url" value={form[key]||""} onChange={e=>update(key,e.target.value)} className={fieldCls} placeholder="https://"/>{form[key]&&<a href={form[key]} target="_blank" rel="noopener noreferrer" aria-label={"Abrir "+label} className="rounded-lg border p-3"><ExternalLink size={16}/></a>}</div>}</label>)}</div></div>
     <div className="flex flex-wrap items-center justify-between gap-3"><button disabled={busy} type="submit" className="inline-flex items-center gap-2 rounded-lg bg-primary px-5 py-2.5 font-semibold text-primary-foreground"><Save size={16}/>{busy?"Salvando…":"Salvar no banco"}</button>{selected&&<button type="button" disabled={busy} onClick={remove} className="inline-flex items-center gap-2 rounded-lg border border-destructive/40 px-4 py-2 text-destructive"><Trash2 size={16}/> Excluir</button>}</div>
   </form>}
-  {view==="production"&&<form onSubmit={save} className="space-y-5 rounded-xl border bg-card p-5">
+  {view==="production"&&<form onSubmit={save} className="social-studio-view social-studio-surface space-y-5 rounded-xl border bg-card p-5">
     <section className="rounded-2xl border border-primary/30 bg-primary/[0.04] p-5" aria-label="Gerador de conteúdo com IA">
       <div className="mb-5 flex flex-wrap items-start justify-between gap-3"><div><p className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-primary"><WandSparkles size={15}/> IA real · Gemini</p><h2 className="mt-2 text-2xl font-bold">Modo de produção editorial</h2><p className="mt-2 max-w-2xl text-xs leading-5 text-muted-foreground">Gera conteúdo a partir do briefing, das notas e dos materiais descritos. Não importa automaticamente publicações do Instagram ou arquivos do Drive. A geração utiliza sua chave Gemini e pode gerar custos no provedor.</p></div><span className="rounded-lg border border-primary/30 px-3 py-1.5 text-xs text-primary">{selected?"Cliente selecionado":"Salve o cliente para habilitar"}</span></div>
       <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
@@ -175,14 +194,16 @@ function SocialWorkspace(){
     <section className="rounded-xl border bg-background p-4"><h3 className="font-semibold">Consumo de IA registrado</h3><p className="mt-2 text-sm">{usage.length} geração(ões) registradas · {usage.reduce((sum,u)=>sum+(u.input_tokens||0)+(u.output_tokens||0),0).toLocaleString("pt-BR")} tokens contabilizados</p></section>
     <button disabled={busy||!selected} type="submit" className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground"><Save size={16}/>{busy?"Salvando…":"Salvar entregáveis"}</button>
   </form>}
-  {editorOpen&&<ActionDialog wide title={editPost?"Editar conteúdo":"Novo conteúdo editorial"} onDismiss={()=>setEditorOpen(false)} busy={postBusy}>
+  {artworkPreview&&<ArtworkDialog {...artworkPreview} onDismiss={()=>setArtworkPreview(null)}/>}
+  {editorOpen&&<ActionDialog wide className="social-dialog" title={editPost?"Editar conteúdo":"Novo conteúdo editorial"} onDismiss={()=>setEditorOpen(false)} busy={postBusy}>
        <form onSubmit={savePost} className="grid gap-3 md:grid-cols-2">
         <label className="md:col-span-2"><span className="text-xs">Título</span><input required minLength={2} maxLength={200} value={postForm.title} onChange={e=>setPostForm(p=>({...p,title:e.target.value}))} className={fieldCls}/></label>
-        <label><span className="text-xs">Canal</span><select className={fieldCls} value={postForm.channel} onChange={e=>setPostForm(p=>({...p,channel:e.target.value}))}>{["instagram","facebook","tiktok","linkedin","google_business"].map(x=><option key={x} value={x}>{x}</option>)}</select></label>
+        <label><span className="text-xs">Canal · <SocialChannel channel={postForm.channel}/></span><select className={fieldCls} value={postForm.channel} onChange={e=>setPostForm(p=>({...p,channel:e.target.value}))}>{Object.entries(channelLabels).map(([id,label])=><option key={id} value={id}>{label}</option>)}</select></label>
         <label><span className="text-xs">Formato</span><select className={fieldCls} value={postForm.format} onChange={e=>setPostForm(p=>({...p,format:e.target.value}))}>{["post","reel","carousel","story","video"].map(x=><option value={x} key={x}>{x}</option>)}</select></label>
         <label><span className="text-xs">Data de publicação proposta</span><input className={fieldCls} type="datetime-local" required={postForm.status==="scheduled"} value={postForm.scheduled_at} onChange={e=>setPostForm(p=>({...p,scheduled_at:e.target.value}))}/></label>
         <label className="md:col-span-2"><span className="text-xs">Roteiro / texto de produção</span><textarea className={fieldCls} rows={3} maxLength={30000} value={postForm.production_text} onChange={e=>setPostForm(p=>({...p,production_text:e.target.value}))}/></label>
         <label className="md:col-span-2"><span className="text-xs">Legenda final</span><textarea className={fieldCls} rows={3} maxLength={30000} value={postForm.caption} onChange={e=>setPostForm(p=>({...p,caption:e.target.value}))}/></label>
+        <label className="md:col-span-2"><span className="text-xs">Link da arte</span><input id="social-artwork-link" type="url" maxLength={1970} placeholder="https://" className={fieldCls} value={postForm.artwork} onChange={e=>setPostForm(p=>({...p,artwork:e.target.value}))}/><small className="text-xs text-muted-foreground">Cole o link de uma imagem, vídeo ou arquivo compartilhado.</small></label>
         {editPost&&<label><span className="text-xs">Etapa</span><select aria-label="Etapa" className={fieldCls} value={postForm.status} onChange={e=>setPostForm(p=>({...p,status:e.target.value}))}>{[editPost.status,...(allowedNext[editPost.status]||[])].map(status=><option key={status} value={status}>{statuses.find(s=>s[0]===status)?.[1]||status}</option>)}</select></label>}
         <button disabled={postBusy} className="md:col-span-2 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground" type="submit">{postBusy?"Salvando…":editPost?"Salvar edição":"Adicionar ao quadro"}</button>
        </form>
