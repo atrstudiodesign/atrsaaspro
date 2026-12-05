@@ -133,7 +133,7 @@ export async function monitorOverview(svc:any,site:any){
   ]);
   for(const result of [pages,events,runs,tasks,metrics])if(result.error)throw result.error;
   const recent:{id:string;url:string;source:string;observed_at:string;alerts:string[];previous_at?:string;previous?:unknown}[]=pages.data||[];
-  const changes=(events.data||[]).map((row:any)=>({...row,fields:row.previous?changedFields(row.previous,row.snapshot):[]}))
+  const changes:{id:string;url:string;source:string;observed_at:string;fields:string[]}[]=(events.data||[]).map((row:any)=>({...row,fields:row.previous?changedFields(row.previous,row.snapshot):[]}))
     .filter((row:any)=>row.fields.length);
   const channels=Object.fromEntries(["web","image"].map(channel=>{
     const source=metrics.data?.channels?.[channel];
@@ -164,12 +164,15 @@ export async function sendMonitorUpdate(svc:any,site:any,daily:boolean){
     (!row.previous_at||(row.previous&&row.alerts.some((alert:string)=>!alerts(row.previous).includes(alert)))));
   const week=daily&&new Date().getUTCDay()===1;
   const send=async(kind:string,subject:string,lines:string[],suffix:string)=>{
-    const sent=await fetch("https://api.resend.com/emails",{
-      method:"POST",signal:AbortSignal.timeout(10000),
-      headers:{Authorization:`Bearer ${key}`,"Content-Type":"application/json","Idempotency-Key":`seo-${site.id}-${kind}-${suffix}`},
-      body:JSON.stringify({from,bcc:config.emails,subject,text:[site.domain,...lines,"","https://saas.atrstudio.com.br/app/seo"].join("\n")}),
-    });
-    if(!sent.ok)throw Error("Falha ao enviar notificação SEO.");
+    for(const email of config.emails){
+      const recipient=await digest(email);
+      const sent=await fetch("https://api.resend.com/emails",{
+        method:"POST",signal:AbortSignal.timeout(10000),
+        headers:{Authorization:`Bearer ${key}`,"Content-Type":"application/json","Idempotency-Key":`seo-${site.id}-${kind}-${suffix}-${recipient}`},
+        body:JSON.stringify({from,to:[email],subject,text:[site.domain,...lines,"","https://saas.atrstudio.com.br/app/seo"].join("\n")}),
+      });
+      if(!sent.ok)throw Error("Falha ao enviar notificação SEO.");
+    }
   };
   if(newAlerts.length)await send("alerts",`Alertas SEO · ${site.name}`,
     newAlerts.map(row=>`${row.url} · ${row.alerts.join(", ")}`),new Date().toISOString().slice(0,13));
