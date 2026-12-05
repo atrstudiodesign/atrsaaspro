@@ -1,5 +1,5 @@
 import { ModuleOverview, countRows } from "@/features/module-overviews/ModuleOverview";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Plus, Save, Trash2, RefreshCw, ExternalLink, Sparkles, WandSparkles, CalendarDays, ClipboardList, CheckCircle2, Clock3, Send, Columns3, PlusCircle, ListFilter } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/context/AuthContext";
@@ -26,20 +26,56 @@ export default function SocialStudio(){
  const [postForm,setPostForm]=useState({title:"",channel:"instagram",format:"post",production_text:"",caption:"",scheduled_at:"",notes:""});
  const [editPost,setEditPost]=useState(null);
  const [postBusy,setPostBusy]=useState(false);
+ const [creatingBatch,setCreatingBatch]=useState(false);
+ const batchLock=useRef(false);
+ const batchRequests=useRef(new Map());
+ const activeWorkspace=useRef("");
+ const boardRequest=useRef(0);
  const statuses=[["idea","Ideias"],["draft","Rascunho"],["review","Revisão"],["revision","Ajustes"],["approved","Aprovado"],["scheduled","Agendado"],["cancelled","Cancelado"]];
  const allowedNext={idea:["draft","cancelled"],draft:["review","cancelled"],review:["approved","revision","cancelled"],revision:["draft","review","cancelled"],approved:["scheduled","revision","cancelled"],scheduled:["approved","cancelled"],cancelled:["idea"]};
- const fetchBoard=async(id)=>{if(!id){setPosts([]);setUsage([]);return;}setBoardLoading(true);try{const {data}=await http.get("/social-studio?id="+encodeURIComponent(id)+"&resource=posts");setPosts(data?.posts||[]);setUsage(data?.usage||[]);}catch(e){toast.error(apiError(e.response?.data?.error,"Não foi possível carregar a produção."));}finally{setBoardLoading(false);}};
+ const fetchBoard=async(id)=>{
+  const request=++boardRequest.current;
+  if(!id){setPosts([]);setUsage([]);setBoardLoading(false);return;}
+  setBoardLoading(true);
+  try{
+   const {data}=await http.get("/social-studio?id="+encodeURIComponent(id)+"&resource=posts");
+   if(request===boardRequest.current){setPosts(data?.posts||[]);setUsage(data?.usage||[]);}
+  }catch(e){
+   if(request===boardRequest.current)toast.error(apiError(e.response?.data?.error,"Não foi possível carregar a produção."));
+  }finally{if(request===boardRequest.current)setBoardLoading(false);}
+ };
  const savePost=async(e)=>{e.preventDefault();if(!selected)return;setPostBusy(true);try{const payload={title:postForm.title,channel:postForm.channel,format:postForm.format,production_text:postForm.production_text,caption:postForm.caption,notes:postForm.notes};if(postForm.scheduled_at)payload.scheduled_at=new Date(postForm.scheduled_at).toISOString();const path="/social-studio?id="+encodeURIComponent(selected)+"&resource=posts"+(editPost?"&post_id="+encodeURIComponent(editPost.id):"");const {data}=editPost?await http.put(path,payload):await http.post(path,payload);if(data.audit_warning)toast.error(data.audit_warning);else toast.success(editPost?"Conteúdo atualizado.":"Conteúdo adicionado ao quadro.");setEditPost(null);setPostForm({title:"",channel:"instagram",format:"post",production_text:"",caption:"",scheduled_at:"",notes:""});await fetchBoard(selected);}catch(e){toast.error(apiError(e.response?.data?.error,"Falha ao salvar o conteúdo."));}finally{setPostBusy(false);}};
  const changePostStatus=async(post,status)=>{setPostBusy(true);try{const path="/social-studio?id="+encodeURIComponent(selected)+"&resource=posts&post_id="+encodeURIComponent(post.id);const {data}=await http.put(path,{status,...(status==="scheduled"&&post.scheduled_at?{scheduled_at:post.scheduled_at}:{})});if(data.audit_warning)toast.error(data.audit_warning);else toast.success("Etapa atualizada.");await fetchBoard(selected);}catch(e){toast.error(apiError(e.response?.data?.error,"Transição não realizada."));}finally{setPostBusy(false);}};
  const editExistingPost=post=>{setEditPost(post);setPostForm({title:post.title,channel:post.channel,format:post.format,production_text:post.production_text,caption:post.caption,notes:post.notes,scheduled_at:post.scheduled_at?new Date(post.scheduled_at).toISOString().slice(0,16):""});};
 
  const draftOutputKey={planning:"planning",captions:"captions",profile:"planning",reels:"reels",cards:"cards"};
  const generate=async()=>{if(!selected)return toast.error("Cadastre e salve o cliente primeiro.");if(generating)return;setGenerating(true);setDraft("");try{const {data}=await http.post("/social-studio?id="+encodeURIComponent(selected)+"&action=generate",generation,{timeout:55000});if(!data?.draft)throw new Error("A IA não retornou conteúdo.");setDraft(data.draft);setDraftAction(generation.action);toast.success("Rascunho gerado. Revise antes de salvar.");}catch(e){toast.error(apiError(e.response?.data?.error||e.message,"Não foi possível gerar o conteúdo."));}finally{setGenerating(false);}};
+ const createEditorialBatch=async()=>{
+  if(!selected||batchLock.current||generating||busy)return;
+  if(!generation.month){toast.error("Selecione o mês do lote.");return;}
+  const workspace=selected;
+  const {month,count,subject}=generation;
+  const signature=JSON.stringify([workspace,month,count,subject]);
+  const requestId=batchRequests.current.get(signature)||crypto.randomUUID();
+  batchRequests.current.set(signature,requestId);
+  batchLock.current=true;
+  setCreatingBatch(true);
+  try{
+   const {data}=await http.post("/social-studio?id="+encodeURIComponent(workspace)+"&action=generate",
+    {action:"editorial_batch",month,count,subject,request_id:requestId},{timeout:55000});
+   if(!Number.isInteger(data?.created_count)||data.created_count<1)throw new Error("O lote não foi confirmado.");
+   batchRequests.current.delete(signature);
+   if(activeWorkspace.current===workspace)await fetchBoard(workspace);
+   if(data.audit_warning)toast.error(data.audit_warning);
+   else toast.success(`${data.created_count} ideias no quadro de ${form.client_name}.`);
+  }catch(e){toast.error(apiError(e.response?.data?.error,"Não foi possível confirmar o lote. Tente novamente com os mesmos dados."));}
+  finally{batchLock.current=false;setCreatingBatch(false);}
+ };
  const acceptDraft=()=>{if(!draft.trim())return;const key=draftOutputKey[draftAction]||"planning";updateOutput(key,draft);setDraft("");toast.info("Rascunho inserido no formulário. Clique em Salvar no banco para persistir.");};
 
  const load=async()=>{setLoading(true);try{const {data}=await http.get("/social-studio");setItems(Array.isArray(data?.items)?data.items:[]);}catch(e){toast.error(apiError(e.response?.data?.error,"Falha ao consultar o Social Studio."));}finally{setLoading(false);}};
  useEffect(()=>{if(permitted)load();else setLoading(false);},[permitted]);
- const open=(item)=>{setSelected(item?.id||"");fetchBoard(item?.id||"");setEditPost(null);setDraft("");setDraftAction("");setForm(item?{...empty(),...item,deliverables:item.deliverables||{}}:empty());};
+ const open=(item)=>{activeWorkspace.current=item?.id||"";setPosts([]);setUsage([]);setSelected(item?.id||"");fetchBoard(item?.id||"");setEditPost(null);setDraft("");setDraftAction("");setForm(item?{...empty(),...item,deliverables:item.deliverables||{}}:empty());};
  const update=(key,value)=>setForm(f=>({...f,[key]:value}));
  const updateOutput=(key,value)=>setForm(f=>({...f,deliverables:{...f.deliverables,[key]:value}}));
  const save=async(e)=>{e.preventDefault();if(!form.client_name.trim())return toast.error("Informe o cliente.");setBusy(true);try{const body={client_name:form.client_name,instagram_url:form.instagram_url,briefing:form.briefing,knowledge_base:form.knowledge_base,drive_url:form.drive_url,competitor_notes:form.competitor_notes,meeting_notes:form.meeting_notes,deliverables:form.deliverables};const {data}=selected?await http.put("/social-studio?id="+encodeURIComponent(selected),body):await http.post("/social-studio",body);await load();open(data.item);toast.success("Dados salvos no banco.");}catch(e){toast.error(apiError(e.response?.data?.error,"Falha ao salvar."));}finally{setBusy(false);}};
@@ -66,7 +102,13 @@ export default function SocialStudio(){
         <label><span className="mb-1 block text-xs font-semibold">Quantidade (planejamento)</span><select className={fieldCls} value={generation.count} onChange={e=>setGeneration(g=>({...g,count:Number(e.target.value)}))}>{[4,6,8,10,12].map(n=><option value={n} key={n}>{n} conteúdos</option>)}</select></label>
         <label><span className="mb-1 block text-xs font-semibold">Tema / campanha (opcional)</span><input className={fieldCls} value={generation.subject} maxLength={1600} onChange={e=>setGeneration(g=>({...g,subject:e.target.value}))} placeholder="Ex.: lançamento, Black Friday"/></label>
       </div>
-      <div className="mt-4 flex flex-wrap items-center gap-3"><button type="button" disabled={!selected||generating||busy} onClick={generate} className="inline-flex items-center gap-2 rounded-lg bg-primary px-5 py-3 text-sm font-bold text-primary-foreground disabled:opacity-40"><Sparkles size={17}/>{generating?"Gerando conteúdo…":"Gerar rascunho com IA"}</button><span className="text-xs text-muted-foreground">Sem publicação automática · conteúdo sujeito à aprovação</span></div>
+      <div className="mt-4 flex flex-wrap items-center gap-3"><button type="button" disabled={!selected||generating||busy||creatingBatch} onClick={generate} className="inline-flex items-center gap-2 rounded-lg bg-primary px-5 py-3 text-sm font-bold text-primary-foreground disabled:opacity-40"><Sparkles size={17}/>{generating?"Gerando conteúdo…":"Gerar rascunho com IA"}</button><span className="text-xs text-muted-foreground">Sem publicação automática · conteúdo sujeito à aprovação</span></div>
+      <div className="mt-4 flex flex-wrap items-center gap-3 border-t border-border pt-4">
+        <button type="button" disabled={!selected||creatingBatch||generating||busy} onClick={createEditorialBatch} className="inline-flex items-center gap-2 rounded-lg border border-primary/40 px-4 py-2 text-sm font-semibold text-primary disabled:opacity-40">
+          <Columns3 size={16} aria-hidden="true"/>{creatingBatch?"Criando ideias…":"Gerar lote de ideias no quadro"}
+        </button>
+        <p className="text-xs text-muted-foreground">Usa o briefing salvo, o mês e a quantidade selecionados. As peças entram como ideias para revisão.</p>
+      </div>
       {draft&&<div className="mt-5 rounded-xl border border-primary/30 bg-card p-4"><div className="mb-3 flex items-center justify-between gap-3"><h3 className="flex items-center gap-2 text-sm font-semibold"><ClipboardList size={16}/> Prévia gerada — não salva</h3><span className="text-xs text-primary">Revisão obrigatória</span></div><textarea aria-label="Editar rascunho gerado" className={fieldCls} rows={15} value={draft} onChange={e=>setDraft(e.target.value)}/><div className="mt-3 flex flex-wrap gap-2"><button type="button" onClick={acceptDraft} className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-bold text-primary-foreground"><CheckCircle2 size={16}/> Aprovar para edição e salvamento</button><button type="button" onClick={()=>setDraft("")} className="rounded-lg border px-4 py-2 text-sm">Descartar rascunho</button></div></div>}
     </section>
     <section className="space-y-5 border-t border-border pt-6">
