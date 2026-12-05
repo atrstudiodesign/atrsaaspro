@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { Line, LineChart, ResponsiveContainer } from "recharts";
+import { useDashboardAnimations } from "@/features/dashboard-workspace/motion";
 import { moveDay, spToday } from "@/features/finance-overview/model.mjs";
 import "./editorial-console.css";
 
@@ -20,6 +22,7 @@ const shortTime = new Intl.DateTimeFormat("pt-BR",{timeZone:"America/Sao_Paulo",
 const dayInSaoPaulo = new Intl.DateTimeFormat("sv-SE",{timeZone:"America/Sao_Paulo",year:"numeric",month:"2-digit",day:"2-digit"});
 
 export default function EditorialConsole({ posts, statuses, loading, error, clientName, onEdit }) {
+  const animate=useDashboardAnimations();
   const [days,setDays]=useState(7);
   const [search,setSearch]=useState("");
   const [filter,setFilter]=useState("all");
@@ -37,6 +40,7 @@ export default function EditorialConsole({ posts, statuses, loading, error, clie
     .sort((a,b)=>(a.date||"9999").localeCompare(b.date||"9999"));
   const labels=Object.fromEntries(statuses);
   const dateCounts=dates.map(date=>dated.filter(post=>post.date===date));
+  const trend=dateCounts.map(group=>({planned:group.length,ready:group.filter(ready).length}));
   const max=Math.max(1,...dateCounts.map(group=>group.length));
   const deadlines=[...dated].sort((a,b)=>a.date.localeCompare(b.date)).slice(0,3);
   const updates=rows.filter(post=>post.updated_at).sort((a,b)=>b.updated_at.localeCompare(a.updated_at)).slice(0,4);
@@ -98,8 +102,19 @@ export default function EditorialConsole({ posts, statuses, loading, error, clie
     </div>
     <div className="editorial-footer">
       <section className="editorial-panel"><h2>Sem data planejada</h2><strong className="editorial-standalone">{value(active.filter(post=>!post.date).length)}</strong></section>
-      <section className="editorial-panel"><h2>Ritmo de entregas</h2><small>Conteúdos com data planejada por dia</small>
-        <div className="editorial-bars">{dates.map((date,index)=><button type="button" key={date} aria-pressed={dateFilter===date} aria-label={`${shortDate(date)}: ${value(dateCounts[index].length)} conteúdo(s)`} onClick={()=>{setDateFilter(dateFilter===date?"":date);setFilter("all");}}><i style={{"--bar":`${!loading&&!error&&dateCounts[index].length?6+30*dateCounts[index].length/max:2}px`}}/><small>{shortDate(date)}</small></button>)}</div>
+      <section className="editorial-panel">
+        <header className="editorial-timeline-head"><div><h2>Ritmo de entregas</h2><small>Conteúdos com data planejada por dia</small></div>
+          <div className="editorial-legend"><span style={{"--accent":"#65e6ff"}}>Planejados</span><span style={{"--accent":tones.scheduled}}>Aprovados ou agendados</span></div>
+        </header>
+        {!loading&&!error&&dated.length>0&&<div className="editorial-wave" aria-hidden="true">
+          <ResponsiveContainer width="100%" height="100%">
+            <LineChart data={trend} accessibilityLayer={false}>
+              <Line type="linear" dataKey="planned" stroke="#65e6ff" strokeWidth={1.6} dot={false} isAnimationActive={animate} animationDuration={330}/>
+              <Line type="linear" dataKey="ready" stroke={tones.scheduled} strokeWidth={1.6} dot={false} isAnimationActive={animate} animationDuration={330}/>
+            </LineChart>
+          </ResponsiveContainer>
+        </div>}
+        <div className="editorial-bars">{dates.map((date,index)=><button type="button" key={date} aria-pressed={dateFilter===date} aria-label={`${shortDate(date)}: ${value(dateCounts[index].length)} planejados, ${value(trend[index].ready)} aprovados ou agendados`} onClick={()=>{setDateFilter(dateFilter===date?"":date);setFilter("all");}}><i style={{"--bar":`${!loading&&!error&&dateCounts[index].length?6+30*dateCounts[index].length/max:2}px`}}/><small>{shortDate(date)}</small></button>)}</div>
       </section>
     </div>
   </div>;
