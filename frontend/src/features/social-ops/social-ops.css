@@ -59,3 +59,102 @@
   .auma-system .app-page .editorial-table :is(th,td){padding:4px 5px;border:0;white-space:normal}
   .auma-system .app-page .editorial-table button{min-height:34px}
 }
+
+.social-studio-motion, .social-dialog {
+  --social-glow: hsl(var(--primary) / .24);
+  --social-shadow: 0 10px 28px rgb(0 0 0 / .16);
+}
+.social-studio-surface {
+  background-image: linear-gradient(145deg, hsl(var(--primary) / .035), transparent 60%);
+  box-shadow: var(--social-shadow);
+}
+.social-channel {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  vertical-align: middle;
+  line-height: 1.2;
+}
+.social-channel-mark {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 5px;
+  background: #f0f5ff;
+}
+.social-channel-mark img { display: block; }
+.editorial-row-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.social-art-action { display: inline-flex; align-items: center; gap: 5px; text-align: left; }
+.editorial-row-actions .social-art-action span {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.social-studio-tabs button[aria-current] {
+  box-shadow: inset 0 2px 5px rgb(0 0 0 / .18), inset 0 -1px 0 hsl(var(--primary) / .28);
+}
+.editorial-progress i[data-done=true] {
+  background: linear-gradient(90deg, color-mix(in srgb,var(--accent) 64%,#182340),var(--accent));
+}
+.editorial-table tbody tr:focus-within,
+.editorial-table tbody tr:hover { background: #192947; }
+.editorial-table tbody tr:hover .editorial-progress i[data-done=true],
+.editorial-table tbody tr:focus-within .editorial-progress i[data-done=true] {
+  box-shadow: 0 0 6px color-mix(in srgb,var(--accent) 48%,transparent);
+}
+.editorial-bars button:focus-visible i { background: #c2a6ff; }
+.social-studio-motion :is(button,a):focus-visible,
+.social-dialog :is(button,a,input):focus-visible {
+  outline: 2px solid hsl(var(--primary));
+  outline-offset: 2px;
+}
+.atr-action-dialog.social-dialog {
+  box-shadow: 0 22px 65px rgb(2 9 23 / .45), 0 0 20px var(--social-glow);
+}
+.social-art-preview { display: grid; justify-items: start; gap: 12px; }
+.social-art-preview :is(img,video) {
+  display: block;
+  width: 100%;
+  max-height: 60vh;
+  object-fit: contain;
+  border-radius: 8px;
+  background: #090f1e;
+}
+.social-art-preview :is(a,p) { display: inline-flex; align-items: center; gap: 6px; }
+.social-art-preview a { text-decoration: underline; text-underline-offset: 3px; }
+
+@media (hover:hover) {
+  .social-studio-motion :is(.editorial-panel,.social-studio-surface,.social-studio-item):hover {
+    border-color: color-mix(in srgb,var(--accent,hsl(var(--primary))) 44%,var(--studio-edge,#465266));
+    box-shadow: 0 10px 25px rgb(0 0 0 / .22), 0 0 13px var(--social-glow);
+  }
+  .social-studio-motion :is(.editorial-next,.social-studio-tabs button):hover:not(:disabled) {
+    border-color: hsl(var(--primary) / .65);
+    box-shadow: 0 0 9px var(--social-glow);
+  }
+}
+@media (prefers-reduced-motion:no-preference) {
+  .social-studio-view, .editorial-console, .atr-action-dialog.social-dialog[open] { animation: social-enter .22s ease-out both; }
+  .social-studio-motion :is(button,.editorial-panel,.social-studio-surface,.social-studio-item),
+  .editorial-table tbody tr, .editorial-progress i { transition: background-color .18s, border-color .18s, box-shadow .18s, transform .18s; }
+  .editorial-bars button i { animation: editorial-bar-in .32s ease-out both; transform-origin: bottom; transition: box-shadow .18s, transform .18s; }
+  @keyframes social-enter { from { opacity: .55; transform: translateY(5px); } }
+  @keyframes editorial-bar-in { from { scale: 1 .35; } }
+}
+@media (hover:hover) and (prefers-reduced-motion:no-preference) {
+  .editorial-kpi:hover { transform: perspective(520px) translateY(-2px) rotateX(2deg); }
+  .editorial-bars button:is(:hover,:focus-visible) i { transform: scaleX(1.2); }
+}
+@media (prefers-reduced-motion:reduce) {
+  .atr-action-dialog.social-dialog, .atr-action-dialog.social-dialog::backdrop { animation: none; }
+}
+@media (hover:hover) and (prefers-reduced-motion:no-preference) {
+  .editorial-kpi:hover {
+    background-image: radial-gradient(circle at var(--glow-x,50%) var(--glow-y,50%),
+      color-mix(in srgb,var(--accent) 14%,transparent),transparent 100px);
+  }
+}

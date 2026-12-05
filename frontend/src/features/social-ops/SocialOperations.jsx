@@ -1,3 +1,6 @@
+import { Eye, ImagePlus } from "lucide-react";
+import { SocialChannel, channelLabels } from "./SocialChannel";
+import { readArtwork } from "./artwork.mjs";
 import { useState } from "react";
 import { Line, LineChart, ResponsiveContainer } from "recharts";
 import { useDashboardAnimations } from "@/features/dashboard-workspace/motion";
@@ -16,13 +19,20 @@ const actions = {
   review:["Revisar e aprovar","approved"], revision:["Reenviar à revisão","review"],
   approved:["Definir data","scheduled"], scheduled:["Ver agendamento"], cancelled:["Reabrir ideia","idea"],
 };
-const channelLabels = {instagram:"Instagram",facebook:"Facebook",tiktok:"TikTok",linkedin:"LinkedIn",google_business:"Perfil da Empresa"};
 const shortDate = date => date ? date.slice(5,10).split("-").reverse().join("/") : "Sem data";
 const displayDate = (value, format) => value && Number.isFinite(Date.parse(value)) ? format.format(new Date(value)) : "";
 const shortTime = new Intl.DateTimeFormat("pt-BR",{timeZone:"America/Sao_Paulo",day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"});
 const dayInSaoPaulo = new Intl.DateTimeFormat("sv-SE",{timeZone:"America/Sao_Paulo",year:"numeric",month:"2-digit",day:"2-digit"});
 
-export function SocialOperations({ posts, statuses, loading, error, clientName, onEdit }) {
+function positionKpiGlow(event) {
+  if (event.pointerType !== "mouse" || !window.matchMedia("(prefers-reduced-motion: no-preference)").matches) return;
+  const card = event.currentTarget;
+  const rect = card.getBoundingClientRect();
+  card.style.setProperty("--glow-x", `${event.clientX - rect.left}px`);
+  card.style.setProperty("--glow-y", `${event.clientY - rect.top}px`);
+}
+
+export function SocialOperations({ posts, statuses, loading, error, clientName, onEdit, onArtwork }) {
   const animate=useDashboardAnimations();
   const [days,setDays]=useState(7);
   const [search,setSearch]=useState("");
@@ -53,7 +63,7 @@ export function SocialOperations({ posts, statuses, loading, error, clientName, 
 
   return <div className="editorial-console" aria-busy={loading}>
     <div className="editorial-kpis" aria-label="Indicadores editoriais">
-      {metrics.map(([id,label,n,color])=><button key={id} type="button" className="editorial-panel editorial-kpi" style={{"--accent":color}} aria-pressed={filter===id&&!dateFilter} onClick={()=>chooseStage(id)}>
+      {metrics.map(([id,label,n,color])=><button key={id} type="button" className="editorial-panel editorial-kpi" style={{"--accent":color}} aria-pressed={filter===id&&!dateFilter} onClick={()=>chooseStage(id)} onPointerMove={positionKpiGlow}>
         <span className="editorial-ring" style={{"--meter":`${!loading&&!error&&active.length?n/active.length*100:0}%`}} aria-hidden="true">{value(n)}</span>
         <span>{label}<strong>{value(n)}</strong></span>
       </button>)}
@@ -82,10 +92,10 @@ export function SocialOperations({ posts, statuses, loading, error, clientName, 
           <thead><tr><th>Conteúdo</th><th>Canal</th><th>Etapa</th><th>Data planejada</th><th>Próxima ação</th></tr></thead>
           <tbody>{visible.map(post=><tr key={post.id}>
             <td data-cell="title"><button type="button" className="editorial-text-button" onClick={()=>onEdit(post)}>{post.title}</button><small>{post.format}</small></td>
-            <td>{channelLabels[post.channel]||post.channel}</td>
+            <td><SocialChannel channel={post.channel}/></td>
             <td><span className="editorial-stage" style={{"--accent":tones[post.status]||tones.idea}}>{labels[post.status]||post.status}</span><div className="editorial-progress" aria-hidden="true">{Array.from({length:5},(_,i)=><i key={i} data-done={i<(phase[post.status]||0)} style={{"--accent":tones[post.status]}}/>)}</div></td>
             <td>{shortDate(post.date)}</td>
-            <td>{actions[post.status]&&<button type="button" className="editorial-next" onClick={()=>onEdit(post,actions[post.status][1])}>{actions[post.status][0]}</button>}</td>
+            <td><div className="editorial-row-actions">{actions[post.status]&&<button type="button" className="editorial-next" onClick={()=>onEdit(post,actions[post.status][1])}>{actions[post.status][0]}</button>}<ArtworkAction post={post} onArtwork={onArtwork}/></div></td>
           </tr>)}</tbody>
         </table></div>}
       </section>
@@ -116,8 +126,17 @@ export function SocialOperations({ posts, statuses, loading, error, clientName, 
             </LineChart>
           </ResponsiveContainer>
         </div>}
-        <div className="editorial-bars">{dates.map((date,index)=><button type="button" key={date} aria-pressed={dateFilter===date} aria-label={`${shortDate(date)}: ${value(dateCounts[index].length)} planejados, ${value(trend[index].ready)} aprovados ou agendados`} onClick={()=>{setDateFilter(dateFilter===date?"":date);setFilter("all");}}><i style={{"--bar":`${!loading&&!error&&dateCounts[index].length?6+30*dateCounts[index].length/max:2}px`}}/><small>{shortDate(date)}</small></button>)}</div>
+        <div className="editorial-bars">{dates.map((date,index)=><button type="button" key={date} aria-pressed={dateFilter===date} title={`${shortDate(date)}: ${value(dateCounts[index].length)} planejados, ${value(trend[index].ready)} aprovados ou agendados`} aria-label={`${shortDate(date)}: ${value(dateCounts[index].length)} planejados, ${value(trend[index].ready)} aprovados ou agendados`} onClick={()=>{setDateFilter(dateFilter===date?"":date);setFilter("all");}}><i style={{"--bar":`${!loading&&!error&&dateCounts[index].length?6+30*dateCounts[index].length/max:2}px`}}/><small>{shortDate(date)}</small></button>)}</div>
       </section>
     </div>
   </div>;
+}
+
+export function ArtworkAction({ post, onArtwork }) {
+  const linked = Boolean(readArtwork(post.notes));
+  const label = linked ? "Visualizar arte" : "Vincular arte";
+  const Icon = linked ? Eye : ImagePlus;
+  return <button type="button" className="editorial-next social-art-action" onClick={() => onArtwork(post)} aria-label={`${label} de ${post.title}`} title={label}>
+    <Icon size={15} aria-hidden="true"/><span>{label}</span>
+  </button>;
 }
