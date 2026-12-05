@@ -1,6 +1,6 @@
 import EditorialConsole from "@/features/social-studio/EditorialConsole";
 import { ActionDialog } from "@/features/google-actions/ActionDialog";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Plus, Save, Trash2, RefreshCw, ExternalLink, Sparkles, WandSparkles, ClipboardList, CheckCircle2, Columns3 } from "lucide-react";
 import { toast } from "sonner";
 import { useAuth } from "@/context/AuthContext";
@@ -44,7 +44,7 @@ export default function SocialStudio(){
  const boardRequest=useRef(0);
  const statuses=[["idea","Ideias"],["draft","Rascunho"],["review","Revisão"],["revision","Ajustes"],["approved","Aprovado"],["scheduled","Agendado"],["cancelled","Cancelado"]];
  const allowedNext={idea:["draft","cancelled"],draft:["review","cancelled"],review:["approved","revision","cancelled"],revision:["draft","review","cancelled"],approved:["scheduled","revision","cancelled"],scheduled:["approved","cancelled"],cancelled:["idea"]};
- const fetchBoard=async(id)=>{
+ const fetchBoard=useCallback(async(id)=>{
   const request=++boardRequest.current;
   setBoardError(false);
   if(!id){setPosts([]);setUsage([]);setBoardLoading(false);return;}
@@ -55,7 +55,7 @@ export default function SocialStudio(){
   }catch(e){
    if(request===boardRequest.current){setBoardError(true);toast.error(apiError(e.response?.data?.error,"Não foi possível carregar a produção."));}
   }finally{if(request===boardRequest.current)setBoardLoading(false);}
- };
+ },[]);
  const savePost=async(e)=>{
   e.preventDefault();
   if(!selected||postBusy)return;
@@ -106,9 +106,9 @@ export default function SocialStudio(){
  };
  const acceptDraft=()=>{if(!draft.trim())return;const key=draftOutputKey[draftAction]||"planning";updateOutput(key,draft);setDraft("");toast.info("Rascunho inserido no formulário. Clique em Salvar entregáveis para guardar.");};
 
- const load=async(initial=false)=>{setLoading(true);try{const {data}=await http.get("/social-studio");const next=Array.isArray(data?.items)?data.items:[];setItems(next);if(initial&&!activeWorkspace.current&&next.length)open(next[0]);}catch(e){toast.error(apiError(e.response?.data?.error,"Falha ao consultar o Social Studio."));}finally{setLoading(false);}};
- useEffect(()=>{if(permitted)load(true);else setLoading(false);},[permitted]);
- const open=(item)=>{activeWorkspace.current=item?.id||"";setPosts([]);setUsage([]);setSelected(item?.id||"");fetchBoard(item?.id||"");setEditPost(null);setDraft("");setDraftAction("");setForm(item?{...empty(),...item,deliverables:item.deliverables||{}}:empty());};
+ const open=useCallback((item)=>{activeWorkspace.current=item?.id||"";setPosts([]);setUsage([]);setSelected(item?.id||"");fetchBoard(item?.id||"");setEditPost(null);setDraft("");setDraftAction("");setForm(item?{...empty(),...item,deliverables:item.deliverables||{}}:empty());},[fetchBoard]);
+ const load=useCallback(async(initial=false)=>{setLoading(true);try{const {data}=await http.get("/social-studio");const next=Array.isArray(data?.items)?data.items:[];setItems(next);if(initial&&!activeWorkspace.current&&next.length)open(next[0]);}catch(e){toast.error(apiError(e.response?.data?.error,"Falha ao consultar o Social Studio."));}finally{setLoading(false);}},[open]);
+ useEffect(()=>{if(permitted)load(true);else setLoading(false);},[permitted,load]);
  const update=(key,value)=>setForm(f=>({...f,[key]:value}));
  const updateOutput=(key,value)=>setForm(f=>({...f,deliverables:{...f.deliverables,[key]:value}}));
  const save=async(e)=>{e.preventDefault();if(!form.client_name.trim())return toast.error("Informe o cliente.");setBusy(true);try{const body={client_name:form.client_name,instagram_url:form.instagram_url,briefing:form.briefing,knowledge_base:form.knowledge_base,drive_url:form.drive_url,competitor_notes:form.competitor_notes,meeting_notes:form.meeting_notes,deliverables:form.deliverables};const {data}=selected?await http.put("/social-studio?id="+encodeURIComponent(selected),body):await http.post("/social-studio",body);await load();open(data.item);toast.success("Dados salvos no banco.");}catch(e){toast.error(apiError(e.response?.data?.error,"Falha ao salvar."));}finally{setBusy(false);}};
