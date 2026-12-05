@@ -13,3 +13,7 @@ verify_jwt = true
 [functions.project-guest-api]
 verify_jwt = false
 
+# User routes validate the session and tenant in the function. The SEO worker
+# authenticates independently with its dedicated deployment secret.
+[functions.growth-admin-api]
+verify_jwt = false

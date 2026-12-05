@@ -1,4 +1,5 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
+import { monitorConfig, monitorOverview, runMonitor, sendMonitorUpdate, syncMetrics } from "./seo-monitor.ts";
 import { technicalAudit, googleAudit, editableSite } from "./seo.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
@@ -36,8 +37,73 @@ function bodyFields(body:any,keys:string[]){const out:Record<string,unknown>={};
 Deno.serve(async(req)=>{
  if(req.method==="OPTIONS")return new Response("ok",{headers:cors});
  try{
+   if(pathOf(req)==="/seo-monitor-worker"&&req.method==="POST"){
+     const candidate=(req.headers.get("Authorization")||"").replace(/^Bearer /,"");
+     if(!/^[a-f0-9-]{72}$/.test(candidate))return json({error:"Credencial inválida."},401);
+     const svc=admin();
+     const auth=await svc.rpc("seo_monitor_worker_authorized",{candidate});
+     if(auth.error||auth.data!==true)return json({error:"Credencial inválida."},401);
+     const {data,error}=await svc.rpc("seo_monitor_due_sites");
+     if(error)throw error;
+     const hour=new Date().getUTCHours();
+     const results=await Promise.allSettled((data||[]).map(async(site:any)=>{
+       const result=await runMonitor(svc,site,hour!==6);
+       if(result&&hour===6&&site.gsc_property)await syncMetrics(svc,site);
+       if(result&&result.collected)await sendMonitorUpdate(svc,site,hour===6);
+       return result;
+     }));
+     return json({attempted:results.length,failed:results.filter(result=>result.status==="rejected"||result.value?.status==="failed").length});
+   }
    const a=await actor(req);if(!a)return json({error:"Sessão inválida ou acesso não autorizado."},401);
    const svc=admin(),raw=pathOf(req),parts=raw.split("/").filter(Boolean),root=parts[0]||"",id=parts[1]||"";
+
+   if(root==="seo-sites"&&id==="portfolio"&&parts.length===2&&req.method==="GET"){
+     const {data,error}=await svc.rpc("seo_monitor_portfolio",{target_tenant:a.tenant_id});
+     if(error)throw error;
+     return json(data||[]);
+   }
+   if(root==="seo-sites"&&id&&parts[2]==="monitor"){
+     const action=parts[3]||"";
+     if(parts.length>4)return json({error:"Rota não encontrada."},404);
+     const found=await svc.from("seo_sites").select("*").eq("tenant_id",a.tenant_id).eq("id",id).maybeSingle();
+     if(found.error)throw found.error;
+     const site=found.data;
+     if(!site)return json({error:"Site não encontrado."},404);
+     if(req.method==="GET"&&!action)return json(await monitorOverview(svc,site));
+     if(!a.can_manage)return json({error:"Somente administradores podem alterar o monitoramento."},403);
+     if(req.method==="POST"&&["collect","search"].includes(action)){
+       if(site.status!=="active")return json({error:"Ative o monitoramento para executar."},400);
+       const result=action==="collect"?await runMonitor(svc,site):await syncMetrics(svc,site);
+       return result?json(result):json({error:"Já existe uma coleta para este site nesta hora."},429);
+     }
+     const body=await req.json().catch(()=>({}));
+     if(req.method==="PUT"&&!action){
+       let config;
+       try{config=monitorConfig(body,site.domain);}catch(e){return json({error:(e as Error).message},400);}
+       const {data,error}=await svc.from("seo_sites").update({monitor_config:config,updated_at:nowIso()}).eq("tenant_id",a.tenant_id).eq("id",id).eq("updated_at",site.updated_at).select("id").maybeSingle();
+       if(error)throw error;
+       return data?json(config):json({error:"Cadastro alterado. Recarregue o site."},409);
+     }
+     if(req.method==="POST"&&action==="task"){
+       const observation=await svc.from("seo_page_observations").select("id").eq("tenant_id",a.tenant_id).eq("site_id",id).eq("site_domain",site.domain).eq("id",String(body.observation_id||"")).maybeSingle();
+       if(observation.error)throw observation.error;
+       if(!observation.data)return json({error:"Evidência não encontrada."},404);
+       const title=String(body.title||"").trim().slice(0,180);
+       if(!title)return json({error:"Informe um título."},400);
+       const result=await svc.from("seo_monitor_tasks").upsert({tenant_id:a.tenant_id,site_id:id,observation_id:observation.data.id,title,responsible:String(body.responsible||"").trim().slice(0,120)},{onConflict:"site_id,observation_id",ignoreDuplicates:true});
+       if(result.error)throw result.error;
+       return json({ok:true});
+     }
+     if(req.method==="PUT"&&action==="task"){
+       const task=await svc.from("seo_monitor_tasks").select("id,seo_page_observations!inner(site_domain)").eq("tenant_id",a.tenant_id).eq("site_id",id).eq("id",String(body.id||"")).eq("seo_page_observations.site_domain",site.domain).maybeSingle();
+       if(task.error)throw task.error;
+       if(!task.data)return json({error:"Tarefa não encontrada."},404);
+       const updated=await svc.from("seo_monitor_tasks").update({done:body.done===true}).eq("tenant_id",a.tenant_id).eq("site_id",id).eq("id",task.data.id);
+       if(updated.error)throw updated.error;
+       return json({ok:true});
+     }
+     return json({error:"Rota não encontrada."},404);
+   }
 
    if(root==="seo-sites"){
      if(parts.length>3||(parts.length===3&&!["audit","google"].includes(parts[2])))return json({error:"Rota não encontrada."},404);
@@ -75,7 +141,7 @@ Deno.serve(async(req)=>{
        if(id){
         const {data:current}=await svc.from("seo_sites").select("domain,gsc_property,ga4_property").eq("tenant_id",a.tenant_id).eq("id",id).maybeSingle();
         if(!current)return json({error:"Site não encontrado."},404);
-        if(payload.domain&&payload.domain!==current.domain){payload.technical_audit={};payload.google_data={};}
+        if(payload.domain&&payload.domain!==current.domain){payload.technical_audit={};payload.google_data={};payload.monitor_config={};}
         else if(('gsc_property'in payload&&payload.gsc_property!==current.gsc_property)||('ga4_property'in payload&&payload.ga4_property!==current.ga4_property))payload.google_data={};
        }
        payload.updated_at=nowIso();
