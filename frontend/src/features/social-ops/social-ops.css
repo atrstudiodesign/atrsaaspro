@@ -31,7 +31,6 @@
 .editorial-bars button{display:grid;grid-template-rows:36px auto;justify-items:center;align-items:end;padding:1px;min-height:47px}
 .editorial-bars button i{width:min(15px,75%);height:var(--bar);background:linear-gradient(#65e6ff,#5050a5);border-radius:3px 3px 0 0}.editorial-bars button:is(:hover,[aria-pressed=true]) i{background:#c2a6ff;box-shadow:0 0 6px #c2a6ff60}
 .editorial-console :is(button,input,select):focus-visible{outline:2px solid var(--studio-cyan);outline-offset:2px}
-@media(prefers-reduced-motion:no-preference){.editorial-sweep{animation:editorial-scan 21s linear infinite}.editorial-console button{transition:background-color .16s,border-color .16s,box-shadow .16s}@keyframes editorial-scan{to{transform:rotate(360deg)}}}
 @media(max-width:1060px){.editorial-grid{grid-template-columns:minmax(130px,.8fr) minmax(0,2fr)}.editorial-right{grid-column:1/-1;grid-template-columns:1fr 1fr}}
 @media(max-width:670px){.editorial-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.editorial-grid,.editorial-footer,.editorial-right{grid-template-columns:1fr}.editorial-queue{order:-1}.editorial-kpi{min-height:61px}.editorial-ring{width:35px}.editorial-coverage{width:73px}.editorial-table{max-height:none}.editorial-table table{min-width:0;display:block}.editorial-table tbody{display:grid;gap:5px}.editorial-table thead{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}.editorial-table tr{display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--studio-edge);border-radius:4px}.editorial-table td{border:0;min-width:0;overflow-wrap:anywhere}.editorial-table td[data-cell=title]{grid-column:1/-1}}
 .editorial-timeline-head{display:flex;align-items:start;justify-content:space-between;gap:5px;flex-wrap:wrap}
@@ -126,51 +125,3 @@
 }
 .social-art-preview :is(a,p) { display: inline-flex; align-items: center; gap: 6px; }
 .social-art-preview a { text-decoration: underline; text-underline-offset: 3px; }
-
-@media (hover:hover) {
-  .social-studio-motion :is(.editorial-panel,.social-studio-surface,.social-studio-item):hover {
-    border-color: color-mix(in srgb,var(--accent,hsl(var(--primary))) 44%,var(--studio-edge,#465266));
-    box-shadow: 0 10px 25px rgb(0 0 0 / .22), 0 0 13px var(--social-glow);
-  }
-  .social-studio-motion :is(.editorial-next,.social-studio-tabs button):hover:not(:disabled) {
-    border-color: hsl(var(--primary) / .65);
-    box-shadow: 0 0 9px var(--social-glow);
-  }
-}
-@media (prefers-reduced-motion:no-preference) {
-  .social-studio-screen, .atr-action-dialog.social-dialog[open] { animation: social-enter .22s ease-out both; }
-  .social-studio-motion :is(button,.editorial-panel,.social-studio-surface,.social-studio-item),
-  .editorial-table tbody tr, .editorial-progress i { transition: background-color .18s, border-color .18s, box-shadow .18s, transform .18s; }
-  .editorial-bars button i { animation: editorial-bar-in .32s ease-out both; transform-origin: bottom; transition: box-shadow .18s, transform .18s; }
-  @keyframes social-enter { from { opacity: .55; transform: translateY(5px); } }
-  @keyframes editorial-bar-in { from { scale: 1 .35; } }
-}
-@media (hover:hover) and (prefers-reduced-motion:no-preference) {
-  .editorial-kpi:hover { transform: perspective(520px) translateY(-2px) rotateX(2deg); }
-  .editorial-bars button:is(:hover,:focus-visible) i { transform: scaleX(1.2); }
-}
-@media (prefers-reduced-motion:reduce) {
-  .atr-action-dialog.social-dialog, .atr-action-dialog.social-dialog::backdrop { animation: none; }
-}
-@media (hover:hover) and (prefers-reduced-motion:no-preference) {
-  .editorial-kpi:hover {
-    background-image: radial-gradient(circle at var(--glow-x,50%) var(--glow-y,50%),
-      color-mix(in srgb,var(--accent) 14%,transparent),transparent 100px);
-  }
-}
-
-@media (prefers-reduced-motion:no-preference) {
-  .social-studio-screen { view-transition-name: social-studio-screen; }
-  html:active-view-transition-type(social-studio-screen) .social-studio-screen { animation: none; }
-  html:active-view-transition-type(social-studio-screen)::view-transition-old(root),
-  html:active-view-transition-type(social-studio-screen)::view-transition-new(root) { animation: none; }
-  html:active-view-transition-type(social-studio-screen)::view-transition-old(root) { display: none; }
-  ::view-transition-group(social-studio-screen) { animation-duration: 240ms; }
-  ::view-transition-old(social-studio-screen) { animation: social-screen-out 170ms ease-in both; }
-  ::view-transition-new(social-studio-screen) { animation: social-screen-in 240ms ease-out both; }
-  .atr-action-dialog.social-dialog[data-exiting] { animation: social-screen-out 160ms ease-in both; pointer-events: none; }
-  .atr-action-dialog.social-dialog[data-exiting]::backdrop { animation: social-backdrop-out 160ms ease-in both; }
-  @keyframes social-screen-out { to { opacity: 0; transform: translateY(-5px); } }
-  @keyframes social-screen-in { from { opacity: 0; transform: translateY(8px); } }
-  @keyframes social-backdrop-out { to { opacity: 0; } }
-}

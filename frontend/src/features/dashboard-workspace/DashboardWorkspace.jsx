@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { ArrowUpRight, ChevronDown, LayoutGrid, X } from "lucide-react";
 import { Link, useLocation, useNavigate, useOutletContext } from "react-router-dom";
-import { dashboardTilt } from "./motion";
 import "./workspace.css";
 
 const primaryModules = ["clientes", "crm", "projetos", "tarefas", "financeiro", "conta-google"];
@@ -17,7 +16,7 @@ export function DashboardLauncher({ hideHeading = false }) {
       {!hideHeading && <h2 id="dashboard-launcher-title"><LayoutGrid size={16} aria-hidden="true" /> Aplicativos</h2>}
       {primary.length > 0 && <div className="dashboard-launcher-tiles">
         {primary.map(({ id, to, label, icon: Icon }) => (
-          <Link key={id} to={to} className="dashboard-app-tile dashboard-tilt" {...dashboardTilt}>
+          <Link key={id} to={to} className="dashboard-app-tile">
             <Icon size={19} aria-hidden="true" />
             <span>{label}</span>
             <ArrowUpRight size={14} aria-hidden="true" />

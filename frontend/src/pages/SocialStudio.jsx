@@ -1,4 +1,3 @@
-import { flushSync } from "react-dom";
 import { SocialOperations, ArtworkAction } from "@/features/social-ops/SocialOperations";
 import { SocialChannel, channelLabels } from "@/features/social-ops/SocialChannel";
 import { ArtworkDialog } from "@/features/social-ops/ArtworkDialog";
@@ -42,24 +41,6 @@ function SocialWorkspace(){
  const [posts,setPosts]=useState([]),[usage,setUsage]=useState([]),[boardLoading,setBoardLoading]=useState(false);
  const [postForm,setPostForm]=useState(blankPost);
  const [view,setView]=useState("overview");
- const screenTransition=useRef(null);
- const requestedView=useRef("overview");
- const navigate=(next)=>{
-  if(next===requestedView.current)return;
-  requestedView.current=next;
-  if(screenTransition.current)screenTransition.current.skipTransition();
-  if(!document.startViewTransition||!("types" in (window.ViewTransition?.prototype||{}))||window.matchMedia("(prefers-reduced-motion: reduce)").matches){
-   setView(next);
-   return;
-  }
-  const transition=document.startViewTransition({
-   update:()=>{if(requestedView.current===next)flushSync(()=>setView(next));},
-   types:["social-studio-screen"],
-  });
-  screenTransition.current=transition;
-  const clear=()=>{if(screenTransition.current===transition)screenTransition.current=null;};
-  transition.finished.then(clear,clear);
- };
  const [editorOpen,setEditorOpen]=useState(false);
  const [artworkPreview,setArtworkPreview]=useState(null);
  const artworkInput=useRef(null);
@@ -155,7 +136,7 @@ function SocialWorkspace(){
  const update=(key,value)=>setForm(f=>({...f,[key]:value}));
  const updateOutput=(key,value)=>setForm(f=>({...f,deliverables:{...f.deliverables,[key]:value}}));
  const save=async(e)=>{e.preventDefault();if(!form.client_name.trim())return toast.error("Informe o cliente.");setBusy(true);try{const body={client_name:form.client_name,instagram_url:form.instagram_url,briefing:form.briefing,knowledge_base:form.knowledge_base,drive_url:form.drive_url,competitor_notes:form.competitor_notes,meeting_notes:form.meeting_notes,deliverables:form.deliverables};const {data}=selected?await http.put("/social-studio?id="+encodeURIComponent(selected),body):await http.post("/social-studio",body);await load();open(data.item);toast.success("Dados salvos no banco.");}catch(e){toast.error(apiError(e.response?.data?.error,"Falha ao salvar."));}finally{setBusy(false);}};
- const remove=async()=>{if(!selected||!window.confirm("Excluir este espaço de trabalho e seus conteúdos?"))return;setBusy(true);try{await http.delete("/social-studio?id="+encodeURIComponent(selected));open(null);navigate("context");await load();toast.success("Registro excluído.");}catch(e){toast.error(apiError(e.response?.data?.error,"Falha ao excluir."));}finally{setBusy(false);}};
+ const remove=async()=>{if(!selected||!window.confirm("Excluir este espaço de trabalho e seus conteúdos?"))return;setBusy(true);try{await http.delete("/social-studio?id="+encodeURIComponent(selected));open(null);setView("context");await load();toast.success("Registro excluído.");}catch(e){toast.error(apiError(e.response?.data?.error,"Falha ao excluir."));}finally{setBusy(false);}};
  const workspaceBusy=busy||generating||creatingBatch||postBusy;
  const tabs=[["overview","Visão geral"],["board","Quadro"],["calendar","Calendário"],["production","Produção"],["context","Contexto do cliente"]];
  const calendar=posts.filter(post=>post.scheduled_at&&post.status!=="cancelled").sort((a,b)=>a.scheduled_at.localeCompare(b.scheduled_at));
@@ -168,13 +149,13 @@ function SocialWorkspace(){
         <option value="">Selecione um cliente</option>{items.map(item=><option key={item.id} value={item.id}>{item.client_name}</option>)}
       </select>
     </label>
-    <button type="button" disabled={workspaceBusy} onClick={()=>{open(null);navigate("context");}} className="inline-flex items-center gap-1 rounded-lg border border-border px-3 py-2 text-xs"><Plus size={14}/> Novo cliente</button>
+    <button type="button" disabled={workspaceBusy} onClick={()=>{open(null);setView("context");}} className="inline-flex items-center gap-1 rounded-lg border border-border px-3 py-2 text-xs"><Plus size={14}/> Novo cliente</button>
     <button type="button" disabled={!selected||workspaceBusy} onClick={()=>editExistingPost()} className="inline-flex items-center gap-1 rounded-lg bg-primary px-3 py-2 text-xs font-semibold text-primary-foreground"><Plus size={14}/> Novo conteúdo</button>
     <button type="button" aria-label="Atualizar" disabled={loading||boardLoading||workspaceBusy} onClick={()=>{load();if(selected)fetchBoard(selected);}} className="rounded-lg border border-border p-2"><RefreshCw size={15}/></button>
    </div>
   </header>
   <nav className="social-studio-tabs flex flex-wrap gap-1" aria-label="Seções do Social Studio">
-    {tabs.map(([id,label])=><button key={id} type="button" aria-current={view===id?"page":undefined} className={`rounded-md border px-3 py-2 text-xs ${view===id?"border-primary/50 bg-primary/10 text-primary":"border-border bg-card text-muted-foreground"}`} onClick={()=>navigate(id)}>{label}</button>)}
+    {tabs.map(([id,label])=><button key={id} type="button" aria-current={view===id?"page":undefined} className={`rounded-md border px-3 py-2 text-xs ${view===id?"border-primary/50 bg-primary/10 text-primary":"border-border bg-card text-muted-foreground"}`} onClick={()=>setView(id)}>{label}</button>)}
   </nav>
   <div className="social-studio-screen" key={view}>
   {view==="overview"&&(selected?<SocialOperations key={selected} posts={posts} statuses={statuses} loading={boardLoading} error={boardError} clientName={form.client_name} onEdit={editExistingPost} onArtwork={openArtwork}/>:<p className="rounded-lg border border-border bg-card p-4 text-sm text-muted-foreground">{loading?"Carregando clientes…":listError?"Não foi possível carregar a lista de clientes. Use Atualizar para tentar novamente.":"Selecione ou cadastre um cliente para abrir a central editorial."}</p>)}
@@ -216,7 +197,7 @@ function SocialWorkspace(){
   </form>}
   </div>
   {artworkPreview&&<ArtworkDialog {...artworkPreview} onDismiss={()=>setArtworkPreview(null)}/>}
-  {editorOpen&&<ActionDialog wide animateExit className="social-dialog" title={editPost?"Editar conteúdo":"Novo conteúdo editorial"} onDismiss={()=>setEditorOpen(false)} busy={postBusy}>
+  {editorOpen&&<ActionDialog wide className="social-dialog" title={editPost?"Editar conteúdo":"Novo conteúdo editorial"} onDismiss={()=>setEditorOpen(false)} busy={postBusy}>
        <form onSubmit={savePost} className="grid gap-3 md:grid-cols-2">
         <label className="md:col-span-2"><span className="text-xs">Título</span><input required minLength={2} maxLength={200} value={postForm.title} onChange={e=>setPostForm(p=>({...p,title:e.target.value}))} className={fieldCls}/></label>
         <label><span className="text-xs">Canal · <SocialChannel channel={postForm.channel}/></span><select className={fieldCls} value={postForm.channel} onChange={e=>setPostForm(p=>({...p,channel:e.target.value}))}>{Object.entries(channelLabels).map(([id,label])=><option key={id} value={id}>{label}</option>)}</select></label>

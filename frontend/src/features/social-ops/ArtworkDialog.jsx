@@ -6,7 +6,7 @@ import { artworkType } from "./artwork.mjs";
 export function ArtworkDialog({ title, url, onDismiss }) {
   const [failed, setFailed] = useState(false);
   const type = artworkType(url);
-  return <ActionDialog wide animateExit className="social-dialog" title="Visualizar arte" description={title} onDismiss={onDismiss}>
+  return <ActionDialog wide className="social-dialog" title="Visualizar arte" description={title} onDismiss={onDismiss}>
     <div className="social-art-preview">
       {!failed && type === "image" && <img src={url} alt={`Arte de ${title}`} referrerPolicy="no-referrer" onError={() => setFailed(true)}/>}
       {!failed && type === "video" && <video src={url} controls preload="metadata" onError={() => setFailed(true)}/>}

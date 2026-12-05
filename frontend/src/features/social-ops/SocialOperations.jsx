@@ -3,7 +3,6 @@ import { SocialChannel, channelLabels } from "./SocialChannel";
 import { readArtwork } from "./artwork.mjs";
 import { useState } from "react";
 import { Line, LineChart, ResponsiveContainer } from "recharts";
-import { useDashboardAnimations } from "@/features/dashboard-workspace/motion";
 import { moveDay, spToday } from "@/features/finance-overview/model.mjs";
 import { summarizeEditorial } from "./model.mjs";
 import "./social-ops.css";
@@ -24,16 +23,7 @@ const displayDate = (value, format) => value && Number.isFinite(Date.parse(value
 const shortTime = new Intl.DateTimeFormat("pt-BR",{timeZone:"America/Sao_Paulo",day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"});
 const dayInSaoPaulo = new Intl.DateTimeFormat("sv-SE",{timeZone:"America/Sao_Paulo",year:"numeric",month:"2-digit",day:"2-digit"});
 
-function positionKpiGlow(event) {
-  if (event.pointerType !== "mouse" || !window.matchMedia("(prefers-reduced-motion: no-preference)").matches) return;
-  const card = event.currentTarget;
-  const rect = card.getBoundingClientRect();
-  card.style.setProperty("--glow-x", `${event.clientX - rect.left}px`);
-  card.style.setProperty("--glow-y", `${event.clientY - rect.top}px`);
-}
-
 export function SocialOperations({ posts, statuses, loading, error, clientName, onEdit, onArtwork }) {
-  const animate=useDashboardAnimations();
   const [days,setDays]=useState(7);
   const [search,setSearch]=useState("");
   const [filter,setFilter]=useState("all");
@@ -63,7 +53,7 @@ export function SocialOperations({ posts, statuses, loading, error, clientName, 
 
   return <div className="editorial-console" aria-busy={loading}>
     <div className="editorial-kpis" aria-label="Indicadores editoriais">
-      {metrics.map(([id,label,n,color])=><button key={id} type="button" className="editorial-panel editorial-kpi" style={{"--accent":color}} aria-pressed={filter===id&&!dateFilter} onClick={()=>chooseStage(id)} onPointerMove={positionKpiGlow}>
+      {metrics.map(([id,label,n,color])=><button key={id} type="button" className="editorial-panel editorial-kpi" style={{"--accent":color}} aria-pressed={filter===id&&!dateFilter} onClick={()=>chooseStage(id)}>
         <span className="editorial-ring" style={{"--meter":`${!loading&&!error&&active.length?n/active.length*100:0}%`}} aria-hidden="true">{value(n)}</span>
         <span>{label}<strong>{value(n)}</strong></span>
       </button>)}
@@ -121,8 +111,8 @@ export function SocialOperations({ posts, statuses, loading, error, clientName, 
         {!loading&&!error&&dated.length>0&&<div className="editorial-wave" aria-hidden="true">
           <ResponsiveContainer width="100%" height="100%">
             <LineChart data={trend} accessibilityLayer={false}>
-              <Line type="linear" dataKey="planned" stroke="#65e6ff" strokeWidth={1.6} dot={false} isAnimationActive={animate} animationDuration={330}/>
-              <Line type="linear" dataKey="ready" stroke={tones.scheduled} strokeWidth={1.6} dot={false} isAnimationActive={animate} animationDuration={330}/>
+              <Line type="linear" dataKey="planned" stroke="#65e6ff" strokeWidth={1.6} dot={false} isAnimationActive={false}/>
+              <Line type="linear" dataKey="ready" stroke={tones.scheduled} strokeWidth={1.6} dot={false} isAnimationActive={false}/>
             </LineChart>
           </ResponsiveContainer>
         </div>}
