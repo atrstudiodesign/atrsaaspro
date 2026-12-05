@@ -39,7 +39,6 @@ import { useAuth } from "@/context/AuthContext";
 import { calendarMonth } from "@/lib/calendar-month";
 import "./dashboard-cockpit.css";
 import { DashboardLauncher } from "@/features/dashboard-workspace/DashboardWorkspace";
-import { dashboardTilt, useDashboardAnimations } from "@/features/dashboard-workspace/motion";
 
 const PIPELINE_STAGES = [
   { id: "lead", label: "Lead" },
@@ -125,7 +124,6 @@ const KPI = ({ label, value, icon: Icon, helper, tone = "", onClick }) => (
   <button
     type="button"
     onClick={onClick}
-    {...dashboardTilt}
     className="dashboard-tilt dashboard-cockpit-metric group min-w-0 rounded-xl border border-border/70 bg-card p-4 text-left transition-[transform,box-shadow,border-color] duration-200 hover:border-primary/25 hover:shadow-sm"
   >
     <div className="flex items-start justify-between gap-3">
@@ -204,7 +202,6 @@ export default function Dashboard() {
   return <>{eligible && <Link className="mb-3 inline-flex text-sm text-primary" to="/app">Voltar à Central de Operações</Link>}<LegacyDashboard key={user?.tenant_id || user?.tenant?.id}/></>;
 }
 function LegacyDashboard() {
-  const animateCharts = useDashboardAnimations();
   const [data, setData] = useState(null);
   const [error, setError] = useState("");
   const [quickOpen, setQuickOpen] = useState(false);
@@ -575,8 +572,8 @@ function LegacyDashboard() {
                 <XAxis dataKey="mes" tick={{ fontSize: 10 }} tickLine={false} axisLine={false} stroke="hsl(var(--muted-foreground))" />
                 <YAxis tick={{ fontSize: 10 }} tickLine={false} axisLine={false} stroke="hsl(var(--muted-foreground))" tickFormatter={(v) => `${v / 1000}k`} />
                 <Tooltip content={<ChartTooltip />} />
-                <Area isAnimationActive={animateCharts} animationDuration={520} type="monotone" dataKey="receita" stroke="var(--dashboard-revenue)" fill="url(#dashboard-revenue-fill)" strokeWidth={2.5} name="Receita" />
-                <Area isAnimationActive={animateCharts} animationDuration={520} type="monotone" dataKey="despesa" stroke="var(--dashboard-expenses)" fill="transparent" strokeWidth={2} name="Despesa" />
+                <Area isAnimationActive={false} type="monotone" dataKey="receita" stroke="var(--dashboard-revenue)" fill="url(#dashboard-revenue-fill)" strokeWidth={2.5} name="Receita" />
+                <Area isAnimationActive={false} type="monotone" dataKey="despesa" stroke="var(--dashboard-expenses)" fill="transparent" strokeWidth={2} name="Despesa" />
               </AreaChart>
             </ResponsiveContainer>
           </div></div></section>
@@ -664,7 +661,7 @@ function LegacyDashboard() {
                 <XAxis dataKey="stage" tick={{ fontSize: 9 }} tickLine={false} axisLine={false} stroke="hsl(var(--muted-foreground))" />
                 <YAxis tick={{ fontSize: 10 }} tickLine={false} axisLine={false} stroke="hsl(var(--muted-foreground))" tickFormatter={(v) => `${v / 1000}k`} />
                 <Tooltip content={<ChartTooltip />} />
-                <Bar activeBar={{ className: "atr-ops-bar-active", stroke: "hsl(var(--primary))", strokeWidth: 2 }} isAnimationActive={animateCharts} animationDuration={520} dataKey="total" radius={[5, 5, 2, 2]} name="Valor" barSize={30}>
+                <Bar activeBar={{ className: "atr-ops-bar-active", stroke: "hsl(var(--primary))", strokeWidth: 2 }} isAnimationActive={false} dataKey="total" radius={[5, 5, 2, 2]} name="Valor" barSize={30}>
                   {metrics.pipelineData.map((_, i) => <Cell key={i} fill={i === metrics.pipelineData.length - 1 ? "hsl(var(--foreground))" : "hsl(var(--primary))"} />)}
                 </Bar>
               </BarChart>

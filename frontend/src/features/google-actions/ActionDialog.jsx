@@ -3,25 +3,14 @@ import { AlertCircle, CheckCircle2, LoaderCircle, X } from "lucide-react";
 import { createPortal } from "react-dom";
 import "./action-dialog.css";
 
-export function ActionDialog({title, description, onDismiss, children, wide=false, busy=false, className="", animateExit=false}) {
+export function ActionDialog({title, description, onDismiss, children, wide=false, busy=false, className=""}) {
   const ref=useRef(null),titleRef=useRef(null),id=useId();
-  const exit=useRef(null);
-  const dismiss=()=>{
-    if(busy||exit.current)return;
-    if(!animateExit||window.matchMedia("(prefers-reduced-motion: reduce)").matches){
-      onDismiss();
-      return;
-    }
-    ref.current.dataset.exiting="true";
-    exit.current=window.setTimeout(onDismiss,160);
-  };
+  const dismiss=()=>{if(!busy)onDismiss();};
   useEffect(()=>{
     const node=ref.current,trigger=document.activeElement;
     if(!node.open) node.showModal();
     titleRef.current?.focus();
     return()=>{
-      if(exit.current)window.clearTimeout(exit.current);
-      exit.current=null;
       if(node.open)node.close();
       if(trigger instanceof HTMLElement&&trigger.isConnected)trigger.focus();
     };

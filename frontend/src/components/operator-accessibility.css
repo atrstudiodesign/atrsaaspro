@@ -1,0 +1,59 @@
+/* Operação sem efeitos decorativos. Não afeta o site público. */
+[data-atr-workspace], [data-atr-workspace] *,
+[data-atr-workspace] *::before, [data-atr-workspace] *::after,
+.atr-action-dialog, .atr-action-dialog *, .atr-action-dialog::backdrop {
+  transition: none !important;
+  scroll-behavior: auto !important;
+  -webkit-backdrop-filter: none !important;
+  backdrop-filter: none !important;
+}
+[data-atr-workspace] :not(.animate-spin),
+[data-atr-workspace] *::before, [data-atr-workspace] *::after,
+.atr-action-dialog, .atr-action-dialog :not(.animate-spin):not(.atr-action-feedback[data-phase="pending"] svg):not(.atr-quick-task-progress svg), .atr-action-dialog::backdrop {
+  animation: none !important;
+}
+.atr-action-dialog .atr-action-feedback[data-phase="pending"] svg {
+  animation: atr-spin .9s linear infinite;
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-atr-workspace] .animate-spin, .atr-action-dialog .animate-spin, .atr-action-dialog .atr-quick-task-progress svg,
+  .atr-action-dialog .atr-action-feedback[data-phase="pending"] svg {
+    animation: none !important;
+  }
+}
+[data-atr-workspace] :is(.dashboard-app-tile, .dashboard-cockpit-metric, .atr-ops-box, .editorial-console button, .social-studio-item):hover {
+  transform: none !important;
+  translate: none !important;
+  scale: none !important;
+}
+[data-atr-workspace] .editorial-sweep { display: none; }
+[data-atr-workspace] :focus-visible, .atr-action-dialog :focus-visible {
+  outline: 2px solid #077a64 !important;
+  outline-offset: 2px;
+}
+.dark [data-atr-workspace] :focus-visible, .dark .atr-action-dialog :focus-visible {
+  outline-color: #8af6d4 !important;
+}
+[data-atr-workspace] #workspace-content {
+  scroll-margin-top: 7rem;
+}
+.atr-skip-content {
+  position: fixed;
+  top: .75rem;
+  left: .75rem;
+  z-index: 100;
+  padding: .75rem 1rem;
+  background: #102b26;
+  color: #fff;
+  border: 2px solid #8af6d4;
+  border-radius: .4rem;
+  transform: translateY(calc(-100% - 1rem));
+}
+.atr-skip-content:focus { transform: none; }
+@media (forced-colors: active) {
+  [data-atr-workspace] :focus-visible, .atr-action-dialog :focus-visible {
+    outline-color: Highlight !important;
+  }
+}
+.atr-operator-window > * + * { margin-top: .75rem; }
+.atr-action-dialog:has(.atr-operator-window) { width: min(72rem, calc(100% - 1.5rem)); }
