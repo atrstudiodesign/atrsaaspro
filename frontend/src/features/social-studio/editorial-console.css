@@ -40,3 +40,22 @@
 .editorial-wave .recharts-line-curve{filter:drop-shadow(0 0 3px #65e6ff65)}
 .editorial-wave + .editorial-bars button{grid-template-rows:15px auto;min-height:30px}
 .editorial-wave + .editorial-bars button i{max-height:12px}
+
+/* Keep the operations console compact inside the shared SaaS shell. */
+.auma-system .app-page .editorial-table :is(th,td){padding:5px 6px;border-bottom-color:#273552;font-size:11px}
+.auma-system .app-page .editorial-table th{font:500 10px ui-monospace,monospace;letter-spacing:0;text-transform:none;color:var(--studio-muted)}
+.auma-system .app-page .editorial-radar button{min-height:25px}
+.auma-system .app-page .editorial-table button{min-height:26px}
+.auma-system .app-page .editorial-table th:nth-child(4){white-space:nowrap}
+.auma-system .app-page .editorial-filters :is(select,input,button){min-height:31px;background:#111f36;border-color:#344969}
+.dark [data-atr-workspace].auma-system .auma-workspace .app-main:has([data-atr-module="social-studio"]){
+  background:radial-gradient(ellipse at 12% 15%,#142237,transparent 57%),#090f1e!important
+}
+.dark [data-atr-workspace] [data-atr-module="social-studio"]{
+  --primary:191 95% 68%;--primary-foreground:220 52% 11%;--ring:191 95% 68%;
+  --card:220 44% 12%;--border:219 35% 27%;--muted-foreground:216 25% 72%;
+}
+@media(max-width:670px){
+  .auma-system .app-page .editorial-table :is(th,td){padding:4px 5px;border:0;white-space:normal}
+  .auma-system .app-page .editorial-table button{min-height:34px}
+}
