@@ -1,3 +1,4 @@
+import { ActionDialog } from "@/features/google-actions/ActionDialog";
 import { useEffect, useState } from "react";
 import { Activity, ChartNoAxesCombined, ClipboardList, FileDiff, Globe2, Settings, ShieldAlert } from "lucide-react";
 import { CartesianGrid, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
@@ -30,8 +31,8 @@ function describe(value){
   return value?.toString()||"—";
 }
 function Evidence({row,onTask}){
-  return <details className={card}>
-    <summary className="cursor-pointer break-all text-sm font-semibold">{row.url} · {row.fields?.join(", ")||`HTTP ${row.snapshot.status??"—"}`}</summary>
+  return <section className="space-y-2">
+    <p className="break-all text-sm font-semibold">{row.url}</p>
     <p className="my-2 text-xs text-muted-foreground">Observada em {formatDate(row.observed_at)}{row.previous_at&&` · Versão anterior de ${formatDate(row.previous_at)}`}</p>
     {Object.entries(row.snapshot).filter(([key,value])=>!row.previous||JSON.stringify(row.previous[key])!==JSON.stringify(value)).map(([key,value])=>
       <div key={key} className="mb-2 grid gap-2 text-xs sm:grid-cols-2">
@@ -40,13 +41,14 @@ function Evidence({row,onTask}){
       </div>)}
     {row.alerts.length>0&&<p className="mb-2 text-xs text-amber-500">{row.alerts.join(" · ")}</p>}
     {onTask&&<button type="button" className={button} onClick={()=>onTask(row)}>Criar tarefa</button>}
-  </details>;
+  </section>;
 }
 
 export default function SeoMonitor({site,onClose}){
   const [view,setView]=useState("summary"),[channel,setChannel]=useState("web"),[data,setData]=useState(null);
   const [pending,setPending]=useState(""),[error,setError]=useState(""),[query,setQuery]=useState(""),[day,setDay]=useState("");
   const [config,setConfig]=useState({pages:"",competitors:"",emails:"",scheduled:false}),[revision,setRevision]=useState(0),[task,setTask]=useState(null);
+  const [evidence,setEvidence]=useState(null);
   const path=`/growth/seo-sites/${site.id}/monitor`;
   useEffect(()=>{
     const controller=new AbortController();
@@ -71,7 +73,6 @@ export default function SeoMonitor({site,onClose}){
   }
   function registerTask(row){
     setTask({observation_id:row.id,title:(row.alerts[0]||"Revisar mudança SEO").slice(0,180),responsible:""});
-    setView("reports");
   }
   const current=data?.channels[channel];
   const daily=current?.daily||[];
@@ -94,15 +95,20 @@ export default function SeoMonitor({site,onClose}){
     link.click();
     setTimeout(()=>URL.revokeObjectURL(url),1000);
   }
-  const evidenceList=(rows,allowTask=true)=>rows.length?<div className="space-y-2">{rows.map(row=><Evidence key={row.id} row={row} onTask={allowTask?registerTask:null}/>)}</div>:<p className="text-sm text-muted-foreground">{empty}</p>;
+  const evidenceList=(rows,allowTask=true)=>rows.length?<ul className="space-y-2">{rows.map(row=><li key={row.id} className={card}>
+    <button type="button" aria-haspopup="dialog" className="w-full break-all text-left text-sm font-semibold hover:underline" onClick={()=>setEvidence({row,allowTask})}>
+      {row.url} · {row.fields?.join(", ")||`HTTP ${row.snapshot.status??"—"}`}
+    </button>
+  </li>)}</ul>:<p className="text-sm text-muted-foreground">{empty}</p>;
 
-  return <section className="space-y-4 rounded-xl border border-border bg-card p-4 sm:p-5" aria-label="Central de monitoramento SEO">
+  return <>
+  <ActionDialog wide title="Central de monitoramento SEO" description={site.name} onDismiss={onClose} busy={!!pending}>
+  <section className="space-y-4" aria-label="Monitoramento do site">
     <header className="flex flex-wrap items-start justify-between gap-3">
       <div><h2 className="text-xl font-bold">{site.name}</h2><p className="break-all text-sm text-muted-foreground">{site.domain}</p></div>
       <div className="flex flex-wrap gap-2">
         <button className={button} disabled={!!pending||site.status!=="active"} onClick={()=>execute("collect",()=>http.post(path+"/collect",{},{timeout:120000}))}>{pending==="collect"?"Coletando…":"Coletar páginas"}</button>
         <button className={button} disabled={!!pending||site.status!=="active"} onClick={()=>execute("search",()=>http.post(path+"/search",{},{timeout:60000}))}>{pending==="search"?"Sincronizando…":"Sincronizar Pesquisa e Imagens"}</button>
-        <button className={button} onClick={onClose}>Fechar central</button>
       </div>
     </header>
     <nav className="flex flex-wrap gap-2" aria-label="Seções do monitoramento">
@@ -112,7 +118,7 @@ export default function SeoMonitor({site,onClose}){
     </nav>
     {error&&<p role="alert" className="text-sm text-destructive">{error} <button className={button} onClick={()=>setRevision(value=>value+1)}>Tentar novamente</button></p>}
     {!data&&!error&&<p role="status">Carregando monitoramento…</p>}
-    {data&&<div key={view} className="space-y-4 motion-safe:animate-in motion-safe:fade-in motion-safe:duration-200">
+    {data&&<div key={view} className="space-y-4">
       {data.history_limited&&<p className="text-xs text-amber-500">Histórico exibido limitado às 240 observações mais recentes.</p>}
       {["summary","impact"].includes(view)&&<label className="flex flex-wrap items-center gap-2 text-sm">Canal
         <select className={inputCls+" max-w-52"} value={channel} onChange={event=>setChannel(event.target.value)}>
@@ -167,11 +173,6 @@ export default function SeoMonitor({site,onClose}){
       </>}
       {view==="reports"&&<>
         <button className={button} onClick={report}>Baixar resumo dos últimos sete dias</button>
-        {task&&<form className={card+" space-y-2"} onSubmit={event=>{event.preventDefault();execute("task",()=>http.post(path+"/task",task));}}>
-          <label className="block text-sm">Título da tarefa<input required maxLength={180} className={inputCls} value={task.title} onChange={event=>setTask({...task,title:event.target.value})}/></label>
-          <label className="block text-sm">Responsável<input maxLength={120} className={inputCls} value={task.responsible} onChange={event=>setTask({...task,responsible:event.target.value})}/></label>
-          <button disabled={!!pending} className={button} type="submit">Salvar tarefa</button>
-        </form>}
         {data.tasks.map(item=><div className={card+" flex flex-wrap items-center justify-between gap-2"} key={item.id}>
           <p className="text-sm">{item.title} · {item.responsible||"Sem responsável"} · {item.done?"Concluída":"Aberta"}</p>
           <button disabled={!!pending} className={button} onClick={()=>execute("update-task",()=>http.put(path+"/task",{id:item.id,done:!item.done}))}>{item.done?"Reabrir":"Concluir"}</button>
@@ -188,5 +189,15 @@ export default function SeoMonitor({site,onClose}){
         <button className={button} disabled={!!pending} type="submit">Salvar configuração</button>
       </form>}
     </div>}
-  </section>;
+  </section>
+  </ActionDialog>
+  {evidence&&<ActionDialog wide title="Evidência da página" onDismiss={()=>setEvidence(null)} busy={pending==="task"}>
+    <Evidence row={evidence.row} onTask={evidence.allowTask?registerTask:null}/>
+  </ActionDialog>}
+  {task&&<ActionDialog title="Criar tarefa de SEO" onDismiss={()=>setTask(null)} busy={pending==="task"}><form className={card+" space-y-2"} onSubmit={event=>{event.preventDefault();execute("task",()=>http.post(path+"/task",task));}}>
+          <label className="block text-sm">Título da tarefa<input required maxLength={180} className={inputCls} value={task.title} onChange={event=>setTask({...task,title:event.target.value})}/></label>
+          <label className="block text-sm">Responsável<input maxLength={120} className={inputCls} value={task.responsible} onChange={event=>setTask({...task,responsible:event.target.value})}/></label>
+          <button disabled={!!pending} className={button} type="submit">{pending==="task"?"Salvando tarefa…":"Salvar tarefa"}</button>
+        </form></ActionDialog>}
+  </>;
 }
