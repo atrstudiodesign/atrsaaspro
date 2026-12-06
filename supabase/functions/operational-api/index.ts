@@ -36,7 +36,7 @@ Deno.serve(async(req)=>{
       if(!Number.isSafeInteger(offset)||offset<0||offset>100000)return invalid();
       const {data,error}=await table().select(fields).eq("tenant_id",tid)
         .order("sort_order").order("name").order("id").range(offset,offset+50);
-      return error?failed(error.code):json({entries:(data||[]).slice(0,50),more:(data||[]).length>50});
+      return error?failed(error.code):json({entries:(data||[]).slice(0,50),more:(data||[]).length>50,reviewLinks:true});
     }
     const uuid=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
     const id=path.slice("/shop-locations/".length);

@@ -65,12 +65,12 @@ export default function ShopLocationsPanel({ writable }) {
       </nav>}
     </>}
     {review&&<ReviewDialog row={review} close={()=>setReview(null)}/>}
-    {editing&&writable&&<AreaForm key={editing.id||editing.draftId} row={editing} close={()=>setEditing(null)}
+    {editing&&writable&&<AreaForm key={editing.id||editing.draftId} row={editing} reviewLinks={list?.reviewLinks===true} close={()=>setEditing(null)}
       saved={()=>{setEditing(null);setNotice("Local salvo no cadastro interno.");refresh();}}/>}
   </section>;
 }
 const textFields=[["name","Nome",160,true],["slug","Identificador interno (opcional)",160],["city","Cidade",100],["region","Estado ou região",100],["seo_title","Título SEO",160],["seo_description","Descrição SEO",320]];
-function AreaForm({row,close,saved}) {
+function AreaForm({row,reviewLinks,close,saved}) {
   const [busy,setBusy]=useState(false),[error,setError]=useState("");
   const locked=useRef(false);
   async function submit(event) {
@@ -83,11 +83,11 @@ function AreaForm({row,close,saved}) {
       const rawReview=String(f.get("google_review_url")??"").trim();
       const google_review_url=reviewLink(rawReview);
       if(rawReview&&!google_review_url)throw new Error("Cole o link direto de avaliação fornecido pelo Google, sem parâmetros extras.");
-      const fields={...payload,google_review_url};
+      const fields=reviewLinks?{...payload,google_review_url}:payload;
       const {data}=row.id
         ? await http.put("/shop-locations/"+row.id,{...fields,updated_at:row.updated_at})
         : await http.post("/shop-locations",{...fields,id:row.draftId});
-      if(data?.google_review_url!==google_review_url)throw new Error("Atualize a lista para conferir o que foi salvo. O link de avaliação não foi confirmado.");
+      if(reviewLinks&&data?.google_review_url!==google_review_url)throw new Error("Atualize a lista para conferir o que foi salvo. O link de avaliação não foi confirmado.");
       saved();
     }catch(cause){setError(cause.response?errorText(cause,"Não foi possível salvar."):cause.message||"Não foi possível salvar.");}
     finally{locked.current=false;setBusy(false);}
@@ -102,10 +102,10 @@ function AreaForm({row,close,saved}) {
           {Object.entries(areaKinds).map(([value,label])=><option value={value} key={value}>{label}</option>)}</select></label>
         <label className="text-sm">Ordem<input className={input} type="number" name="sort_order" min="0" max="9999" defaultValue={row.sort_order} required/></label>
         <label className="text-sm sm:col-span-2">Introdução SEO<textarea className={input} name="seo_intro" rows={3} maxLength={2000} defaultValue={row.seo_intro??""}/></label>
-        <label className="text-sm sm:col-span-2">Link Google para pedir avaliação (opcional)
+        {reviewLinks&&<label className="text-sm sm:col-span-2">Link Google para pedir avaliação (opcional)
           <input className={input} type="url" name="google_review_url" defaultValue={row.google_review_url??""}
             maxLength={310} placeholder="https://g.page/r/…/review"/>
-        </label>
+        </label>}
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="active" defaultChecked={row.active}/>Ativo</label>
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="featured" defaultChecked={row.featured}/>Destaque</label>
       </fieldset>
