@@ -51,3 +51,21 @@ test("markets preserve currencies and sourced values, CSV exports only the chose
   assert.doesNotMatch(csv,/€19/);
   assert.equal(parseGrowthPlan("# Incompleto"),null);
 });
+
+test("comparison preserves legitimate zeroes, real ranges and missing-value distinctions",async()=>{
+  const {readComparison,comparisonCsv,sourceSections}=await import("../frontend/src/features/super-admin/growth-plan.mjs");
+  const c={id:"monthly",region:"br",title:"Oferta mensal",unit:"R$/mês",rows:[{label:"Plano grátis",value:0},{label:"=Rótulo",min:10,max:20}]};
+  const model=readComparison({version:1,charts:[c,{...c,id:"invalid",rows:[{label:"Sem preço"}]}],decisions:[],visualText:"# Gráfico\nTexto"});
+  assert.equal(model.charts.length,1);
+  assert.match(comparisonCsv(model.charts[0]),/"Plano grátis";"0";"";"";/);
+  assert.match(comparisonCsv(model.charts[0]),/"'=Rótulo";"";"10";"20"/);
+  assert.deepEqual(sourceSections(model.visualText),[{title:"Gráfico",lines:["Texto"]}]);
+  assert.equal(readComparison({version:1,charts:[],decisions:[]}),null);
+});
+
+test("source documents are inert and comparison remains behind the owner endpoint",()=>{
+  const A=readFileSync(new URL("../frontend/src/features/super-admin/GrowthComparison.jsx",import.meta.url),"utf8");
+  const B=readFileSync(new URL("../supabase/functions/private-growth-report-api/index.ts",import.meta.url),"utf8");
+  assert.doesNotMatch(A,/dangerouslySetInnerHTML|<iframe|eval\(/);
+  assert.match(B,/\.select\("research_day,markdown,comparison"\)\.eq\("owner_id",auth\.user\.id\)/);
+});

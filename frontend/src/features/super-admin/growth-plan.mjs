@@ -52,3 +52,34 @@ export function growthCsv(regions){
     ...regions.flatMap(({label,currency,rows})=>rows.map(row=>[label,currency,row.rank,row.product,row.niche,row.angle,row.price,row.channel]))]
     .map(row=>row.map(escapeCsv).join(";")).join("\r\n");
 }
+
+export function readComparison(value){
+  if(value?.version!==1||!Array.isArray(value.charts)||!Array.isArray(value.decisions))return null;
+  const number=n=>Number.isFinite(n)&&n>=0;
+  const plain=t=>typeof t==="string"&&t.trim().length>0;
+  const tags=["br","ao","pt","ig"];
+  const charts=value.charts.filter(c=>c&&[c.id,c.title,c.unit].every(plain)&&tags.includes(c.region)
+    &&Array.isArray(c.rows)&&c.rows.length&&c.rows.every(r=>r&&plain(r.label)
+      &&(number(r.value)||(number(r.min)&&number(r.max)&&r.min<=r.max))));
+  const decisions=value.decisions.filter(d=>d&&number(d.rank)&&tags.includes(d.region)
+    &&[d.title,d.agreement,d.difference,d.action].every(plain)).sort((a,b)=>a.rank-b.rank);
+  return charts.length?{charts,decisions,sourceNote:plain(value.sourceNote)?value.sourceNote:"",
+    visualText:plain(value.visualText)?value.visualText:""}:null;
+}
+export function comparisonCsv(chart){
+  const rows=chart.rows.map(r=>[chart.title,chart.unit,r.label,r.value??"",r.min??"",r.max??"",r.highlight??""]);
+  return [["Gráfico","Unidade","Referência","Valor","Mínimo","Máximo","Tipo"],...rows].map(row=>row.map(escapeCsv).join(";")).join("\r\n");
+}
+
+export function sourceSections(text){
+  if(typeof text!=="string")return [];
+  return text.split(/\r?\n/).reduce((out,line)=>{
+    const heading=line.match(/^#{1,3}\s+(.+)$/);
+    if(heading)out.push({title:heading[1],lines:[]});
+    else {
+      if(!out.length)out.push({title:"Apresentação",lines:[]});
+      out.at(-1).lines.push(line);
+    }
+    return out;
+  },[]).filter(section=>section.title&&section.lines.some(line=>line.trim()));
+}

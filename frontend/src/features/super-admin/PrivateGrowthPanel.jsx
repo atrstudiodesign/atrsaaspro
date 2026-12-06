@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState } from "react";
 import { ArrowUpRight, BarChart3, Clipboard, Download, LockKeyhole } from "lucide-react";
 import { http } from "@/lib/api";
 import { ActionDialog } from "@/features/google-actions/ActionDialog";
-import { growthCsv, parseGrowthPlan } from "./growth-plan.mjs";
+import { GrowthComparison, GrowthMaterials } from "./GrowthComparison";
+import { growthCsv, parseGrowthPlan, readComparison } from "./growth-plan.mjs";
 
 const action="inline-flex min-h-10 items-center justify-center gap-2 rounded-md border border-border bg-background px-3 py-2 text-sm font-semibold hover:bg-secondary";
 const tones={br:"#15754a",pt:"#2458a8",ao:"#a55311"};
@@ -27,7 +28,7 @@ function ReportTable({table}){
 }
 function GrowthReport({onDismiss}){
   const [result,setResult]=useState(null),[status,setStatus]=useState("loading"),[attempt,setAttempt]=useState(0);
-  const [market,setMarket]=useState("all"),[view,setView]=useState("mercados"),[detail,setDetail]=useState(null),[feedback,setFeedback]=useState("");
+  const [market,setMarket]=useState("all"),[pickedView,setView]=useState(null),[detail,setDetail]=useState(null),[feedback,setFeedback]=useState("");
   useEffect(()=>{
     const controller=new AbortController();
     http.get("/private-growth-report",{signal:controller.signal}).then(({data})=>{
@@ -38,6 +39,8 @@ function GrowthReport({onDismiss}){
     return ()=>controller.abort();
   },[attempt]);
   const plan=useMemo(()=>parseGrowthPlan(result?.markdown),[result]);
+  const compare=useMemo(()=>readComparison(result?.comparison),[result]);
+  const view=pickedView ?? (compare ? "comparativo" : "mercados");
   const regions=plan?.regions.filter(region=>market==="all"||market===region.id)??[];
   const copy=async()=>{
     try { await navigator.clipboard.writeText(plan.notes.map((line,i)=>`${i+1}. ${line}`).join("\n"));setFeedback("Próximos passos copiados."); }
@@ -62,8 +65,10 @@ function GrowthReport({onDismiss}){
       {status==="ready"&&!plan&&<p role="status">O material está disponível para download, mas não há uma tabela estruturada para desenhar o gráfico.</p>}
       {plan&&<>
         <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Visão do plano">
-          {[["mercados","Mercados"],["instagram","Instagram"],["acoes","Próximos passos"]].map(([id,label])=><button key={id} className={action+(view===id?" border-primary text-primary":"")} type="button" aria-pressed={view===id} onClick={()=>{setFeedback("");setView(id);}}>{label}</button>)}
+          {[["mercados","Mercados"],...(compare?[["comparativo","Comparativo"]]:[]),["instagram","Instagram"],["acoes","Próximos passos"],["documentos","Material completo"]].map(([id,label])=><button key={id} className={action+(view===id?" border-primary text-primary":"")} type="button" aria-pressed={view===id} onClick={()=>{setFeedback("");setView(id);}}>{label}</button>)}
         </div>
+        {view==="comparativo"&&compare&&<GrowthComparison data={compare} buttonClass={action} saveFile={saveFile}/>}
+        {view==="documentos"&&<GrowthMaterials original={result.markdown} visualText={compare?.visualText} buttonClass={action} saveFile={saveFile}/>}
         {view==="mercados"&&<>
           <div className="flex flex-wrap items-end gap-3">
             <label className="grid gap-1 text-sm font-semibold">Mercado
