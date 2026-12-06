@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from "react";
-import { MapPin, Pencil, Plus } from "lucide-react";
+import { MapPin, Pencil, Plus, QrCode } from "lucide-react";
+import { QRCodeSVG } from "qrcode.react";
 import { ActionDialog } from "@/features/google-actions/ActionDialog";
 import { http } from "@/lib/api";
+import { reviewLink } from "./review-link.mjs";
 import { areaKinds, areaPayload, areaRows } from "./model.mjs";
 
 const input="block w-full min-w-0 rounded-lg border border-border bg-background p-2 text-sm";
@@ -15,10 +17,11 @@ export default function ShopLocationsPanel({ writable }) {
   const [offset,setOffset]=useState(0),[attempt,setAttempt]=useState(0),[list,setList]=useState(null),[error,setError]=useState("");
   const [query,setQuery]=useState(""),[status,setStatus]=useState("all"),[kind,setKind]=useState("all");
   const [editing,setEditing]=useState(null),[notice,setNotice]=useState("");
+  const [review,setReview]=useState(null);
   const refresh=()=>setAttempt(n=>n+1);
   useEffect(()=>{
     let current=true;
-    setList(null);setError("");
+    setList(null);setError("");setReview(null);
     void http.get("/shop-locations",{params:{offset}}).then(({data})=>{
       if(!Array.isArray(data?.entries))throw new Error();
       if(current)setList(data);
@@ -51,6 +54,8 @@ export default function ShopLocationsPanel({ writable }) {
             <p className="break-words text-xs text-muted-foreground">{[areaKinds[row.kind],row.city,row.region].filter(Boolean).join(" · ")}</p></div></div>
         <p className="break-all text-xs text-muted-foreground">{row.slug}</p>
         <p className="text-xs">{row.active?"Ativo":"Inativo"}{row.featured?" · Destaque":""} · Ordem {row.sort_order}</p>
+        {row.active&&reviewLink(row.google_review_url)&&<button type="button" className={button} onClick={()=>setReview(row)}
+          aria-label={"QR de avaliação: "+row.name}><QrCode size={14} aria-hidden="true"/>QR de avaliação</button>}
         {writable&&<button className={button} onClick={()=>{setEditing(row);setNotice("");}} aria-label={"Editar "+row.name}><Pencil size={14} aria-hidden="true"/>Editar</button>}
       </li>)}</ul>
       {(offset>0||list.more)&&<nav className="flex items-center gap-3" aria-label="Páginas dos locais">
@@ -59,6 +64,7 @@ export default function ShopLocationsPanel({ writable }) {
         <button className={button} disabled={!list.more} onClick={()=>setOffset(n=>n+50)}>Próxima</button>
       </nav>}
     </>}
+    {review&&<ReviewDialog row={review} close={()=>setReview(null)}/>}
     {editing&&writable&&<AreaForm key={editing.id||editing.draftId} row={editing} close={()=>setEditing(null)}
       saved={()=>{setEditing(null);setNotice("Local salvo no cadastro interno.");refresh();}}/>}
   </section>;
@@ -74,8 +80,14 @@ function AreaForm({row,close,saved}) {
     const f=new FormData(event.currentTarget);
     try{
       const payload=areaPayload(Object.fromEntries(f),{active:f.has("active"),featured:f.has("featured")});
-      if(row.id)await http.put("/shop-locations/"+row.id,{...payload,updated_at:row.updated_at});
-      else await http.post("/shop-locations",{...payload,id:row.draftId});
+      const rawReview=String(f.get("google_review_url")??"").trim();
+      const google_review_url=reviewLink(rawReview);
+      if(rawReview&&!google_review_url)throw new Error("Cole o link direto de avaliação fornecido pelo Google, sem parâmetros extras.");
+      const fields={...payload,google_review_url};
+      const {data}=row.id
+        ? await http.put("/shop-locations/"+row.id,{...fields,updated_at:row.updated_at})
+        : await http.post("/shop-locations",{...fields,id:row.draftId});
+      if(data?.google_review_url!==google_review_url)throw new Error("Atualize a lista para conferir o que foi salvo. O link de avaliação não foi confirmado.");
       saved();
     }catch(cause){setError(cause.response?errorText(cause,"Não foi possível salvar."):cause.message||"Não foi possível salvar.");}
     finally{locked.current=false;setBusy(false);}
@@ -90,6 +102,10 @@ function AreaForm({row,close,saved}) {
           {Object.entries(areaKinds).map(([value,label])=><option value={value} key={value}>{label}</option>)}</select></label>
         <label className="text-sm">Ordem<input className={input} type="number" name="sort_order" min="0" max="9999" defaultValue={row.sort_order} required/></label>
         <label className="text-sm sm:col-span-2">Introdução SEO<textarea className={input} name="seo_intro" rows={3} maxLength={2000} defaultValue={row.seo_intro??""}/></label>
+        <label className="text-sm sm:col-span-2">Link Google para pedir avaliação (opcional)
+          <input className={input} type="url" name="google_review_url" defaultValue={row.google_review_url??""}
+            maxLength={310} placeholder="https://g.page/r/…/review"/>
+        </label>
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="active" defaultChecked={row.active}/>Ativo</label>
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" name="featured" defaultChecked={row.featured}/>Destaque</label>
       </fieldset>
@@ -97,5 +113,37 @@ function AreaForm({row,close,saved}) {
       <div className="flex gap-2"><button className={green} disabled={busy}>{busy?"Salvando…":"Salvar local"}</button>
         <button type="button" className={button} onClick={close} disabled={busy}>Cancelar</button></div>
     </form>
+  </ActionDialog>;
+}
+
+function ReviewDialog({row,close}){
+  const url=reviewLink(row.google_review_url);
+  const [notice,setNotice]=useState("");
+  const image=useRef(null);
+  async function copy(){
+    try{await navigator.clipboard.writeText(url);setNotice("Link copiado.");}
+    catch{setNotice("Não foi possível copiar automaticamente. Selecione o link abaixo.");}
+  }
+  function download(){
+    if(!image.current)return;
+    const svg=new XMLSerializer().serializeToString(image.current);
+    const file=URL.createObjectURL(new Blob([svg],{type:"image/svg+xml;charset=utf-8"}));
+    const link=document.createElement("a");
+    link.href=file;link.download="qr-avaliacao-"+row.slug+".svg";
+    link.click();setTimeout(()=>URL.revokeObjectURL(file),1000);
+  }
+  if(!url)return null;
+  return <ActionDialog title={"Avaliações: "+row.name} description="QR gerado no navegador. Abrir o link leva ao Google e não registra uma avaliação." onDismiss={close}>
+    <div className="space-y-3">
+      <QRCodeSVG ref={image} value={url} title="QR do link de avaliação do Google deste local" size={192} marginSize={4}
+        className="mx-auto h-auto max-w-full"/>
+      <label className="text-sm">Link direto<input readOnly value={url} className={input}/></label>
+      <div className="flex flex-wrap gap-2">
+        <button type="button" className={button} onClick={copy}>Copiar link</button>
+        <button type="button" className={button} onClick={download}>Baixar QR</button>
+        <a className={button} href={url} target="_blank" rel="noopener noreferrer">Abrir no Google</a>
+      </div>
+      {notice&&<p role="status" className="text-sm">{notice}</p>}
+    </div>
   </ActionDialog>;
 }

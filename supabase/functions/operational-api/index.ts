@@ -25,7 +25,7 @@ Deno.serve(async(req)=>{
     const denied=(await requirePermission("services.read"))||
       (req.method!=="GET"?await requirePermission("services.write"):null);
     if(denied)return denied;
-    const fields="id,name,slug,kind,city,region,seo_title,seo_description,seo_intro,active,featured,sort_order,updated_at";
+    const fields="id,name,slug,kind,city,region,seo_title,seo_description,seo_intro,google_review_url,active,featured,sort_order,updated_at";
     const table=()=>supabase.from("shop_service_areas");
     const invalid=()=>json({error:"Confira os dados do local."},422);
     const failed=(code:string)=>["22007","22008","23514","23502","22001"].includes(code)?invalid():
@@ -47,6 +47,12 @@ Deno.serve(async(req)=>{
     for(const [key,max] of Object.entries(limits)){
       if(typeof body?.[key]!=="string"||body[key].trim().length>max)return invalid();
       values[key]=body[key].trim();
+    }
+    if(Object.hasOwn(body,"google_review_url")){
+      if(typeof body.google_review_url!=="string")return invalid();
+      const review=body.google_review_url.trim();
+      if(review&&!/^https:\/\/(?:g\.page\/r\/[A-Za-z0-9_-]{4,128}\/review|search\.google\.com\/local\/writereview\?placeid=[A-Za-z0-9_-]{4,255})$/.test(review))return invalid();
+      values.google_review_url=review;
     }
     if(!values.name||!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(values.slug)||!["city","neighborhood","region","state"].includes(values.kind)||
       typeof body.active!=="boolean"||typeof body.featured!=="boolean"||
