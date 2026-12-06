@@ -50,7 +50,7 @@ function GrowthReport({onDismiss}){
               {region.allocation!=null&&<div className="h-3 overflow-hidden rounded bg-secondary" aria-hidden="true"><div className="h-full rounded" style={{width:region.allocation+"%",backgroundColor:tones[region.id]}}/></div>}
             </div>)}
           </figure> : null;
-  return <ActionDialog wide title="Plano de expansão ATR" description="Pesquisa privada. Preços e metas são o retrato do relatório, não resultados em tempo real." onDismiss={onDismiss}>
+  return <><ActionDialog wide title="Plano de expansão ATR" description="Pesquisa privada. Preços e metas são o retrato do relatório, não resultados em tempo real." onDismiss={onDismiss}>
     <div className="grid gap-4">
       {status==="loading"&&<p role="status">Carregando a pesquisa…</p>}
       {status==="denied"&&<p role="alert">Acesso restrito à conta autorizada na empresa principal da ATR.</p>}
@@ -102,11 +102,12 @@ function GrowthReport({onDismiss}){
         </>}
       </>}
     </div>
+  </ActionDialog>
     {detail&&<ActionDialog wide title={detail.row?detail.row.product:`Concorrentes · ${detail.region.label}`} onDismiss={()=>setDetail(null)}>
       {detail.row ? <dl className="grid gap-3 text-sm">{[["Nicho",detail.row.niche],["Posicionamento",detail.row.angle],["Preço no relatório",detail.row.price],["Canal",detail.row.channel]].map(([label,value])=><div key={label}><dt className="font-semibold">{label}</dt><dd>{value}</dd></div>)}</dl>
         : <div className="grid gap-3">{detail.region.competitors.map((table,i)=><ReportTable key={i} table={table}/>)}</div>}
     </ActionDialog>}
-  </ActionDialog>;
+  </>;
 }
 export default function PrivateGrowthPanel(){
   const [open,setOpen]=useState(false);
