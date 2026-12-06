@@ -1,3 +1,5 @@
+import { agendaSelection, buildAgenda } from "../agenda/model.mjs";
+import { capacityByAssignee } from "../work-views/capacity.mjs";
 import { matchesLedger, moveDay } from "../finance-overview/model.mjs";
 import { shopAdminAccess, draftOverview } from "../shop-admin/model.mjs";
 import { proposalState } from "../proposal-overview/model.mjs";
@@ -43,14 +45,17 @@ export const moduleStats = {
     count("Projetos cadastrados",rows.length),select("Em risco nos próximos 7 dias ou vencidos",rows,row=>projectRisk(row,today))
   ],"projects"),
   tarefas:tasks, producao:tasks,
-  capacidade:listSpec("/tasks","tasks.read",rows=>[
-    select("Tarefas abertas sem responsável",openTasks(rows),row=>!row.assignee),
-    select("Tarefas abertas com responsável",openTasks(rows),row=>Boolean(row.assignee))
-  ],"tasks"),
-  agenda:listSpec("/tasks","tasks.read",(rows,today)=>[
-    select("Tarefas abertas com prazo nos próximos 7 dias",openTasks(rows),
-      row=>row.due_date && row.due_date.slice(0,10)>=today && row.due_date.slice(0,10)<=moveDay(today,6))
-  ],"tasks"),
+  capacidade:listSpec("/tasks","tasks.read",(rows,today)=>{
+    const groups=capacityByAssignee(rows,today);
+    return [
+      count("Tarefas abertas sem responsável",groups.find(group=>!group.name)?.open.length??0),
+      count("Tarefas abertas com responsável",groups.reduce((total,group)=>total+(group.name?group.open.length:0),0)),
+    ];
+  },"tasks"),
+  agenda:listSpec("/tasks","tasks.read",(rows,today)=>{
+    const deadlines=buildAgenda({tarefa:rows,projeto:[],financeiro:[],proposta:[],comercial:[]});
+    return [count("Prazos de tarefas até 7 dias",agendaSelection(deadlines,today,"week").length)];
+  },"tasks"),
   estoque:listSpec("/products","inventory.read",rows=>[count("Produtos cadastrados",rows.length)]),
   compras:listSpec("/purchases","purchases.read",rows=>[count("Compras listadas",rows.length)]),
   locacao:listSpec("/equipments","rentals.read",rows=>[
