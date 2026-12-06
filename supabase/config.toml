@@ -17,3 +17,6 @@ verify_jwt = false
 # authenticates independently with its dedicated deployment secret.
 [functions.growth-admin-api]
 verify_jwt = false
+
+[functions.private-growth-report-api]
+verify_jwt = true
