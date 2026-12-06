@@ -29,7 +29,7 @@ Deno.serve(async request => {
     if (profileError) return reply(503,{error:"Não foi possível validar o acesso."});
     if (!reportOwnerAllowed(auth.user,profile)) return reply(403,{error:"Acesso restrito."});
     const {data,error}=await admin.from("private_growth_reports")
-      .select("research_day,markdown").eq("owner_id",auth.user.id).eq("report_key","atr-growth").maybeSingle();
+      .select("research_day,markdown,comparison").eq("owner_id",auth.user.id).eq("report_key","atr-growth").maybeSingle();
     if (error) return reply(503,{error:"Relatório indisponível."});
     return data ? reply(200,data) : reply(404,{error:"Relatório não encontrado."});
   } catch {
