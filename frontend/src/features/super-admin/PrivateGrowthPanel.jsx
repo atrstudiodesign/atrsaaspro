@@ -1,3 +1,4 @@
+import PrivateQuoteTable from "./PrivateQuoteTable";
 import { useEffect, useMemo, useState } from "react";
 import { ArrowUpRight, BarChart3, Clipboard, Download, LockKeyhole } from "lucide-react";
 import { http } from "@/lib/api";
@@ -65,10 +66,11 @@ function GrowthReport({onDismiss}){
       {status==="ready"&&!plan&&<p role="status">O material está disponível para download, mas não há uma tabela estruturada para desenhar o gráfico.</p>}
       {plan&&<>
         <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Visão do plano">
-          {[["mercados","Mercados"],...(compare?[["comparativo","Comparativo"]]:[]),["instagram","Instagram"],["acoes","Próximos passos"],["documentos","Material completo"]].map(([id,label])=><button key={id} className={action+(view===id?" border-primary text-primary":"")} type="button" aria-pressed={view===id} onClick={()=>{setFeedback("");setView(id);}}>{label}</button>)}
+          {[["mercados","Mercados"],...(compare?[["comparativo","Comparativo"]]:[]),["instagram","Instagram"],["acoes","Próximos passos"],["documentos","Material completo"],["cotacao","Cotação"]].map(([id,label])=><button key={id} className={action+(view===id?" border-primary text-primary":"")} type="button" aria-pressed={view===id} onClick={()=>{setFeedback("");setView(id);}}>{label}</button>)}
         </div>
         {view==="comparativo"&&compare&&<GrowthComparison data={compare} buttonClass={action} saveFile={saveFile}/>}
         {view==="documentos"&&<GrowthMaterials original={result.markdown} visualText={compare?.visualText} buttonClass={action} saveFile={saveFile}/>}
+        {view==="cotacao"&&<PrivateQuoteTable/>}
         {view==="mercados"&&<>
           <div className="flex flex-wrap items-end gap-3">
             <label className="grid gap-1 text-sm font-semibold">Mercado
