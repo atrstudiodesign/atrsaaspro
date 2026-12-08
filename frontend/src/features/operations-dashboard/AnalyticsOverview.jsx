@@ -41,12 +41,15 @@ export function AnalyticsIndicators({ analytics, ads, search }) {
 }
 
 export function AnalyticsSync({ feeds, synchronized }) {
-  const percent = Math.round(synchronized / feeds.length * 100);
+  const partial = feeds.filter(feed => feed.status[0] === "Dados parciais" && feed.snap && feed.metric).length;
+  const available = synchronized + partial;
+  const percent = feeds.length ? Math.round(available / feeds.length * 100) : 0;
   return <section className="atr-ops-box atr-analytics-sync">
-    <header><h2>Integrações Google</h2><small>No período selecionado</small></header>
+    <header><h2>Integrações Google</h2><small>Fontes com dados no período selecionado</small></header>
     <div className="atr-analytics-ring" style={{"--progress":`${percent}%`}}>
-      <strong>{synchronized}/{feeds.length}</strong>
+      <strong>{available}/{feeds.length}</strong>
     </div>
+    <small>{synchronized} completas · {partial} parciais · {feeds.length-available} sem dados confirmados</small>
     <ul>{feeds.map(feed => <li key={feed.id}><span>{feed.name}</span><small className={feed.status[1]}>{feed.status[0]}</small></li>)}</ul>
   </section>;
 }
