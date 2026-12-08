@@ -15,7 +15,12 @@ export default function AdegaSubscriptionPanel() {
     const controller=new AbortController();
     setLoading(true);setError("");setData(null);
     http.get("/api/adega-subscriptions",{signal:controller.signal}).then(({data:snapshot})=>{
-      if(!controller.signal.aborted) setData(snapshot);
+      if(controller.signal.aborted) return;
+      if(snapshot?.source !== "ADEGA_PRO") {
+        setError("Não foi possível identificar o Adega como origem dos dados.");
+        return;
+      }
+      setData(snapshot);
     }).catch(err=>{
       if(!controller.signal.aborted) setError(err?.response?.data?.error || "Não foi possível consultar o Adega.");
     }).finally(()=>{if(!controller.signal.aborted)setLoading(false)});
