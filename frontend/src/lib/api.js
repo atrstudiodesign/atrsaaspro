@@ -41,7 +41,7 @@ http.interceptors.request.use((config) => {
   config.baseURL = "";
   config.withCredentials = false;
 
-  if (/^\/api\/lead-hunter(?:\?|$)/.test(originalUrl)) config.url = originalUrl;
+  if (originalUrl === "/api/adega-subscriptions" || /^\/api\/lead-hunter(?:\?|$)/.test(originalUrl)) config.url = originalUrl;
   else if (originalUrl === "/dashboard" || originalUrl === "/dashboard?mode=realtime") config.url = DASHBOARD_URL + originalUrl.slice("/dashboard".length);
   else if (originalUrl === "/client-production") config.url = CLIENT_PRODUCTION_URL;
   else if (originalUrl === "/branding/logo") config.url = BRANDING_URL;
