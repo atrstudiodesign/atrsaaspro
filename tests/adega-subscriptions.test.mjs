@@ -26,3 +26,14 @@ test("returns known data only to the owner; source secret never leaves server re
  assert.equal(out.data.received.amount,null);
  assert.equal((await run({sourceError:true})).out.code,502);
 });
+
+test("the Command Center uses real Adega data and honest states on other system tabs", async()=>{
+ const {readFileSync}=await import("node:fs");
+ const panel=readFileSync(new URL("../frontend/src/features/super-admin/CommandCenterProducts.jsx",import.meta.url),"utf8");
+ const page=readFileSync(new URL("../frontend/src/pages/SuperAdmin.jsx",import.meta.url),"utf8");
+ assert.match(panel,/defaultValue="adega"/);
+ assert.match(panel,/<TabsContent value="adega"[^>]*><AdegaSubscriptionPanel\/>/);
+ assert.match(panel,/<NotConnected product="Bella PDV Pro"\/>/);
+ assert.match(panel,/<NotConnected product="ATR OS"\/>/);
+ assert.match(page,/Command center[\s\S]*canManageVercel\s*\? <CommandCenterProducts/);
+});

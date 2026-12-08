@@ -33,7 +33,7 @@ export default function AdegaSubscriptionPanel() {
     <div className="flex flex-wrap items-center justify-between gap-3">
       <div><p className="text-xs font-semibold uppercase text-primary">Central de assinaturas · consulta</p>
       <h2 id="adega-subscriptions-heading" className="font-display text-lg font-semibold">Adega Pro · assinaturas e indicações</h2>
-      <p className="text-xs text-muted-foreground">Dados do Adega, sem alteração de planos ou cobranças. Bella PDV e ATR OS ainda não conectados.</p></div>
+      <p className="text-xs text-muted-foreground">Dados do Adega, sem alteração de planos ou cobranças.</p></div>
       <button type="button" disabled={loading} onClick={()=>setAttempt(x=>x+1)} className="rounded-md border border-border px-3 py-2 text-sm font-semibold disabled:opacity-50">Atualizar</button>
     </div>
     {loading&&<p role="status" className="text-sm">Consultando o Adega Pro…</p>}
