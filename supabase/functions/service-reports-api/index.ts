@@ -60,7 +60,7 @@ Deno.serve(async(req:Request)=>{
   if(root==="reports"&&id&&req.method==="DELETE"){
    if(!canWrite(ctx))return json({error:"Sem permissão para excluir relatórios."},403);
    const {data:current,error:readError}=await a.from("service_reports").select("id,status").eq("tenant_id",tenantId).eq("id",id).maybeSingle();if(readError)throw readError;if(!current)return json({error:"Relatório não encontrado."},404);if(current.status!=="draft")return json({error:"Somente relatórios em rascunho podem ser excluídos."},409);
-   const {error}=await a.from("service_reports").delete().eq("tenant_id",tenantId).eq("id",id);if(error)throw error;
+   const {data:deleted,error}=await a.from("service_reports").delete().eq("tenant_id",tenantId).eq("id",id).eq("status","draft").select("id").maybeSingle();if(error)throw error;if(!deleted)return json({error:"Relatório não está mais em rascunho."},409);
    await a.from("audit_logs").insert({tenant_id:tenantId,actor_id:ctx.user.id,action:"service_report.delete",entity_type:"service_report",entity_id:id});return json({ok:true});
   }
   if(root==="reports"&&id&&parts[2]==="issue"&&req.method==="POST"){
@@ -70,7 +70,9 @@ Deno.serve(async(req:Request)=>{
   }
   if(root==="reports"&&id&&parts[2]==="deliver"&&req.method==="POST"){
    if(!canWrite(ctx))return json({error:"Sem permissão para entregar relatórios."},403);
-   const {data,error}=await a.from("service_reports").update({status:"delivered",delivered_at:new Date().toISOString(),issued_at:new Date().toISOString()}).eq("tenant_id",tenantId).eq("id",id).in("status",["draft","issued"]).select("id").maybeSingle();if(error)throw error;if(!data)return json({error:"Relatório não encontrado ou já arquivado."},409);
+   const {data:current,error:readError}=await a.from("service_reports").select("status,issued_at").eq("tenant_id",tenantId).eq("id",id).maybeSingle();if(readError)throw readError;if(!current||!["draft","issued"].includes(current.status))return json({error:"Relatório indisponível para entrega."},409);
+   const now=new Date().toISOString();
+   const {data,error}=await a.from("service_reports").update({status:"delivered",delivered_at:now,issued_at:current.issued_at||now}).eq("tenant_id",tenantId).eq("id",id).eq("status",current.status).select("id").maybeSingle();if(error)throw error;if(!data)return json({error:"Relatório não encontrado ou já arquivado."},409);
    await a.from("audit_logs").insert({tenant_id:tenantId,actor_id:ctx.user.id,action:"service_report.deliver",entity_type:"service_report",entity_id:id});return json(await getReport(a,tenantId,id));
   }
   if(root==="reports"&&req.method==="POST"&&!id){
@@ -117,5 +119,5 @@ Deno.serve(async(req:Request)=>{
    return json(await getReport(a,tenantId,report.id),201);
   }
   return json({error:"Rota não encontrada."},404);
- }catch(error){console.error("service-reports-api",error);return json({error:(error as Error)?.message||"Falha ao processar relatório."},500);}
+ }catch(error){console.error("service-reports-api",error);return json({error:"Falha ao processar relatório."},500);}
 });
