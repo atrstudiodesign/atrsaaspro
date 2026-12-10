@@ -10,9 +10,16 @@ import { toast } from "sonner";
 import { http, brlFull, apiError } from "@/lib/api";
 import { Field, Modal, PageHeader, inputCls, useForm } from "@/components/ui-kit";
 import { useAuth } from "@/context/AuthContext";
+import { useSearchParams } from "react-router-dom";
+import ClientPortalAccess from "@/features/client-portal/ClientPortalAccess";
 
 export default function PortalCliente(){
  const {user}=useAuth();
+ const [params]=useSearchParams();
+ const clientId=params.get("cadastro");
+ if(clientId&&user?.is_super_admin===true&&user.role!=="client"&&user.tenant_id){
+  return <ClientPortalAccess key={JSON.stringify([user.id,user.tenant_id,clientId])} tenantId={user.tenant_id} clientId={clientId}/>;
+ }
  return <PortalWorkspace key={`${user?.id||""}:${user?.tenant_id||""}:${user?.role||""}`} user={user}/>;
 }
 

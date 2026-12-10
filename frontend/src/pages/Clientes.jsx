@@ -4,7 +4,7 @@ import { clientKind, clientTags, hasClientContact, matchesClientRecord, paginate
 import ClientBilling from "@/components/ClientBilling";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { useLocation } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { Plus, Search, Building2, UserRound, RefreshCw, MapPin, SlidersHorizontal, X, Target, FileSignature, FolderKanban, Wallet } from "lucide-react";
 import { toast } from "sonner";
 import { http, apiError } from "@/lib/api";
@@ -302,6 +302,7 @@ function ClientDirectory({user}) {
               {tags.length>0&&<ul aria-label="Tags" className="mb-3 flex flex-wrap gap-1">{tags.slice(0,4).map((tag,index)=><li key={tag+index} className="rounded-full border border-border px-2 py-1 text-[10px]">{tag}</li>)}{tags.length>4&&<li className="rounded-full border border-border px-2 py-1 text-[10px]">+{tags.length-4} tags</li>}</ul>}
               <footer className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
                 <button type="button" className="atr-ops-link" onClick={()=>open360(item)}>Abrir visão 360°</button>
+                {user?.is_super_admin===true && user.role!=="client" && <Link className="atr-ops-link" to={`/app/portal-cliente?cadastro=${encodeURIComponent(item.id)}`}>Configurar acesso ao painel</Link>}
                 <RecordActions testIdPrefix={"client-"+item.id} title={item.name} text={(hasClientContact(item)?item.email||item.whatsapp||item.phone:"Sem contato")+" · "+(location||"Sem localidade")} onEdit={canEdit?()=>openEdit(item):null} onDelete={canEdit?()=>remove(item.id):null} document={{type:"FICHA DE CLIENTE",number:String(item.id).slice(0,8).toUpperCase(),title:item.name,subtitle:item.legal_name||"Cadastro de cliente",company:user?.tenant_name||"ATR Studio",issuer:documentIssuerFromUser(user),recipient:[{label:"Documento",value:item.tax_id||"Não informado"},{label:"E-mail",value:item.email||"Não informado"},{label:"Telefone",value:item.whatsapp||item.phone||"Não informado"},{label:"Localidade",value:location||"Não informada"}],sections:[{title:"Tags",content:normalizeClientTags(item.tags)||"Sem tags"},{title:"Observações",content:item.notes||"Sem observações."}],responsible:user?.name||"Responsável"}}/>
               </footer>
             </article>;
