@@ -6,7 +6,6 @@ import { AtrLogo } from "@/components/Brand";
 const CAMPAIGN_START = Date.parse("2026-12-11T03:00:00Z");
 const CAMPAIGN_END = Date.parse("2026-12-12T03:00:00Z");
 const SEEN_KEY = "atr-saas-ativacao-2026-12-11";
-const QUOTE = "";
 const CONTACT = "https://wa.me/5511939026928?text=" + encodeURIComponent(
   "Olá! Quero solicitar a ativação do ATR SaaS Pro na campanha de 11/12: 30 dias grátis e R$ 29,90 no 60º dia. Podem confirmar a disponibilidade?"
 );
@@ -64,7 +63,7 @@ export default function ActivationCampaign() {
       <Dialog.Portal>
         <Dialog.Overlay className="fixed inset-0 z-[80] bg-black/75" />
         <Dialog.Content
-          className="fixed left-1/2 top-1/2 z-[81] max-h-[90dvh] w-[calc(100%-1.5rem)] max-w-xl -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-2xl border border-[#a5cb38] bg-[#07180e] p-5 text-white shadow-2xl sm:p-8"
+          className="fixed left-1/2 top-1/2 z-[81] max-h-[90dvh] w-[92vw] max-w-xl -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-2xl border border-[#a5cb38] bg-[#07180e] p-5 text-white shadow-2xl sm:p-8"
           onOpenAutoFocus={(event) => {
             event.preventDefault();
             closeRef.current?.focus();
@@ -109,7 +108,7 @@ export default function ActivationCampaign() {
             Solicite pelo WhatsApp até 23h59 de Brasília. A equipe confirma a vaga e as condições antes de ativar. Clicar não gera cobrança.
           </p>
           <p className="mt-2 text-xs leading-5 text-white/75">
-            *Preço-base em reais. {QUOTE || "O equivalente em moeda local é confirmado no atendimento."}
+            *Equivalentes aproximados: € 4,83 · US$ 5,21 (<a className="underline" href="https://dadosabertos.bcb.gov.br/dataset/taxas-de-cambio-todos-os-boletins-diarios" target="_blank" rel="noopener noreferrer">PTAX, 11/12</a>) · Kz 4.774,76 (<a className="underline" href="https://bancosol.ao/?lang=pt" target="_blank" rel="noopener noreferrer">Banco Sol, 08/12</a>). O câmbio varia; não é valor fixo de cobrança.
           </p>
         </Dialog.Content>
       </Dialog.Portal>
