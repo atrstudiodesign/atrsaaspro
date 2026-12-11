@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { PageHeader, inputCls } from "@/components/ui-kit";
 import { apiError, http } from "@/lib/api";
+import ClientProjectDashboard from "@/components/ClientProjectDashboard";
 import { portalAccessView } from "./access-model.mjs";
 
 const secondary = "rounded-md border border-border px-3 py-2 text-sm";
@@ -16,14 +17,15 @@ export default function ClientPortalAccess({ tenantId, clientId }) {
   const [showCreate, setShowCreate] = useState(false);
   const [form, setForm] = useState(blank);
   const [selected, setSelected] = useState("");
+  const [preview, setPreview] = useState(false);
   const inFlight = useRef(false);
   const refresh = useCallback(async (signal) => {
     try {
-      const results = await Promise.all(["/clients", "/admin/client-links", "/admin/users", "/admin/memberships"]
+      const results = await Promise.all(["/clients", "/admin/client-links", "/admin/users", "/admin/memberships", "/projects"]
         .map(path => http.get(path, { signal })));
-      const [clients, links, users, memberships] = results.map(result => result.data);
-      if (![clients, links, users, memberships].every(Array.isArray)) throw new Error("Resposta incompleta");
-      if (!signal?.aborted) setRecords({ clients, links, users, memberships });
+      const [clients, links, users, memberships, projects] = results.map(result => result.data);
+      if (![clients, links, users, memberships, projects].every(Array.isArray)) throw new Error("Resposta incompleta");
+      if (!signal?.aborted) setRecords({ clients, links, users, memberships, projects });
     } catch {
       if (signal?.aborted) return;
       setRecords(null);
@@ -38,6 +40,7 @@ export default function ClientPortalAccess({ tenantId, clientId }) {
 
   const view = records && portalAccessView({ tenantId, clientId, ...records });
   const { client, activeLinks, candidates } = view || {};
+  const previewProjects = records?.projects.filter(project => project.tenant_id === tenantId && project.client_id === clientId) || [];
   const run = async (task) => {
     if (!client || inFlight.current) return;
     inFlight.current = true;
@@ -84,6 +87,7 @@ export default function ClientPortalAccess({ tenantId, clientId }) {
     } catch { setError("Não foi possível copiar. Use o link de entrada exibido abaixo."); }
   };
 
+  if (preview && client) return <div className="rise space-y-4" data-testid="client-admin-preview"><button type="button" className={secondary} onClick={()=>setPreview(false)}>Voltar à configuração de acesso</button><PageHeader title={`Visualização administrativa · ${client.name}`} subtitle="Prévia dos projetos deste cliente. Somente consulta, sem trocar de sessão ou agir em nome do cliente."/><ClientProjectDashboard key={`${tenantId}:${clientId}`} projects={previewProjects} readOnly/></div>;
   return <div className="rise mx-auto max-w-3xl space-y-4" data-testid="client-portal-access">
     <Link to="/app/clientes" className="text-sm font-semibold text-primary underline">Voltar para Clientes</Link>
     <PageHeader title={client ? `Acesso ao painel · ${client.name}` : "Acesso ao painel do cliente"}
@@ -99,14 +103,14 @@ export default function ClientPortalAccess({ tenantId, clientId }) {
         {activeLinks.length ? <><p className="text-sm font-semibold text-primary">Acesso vinculado</p><ul className="list-inside list-disc text-sm">
           {activeLinks.map(item => <li key={item.id}>{records.users.find(u => u.id === item.user_id)?.email || "Usuário vinculado"}</li>)}
         </ul></> : <p className="text-sm text-muted-foreground">Nenhum login ativo está vinculado a este cadastro.</p>}
-        {showCreate ? <form onSubmit={create} className="grid gap-3 sm:grid-cols-2">
+        {!activeLinks.length && (showCreate ? <form onSubmit={create} className="grid gap-3 sm:grid-cols-2">
           <label className="text-sm">Nome<input className={inputCls} autoComplete="off" required value={form.name} onChange={e => setForm({...form, name:e.target.value})}/></label>
           <label className="text-sm">E-mail do cliente<input className={inputCls} type="email" autoComplete="off" required value={form.email} onChange={e => setForm({...form, email:e.target.value})}/></label>
           <label className="text-sm">Senha temporária<input className={inputCls} type="password" autoComplete="new-password" required minLength={8} value={form.password} onChange={e => setForm({...form, password:e.target.value})}/></label>
           <div className="flex flex-wrap items-end gap-2 sm:col-span-2"><button disabled={busy} className={primary} type="submit">Criar login</button><button type="button" disabled={busy} className={secondary} onClick={() => {setShowCreate(false);setForm(blank);}}>Cancelar</button></div>
-        </form> : <button type="button" disabled={busy} className={secondary} onClick={() => {setError("");setShowCreate(true);}}>Cadastrar novo login</button>}
+        </form> : <button type="button" disabled={busy} className={secondary} onClick={() => {setError("");setShowCreate(true);}}>Cadastrar novo login</button>)}
       </section>
-      <form onSubmit={link} className="space-y-3 rounded-xl border border-border bg-card p-4">
+      {!activeLinks.length && <form onSubmit={link} className="space-y-3 rounded-xl border border-border bg-card p-4">
         <h2 className="font-semibold">2. Vincular ao cadastro {client.name}</h2>
         {candidates.length ? <div className="flex flex-wrap items-end gap-3">
           <label className="min-w-[12rem] flex-1 text-sm">Login do cliente<select value={selected} onChange={e => setSelected(e.target.value)} className={inputCls} required>
@@ -115,11 +119,12 @@ export default function ClientPortalAccess({ tenantId, clientId }) {
           </select></label>
           <button disabled={busy || !selected} type="submit" className={primary}>Liberar acesso ao painel</button>
         </div> : <p className="text-sm text-muted-foreground">Nenhum login disponível para vincular. A lista só mostra usuários com perfil Cliente nesta empresa e sem outro vínculo ativo.</p>}
-      </form>
+      </form>}
+      <section className="space-y-3 rounded-xl border border-border bg-card p-4"><h2 className="font-semibold">Visualizar painel do cliente</h2><p className="text-sm text-muted-foreground">Consulte os projetos, cronograma e checklist deste cadastro sem sair da sua sessão administrativa.</p><button type="button" className={primary} onClick={()=>setPreview(true)}>Visualizar painel do cliente</button></section>
       {activeLinks.length > 0 && <section className="space-y-3 rounded-xl border border-border bg-card p-4">
         <h2 className="font-semibold">3. Compartilhar o link de entrada</h2>
         <p className="text-sm text-muted-foreground">O cliente usa o próprio e-mail e senha. Este link não libera acesso sem login.</p>
-        <div className="flex flex-wrap items-center gap-3"><button type="button" className={secondary} onClick={copy}>Copiar link do portal</button><Link className="text-sm text-primary underline" to="/app/portal-cliente">Abrir entrada do portal</Link></div>
+        <div className="flex flex-wrap items-center gap-3"><button type="button" className={secondary} onClick={copy}>Copiar link do portal</button><span className="text-xs text-muted-foreground">Para testar o login real, abra o link copiado em uma janela anônima.</span></div>
       </section>}
       <Link className="inline-block text-sm text-primary underline" to="/app/portal-cliente">Administração geral dos portais</Link>
     </>}
