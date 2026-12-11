@@ -21,6 +21,7 @@ Deno.serve(async(req)=>{
  const {data:links,error:linkError}=await db.from("client_user_links").select("id,permissions").eq("user_id",user.id).eq("tenant_id",project.tenant_id).eq("client_id",project.client_id).eq("is_active",true);
  if(linkError)throw linkError;
  const isClient=(memberships||[]).some((m:any)=>m.role==="client")&&(links||[]).some((link:any)=>link.permissions?.["portal.projects.read"]===true);
+ const canEditTasks=(memberships||[]).some((m:any)=>["owner","admin","manager"].includes(m.role));
  const canReadTasks=!!member||(isClient&&(links||[]).some((link:any)=>link.permissions?.["portal.tasks.read"]===true));
  if(!member&&!isClient)return json({error:"Acesso negado ao projeto"},403);
  const scope={tenant_id:project.tenant_id,client_id:project.client_id,project_id:project.id};
@@ -35,7 +36,7 @@ Deno.serve(async(req)=>{
    ]);
    if(stages.error||messages.error||files.error||tasks.error||products.error)throw stages.error||messages.error||files.error||tasks.error||products.error;
    const signed=await Promise.all((files.data||[]).map(async(f:any)=>({...f,url:(await db.storage.from("project-portal-files").createSignedUrl(f.storage_path,300)).data?.signedUrl||null})));
-   return json({project,can_manage:!!member,stages:stages.data,messages:messages.data,files:signed,tasks:canReadTasks?tasks.data:[],products:products.data});
+   return json({project,can_manage:!!member,can_edit_tasks:canEditTasks,stages:stages.data,messages:messages.data,files:signed,tasks:canReadTasks?tasks.data:[],products:products.data});
   }
   return json({error:"Rota não encontrada"},404);
  }
@@ -64,6 +65,14 @@ Deno.serve(async(req)=>{
    if(error){await db.storage.from("project-portal-files").remove([path]);throw error;}
    return json(data,201);
   }
+ }
+ if(req.method==="PATCH"&&kind==="tasks"){
+  if(!canEditTasks)return json({error:"Somente a equipe autorizada pode alterar o checklist"},403);
+  const body=await req.json(),id=String(body.id||""),status=String(body.status||"");
+  if(!uuid.test(id)||!["pending","in_progress","editing","in_review","done","approved"].includes(status))return json({error:"Tarefa ou estado inválido"},400);
+  const {data,error}=await db.from("project_portal_tasks").update({status,updated_at:new Date().toISOString()}).match({...scope,id}).select("id,status").maybeSingle();
+  if(error)throw error;
+  return data?json(data):json({error:"Tarefa não encontrada"},404);
  }
  if(req.method==="PATCH"&&kind==="stages"&&member){
   const body=await req.json(),id=String(body.id||""),status=String(body.status||"");
