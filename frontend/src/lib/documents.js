@@ -51,7 +51,7 @@ function renderReceipt({ type, number, title, subtitle, recipient, rows, total, 
 function renderContract({ number, title, recipient, rows, total, notes, issuer, sections, responsible, signature, issued, currency = "BRL" }) {
   const issuerName = issuer.legal_name || "ATR Studio";
   const client = recipient.find((item) => /cliente/i.test(item?.label || ""))?.value || "CLIENTE";
-  const commercialTerms = sections.find((section) => /condiç|pagamento/i.test(section?.title || ""))?.content || "Conforme proposta comercial aprovada pelas partes.";
+  const commercialTerms = (sections.find((section) => /pagamento/i.test(section?.title || "")) || sections.find((section) => /condiç/i.test(section?.title || "")))?.content || "Conforme proposta comercial aprovada pelas partes.";
   const scope = rows.length ? rows.map((row, index) => `${index + 1}. ${row.description} — ${row.quantity ?? 1} x ${row.unit != null ? money(row.unit, currency) : "valor conforme proposta"}`).join("\n") : title || "Serviços conforme proposta comercial.";
   const signatureImage = safeSignature(signature?.image || signature?.signature_data);
   return `<main class="contract printable-mode" data-mode="contract">

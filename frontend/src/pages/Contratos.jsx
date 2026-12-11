@@ -8,11 +8,11 @@ import {
   Plus, RefreshCw, RotateCcw, Search, ShieldCheck, SlidersHorizontal, Truck, X
 } from "lucide-react";
 import { toast } from "sonner";
-import { http, brlFull, apiError } from "@/lib/api";
+import { http, apiError } from "@/lib/api";
 import { Field, inputCls, PageHeader } from "@/components/ui-kit";
 import RecordActions from "@/components/RecordActions";
 import { useAuth } from "@/context/AuthContext";
-import { documentIssuerFromUser } from "@/lib/documents";
+import { documentIssuerFromUser, formatDocumentMoney } from "@/lib/documents";
 
 const fmtDate=(value)=>value?new Date(String(value).slice(0,10)+"T12:00:00").toLocaleDateString("pt-BR"):"—";
 const todayIso=()=>new Date().toISOString().slice(0,10);
@@ -134,7 +134,9 @@ export default function Contratos(){
   const upcoming=[...summary.ending].sort((a,b)=>a.remaining-b.remaining).slice(0,4);
   const groups=groupContracts(filtered);
   const partial=!loading&&!showArchived&&(!sources.contracts||!sources.proposals||!sources.archived);
-  const showValue=(value)=>Number.isFinite(value)?brlFull(value):"Não informado";
+  const contractCurrency=c=>{const value=c.rowType==="legacy_proposal"?c.currency:c.source_snapshot?.proposal?.currency;return ["BRL","EUR","USD"].includes(value)?value:"BRL";};
+  const showValue=(value,currency="BRL")=>Number.isFinite(value)?formatDocumentMoney(value,currency):"Não informado";
+  const activeAmounts=[...new Set(summary.active.map(contractCurrency))].map(currency=>showValue(summary.active.filter(c=>contractCurrency(c)===currency).reduce((sum,c)=>sum+c.value,0),currency)).join(" · ");
   const refresh=async()=>{setLoading(true);try{await fetchAll();}finally{setLoading(false);}};
   const viewContracts=(archive)=>{setShowArchived(archive);setQuery("");setStatusFilter("all");setRenewalFilter("all");};
 
@@ -196,11 +198,11 @@ export default function Contratos(){
         {label:"Renovação",value:renewalLabel[contract.renewal_mode||"manual"]},{label:"Pagamento",value:contract.payment_terms||contract.payment_method||"A combinar"},
         {label:"Status",value:statusLabel[contract.status]||contract.status}
       ],
-      rows,total:contract.total,
+      rows,total:contract.total,currency:contractCurrency(contract),
       sections:[
         {title:"1. Objeto e escopo",content:contract.scope||"Escopo conforme itens deste contrato."},
         {title:"2. Condições específicas",content:contract.contract_terms||"Condições conforme proposta aprovada."},
-        {title:"3. Pagamento",content:contract.payment_terms||contract.payment_method||"A combinar"},
+        {title:"3. Pagamento",content:[contract.payment_terms||contract.payment_method||"A combinar",contract.source_snapshot?.proposal?.installments?`Parcelamento comercial: ${contract.source_snapshot.proposal.installments}x sem juros`:""].filter(Boolean).join("\n")},
         {title:"4. Vigência, prazo e garantia",content:`Vigência: ${fmtDate(contract.effective_start||contract.start_forecast)} a ${fmtDate(contract.effective_end||contract.valid_until)}. Prazo operacional: ${contract.delivery_days?`${contract.delivery_days} dias úteis`:"a combinar"}. Garantia: ${contract.warranty_days?`${contract.warranty_days} dias`:"conforme escopo"}.`},
         {title:"5. Renovação",content:`${renewalLabel[contract.renewal_mode||"manual"]}. Aviso operacional: ${contract.renewal_notice_days??30} dias antes do término.`},
         {title:"6. Aceite",content:contract.acceptance_terms||"O aceite confirma ciência e concordância com este instrumento."},
@@ -224,7 +226,7 @@ export default function Contratos(){
     />
     <ModuleOverview title="Carteira de contratos" loading={loading} actionLabel="Ver carteira por cliente"
       description="Indicadores de contratos registrados. Propostas aguardando geração e locações não entram nos valores em vigor."
-      cards={[["Contratos em vigor",sources.contracts?summary.active.length:null],["Vencem em até 30 dias",sources.contracts?summary.ending.length:null],["Valor em vigor",sources.contracts&&summary.active.every(x=>Number.isFinite(x.value))?brlFull(summary.value):null],["Propostas aguardando contrato",sources.contracts&&sources.proposals&&sources.archived?pendingProposals.length:null]]}>
+      cards={[["Contratos em vigor",sources.contracts?summary.active.length:null],["Vencem em até 30 dias",sources.contracts?summary.ending.length:null],["Valor em vigor",sources.contracts&&summary.active.every(x=>Number.isFinite(x.value))?activeAmounts||"—":null],["Propostas aguardando contrato",sources.contracts&&sources.proposals&&sources.archived?pendingProposals.length:null]]}>
       <div className="atr-contract-charts">
         <section className="atr-ops-box atr-contract-chart" aria-label="Contratos por situação"><h3>Contratos por situação</h3><small>Apenas documentos efetivamente gerados.</small>
           {loading?<p>Carregando…</p>:!sources.contracts?<p>Não foi possível confirmar os contratos.</p>:!actual.length?<p>Nenhum contrato ativo nesta carteira.</p>:<ul>{summary.status.map(([label,n])=><li key={label}><div><span>{statusLabel[label]||"Não informado"}</span><strong>{n}</strong></div><div className="atr-contract-track" aria-hidden="true"><span style={{width:(n/actual.length*100)+"%"}}/></div></li>)}</ul>}
@@ -257,13 +259,13 @@ export default function Contratos(){
           const Icon=contract.icon||FileSignature,persistent=contract.rowType==="commercial_contract";
           return <article key={`${contract.rowType}-${contract.id}`} className="atr-ops-box" data-testid="contract-card">
             <div className="flex items-start gap-2"><span className="atr-ops-kpiico"><Icon size={16}/></span><div className="min-w-0 flex-1"><h3 className="text-sm font-semibold">{contract.name||contract.type}</h3><small>{contract.displayId} · {contract.type}{persistent?` · v${contract.version||1}`:""}</small></div><span className={`rounded-full border px-2 py-1 text-[10px] ${badgeClass(contract.visualStatus)}`}>{statusLabel[contract.visualStatus]||"Status não informado"}</span></div>
-            <dl><div><dt>Valor</dt><dd className="font-semibold">{showValue(contract.value)}</dd></div><div><dt>{persistent?"Fim da vigência":"Prazo"}</dt><dd>{fmtDate(contract.date)}</dd></div>
+            <dl><div><dt>Valor</dt><dd className="font-semibold">{showValue(contract.value,contractCurrency(contract))}</dd></div><div><dt>{persistent?"Fim da vigência":"Prazo"}</dt><dd>{fmtDate(contract.date)}</dd></div>
             {persistent&&<><div><dt>Renovação</dt><dd>{renewalLabel[contract.renewal_mode]||"Não informada"}</dd></div><div><dt>Responsável</dt><dd>{contract.owner_name||"Não definido"}</dd></div></>}</dl>
             {persistent&&<details className="mb-3 rounded-md border border-border px-2 py-1.5"><summary className="cursor-pointer">Vigência e próxima ação</summary><div className="mt-2 space-y-1"><small>Início: {fmtDate(contract.effective_start||contract.start_forecast)} · aviso: {contract.renewal_notice_days??"—"} dias antes</small><small>{contract.next_action_at?fmtDate(contract.next_action_at):"Sem próxima ação"}{contract.next_action_note?` · ${contract.next_action_note}`:""}</small>{contract.signed_at&&<small className="flex items-center gap-1"><CheckCircle2 size={12}/>Assinado em {fmtDate(contract.signed_at)}</small>}</div></details>}
             {showArchived&&persistent?<div className="flex justify-end"><button onClick={()=>restoreContract(contract)} className="inline-flex h-8 items-center gap-1.5 rounded-md border border-primary/30 px-3 text-xs font-semibold text-primary"><RotateCcw size={13}/> Restaurar</button></div>:persistent?<div className="flex flex-wrap justify-end gap-1.5">
                 <button onClick={()=>openLifecycle(contract)} className="h-8 rounded-md border border-primary/30 px-2.5 text-xs font-semibold text-primary">Gerenciar</button>
                 <button onClick={()=>createVersion(contract)} title="Criar nova versão" className="inline-flex h-8 items-center gap-1 rounded-md border border-border px-2 text-xs font-semibold text-muted-foreground hover:text-primary"><Plus size={13}/> Versão</button>
-                <RecordActions testIdPrefix={`contract-${contract.id}`} title={contract.title} text={`${contract.client_name} · ${contract.contract_number} · ${brlFull(contract.total)} · ${contract.status}`} document={documentFor(contract)}/>
+                <RecordActions testIdPrefix={`contract-${contract.id}`} title={contract.title} text={`${contract.client_name} · ${contract.contract_number} · ${showValue(Number(contract.total),contractCurrency(contract))} · ${contract.status}`} document={documentFor(contract)}/>
                 <button type="button" onClick={()=>contract.status==="draft"&&!contract.signed_at?deleteContract(contract):archiveContract(contract)} title={contract.status==="draft"&&!contract.signed_at?"Excluir rascunho definitivamente":"Retirar da lista ativa (arquivar; contrato assinado não pode ser excluído)"} className="inline-flex h-8 items-center gap-1 rounded-md border border-border px-2 text-xs text-muted-foreground hover:text-destructive"><Archive size={13}/>{contract.status==="draft"&&!contract.signed_at?"Excluir":"Retirar"}</button>
               </div>:contract.rowType==="legacy_proposal"?<div className="flex justify-end"><button onClick={()=>syncOne(contract)} className="inline-flex h-8 items-center gap-1.5 rounded-md bg-primary px-3 text-xs font-semibold text-primary-foreground"><RefreshCw size={13}/> Gerar contrato</button></div>:<RecordActions testIdPrefix={`contract-${contract.id}`} title={contract.name} text={`${contract.client} · ${contract.type} · ${showValue(contract.value)}`} onEdit={()=>{window.location.href="/app/locacao";}}/>}
           </article>;
@@ -284,7 +286,7 @@ export default function Contratos(){
           <Field label="Avisar antes (dias)"><input type="number" min="0" max="365" value={lifecycle.renewal_notice_days} onChange={e=>setLifecycle(v=>({...v,renewal_notice_days:e.target.value}))} className={inputCls}/></Field>
           <Field label="Próxima ação"><input type="date" value={lifecycle.next_action_at||""} onChange={e=>setLifecycle(v=>({...v,next_action_at:e.target.value}))} className={inputCls}/></Field>
           <Field label="Descrição da próxima ação"><input value={lifecycle.next_action_note} onChange={e=>setLifecycle(v=>({...v,next_action_note:e.target.value}))} placeholder="Ex.: confirmar renovação, reajuste, novo escopo" className={inputCls}/></Field>
-          <div className="md:col-span-2 rounded-xl border border-border bg-secondary/20 p-4 text-xs text-muted-foreground"><p><strong className="text-foreground">Valor:</strong> {brlFull(editing.total)}</p><p className="mt-1"><strong className="text-foreground">Pagamento:</strong> {editing.payment_terms||editing.payment_method||"A combinar"}</p><p className="mt-1"><strong className="text-foreground">Serviço:</strong> {editing.service_category||editing.title}</p><p className="mt-1"><strong className="text-foreground">Assinatura:</strong> {editing.signed_at?`assinada em ${fmtDate(editing.signed_at)} por ${editing.signer_name||"cliente"}`:"ainda não registrada"}</p></div>
+          <div className="md:col-span-2 rounded-xl border border-border bg-secondary/20 p-4 text-xs text-muted-foreground"><p><strong className="text-foreground">Valor:</strong> {showValue(Number(editing.total),contractCurrency(editing))}</p><p className="mt-1"><strong className="text-foreground">Pagamento:</strong> {editing.payment_terms||editing.payment_method||"A combinar"}</p><p className="mt-1"><strong className="text-foreground">Serviço:</strong> {editing.service_category||editing.title}</p><p className="mt-1"><strong className="text-foreground">Assinatura:</strong> {editing.signed_at?`assinada em ${fmtDate(editing.signed_at)} por ${editing.signer_name||"cliente"}`:"ainda não registrada"}</p></div>
         </div>
         <div className="flex justify-end gap-2 border-t border-border p-4"><button type="button" onClick={()=>setEditing(null)} className="rounded-md border border-border px-4 py-2.5 text-sm font-semibold">Cancelar</button><button type="submit" disabled={saving} className="rounded-md bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground disabled:opacity-50">{saving?"Salvando...":"Salvar gestão do contrato"}</button></div>
       </form>
