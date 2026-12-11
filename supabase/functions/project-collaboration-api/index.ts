@@ -28,6 +28,39 @@ Deno.serve(async(req)=>{
  const kind=url.searchParams.get("kind")||"overview";
  const table=kind==="stages"?"project_portal_stages":kind==="messages"?"project_portal_messages":kind==="files"?"project_portal_files":"";
  if(req.method==="GET"){
+  if(kind==="commercial"){
+   const canReadCommercial=(memberships||[]).some((m:any)=>["owner","admin","manager"].includes(m.role))||(isClient&&(links||[]).some((link:any)=>link.permissions?.["portal.proposals.read"]===true));
+   if(!canReadCommercial)return json({error:"Seu acesso não permite consultar documentos comerciais"},403);
+   const commercialScope={tenant_id:project.tenant_id,client_id:project.client_id};
+   const [proposals,contracts]=await Promise.all([
+    db.from("proposals").select("id,number,title,document_kind,status,valid_until,total,currency,scope,approved_at,accepted_at,signed_at").match(commercialScope).is("archived_at",null).in("status",["sent","approved","accepted","signed"]).order("created_at",{ascending:false}),
+    db.from("commercial_contracts").select("id,proposal_id,contract_number,version,title,status,scope,items,total,effective_start,effective_end,signed_at").match(commercialScope).is("archived_at",null).in("status",["active","signed"]).order("version",{ascending:false})
+   ]);
+   if(proposals.error||contracts.error)throw proposals.error||contracts.error;
+   const proposalRows=proposals.data||[],contractRows=contracts.data||[];
+   const proposalIds=proposalRows.map(p=>p.id),contractIds=contractRows.map(c=>c.id);
+   const [items,services]=await Promise.all([
+    proposalIds.length?db.from("proposal_items").select("id,proposal_id,description,quantity,total,sort_order").eq("tenant_id",project.tenant_id).in("proposal_id",proposalIds).order("sort_order"):Promise.resolve({data:[],error:null}),
+    contractIds.length?db.from("contract_services").select("id,contract_id,service_name,service_type,domain").eq("tenant_id",project.tenant_id).in("contract_id",contractIds):Promise.resolve({data:[],error:null})
+   ]);
+   if(items.error||services.error)throw items.error||services.error;
+   const itemFields=(item:any)=>({description:String(item?.description||""),quantity:item?.quantity??null,total:item?.total??null});
+   const seen=new Set<string>();
+   const documents:any[]=[];
+   for(const contract of contractRows){
+    const key=contract.proposal_id||contract.id;
+    if(seen.has(key))continue;seen.add(key);
+    const linked=proposalRows.find(p=>p.id===contract.proposal_id);
+    const contractItems=Array.isArray(contract.items)?contract.items.map(itemFields):[];
+    const linkedServices=(services.data||[]).filter(x=>x.contract_id===contract.id).map(x=>({description:x.service_name,service_type:x.service_type,domain:x.domain}));
+    documents.push({id:contract.id,kind:"contract",number:contract.contract_number,title:contract.title,status:contract.status,scope:contract.scope,total:contract.total,currency:linked?.currency||null,effective_start:contract.effective_start,effective_end:contract.effective_end,source_proposal:linked?{number:linked.number,kind:linked.document_kind}:null,items:contractItems,services:linkedServices});
+   }
+   for(const proposal of proposalRows){
+    if(seen.has(proposal.id))continue;
+    documents.push({id:proposal.id,kind:proposal.document_kind==="budget"?"budget":"proposal",number:proposal.number,title:proposal.title,status:proposal.status,scope:proposal.scope,total:proposal.total,currency:proposal.currency,valid_until:proposal.valid_until,items:(items.data||[]).filter(x=>x.proposal_id===proposal.id).map(itemFields),services:[]});
+   }
+   return json({project_id:project.id,tenant_id:project.tenant_id,client_id:project.client_id,documents});
+  }
   if(kind==="overview"){
    const [stages,messages,files,tasks,products]=await Promise.all([
     ...["project_portal_stages","project_portal_messages","project_portal_files"].map(t=>db.from(t).select("*").match(scope).order(t==="project_portal_stages"?"sort_order":"created_at",{ascending:true}).limit(200)),
