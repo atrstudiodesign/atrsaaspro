@@ -5,8 +5,8 @@ import { apiError, http } from "@/lib/api";
 import ClientProjectDashboard from "@/components/ClientProjectDashboard";
 import { portalAccessView } from "./access-model.mjs";
 
-const secondary = "rounded-md border border-border px-3 py-2 text-sm";
-const primary = "rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-50";
+const secondary = "min-h-[44px] max-w-full break-words rounded-md border border-border px-3 py-2 text-sm";
+const primary = "min-h-[44px] max-w-full break-words rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-50";
 const blank = { name: "", email: "", password: "" };
 
 export default function ClientPortalAccess({ tenantId, clientId }) {
@@ -87,8 +87,8 @@ export default function ClientPortalAccess({ tenantId, clientId }) {
     } catch { setError("Não foi possível copiar. Use o link de entrada exibido abaixo."); }
   };
 
-  if (preview && client) return <div className="rise space-y-4" data-testid="client-admin-preview"><button type="button" className={secondary} onClick={()=>setPreview(false)}>Voltar à configuração de acesso</button><PageHeader title={`Visualização administrativa · ${client.name}`} subtitle="Acompanhamento dos projetos deste cliente. Atualize o checklist com sua própria autorização administrativa, sem trocar de sessão."/><ClientProjectDashboard key={`${tenantId}:${clientId}`} projects={previewProjects} readOnly/></div>;
-  return <div className="rise mx-auto max-w-3xl space-y-4" data-testid="client-portal-access">
+  if (preview && client) return <div className="rise min-w-0 space-y-4 break-words" data-testid="client-admin-preview"><button type="button" className={secondary} onClick={()=>setPreview(false)}>Voltar à configuração de acesso</button><PageHeader title={`Visualização administrativa · ${client.name}`} subtitle="Acompanhamento dos projetos deste cliente. Atualize o checklist com sua própria autorização administrativa, sem trocar de sessão."/><ClientProjectDashboard key={`${tenantId}:${clientId}`} projects={previewProjects} readOnly/></div>;
+  return <div className="rise mx-auto min-w-0 max-w-3xl space-y-4 break-words" data-testid="client-portal-access">
     <Link to="/app/clientes" className="text-sm font-semibold text-primary underline">Voltar para Clientes</Link>
     <PageHeader title={client ? `Acesso ao painel · ${client.name}` : "Acesso ao painel do cliente"}
       subtitle="Use o cadastro existente para liberar o portal com login."/>
@@ -113,7 +113,7 @@ export default function ClientPortalAccess({ tenantId, clientId }) {
       {!activeLinks.length && <form onSubmit={link} className="space-y-3 rounded-xl border border-border bg-card p-4">
         <h2 className="font-semibold">2. Vincular ao cadastro {client.name}</h2>
         {candidates.length ? <div className="flex flex-wrap items-end gap-3">
-          <label className="min-w-[12rem] flex-1 text-sm">Login do cliente<select value={selected} onChange={e => setSelected(e.target.value)} className={inputCls} required>
+          <label className="w-full min-w-0 flex-1 text-sm sm:min-w-[12rem]">Login do cliente<select value={selected} onChange={e => setSelected(e.target.value)} className={inputCls} required>
             <option value="">Escolha o login pelo e-mail</option>
             {candidates.map(u => <option key={u.id} value={u.id}>{u.name} · {u.email}</option>)}
           </select></label>
