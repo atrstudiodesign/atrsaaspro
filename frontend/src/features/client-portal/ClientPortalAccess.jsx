@@ -87,7 +87,7 @@ export default function ClientPortalAccess({ tenantId, clientId }) {
     } catch { setError("Não foi possível copiar. Use o link de entrada exibido abaixo."); }
   };
 
-  if (preview && client) return <div className="rise space-y-4" data-testid="client-admin-preview"><button type="button" className={secondary} onClick={()=>setPreview(false)}>Voltar à configuração de acesso</button><PageHeader title={`Visualização administrativa · ${client.name}`} subtitle="Prévia dos projetos deste cliente. Somente consulta, sem trocar de sessão ou agir em nome do cliente."/><ClientProjectDashboard key={`${tenantId}:${clientId}`} projects={previewProjects} readOnly/></div>;
+  if (preview && client) return <div className="rise space-y-4" data-testid="client-admin-preview"><button type="button" className={secondary} onClick={()=>setPreview(false)}>Voltar à configuração de acesso</button><PageHeader title={`Visualização administrativa · ${client.name}`} subtitle="Acompanhamento dos projetos deste cliente. Atualize o checklist com sua própria autorização administrativa, sem trocar de sessão."/><ClientProjectDashboard key={`${tenantId}:${clientId}`} projects={previewProjects} readOnly/></div>;
   return <div className="rise mx-auto max-w-3xl space-y-4" data-testid="client-portal-access">
     <Link to="/app/clientes" className="text-sm font-semibold text-primary underline">Voltar para Clientes</Link>
     <PageHeader title={client ? `Acesso ao painel · ${client.name}` : "Acesso ao painel do cliente"}
@@ -120,7 +120,7 @@ export default function ClientPortalAccess({ tenantId, clientId }) {
           <button disabled={busy || !selected} type="submit" className={primary}>Liberar acesso ao painel</button>
         </div> : <p className="text-sm text-muted-foreground">Nenhum login disponível para vincular. A lista só mostra usuários com perfil Cliente nesta empresa e sem outro vínculo ativo.</p>}
       </form>}
-      <section className="space-y-3 rounded-xl border border-border bg-card p-4"><h2 className="font-semibold">Visualizar painel do cliente</h2><p className="text-sm text-muted-foreground">Consulte os projetos, cronograma e checklist deste cadastro sem sair da sua sessão administrativa.</p><button type="button" className={primary} onClick={()=>setPreview(true)}>Visualizar painel do cliente</button></section>
+      <section className="space-y-3 rounded-xl border border-border bg-card p-4"><h2 className="font-semibold">Visualizar painel do cliente</h2><p className="text-sm text-muted-foreground">Consulte os projetos e o cronograma e atualize o checklist sem sair da sua sessão administrativa.</p><button type="button" className={primary} onClick={()=>setPreview(true)}>Visualizar painel do cliente</button></section>
       {activeLinks.length > 0 && <section className="space-y-3 rounded-xl border border-border bg-card p-4">
         <h2 className="font-semibold">3. Compartilhar o link de entrada</h2>
         <p className="text-sm text-muted-foreground">O cliente usa o próprio e-mail e senha. Este link não libera acesso sem login.</p>
