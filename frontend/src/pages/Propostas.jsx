@@ -40,7 +40,7 @@ export default function Propostas(){
   const {state}=useLocation();
   const hunterPrefillDone=useRef(false);
   const [templates,setTemplates]=useState([]),[proposals,setProposals]=useState([]),[archivedProposals,setArchivedProposals]=useState([]),[services,setServices]=useState([]),[siteServices,setSiteServices]=useState([]),[clients,setClients]=useState([]),[opportunities,setOpportunities]=useState([]),[query,setQuery]=useState(""),[showArchived,setShowArchived]=useState(false);
-  useEffect(()=>{if(typeof state?.dashboardSearch==="string")setQuery(state.dashboardSearch);},[state?.searchToken]);
+  useEffect(()=>{if(typeof state?.dashboardSearch==="string")setQuery(state.dashboardSearch);},[state?.searchToken,state?.dashboardSearch]);
   const [kindFilter,setKindFilter]=useState("all"),[statusFilter,setStatusFilter]=useState("all");
   const [sourceState,setSourceState]=useState({}),[loading,setLoading]=useState(true);
   const seq=useRef({value:0});

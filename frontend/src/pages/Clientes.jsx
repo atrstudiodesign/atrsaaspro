@@ -2,7 +2,7 @@ import { ModuleOverview } from "@/features/module-overviews/ModuleOverview";
 import "@/features/clients/portfolio.css";
 import { clientKind, clientTags, hasClientContact, matchesClientRecord, paginateClients, selectClients, summarizeClients } from "@/features/clients/portfolio.mjs";
 import ClientBilling from "@/components/ClientBilling";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Link, useLocation } from "react-router-dom";
 import { Plus, Search, Building2, UserRound, RefreshCw, MapPin, SlidersHorizontal, X, Target, FileSignature, FolderKanban, Wallet } from "lucide-react";
@@ -157,7 +157,7 @@ function ClientDirectory({user}) {
     } finally { setSaving(false); }
   };
 
-  const open360 = async (client) => {
+  const open360 = useCallback(async (client) => {
     const version=++requests.current.detail;
     setDetail(client);
     setDetailLoading(true);
@@ -183,7 +183,7 @@ function ClientDirectory({user}) {
     } finally {
       if(version===requests.current.detail)setDetailLoading(false);
     }
-  };
+  },[items]);
   const close360=()=>{requests.current.detail++;setDetail(null);};
   const openedSearch=useRef(null);
   useEffect(()=>{
@@ -191,7 +191,7 @@ function ClientDirectory({user}) {
     if(!id||source!=="ready"||openedSearch.current===state?.searchToken)return;
     const client=items.find(item=>String(item.id)===String(id));
     if(client){openedSearch.current=state?.searchToken;open360(client);}
-  },[state?.clientId,state?.searchToken,source,items]);
+  },[state?.clientId,state?.searchToken,source,items,open360]);
 
   const reportRowsForPeriod = (records, field) => records.filter(record => {
     const raw = record[field] || record.created_at;
