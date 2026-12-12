@@ -203,6 +203,7 @@ export default function OperationsDashboard(){
         </Box>)}
       </div>}
     </section>
+    <DashboardLauncher />
     {marketing && <div className="atr-dashboard-columns">
       {smallChart(ga4, "sessions", "Sessões no período")}
       <Box className="atr-marketing-panel"><h2>Marketing</h2><small>Indicadores de desempenho dos canais</small>{periodControls}<AnalyticsIndicators analytics={ga4} ads={ads} search={search}/></Box>

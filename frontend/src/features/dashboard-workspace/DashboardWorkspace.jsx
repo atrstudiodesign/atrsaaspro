@@ -3,7 +3,7 @@ import { ArrowUpRight, ChevronDown, LayoutGrid, X } from "lucide-react";
 import { Link, useLocation, useNavigate, useOutletContext } from "react-router-dom";
 import "./workspace.css";
 
-const primaryModules = ["clientes", "crm", "projetos", "tarefas", "financeiro", "conta-google"];
+const primaryModules = ["clientes", "crm", "propostas", "projetos", "tarefas", "financeiro", "relatorios", "conta-google"];
 
 export function DashboardLauncher({ hideHeading = false }) {
   const groups = useOutletContext() || [];
@@ -13,7 +13,7 @@ export function DashboardLauncher({ hideHeading = false }) {
 
   return (
     <section className="dashboard-launcher" aria-labelledby={hideHeading ? undefined : "dashboard-launcher-title"}>
-      {!hideHeading && <h2 id="dashboard-launcher-title"><LayoutGrid size={16} aria-hidden="true" /> Aplicativos</h2>}
+      {!hideHeading && <h2 id="dashboard-launcher-title"><LayoutGrid size={16} aria-hidden="true" /> Funcionalidades principais</h2>}
       {primary.length > 0 && <div className="dashboard-launcher-tiles">
         {primary.map(({ id, to, label, icon: Icon }) => (
           <Link key={id} to={to} className="dashboard-app-tile">
