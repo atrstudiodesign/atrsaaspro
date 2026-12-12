@@ -1,0 +1,49 @@
+/* Dashboard visual: scoped to the operations home; data and access remain unchanged. */
+[data-operations-shell]:has(.atr-analytics:not(.atr-operator-window)) .auma-workspace{background:#f5f6fe;color:#141a38}
+[data-operations-shell]:has(.atr-analytics:not(.atr-operator-window)) .app-main{background:#f5f6fe!important;color:#141a38}
+[data-operations-shell]:has(.atr-analytics:not(.atr-operator-window)) .topbar{background:#f5f6fe!important;border-color:#e0e4f3;color:#151936}
+[data-operations-shell]:has(.atr-analytics:not(.atr-operator-window)) .topbar .atr-ops-heading p{color:#626a88}
+[data-operations-shell]:has(.atr-analytics:not(.atr-operator-window)) .atr-ops-global-search>button{background:#fff;border-color:#d6daf1;color:#485170}
+[data-operations-shell]:has(.atr-analytics:not(.atr-operator-window)) #workspace-navigation{background:#101a43!important;border-color:#242b59}
+[data-operations-shell]:has(.atr-analytics:not(.atr-operator-window)) .sidenav-menu-header{background:#080a0c;border-color:#27315a}
+[data-operations-shell]:has(.atr-analytics:not(.atr-operator-window)) .atr-ops-brand{width:155px;height:58px;object-fit:contain}
+[data-operations-shell]:has(.atr-analytics:not(.atr-operator-window)) .atr-ops-sidebar-links a[aria-current=page]{background:#6123e8!important;color:white!important;box-shadow:none!important}
+[data-operations-shell]:has(.atr-analytics:not(.atr-operator-window)) .atr-ops-sidebar-links :is(a,summary):hover{background:#283268}
+.atr-analytics:not(.atr-operator-window){--ops-bg:#f5f6fe;--ops-panel:#fff;--ops-border:#dce1f4;--ops-text:#141a38;--ops-muted:#5b6587;--ops-accent:#6123e8;color:var(--ops-text);gap:14px}
+.atr-analytics:not(.atr-operator-window) .atr-ops-box{background:#fff!important;border:1px solid #dce1f4!important;box-shadow:0 3px 12px #2533690b;border-radius:14px!important}
+.atr-analytics:not(.atr-operator-window) .atr-ops-live{color:#536284}
+.atr-analytics:not(.atr-operator-window) :is(.atr-ops-command-link,.atr-ops-period label,.atr-ops-period button){color:#253256;background:#fff;border-color:#dce1f4}
+.atr-analytics:not(.atr-operator-window) .atr-ops-new{background:#6324e8;border-color:#6324e8;color:#fff}
+.atr-analytics:not(.atr-operator-window) .atr-digest-tabs{border-color:#dce1f4;gap:8px}
+.atr-analytics:not(.atr-operator-window) .atr-digest-tabs button{color:#283255;background:transparent}
+.atr-analytics:not(.atr-operator-window) .atr-digest-tabs button[aria-pressed=true]{background:#6023e9;color:#fff;border-color:#6023e9}
+.atr-analytics:not(.atr-operator-window) .atr-dashboard-totals{grid-template-columns:repeat(5,minmax(0,1fr));gap:12px}
+.atr-analytics:not(.atr-operator-window) .atr-dashboard-total{min-height:94px;padding:16px;border-left:4px solid #6924f5!important;background:#f3ecff!important;color:#202042}
+.atr-analytics:not(.atr-operator-window) .atr-dashboard-total:nth-child(2){border-left-color:#087bf4!important;background:#ebf5ff!important}
+.atr-analytics:not(.atr-operator-window) .atr-dashboard-total:nth-child(3){border-left-color:#0ab24f!important;background:#e8faef!important}
+.atr-analytics:not(.atr-operator-window) .atr-dashboard-total:nth-child(4){border-left-color:#ef5b61!important;background:#fff0f1!important}
+.atr-analytics:not(.atr-operator-window) .atr-dashboard-total:nth-child(5){border-left-color:#fa9a14!important;background:#fff5e6!important}
+.atr-analytics:not(.atr-operator-window) .atr-dashboard-total>svg{color:#6523e5}
+.atr-analytics:not(.atr-operator-window) .atr-dashboard-total strong{font-size:1.5rem}
+.atr-analytics:not(.atr-operator-window) .atr-analytics-indicator{color:#fff!important;border:0!important;background:#7928ed!important}
+.atr-analytics:not(.atr-operator-window) .atr-analytics-indicator:nth-child(2){background:#0b70ee!important}
+.atr-analytics:not(.atr-operator-window) .atr-analytics-indicator:nth-child(3){background:#03aa4d!important}
+.atr-analytics:not(.atr-operator-window) .atr-analytics-indicator:nth-child(4){background:#f18b00!important}
+.atr-analytics:not(.atr-operator-window) .atr-analytics-indicator :is(span,strong,svg){color:white!important}
+.atr-analytics:not(.atr-operator-window) .atr-dashboard-columns{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)}
+.atr-analytics:not(.atr-operator-window) .atr-ops-chart{height:205px}
+.atr-analytics:not(.atr-operator-window) .atr-ops-plot{background:#fff;color:#5b6587}
+.atr-quick-access,.atr-google-overview{padding:20px!important}
+.atr-quick-access-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:14px}
+.atr-quick-access-grid :is(a,button){display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:8px;min-height:90px;padding:14px;border:0;border-radius:10px;background:#f0e8ff;color:#5420cb;text-align:left;font-weight:700}
+.atr-quick-access-grid :is(a,button):nth-child(2){background:#e2f2ff;color:#0066cb}.atr-quick-access-grid :is(a,button):nth-child(3){background:#e1f9e9;color:#087d35}.atr-quick-access-grid :is(a,button):nth-child(4){background:#fff0d6;color:#9c5700}
+.atr-google-overview{border:1px solid #dce1f4;border-radius:16px;background:#fff}
+.atr-google-overview>header{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:16px;flex-wrap:wrap}
+.atr-google-overview>header h2{font-size:1.2rem}.atr-google-overview-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.atr-google-card>header{display:flex;gap:10px;align-items:center}.atr-google-card-stats{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:15px 0}.atr-google-card-stats>div{background:#f2efff;padding:10px;border-radius:8px}.atr-google-card-stats>div:nth-child(2){background:#eef5ff}.atr-google-card-stats strong{font-size:1.25rem}.atr-google-card .atr-ops-link{margin-top:10px;color:#5721d4}
+@media(max-width:1000px){.atr-analytics:not(.atr-operator-window) .atr-dashboard-totals{grid-template-columns:repeat(3,minmax(0,1fr))}.atr-analytics:not(.atr-operator-window) .atr-dashboard-columns{grid-template-columns:1fr}}
+@media(max-width:640px){.atr-analytics:not(.atr-operator-window) .atr-dashboard-totals,.atr-google-overview-grid,.atr-quick-access-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.atr-google-overview,.atr-quick-access{padding:14px!important}}
+.atr-dashboard-actions-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:12px}
+.atr-marketing-panel .atr-analytics-indicators{grid-template-columns:repeat(2,minmax(0,1fr));margin-top:10px}
+.atr-marketing-panel .atr-ops-period{margin-top:8px}
+@media(max-width:900px){.atr-dashboard-actions-grid{grid-template-columns:1fr}}

@@ -6,7 +6,7 @@ import { ModuleOverview } from "@/features/module-overviews/ModuleOverview";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Archive, Copy, ExternalLink, FileCheck2, FileSignature, FileText, Pencil, Plus, ReceiptText, RotateCcw, Search, Sparkles, Trash2, UserPlus, X, Share2, Printer } from "lucide-react";
 import { toast } from "sonner";
-import { useSearchParams } from "react-router-dom";
+import { useLocation, useSearchParams } from "react-router-dom";
 import { http, apiError } from "@/lib/api";
 import { Field, inputCls, PageHeader } from "@/components/ui-kit";
 import { useAuth } from "@/context/AuthContext";
@@ -37,8 +37,10 @@ function SignaturePad({value,onChange}){
 export default function Propostas(){
   const {user}=useAuth();
   const [searchParams,setSearchParams]=useSearchParams();
+  const {state}=useLocation();
   const hunterPrefillDone=useRef(false);
   const [templates,setTemplates]=useState([]),[proposals,setProposals]=useState([]),[archivedProposals,setArchivedProposals]=useState([]),[services,setServices]=useState([]),[siteServices,setSiteServices]=useState([]),[clients,setClients]=useState([]),[opportunities,setOpportunities]=useState([]),[query,setQuery]=useState(""),[showArchived,setShowArchived]=useState(false);
+  useEffect(()=>{if(typeof state?.dashboardSearch==="string")setQuery(state.dashboardSearch);},[state?.searchToken,state?.dashboardSearch]);
   const [kindFilter,setKindFilter]=useState("all"),[statusFilter,setStatusFilter]=useState("all");
   const [sourceState,setSourceState]=useState({}),[loading,setLoading]=useState(true);
   const seq=useRef({value:0});

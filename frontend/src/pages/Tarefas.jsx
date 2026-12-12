@@ -21,6 +21,7 @@ export default function Tarefas(){
  const niche=user?.tenant?.niche_code||"servicos",profile=nicheProfile(niche),taskTitle=nicheLabel(niche,"tarefas","Tarefas");
  const {fields:taskFields,nicheName}=useNicheFields("task_fields");
  const [items,setItems]=useState([]),[projects,setProjects]=useState([]),[open,setOpen]=useState(false),[query,setQuery]=useState(()=>typeof state?.dashboardSearch==="string"?state.dashboardSearch:""),[editingId,setEditingId]=useState(null);
+  useEffect(()=>{if(typeof state?.dashboardSearch==="string")setQuery(state.dashboardSearch);},[state?.searchToken,state?.dashboardSearch]);
  const f=useForm({title:"",project_id:"",assignee:"",priority:"media",status:"todo",start_date:"",due_date:"",hours:"",niche_data:{}});
  const setNicheValue=(key,value)=>f.setForm(state=>({...state,niche_data:{...(state.niche_data||{}),[key]:value}}));
  const [stage,setStage]=useState("all"),[urgency,setUrgency]=useState("all"),[limits,setLimits]=useState({});
