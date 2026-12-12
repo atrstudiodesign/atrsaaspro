@@ -10,3 +10,8 @@
 .atr-crm-cards dt{color:var(--ops-muted);font-size:11px}
 .atr-crm-cards dd{margin:2px 0 0;}
 @media(max-width:720px){.atr-crm-overview{grid-template-columns:minmax(0,1fr)}}
+.atr-crm-cards{grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr))}
+.atr-crm-cards article>div:first-child{align-items:flex-start}
+.atr-crm-cards article>div:first-child>div{min-width:0;flex:1}
+.atr-crm-cards article>div:first-child>span{flex:none;white-space:nowrap;overflow-wrap:normal;color:#176844;border-color:#9bceb3;background:#eaf8ef}
+.dark .atr-crm-cards article>div:first-child>span{color:#a1e9b3;border-color:#45694c;background:#1b3323}
