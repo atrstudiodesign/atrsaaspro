@@ -32,6 +32,7 @@ export default function Financeiro() {
   const [scheduleForm, setScheduleForm] = useState({description:"",kind:"receber",amount:"",first_due_date:"",installment_count:"",category:"Geral",project_id:"",client:""});
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState(() => typeof state?.dashboardSearch === "string" ? state.dashboardSearch : "");
+  useEffect(()=>{if(typeof state?.dashboardSearch==="string")setQuery(state.dashboardSearch);},[state?.searchToken]);
   const [ledgerStatus,setLedgerStatus] = useState(() => state?.dashboardLedgerStatus === "late" ? "late" : "open");
   const [preset,setPreset] = useState("all"), [start,setStart] = useState(""), [end,setEnd] = useState("");
   const [review,setReview] = useState(false);

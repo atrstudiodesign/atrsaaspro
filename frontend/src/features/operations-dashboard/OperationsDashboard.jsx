@@ -1,6 +1,7 @@
 import ModuleDigest from "./ModuleDigest";
 import { AnalyticsIndicators, AnalyticsSearch, AnalyticsSync } from "./AnalyticsOverview";
 import "./analytics.css";
+import "./dashboard-colorido.css";
 import { Suspense, lazy, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { AlertTriangle, ArrowRight, CalendarDays, CheckCircle2, ClipboardList, FolderKanban, FileSignature, Wallet, LayoutDashboard, LayoutGrid, LoaderCircle, Plus, RefreshCw, Users, Wrench } from "lucide-react";
@@ -158,7 +159,7 @@ export default function OperationsDashboard(){
       <h2>{title}</h2>
       <small>{feed?.name}{feed?.dataThrough && <> · Dados até <time dateTime={feed.dataThrough}>{feed.dataThrough.split("-").reverse().join("/")}</time></>}</small>
       <Suspense fallback={<div className="atr-ops-chart" />}>
-        <Charts daily={feed?.metric?.daily} series={[{key,name:title,color:"#9afa26"}]} view={view} />
+        <Charts daily={feed?.metric?.daily} series={[{key,name:title,color:"#6523eb"}]} view={view} />
       </Suspense>
     </Box>
   );
@@ -201,19 +202,36 @@ export default function OperationsDashboard(){
           {sourceProblem(sources[key]) && <small>{sourceProblem(sources[key])}</small>}</div>
         </Box>)}
       </div>}
-      {marketing && <>
-        {periodControls}
-        <AnalyticsIndicators analytics={ga4} ads={ads} search={search} />
-      </>}
     </section>
-    <div className={marketing ? "atr-dashboard-columns" : undefined}>
+    {marketing && <div className="atr-dashboard-columns">
+      {smallChart(ga4, "sessions", "Sessões no período")}
+      <Box className="atr-marketing-panel"><h2>Marketing</h2><small>Indicadores de desempenho dos canais</small>{periodControls}<AnalyticsIndicators analytics={ga4} ads={ads} search={search}/></Box>
+    </div>}
+    <div className="atr-dashboard-actions-grid">
+    <section className="atr-quick-access atr-ops-box" aria-label="Acessos rápidos">
+      <h2>Acessos rápidos</h2><small>Principais ações do dia a dia</small>
+      <div className="atr-quick-access-grid">
+        {allowed("crm.read") && <Link to="/app/propostas"><FileSignature size={22}/><span>Propostas</span></Link>}
+        {allowed("clients.read") && <Link to="/app/clientes"><Users size={22}/><span>Clientes</span></Link>}
+        {taskCreate && <button type="button" onClick={()=>setNewTask(true)}><ClipboardList size={22}/><span>Nova tarefa</span></button>}
+        {allowed("finance.read") && <Link to="/app/financeiro"><Wallet size={22}/><span>Financeiro</span></Link>}
+      </div>
+    </section>
       <Box>
         <header className="atr-ops-paneltitle"><h2>O que precisa de atenção agora</h2>{attention.length>0&&<button type="button" className="atr-ops-command-link" aria-haspopup="dialog" onClick={()=>setCategoriesOpen(true)}>Ver por categoria</button>}</header>
         {attentionRows.slice(0,5).map(renderAttentionRow)}
         {!attentionRows.length && <p className="atr-ops-blank">{attention.some(item => !sources[item.key]) ? "Consultando pendências…" : attention.some(item => sources[item.key]?.state !== "ready") ? "Nenhuma pendência nas fontes confirmadas." : "Nenhuma pendência neste momento."}</p>}
       </Box>
-      {marketing && smallChart(ga4, "sessions", "Sessões no período")}
     </div>
+    {marketing && <section className="atr-google-overview" aria-labelledby="atr-google-overview-title">
+      <header><div><h2 id="atr-google-overview-title">Desempenho Google</h2><small>Fontes e métricas disponíveis para a empresa ativa</small></div>{periodControls}</header>
+      <div className="atr-google-overview-grid">{[ga4,search,ads,business].filter(Boolean).map(feed=><Box key={feed.id} className="atr-google-card">
+        <header><ProviderMark provider={feed}/><div><h2>{feed.name}</h2><small>{feed.status[0]}</small></div></header>
+        <div className="atr-google-card-stats">{feed.stats.slice(0,2).map(([key,label])=><div key={key}><small>{label}</small><strong>{amount(feed.metric?.[key],key==="cost"?feed.metric?.currency:undefined)}</strong></div>)}</div>
+        <Suspense fallback={<div className="atr-ops-chart"/>}>{feed.metric?.daily?.length ? <Charts daily={feed.metric.daily} series={feed.stats.slice(0,2).map(([key,name],i)=>({key,name,color:i?"#fd8a12":"#6924f5",currency:key==="cost"?feed.metric.currency:null}))}/> : <div className="atr-ops-plot-empty">{feed.status[0]==="Sincronizado"?"Sem série diária no período":feed.status[0]}</div>}</Suspense>
+        <ButtonLink to={feed.link}>Abrir {feed.name}</ButtonLink>
+      </Box>)}</div>
+    </section>}
     </>} />
     {categoriesOpen && <ActionDialog wide title="Pendências por categoria" onDismiss={()=>setCategoriesOpen(false)}>
     <div className="atr-ops atr-operator-window">
