@@ -28,3 +28,10 @@
  [data-operations-shell] .app-page[data-atr-module] .auma-page-actions{justify-content:flex-start}
  [data-operations-shell] .app-page[data-atr-module] .auma-workspace-form[data-auma-dialog-size=compact]{max-width:100%;max-height:100dvh}
 }
+/* Keep navigation readable in both themes, including every internal module. */
+[data-operations-shell] #workspace-navigation{background:#101a43!important;border-color:#26315f!important}
+[data-operations-shell] #workspace-navigation .sidenav-menu-header{background:#0b1233!important;border-color:#26315f!important}
+[data-operations-shell] #workspace-navigation .atr-ops-sidebar-links :is(a,summary){color:#e5eaff!important}
+[data-operations-shell] #workspace-navigation .atr-ops-sidebar-links :is(a,summary):hover{background:#283268!important}
+[data-operations-shell] #workspace-navigation .atr-ops-sidebar-links a[aria-current=page]{background:#6326e7!important;color:#fff!important;box-shadow:none!important}
+[data-operations-shell] #workspace-navigation .atr-ops-sidebar-links details>div{border-color:#626f9f}
