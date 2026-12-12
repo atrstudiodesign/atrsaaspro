@@ -47,3 +47,11 @@
 .atr-marketing-panel .atr-analytics-indicators{grid-template-columns:repeat(2,minmax(0,1fr));margin-top:10px}
 .atr-marketing-panel .atr-ops-period{margin-top:8px}
 @media(max-width:900px){.atr-dashboard-actions-grid{grid-template-columns:1fr}}
+
+/* Keep the principal modules visible and readable in either workspace theme. */
+.atr-analytics:not(.atr-operator-window) .dashboard-launcher{--launcher-panel:#fff;--launcher-border:#dce1f4;--launcher-accent:#6123e8;color:#141a38;width:100%;max-width:none;padding:18px;border-radius:14px}
+.atr-analytics:not(.atr-operator-window) .dashboard-launcher h2{font-size:14px;color:#141a38}
+.atr-analytics:not(.atr-operator-window) .dashboard-app-tile{color:#252b4d;background:#f7f5ff;border-color:#e2ddf7}
+.atr-analytics:not(.atr-operator-window) .dashboard-app-tile:hover{border-color:#8657e9;background:#f0eaff}
+.atr-analytics:not(.atr-operator-window) .dashboard-launcher summary{color:#4e29b8}
+.atr-analytics:not(.atr-operator-window) .dashboard-launcher-groups h3{color:#485170}
