@@ -7,3 +7,19 @@
 .atr-login-features{display:grid;gap:12px;margin-top:30px}.atr-login-features div{display:flex;align-items:center;gap:12px;color:#e9ecfb;font-size:14px}.atr-login-features svg{color:#a994ff}
 .atr-login-form{align-self:center;width:100%;padding:52px;max-width:510px;margin:auto;color:#171a39}.atr-login-form h1{margin-top:0;font-size:30px}.atr-login-form>p{color:#68718c}.atr-login-form label{color:#424b68;font-size:13px}.atr-login-form input{background:#f8f9ff;color:#141a38;border-color:#cfd6eb;min-height:48px}.atr-login-form input:focus{border-color:#6924e7;box-shadow:0 0 0 3px #6924e722}.atr-login-form a{color:#5d2bd7}.atr-login-form button[type=submit]{display:flex;align-items:center;justify-content:center;gap:10px;background:#6326e7;color:#fff;min-height:48px}.atr-login-password-wrap{position:relative}.atr-login-password-wrap input{padding-right:48px}.atr-login-reveal{position:absolute;right:12px;top:50%;transform:translateY(-36%);border:0;background:transparent;color:#68718c;padding:5px}.atr-login-mobile-brand{display:none}
 @media(max-width:720px){.atr-login-page{padding:16px}.atr-login-shell{display:block;min-height:auto}.atr-login-intro{padding:24px}.atr-login-intro-content{padding:22px 0 4px}.atr-login-intro h2{font-size:29px;margin:14px 0 8px}.atr-login-intro p{font-size:13px}.atr-login-features,.atr-login-intro>small{display:none}.atr-login-intro .atr-login-brand{display:none}.atr-login-mobile-brand{display:inline-block;margin-bottom:24px;background:#000;padding:2px 8px;border-radius:6px}.atr-login-form{padding:28px 24px 34px}.atr-login-form h1{font-size:26px}}
+/* The login has its own light surface even when the user's workspace is dark. */
+.atr-login-page .atr-login-form input[type="email"],
+.atr-login-page .atr-login-form input[type="password"],
+.atr-login-page .atr-login-form input[type="text"]{background:#f7f8fe!important;color:#17203d!important;border:1px solid #cbd2e7!important;box-shadow:none;caret-color:#6326e7}
+.atr-login-page .atr-login-form input::placeholder{color:#77819b;opacity:1}
+.atr-login-page .atr-login-form input:focus{outline:0;border-color:#7041e8!important;box-shadow:0 0 0 3px #7041e826!important}
+.atr-login-page .atr-login-form input:-webkit-autofill{-webkit-text-fill-color:#17203d!important;-webkit-box-shadow:0 0 0 1000px #f7f8fe inset!important}
+.atr-login-intro .atr-login-brand{background:transparent;padding:0}
+.atr-login-intro .atr-login-brand img{mix-blend-mode:screen}
+.atr-login-form{padding:56px 54px}
+.atr-login-form h1{line-height:1.15;letter-spacing:-.035em}
+.atr-login-form>p{line-height:1.55}
+.atr-login-form label{font-weight:600}
+.atr-login-form button[type=submit]{border-radius:9px;box-shadow:0 8px 20px #6024db28}
+.atr-login-form button[type=submit]:focus-visible,.atr-login-reveal:focus-visible{outline:3px solid #aa91ff;outline-offset:3px}
+@media(max-width:720px){.atr-login-form{padding:28px 24px 34px}}
