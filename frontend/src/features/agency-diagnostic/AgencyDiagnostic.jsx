@@ -1,5 +1,6 @@
 import {useEffect,useState} from "react";
 import {useAuth} from "@/context/AuthContext";
+import {DiagnosticAi} from "@/features/agency-diagnostic-ai/DiagnosticAi";
 import {FUNCTIONS_BASE} from "@/lib/runtimeConfig";
 import {PILLARS,LEVELS,VERSION,questionId,assess,radarPoints,compareAssessments} from "./model.mjs";
 
@@ -94,6 +95,7 @@ function Diagnostic({academyLink}){
    <Radar metrics={latest.metrics}/>
    <ul className="grid gap-2 sm:grid-cols-2">{latest.metrics.map(m=>{const change=delta?.find(d=>d.id===m.id)?.delta;return <li key={m.id} className="rounded-md border border-border p-2 text-sm">{m.label}: <strong>{m.score}/100</strong>{Number.isFinite(change)&&<span> · {change>0?"+":""}{change} pts na última comparação</span>}</li>})}</ul>
    {latest.priorities.length?<ol className="list-decimal space-y-1 pl-5 text-sm">{latest.priorities.map(m=><li key={m.id}><strong>{m.label}:</strong> {m.action}{academyLink?.(m.label)}</li>)}</ol>:<p className="text-sm">Todos os pilares estão na pontuação máxima declarada. Revise a avaliação quando o processo mudar.</p>}
+   {durable&&latest.id&&latest.priorities.length>0&&<DiagnosticAi assessmentId={latest.id}/>}
    <details><summary className="cursor-pointer font-semibold">{durable?"Histórico da empresa":"Histórico nesta tela"} ({history.length})</summary>
     <ul className="mt-2 space-y-2">{history.map((record,i)=><li key={record.createdAt+"-"+i} className="rounded-md border border-border p-2 text-sm"><strong>{formatter.format(record.createdAt)} · v{record.version}</strong><p>{record.metrics.map(m=>m.label+" "+m.score+"/100").join(" · ")}</p></li>)}</ul>
    </details>

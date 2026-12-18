@@ -1,0 +1,58 @@
+name: Agency Diagnostic AI Isolated
+on:
+  push:
+    branches: ['codex/agency-diagnostic-ai']
+  pull_request:
+    paths:
+      - 'supabase/functions/agency-diagnostic-ai/**'
+      - 'supabase/migrations/*_agency_diagnostic_ai_quota.sql'
+      - 'supabase/tests/agency_diagnostic_ai_quota.isolated.sql'
+      - 'tests/agency-diagnostic-ai.test.mjs'
+      - '.github/workflows/agency-diagnostic-ai.yml'
+permissions:
+  contents: read
+jobs:
+  quota-and-provider-mock:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: disposable-ci
+          POSTGRES_DB: diagnostic_ai_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d diagnostic_ai_test"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate application logic without provider or external credentials
+        run: node --test tests/agency-diagnostic-ai.test.mjs
+      - name: Apply migration and verify concurrent per-tenant UTC-day quota
+        env:
+          PGPASSWORD: disposable-ci
+        shell: bash
+        run: |
+          set -euo pipefail
+          psql=(psql -h 127.0.0.1 -p 5432 -U postgres -d diagnostic_ai_test -X -v ON_ERROR_STOP=1)
+          a=00000000-0000-4000-8000-000000000001
+          b=00000000-0000-4000-8000-000000000002
+          "${psql[@]}" -f supabase/tests/agency_diagnostic_ai_quota.isolated.sql
+          tmp="$(mktemp -d)"
+          trap 'rm -rf "$tmp"' EXIT
+          for i in {1..12}; do
+            "${psql[@]}" -qAt -c "set role service_role; set timezone to 'Pacific/Honolulu'; select public.reserve_agency_diagnostic_ai_v1('$a');" >"$tmp/$i" &
+            pids+=("$!")
+          done
+          for pid in "${pids[@]}"; do wait "$pid"; done
+          cat "$tmp/"* > "$tmp/results"
+          test "$(grep -c '^t$' "$tmp/results")" = 3
+          test "$(grep -c '^f$' "$tmp/results")" = 9
+          test "$("${psql[@]}" -qAt -c "set role service_role; select public.reserve_agency_diagnostic_ai_v1('$b');")" = t
+          test "$("${psql[@]}" -qAt -c "select string_agg(attempts::text,',' order by tenant_id,usage_day) from public.agency_diagnostic_ai_quota;")" = 3,3,1
+          test "$("${psql[@]}" -qAt -c "select count(*) from public.agency_diagnostic_ai_quota where usage_day=(statement_timestamp() at time zone 'UTC')::date;")" = 2
+          echo 'PASS: 3 approvals from 12 concurrent attempts, distinct tenants and UTC days'
