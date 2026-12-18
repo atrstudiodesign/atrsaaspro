@@ -1,5 +1,5 @@
 import {useState} from "react";
-import {CheckCircle2,ChevronDown,FileText,TrendingUp,Wallet,ChartNoAxesCombined,Layers3} from "lucide-react";
+import {CheckCircle2,ChevronDown,FileText,TrendingUp,Wallet,ChartNoAxesCombined,Layers3,ArrowRight,BriefcaseBusiness,CalendarDays} from "lucide-react";
 import {useNavigate} from "react-router-dom";
 import {Field,inputCls} from "@/components/ui-kit";
 import {formatDocumentMoney as money} from "@/lib/documents";
@@ -9,12 +9,13 @@ const currencies=["BRL","EUR","USD"];
 const scenarios={conservative:-15,base:0,optimistic:15};
 const costFields={hours:"Horas",hourCost:"Custo por hora",thirdParty:"Terceiros",allocated:"Rateio",fee:"Taxas (%)",margin:"Margem-alvo (%)"};
 export const agencyPilotEnabled=(user)=>process.env.REACT_APP_AGENCY_PILOT==="true"&&Boolean(user?.role!=="client"&&user?.tenant_id&&user.tenant_id===process.env.REACT_APP_AGENCY_PILOT_TENANT_ID&&(user.is_super_admin||user.effective_permissions?.["crm.write"]===true));
-export function AgencyPilot({tenantId,opportunities,stages,loading,available}){
+export function AgencyPilot({tenantId,opportunities,stages,loading,available,view,onView}){
  const navigate=useNavigate();
  const [chartCurrency,setChartCurrency]=useState("");
  const [choice,setChoice]=useState(""),[overrides,setOverrides]=useState({}),[scenario,setScenario]=useState("base");
  const [cost,setCost]=useState({}),[cycle,setCycle]=useState(""),[installments,setInstallments]=useState("");
  const row=opportunities.find(o=>String(o.id)===choice);
+ const selectOpportunity=id=>{setChoice(id);setCost({});setCycle("");setInstallments("");};
  const current=overrides[choice]||{};
  const currency=current.currency||row?.currency||"";
  const setOverride=(key,value)=>setOverrides(prev=>({...prev,[choice]:{...prev[choice],[key]:value}}));
@@ -23,8 +24,6 @@ export function AgencyPilot({tenantId,opportunities,stages,loading,available}){
  const count=Number(installments);
  const ready=available&&row&&result&&validCurrency(currency)&&cycle&&Number.isInteger(count)&&count>=1&&count<=36;
  const rows=opportunities.filter(x=>x.stage!=="perdido");
- const month=String(row?.expected_close||"").slice(0,7);
- const selectedSummary=row?summary.cells.find(c=>c.currency===currency&&c.month===month):summary.cells.length===1?summary.cells[0]:null;
  const moneyValue=(cents,unit)=>money(cents/100,unit);
  const priced=result&&validCurrency(currency);
  const showCount=Number.isInteger(count)&&count>=1&&count<=36;
@@ -33,21 +32,21 @@ export function AgencyPilot({tenantId,opportunities,stages,loading,available}){
  const rest=showCount?cents%count:0;
  const parcel=showCount&&priced?(rest?`${count-rest} × ${moneyValue(unit,currency)} + ${rest} × ${moneyValue(unit+1,currency)}`:`${count} × ${moneyValue(unit,currency)}`):null;
  const field=(key)=><Field key={key} label={costFields[key]}><input aria-label={costFields[key]} className={inputCls} type="number" min="0" step="0.01" value={cost[key]??""} onChange={e=>setCost({...cost,[key]:e.target.value})}/></Field>;
- const focus=selectedSummary?`${selectedSummary.month.split("-").reverse().join("/")} · ${selectedSummary.currency}`:"Por período e moeda";
+ const openPricing=(id)=>{if(id)selectOpportunity(String(id));onView("pipeline");};
+ if(view==="visao")return <section id="gestao-agencia" aria-label="Visão geral da agência" className="agency-pilot">
+  {loading?<p className="agency-notice" role="status">Carregando oportunidades…</p>:!available?<p className="agency-notice" role="status">Não foi possível consultar o CRM.</p>:
+  <Overview cells={summary.cells} unit={chartCurrency} onUnit={setChartCurrency} opportunities={opportunities} stages={stages} openPricing={openPricing}/>}
+ </section>;
+
  return <section id="gestao-agencia" aria-label="Pipeline e precificação" className="agency-pilot">
-  <div className="agency-metrics" aria-label="Resumo do pipeline">
-   <Metric icon={TrendingUp} title="Previsão ponderada" value={selectedSummary?moneyValue(selectedSummary.forecastCents,selectedSummary.currency):"—"} detail={focus}/>
-   <Metric icon={CheckCircle2} title="Vendas ganhas" value={selectedSummary?moneyValue(selectedSummary.wonCents,selectedSummary.currency):"—"} detail={focus}/>
-   <Metric icon={Wallet} title="Recebido" value="Indisponível" detail="Sem vínculo de liquidação validado"/>
-  </div>
   {loading?<p className="agency-notice" role="status">Carregando oportunidades…</p>:!available?<p className="agency-notice" role="status">Não foi possível consultar o CRM.</p>:<>
-  <Overview cells={summary.cells} unit={chartCurrency || (validCurrency(currency)?currency:"")} onUnit={setChartCurrency} opportunities={opportunities} stages={stages}/>
+  <div className="agency-pricing-intro"><div><h3>Precificação</h3><p>Calcule o preço, defina as parcelas e revise antes de criar o rascunho.</p></div><button type="button" className="agency-back" onClick={()=>onView("visao")}>Voltar à visão geral</button></div>
   <div className="agency-studio">
    <div className="agency-inputs">
     <div className="agency-card">
      <BlockTitle number="01" title="Oportunidade" text="Escolha um negócio do CRM e revise a previsão."/>
      <div className="agency-grid-two">
-      <Field label="Oportunidade"><select aria-label="Oportunidade" className={inputCls} value={choice} onChange={e=>{setChoice(e.target.value);setCost({});setCycle("");setInstallments("");}}><option value="">Selecione no CRM</option>{rows.map(o=><option key={o.id} value={o.id}>{o.title} · {o.client||"Cliente a confirmar"}</option>)}</select></Field>
+      <Field label="Oportunidade"><select aria-label="Oportunidade" className={inputCls} value={choice} onChange={e=>selectOpportunity(e.target.value)}><option value="">Selecione no CRM</option>{rows.map(o=><option key={o.id} value={o.id}>{o.title} · {o.client||"Cliente a confirmar"}</option>)}</select></Field>
       <Field label="Cenário"><select aria-label="Cenário" className={inputCls} value={scenario} onChange={e=>setScenario(e.target.value)}><option value="conservative">Conservador (−15 p.p.)</option><option value="base">Base</option><option value="optimistic">Otimista (+15 p.p.)</option></select></Field>
       {row&&<>
        <Field label="Moeda da oportunidade"><select aria-label="Moeda da oportunidade" className={inputCls} value={validCurrency(currency)?currency:""} onChange={e=>{setCost({});setOverride("currency",e.target.value||null)}}><option value="">Moeda não classificada</option>{currencies.map(c=><option key={c}>{c}</option>)}</select></Field>
@@ -94,34 +93,60 @@ function BlockTitle({number,title,text}){
 }
 
 
-function Overview({cells,unit,onUnit,opportunities,stages}){
+function Overview({cells,unit,onUnit,opportunities,stages,openPricing}){
  const units=[...new Set(cells.map(c=>c.currency))];
  const currency=units.includes(unit)?unit:units[0];
- const months=cells.filter(c=>c.currency===currency);
+ const months=cells.filter(c=>c.currency===currency).slice(-6);
+ const recent=months.at(-1);
  const peak=months.reduce((largest,c)=>Math.max(largest,c.forecastCents,c.wonCents),1);
  const countByStage=opportunities.reduce((counts,row)=>{counts.set(row.stage,(counts.get(row.stage)||0)+1);return counts;},new Map());
- const visibleStages=stages.filter(s=>s.id!=="perdido");
- const stagePeak=visibleStages.reduce((largest,s)=>Math.max(largest,countByStage.get(s.id)||0),1);
- const width=(value,max)=>({width:Math.max(0,Math.min(100,(value/max)*100))+"%"});
- return <div className="agency-overview">
-  <section className="agency-overview-card" aria-label="Desempenho por mês">
-   <div className="agency-overview-heading">
-    <h3><ChartNoAxesCombined size={17} aria-hidden="true"/> Desempenho por mês</h3>
-    {!!units.length&&<label>Moeda <select aria-label="Moeda do gráfico" value={currency} onChange={e=>onUnit(e.target.value)}>{units.map(c=><option key={c}>{c}</option>)}</select></label>}
-   </div>
-   {months.length?<><ul className="agency-chart-list" aria-label="Previsão e vendas ganhas por mês">
-    {months.map(c=><li key={c.month} className="agency-chart-row">
-     <span className="agency-chart-date">{c.month.split("-").reverse().join("/")}</span>
-     <div className="agency-series">
-      <div><span className="agency-track" aria-hidden="true"><i style={width(c.forecastCents,peak)}/></span><b aria-label={"Previsto "+money(c.forecastCents/100,currency)}>{money(c.forecastCents/100,currency)}</b></div>
-      <div><span className="agency-track is-won" aria-hidden="true"><i style={width(c.wonCents,peak)}/></span><b aria-label={"Ganho "+money(c.wonCents/100,currency)}>{money(c.wonCents/100,currency)}</b></div>
-     </div>
-    </li>)}
-   </ul><div className="agency-chart-key"><span>Previsão ponderada</span><span>Vendas ganhas</span></div></>:<p className="agency-overview-empty">Sem valores classificados. Informe moeda, previsão de fechamento e probabilidade para acompanhar o mês.</p>}
-  </section>
-  <section className="agency-overview-card" aria-label="Pipeline por etapa">
-   <div className="agency-overview-heading"><h3><Layers3 size={17} aria-hidden="true"/> Pipeline por etapa</h3></div>
-   {visibleStages.some(s=>countByStage.has(s.id))?<ul className="agency-stage-list">{visibleStages.map(s=>{const total=countByStage.get(s.id)||0;return <li key={s.id}><span>{s.label}</span><span className="agency-track" aria-hidden="true"><i style={width(total,stagePeak)}/></span><b>{total}</b></li>;})}</ul>:<p className="agency-overview-empty">Nenhuma oportunidade nas etapas em acompanhamento.</p>}
+ const activeStages=stages.filter(s=>s.id!=="perdido"&&s.id!=="venda");
+ const activeIds=new Set(activeStages.map(s=>s.id));
+ const countOpen=activeStages.reduce((n,s)=>n+(countByStage.get(s.id)||0),0);
+ const maxStage=Math.max(1,...activeStages.map(s=>countByStage.get(s.id)||0));
+ const dateNow=new Date();
+ const today=[dateNow.getFullYear(),String(dateNow.getMonth()+1).padStart(2,"0"),String(dateNow.getDate()).padStart(2,"0")].join("-");
+ const closing=opportunities.filter(row=>activeIds.has(row.stage)&&/^\d{4}-\d{2}-\d{2}$/.test(row.expected_close)&&row.expected_close>=today).sort((a,b)=>a.expected_close.localeCompare(b.expected_close)).slice(0,4);
+ const percent=(value,max)=>Math.max(0,Math.min(100,(value/max)*100))+"%";
+ const monthLabel=value=>value.split("-").reverse().join("/");
+ const focus=recent?monthLabel(recent.month)+" · "+recent.currency:"Sem valores classificados";
+ return <div className="agency-command">
+  <div className="agency-command-toolbar">
+   <div><h3>Visão geral</h3><p>Veja onde estão seus negócios e quais fechamentos merecem atenção.</p></div>
+   <button type="button" className="agency-action" onClick={()=>openPricing()}>Simular preço <ArrowRight size={17} aria-hidden="true"/></button>
+  </div>
+  <div className="agency-metrics agency-scoreboard" aria-label="Indicadores comerciais">
+   <Metric icon={BriefcaseBusiness} title="Em negociação" value={countOpen.toLocaleString("pt-BR")} detail="Oportunidades abertas"/>
+   <Metric icon={TrendingUp} title="Previsão ponderada" value={recent?money(recent.forecastCents/100,currency):"—"} detail={focus}/>
+   <Metric icon={CheckCircle2} title="Vendas ganhas" value={recent?money(recent.wonCents/100,currency):"—"} detail={focus}/>
+   <Metric icon={Wallet} title="Recebido" value="Indisponível" detail="Sem liquidação validada"/>
+  </div>
+  <div className="agency-command-charts">
+   <section className="agency-overview-card agency-column-card" aria-label="Desempenho por mês">
+    <div className="agency-overview-heading">
+     <div><h3><ChartNoAxesCombined size={17} aria-hidden="true"/> Desempenho por mês</h3><p>Pela data prevista de fechamento</p></div>
+     {!!units.length&&<label>Moeda <select aria-label="Moeda do gráfico" value={currency} onChange={e=>onUnit(e.target.value)}>{units.map(c=><option key={c}>{c}</option>)}</select></label>}
+    </div>
+    {months.length?<><ul className="agency-column-chart" aria-label="Valores por período" style={{"--agency-columns":months.length}}>
+     {months.map(c=><li key={c.month}>
+      <div className="agency-column-pair"><div className="agency-column-track"><i style={{height:percent(c.forecastCents,peak)}} aria-hidden="true"/></div><div className="agency-column-track agency-column-won"><i style={{height:percent(c.wonCents,peak)}} aria-hidden="true"/></div></div>
+      <strong>{monthLabel(c.month)}</strong>
+      <div className="agency-column-values">
+       <span><span className="sr-only">Previsto </span>{money(c.forecastCents/100,currency)}</span>
+       <span><span className="sr-only">Ganho </span>{money(c.wonCents/100,currency)}</span>
+      </div>
+     </li>)}
+    </ul><div className="agency-chart-key"><span>Previsão ponderada</span><span>Vendas ganhas</span></div></>:<p className="agency-overview-empty">Sem valores classificados. Abra a precificação para informar moeda e probabilidade.</p>}
+   </section>
+   <section className="agency-overview-card agency-distribution" aria-label="Pipeline por etapa">
+    <div className="agency-overview-heading"><div><h3><Layers3 size={17} aria-hidden="true"/> Pipeline por etapa</h3><p>Volume atual, não taxa de conversão</p></div></div>
+    <div className="agency-distribution-total"><strong>{countOpen.toLocaleString("pt-BR")}</strong><span>negócios em aberto</span></div>
+    <ul className="agency-stage-list">{activeStages.map((s,i)=>{const total=countByStage.get(s.id)||0;return <li key={s.id} data-stage-index={i}><span>{s.label}</span><span className="agency-track" aria-hidden="true"><i style={{width:percent(total,maxStage)}}/></span><b>{total}</b></li>;})}</ul>
+   </section>
+  </div>
+  <section className="agency-overview-card agency-closing" aria-label="Próximos fechamentos">
+   <div className="agency-overview-heading"><div><h3><CalendarDays size={17} aria-hidden="true"/> Próximos fechamentos</h3><p>Abra uma oportunidade para simular o preço.</p></div></div>
+   {closing.length?<ul className="agency-closing-list">{closing.map(row=><li key={row.id}><button type="button" onClick={()=>openPricing(row.id)}><span><b>{row.title}</b><small>{row.client||"Cliente a confirmar"}</small></span><span className="agency-closing-stage">{stages.find(s=>s.id===row.stage)?.label}</span><time dateTime={row.expected_close}>{row.expected_close.split("-").reverse().join("/")}</time><ArrowRight size={16} aria-hidden="true"/></button></li>)}</ul>:<p className="agency-overview-empty">Nenhuma oportunidade aberta com fechamento futuro informado.</p>}
   </section>
  </div>;
 }
