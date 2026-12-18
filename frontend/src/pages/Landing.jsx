@@ -504,10 +504,10 @@ export default function Landing() {
               </div>
               <div className="mt-6 flex flex-wrap items-center gap-3">
                 <span className="inline-flex items-center gap-2 rounded-full border border-[#caff21]/35 bg-[#caff21]/10 px-4 py-2 text-xs font-black text-[#caff21]"><Users size={15} />{t.socialProof[0]}</span>
-                <span className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/5 px-4 py-2 text-xs font-black text-white">
+                <a href="https://share.google/Zl4h9sNGft4JbGT8c" target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/5 px-4 py-2 text-xs font-black text-white transition hover:border-[#caff21]/50 hover:bg-white/10">
                   <span className="flex items-center gap-0.5 text-[#caff21]" aria-hidden="true">{[0,1,2,3,4].map((i) => <Star key={i} size={13} fill="currentColor" />)}</span>
                   {t.socialProof[1]}
-                </span>
+                </a>
               </div>
             </div>
 
