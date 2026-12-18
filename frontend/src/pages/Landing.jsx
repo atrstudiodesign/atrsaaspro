@@ -1,50 +1,766 @@
 import { Link } from "react-router-dom";
-import { useState } from "react";
-import { ArrowRight, Menu, X, CheckCircle2, Play, ShieldCheck, LayoutDashboard, Users, FolderKanban, Factory, Boxes, ShoppingCart, Wallet, Headphones, BarChart3, Smartphone, Monitor, Building2, BriefcaseBusiness, Store, Truck, Wrench, ChevronDown, ChartNoAxesCombined, Globe2 } from "lucide-react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  ArrowRight, Menu, X, CheckCircle2, Play, ShieldCheck, LayoutDashboard,
+  Users, FolderKanban, Boxes, ShoppingCart, Wallet, BarChart3, Building2,
+  ChevronDown, Globe2, MessageCircle, Sparkles, TrendingUp, ClipboardList,
+  Store, Truck, BriefcaseBusiness, Factory, Wrench, Star,
+} from "lucide-react";
 import { AtrLogo } from "@/components/Brand";
 import ActivationCampaign from "@/components/ActivationCampaign";
 import AgencyOffer from "@/components/AgencyOffer";
 
-const features = [
-  {icon:Users,title:"CRM e Vendas",text:"Leads, clientes, oportunidades e propostas conectados."},
-  {icon:ShoppingCart,title:"Compras e Estoque",text:"Materiais, solicitações, aprovações e movimentações."},
-  {icon:Wallet,title:"Financeiro",text:"Contas, lançamentos e indicadores em um só lugar."},
-  {icon:FolderKanban,title:"Projetos e Tarefas",text:"Organize entregas, equipes, etapas e prazos."},
-  {icon:BarChart3,title:"Relatórios",text:"Informações da operação para apoiar decisões."},
-  {icon:Building2,title:"Multiempresa",text:"Gerencie organizações em contextos separados."}
-];
-const featurePhotos = ["https://images.unsplash.com/photo-1521791136064-7986c2920216?w=700&q=80&fit=crop","https://images.unsplash.com/photo-1556742049-0cfed4f6a45d?w=700&q=80&fit=crop","https://images.unsplash.com/photo-1554224155-6726b3ff858f?w=700&q=80&fit=crop","https://images.unsplash.com/photo-1521737711867-e3b97375f902?w=700&q=80&fit=crop","https://images.unsplash.com/photo-1551288049-bebda4e38f71?w=700&q=80&fit=crop","https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?w=700&q=80&fit=crop"];
-const benefits = [
-  {icon:LayoutDashboard,title:"Tudo em um só lugar",text:"Centralize clientes, projetos, materiais e finanças."},
-  {icon:Smartphone,title:"Acesso de qualquer lugar",text:"Plataforma web adaptada ao celular e ao computador."},
-  {icon:ShieldCheck,title:"Controle de acesso",text:"Autenticação e permissões conforme cada perfil."},
-  {icon:CheckCircle2,title:"Operação organizada",text:"Acompanhe responsabilidades e etapas em cada fluxo."},
-  {icon:ChartNoAxesCombined,title:"Indicadores claros",text:"Visualize o andamento da sua operação."},
-  {icon:Headphones,title:"Atendimento",text:"Organize os contatos e demandas dos seus clientes."}
-];
-const segments=[{icon:Store,label:"Varejo"},{icon:Truck,label:"Distribuição"},{icon:BriefcaseBusiness,label:"Serviços"},{icon:Factory,label:"Indústria"},{icon:ShoppingCart,label:"E-commerce"},{icon:Wrench,label:"Assistência técnica"},{icon:Building2,label:"Consultorias"}];
-const faq=[
-  ["Preciso instalar alguma coisa?","Não. O sistema pode ser acessado pelo navegador em dispositivos compatíveis."],
-  ["Posso usar no celular?","A interface web foi desenvolvida para se adaptar a diferentes tamanhos de tela."],
-  ["Quais módulos estão disponíveis?","CRM, propostas, projetos, tarefas, produção, estoque, compras, financeiro e outros recursos. A disponibilidade pode variar conforme seu acesso."],
-  ["Posso gerenciar mais de uma empresa?","A plataforma possui estrutura multiempresa com permissões e separação de contextos."],
-];
-function DemoDashboard(){return <div className="relative isolate mx-auto w-full max-w-[820px] min-w-0"><div aria-hidden="true" className="pointer-events-none absolute left-[8%] top-[4%] h-[80%] w-[82%] rounded-full bg-[radial-gradient(ellipse,rgba(176,255,26,.32),rgba(24,102,46,.13)_45%,transparent_73%)] blur-2xl"/><div aria-hidden="true" className="pointer-events-none absolute inset-x-[5%] bottom-[5%] h-[8%] rounded-[100%] bg-black/80 blur-xl"/><div className="relative [perspective:1400px]"><img src="/images/saas-premium-devices.svg" alt="Notebook e smartphone com interface demonstrativa ATR SaaS Pro" className="relative block h-auto w-full object-contain drop-shadow-[0_35px_65px_rgba(0,0,0,.8)] lg:[transform:rotateY(-3deg)_rotateX(1deg)]" loading="eager" decoding="async" fetchPriority="high"/></div><span className="sr-only">A imagem dos dispositivos é ilustrativa e utiliza dados de demonstração.</span></div>}
-function Heading({eyebrow,title,children}){return <div><p className="text-[11px] font-bold uppercase tracking-[.24em] text-[#caff21]">{eyebrow}</p><h2 className="mt-3 text-3xl font-black leading-[1.08] tracking-[-.04em] sm:text-4xl lg:text-5xl">{title}</h2>{children}</div>}
-export default function Landing(){
-const [menuOpen,setMenuOpen]=useState(false);
-return <div className="min-h-screen overflow-x-clip bg-[#020c08] text-white">
-<ActivationCampaign />
-<header className="sticky top-0 z-50 border-b border-white/10 bg-[#021008]/95 backdrop-blur-xl"><div className="mx-auto flex h-[76px] max-w-[1440px] items-center justify-between gap-4 px-5 lg:px-10"><a href="#inicio" aria-label="ATR Studio Pro — início" className="shrink-0"><AtrLogo/></a><nav className="hidden items-center gap-9 text-[13px] font-semibold text-white/85 lg:flex"><a href="#solucoes" className="hover:text-[#d1ff12]">Soluções</a><a href="#beneficios" className="hover:text-[#d1ff12]">Recursos</a><a href="#plataforma" className="hover:text-[#d1ff12]">Plataformas</a><Link to="/planos" className="hover:text-[#d1ff12]">Planos</Link><a href="#depoimentos" className="hover:text-[#d1ff12]">Na prática</a><a href="#duvidas" className="hover:text-[#d1ff12]">Suporte</a></nav><div className="ml-auto flex items-center gap-2.5"><Link to="/login" className="hidden rounded-full border border-white/30 px-6 py-2.5 text-sm font-semibold transition hover:border-[#d1ff12] sm:inline-flex">Entrar</Link><Link to="/registrar" className="inline-flex items-center gap-2 rounded-full bg-[#caff21] px-5 py-3 text-xs font-black text-[#061006] shadow-[0_0_25px_rgba(182,255,0,.14)] transition hover:bg-[#deff59] sm:px-7 sm:text-sm">Começar agora <ArrowRight size={16}/></Link><button aria-label={menuOpen?"Fechar menu":"Abrir menu"} aria-expanded={menuOpen} aria-controls="atr-saas-mobile-nav" onClick={()=>setMenuOpen(v=>!v)} className="rounded-lg border border-white/20 p-2 lg:hidden">{menuOpen?<X size={20}/>:<Menu size={20}/>}</button></div></div>{menuOpen&&<nav id="atr-saas-mobile-nav" aria-label="Navegação mobile" className="grid gap-1 border-t border-white/10 bg-[#021008] p-4 text-sm lg:hidden">{[["Soluções","#solucoes"],["Recursos","#beneficios"],["Plataformas","#plataforma"],["Suporte","#duvidas"],["Na prática","#depoimentos"]].map(([t,h])=><a key={h} href={h} onClick={()=>setMenuOpen(false)} className="rounded-lg p-3 hover:bg-white/10">{t}</a>)}<Link onClick={()=>setMenuOpen(false)} to="/login" className="rounded-lg p-3 sm:hidden">Entrar</Link></nav>}</header>
-<main>
-<section id="inicio" className="scroll-mt-[88px] relative isolate overflow-hidden border-b border-[#315c28]/35 bg-[#020a06]"><div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_78%_19%,rgba(166,255,0,.16),transparent_32%),radial-gradient(ellipse_at_56%_65%,rgba(0,168,83,.11),transparent_48%)]"/><div aria-hidden="true" className="pointer-events-none absolute inset-0 opacity-20 [background-image:linear-gradient(115deg,transparent_25%,rgba(177,255,30,.12)_45%,transparent_67%)]"/><div className="relative mx-auto grid max-w-[1440px] items-center gap-10 px-5 pb-20 pt-14 lg:min-h-[720px] lg:grid-cols-[.84fr_1.16fr] lg:gap-4 lg:px-10 lg:py-24"><div className="relative z-10 max-w-[560px]"><p className="text-[11px] font-bold uppercase tracking-[.19em] text-white/75">ATR STUDIO PRO  ·  GESTÃO EMPRESARIAL</p><h1 className="mt-5 text-[clamp(2.7rem,5vw,4.9rem)] font-black leading-[1.025] tracking-[-.06em]">Seu negócio <span className="text-[#caff21]">mais organizado,</span> produtivo e lucrativo.</h1><p className="mt-6 max-w-[510px] text-[15px] leading-[1.7] text-white/75 sm:text-lg">CRM, vendas, estoque, financeiro, projetos e muito mais. Tudo em um só lugar para você focar no crescimento do seu negócio.</p><div className="mt-8 flex flex-wrap gap-3"><Link to="/registrar" className="inline-flex min-h-[52px] items-center justify-center gap-3 rounded-full bg-[#caff21] px-7 py-3 font-black text-[#061006] transition hover:bg-[#ddff5b]">Começar agora <ArrowRight size={17}/></Link><a href="#solucoes" className="inline-flex min-h-[52px] items-center justify-center gap-2 rounded-full border border-white/35 px-7 py-3 font-bold transition hover:border-[#caff21]"><Play size={16}/> Ver recursos</a></div><div className="mt-7 flex flex-wrap gap-x-5 gap-y-3 text-xs font-medium text-white/70"><span className="flex items-center gap-2"><CheckCircle2 size={16} className="text-[#caff21]"/> Gestão integrada</span><span className="flex items-center gap-2"><CheckCircle2 size={16} className="text-[#caff21]"/> Acesso pelo navegador</span><span className="flex items-center gap-2"><CheckCircle2 size={16} className="text-[#caff21]"/> Perfis e permissões</span></div></div><div className="relative z-0 min-w-0 w-full overflow-visible lg:scale-[1.07] xl:scale-[1.12] lg:origin-left"><DemoDashboard/></div></div></section>
-<section className="border-b border-[#2b5535]/45 bg-[#02110a]"><div className="mx-auto grid max-w-[1440px] gap-6 px-5 py-8 lg:grid-cols-[210px_1fr] lg:items-center lg:px-10"><p className="text-[11px] font-semibold uppercase leading-5 tracking-[.17em] text-white/75">Empresas de diferentes segmentos</p><div className="grid grid-cols-2 gap-4 sm:grid-cols-4 lg:grid-cols-7 lg:gap-3">{segments.map(({icon:Icon,label})=><div key={label} className="flex min-h-[60px] flex-col items-center justify-center gap-2 text-center text-xs text-white/80"><Icon size={24} strokeWidth={1.5} className="text-white/90"/><span>{label}</span></div>)}</div></div></section>
-<section id="beneficios" className="scroll-mt-[88px] mx-auto grid max-w-[1440px] gap-11 px-5 py-20 lg:grid-cols-[.74fr_1.26fr] lg:items-center lg:gap-16 lg:px-10 lg:py-24"><Heading eyebrow="Por que escolher?" title={<>Mais controle.<br/>Mais <span className="text-[#caff21]">resultados.</span></>}><p className="mt-6 max-w-md text-[15px] leading-7 text-white/70">Uma plataforma para simplificar a gestão da sua empresa e conectar sua equipe, suas informações e seus processos.</p><Link to="/funcionalidades" className="mt-7 inline-flex items-center gap-2 rounded-full bg-[#caff21] px-7 py-3.5 text-sm font-black text-[#061006]">Conheça todas as soluções <ArrowRight size={16}/></Link></Heading><div className="grid gap-3 sm:grid-cols-2">{benefits.map(({icon:Icon,title,text})=><div key={title} className="flex min-h-[124px] gap-4 rounded-xl border border-[#31503a]/60 bg-[#06160e] p-5 transition hover:border-[#b7ff24]/45"><div className="grid h-[52px] w-[52px] shrink-0 place-items-center rounded-xl bg-[#15371c] text-[#caff21]"><Icon size={25} strokeWidth={1.7}/></div><div><h3 className="text-[15px] font-bold">{title}</h3><p className="mt-2 text-[13px] leading-5 text-white/65">{text}</p></div></div>)}</div></section>
-<section id="solucoes" className="scroll-mt-[88px] mx-auto max-w-[1440px] px-5 pb-24 lg:px-10"><div className="mb-8 flex flex-wrap items-end justify-between gap-4"><Heading eyebrow="Soluções completas" title={<>Tudo que sua empresa <span className="text-[#caff21]">precisa.</span></>}/><Link to="/funcionalidades" className="flex items-center gap-2 text-sm font-bold text-[#caff21]">Ver todas as funcionalidades <ArrowRight size={16}/></Link></div><div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6">{features.map(({icon:Icon,title,text},index)=><article key={title} className="group flex h-full flex-col overflow-hidden rounded-xl border border-[#31543b]/70 bg-[#05170e] transition-colors hover:border-[#caff21]/70"><div className="relative aspect-[1.6] xl:aspect-[1.35] overflow-hidden bg-[radial-gradient(circle_at_center,rgba(145,255,0,.18),transparent_75%),#153722]"><div aria-hidden="true" className="absolute inset-0 flex items-center justify-center"><Icon size={58} strokeWidth={1.4} className="text-[#caff21]/70"/></div><img src={`/images/features/${index+1}.jpg`} alt={`Imagem ilustrativa de ${title}`} loading="lazy" className="relative z-10 block h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" onError={event=>{const image=event.currentTarget;if(image.dataset.fallback!=="external"){image.dataset.fallback="external";image.src=featurePhotos[index];}else{image.style.display="none";}}}/><div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[#06130d]/30 to-transparent"/></div><div className="flex flex-1 flex-col p-4"><div className="flex items-center gap-2"><Icon size={22} strokeWidth={1.8} className="shrink-0 text-[#caff21]"/><h3 className="text-[14px] font-bold leading-tight">{title}</h3></div><p className="mt-3 text-[12px] leading-[1.6] text-white/70">{text}</p></div></article>)}</div></section>
-<section id="plataforma" className="scroll-mt-[88px] relative overflow-hidden border-y border-white/10 bg-[#06150e]"><div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_24%_54%,rgba(103,255,42,.10),transparent_45%)]"/><div className="relative mx-auto grid max-w-[1440px] items-center gap-12 px-5 py-16 lg:grid-cols-[1.08fr_.92fr] lg:px-10 lg:py-24"><div className="relative min-w-0"><DemoDashboard/></div><div><Heading eyebrow="Multiplataforma" title={<>No navegador, <span className="text-[#caff21]">em qualquer tela.</span></>}/><p className="mt-6 max-w-xl text-[15px] leading-7 text-white/70">Acesse a plataforma pelo navegador no computador, notebook, tablet ou celular. A interface se adapta aos diferentes formatos de tela.</p><p className="mt-3 text-xs text-white/45">Imagens demonstrativas. A disponibilidade de aplicativos instaláveis deve ser confirmada separadamente.</p><div className="mt-8 grid grid-cols-2 gap-3 sm:grid-cols-4">{[[Globe2,"Navegador","Disponível"],[Monitor,"Desktop","Via navegador"],[Smartphone,"Celular","Via navegador"],[LayoutDashboard,"Tablet","Via navegador"]].map(([Icon,name,detail])=><div key={name} className="rounded-xl border border-[#365940]/75 bg-[#071b11] p-4"><Icon size={24} className="text-[#caff21]"/><p className="mt-3 text-sm font-bold">{name}</p><p className="mt-1 text-[11px] text-white/55">{detail}</p></div>)}</div><Link to="/registrar" className="mt-8 inline-flex items-center gap-3 rounded-full bg-[#caff21] px-7 py-3.5 text-sm font-black text-[#061006]">Conheça a plataforma <ArrowRight size={17}/></Link></div></div></section>
-<AgencyOffer surface="landing"/>
-<section id="depoimentos" className="scroll-mt-[88px] border-t border-white/10 bg-[#03120a]"><div className="mx-auto max-w-[1440px] px-5 py-20 lg:px-10"><div className="flex flex-wrap items-end justify-between gap-6"><Heading eyebrow="Na prática" title={<>Uma jornada conectada. <span className="text-[#caff21]">Do contato à entrega.</span></>}/><Link to="/funcionalidades" className="inline-flex items-center gap-2 text-sm font-bold text-[#caff21]">Conhecer funcionalidades <ArrowRight size={17}/></Link></div><div className="mt-9 grid gap-4 md:grid-cols-3">{[[Users,"01","Conquiste e organize clientes","Registre contatos, acompanhe oportunidades e prepare propostas com informações centralizadas."],[FolderKanban,"02","Planeje e execute o trabalho","Distribua responsabilidades, organize etapas e acompanhe as entregas em projetos e tarefas."],[BarChart3,"03","Acompanhe sua operação","Consulte indicadores e informações financeiras para orientar a gestão do negócio."]].map(([Icon,step,title,description])=><article key={title} className="group relative flex min-h-[260px] flex-col overflow-hidden rounded-2xl border border-[#31563a]/65 bg-[linear-gradient(145deg,#0b2615,#04130b)] p-7 transition-colors hover:border-[#baff34]/65"><div aria-hidden="true" className="pointer-events-none absolute -right-12 -top-14 h-44 w-44 rounded-full bg-lime-400/10 blur-3xl"/><div className="flex items-start justify-between"><div className="grid h-12 w-12 place-items-center rounded-xl border border-[#caff21]/25 bg-[#164122] text-[#caff21]"><Icon size={24}/></div><span className="text-4xl font-black tracking-tight text-[#caff21]/20">{step}</span></div><h3 className="mt-8 text-xl font-black leading-tight">{title}</h3><p className="mt-3 text-sm leading-6 text-white/65">{description}</p></article>)}</div><div className="mt-8 flex flex-wrap items-center justify-between gap-4 border-t border-white/10 pt-6"><p className="max-w-2xl text-sm leading-6 text-white/55">Os exemplos acima demonstram o fluxo de gestão da plataforma e não representam avaliações de clientes.</p><Link to="/registrar" className="inline-flex items-center gap-2 rounded-full border border-[#caff21]/60 px-5 py-3 text-sm font-bold text-[#caff21] hover:bg-[#caff21]/10">Conhecer o ATR SaaS Pro <ArrowRight size={16}/></Link></div></div></section>
-<section className="mx-auto max-w-[1440px] px-5 pb-20 lg:px-10"><div className="relative isolate overflow-hidden rounded-[28px] border border-[#7da529]/45 bg-[#092316] px-7 py-10 sm:px-10 lg:px-14 lg:py-14"><div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_85%_40%,rgba(185,255,15,.22),transparent_47%),linear-gradient(110deg,rgba(2,17,9,.9),rgba(7,47,18,.65))]"/><div aria-hidden="true" className="pointer-events-none absolute -right-20 -top-28 h-80 w-80 rounded-full border border-lime-300/20 shadow-[0_0_85px_rgba(179,255,0,.12)]"/><div className="relative flex flex-col gap-8 lg:flex-row lg:items-center lg:justify-between"><div className="max-w-[740px]"><p className="text-xs font-bold uppercase tracking-[.2em] text-[#caff21]">Seu próximo passo</p><h2 className="mt-4 text-3xl font-black leading-[1.08] tracking-[-.045em] sm:text-4xl lg:text-5xl">Sua empresa merece uma gestão <span className="text-[#caff21]">mais inteligente.</span></h2><p className="mt-4 max-w-xl text-sm leading-7 text-white/70 sm:text-base">Conheça os recursos do ATR SaaS Pro e descubra como centralizar seus processos em uma plataforma integrada.</p></div><Link to="/registrar" className="inline-flex min-h-[54px] shrink-0 items-center justify-center gap-3 self-start rounded-full bg-[#caff21] px-8 py-4 text-sm font-black text-[#061006] shadow-[0_0_35px_rgba(187,255,0,.16)] transition hover:bg-[#e0ff61] lg:self-center">Começar agora <ArrowRight size={18}/></Link></div></div></section>
-<section id="duvidas" className="scroll-mt-[88px] border-t border-white/10 py-16"><div className="mx-auto grid max-w-[1400px] gap-10 px-5 lg:grid-cols-[.7fr_1.3fr] lg:px-9"><Heading eyebrow="Perguntas frequentes" title="Dúvidas sobre a plataforma?"/><div className="space-y-3">{faq.map(([q,a])=><details key={q} className="group rounded-xl border border-white/10 bg-[#081710] p-5"><summary className="flex cursor-pointer list-none items-center justify-between gap-3 font-bold">{q}<ChevronDown size={18} className="text-[#caff21] transition group-open:rotate-180"/></summary><p className="mt-4 text-sm leading-6 text-white/65">{a}</p></details>)}</div></div></section>
-</main><footer className="border-t border-[#294d32]/60 bg-[#010905]"><div className="mx-auto grid max-w-[1440px] gap-10 px-5 py-14 sm:grid-cols-2 lg:grid-cols-[1.5fr_1fr_1fr_1fr] lg:gap-14 lg:px-10"><div><AtrLogo/><p className="mt-5 max-w-xs text-sm leading-6 text-white/55">Plataforma de gestão integrada, com transparência sobre segurança, dados e condições de utilização.</p><a href="https://atrstudio.com.br" target="_blank" rel="noopener noreferrer" className="mt-5 inline-flex items-center gap-2 text-xs font-semibold text-[#caff21]">Conheça a ATR Studio <ArrowRight size={14}/></a></div><div><h3 className="text-sm font-bold text-white">Plataforma</h3><nav className="mt-5 grid gap-3 text-sm text-white/60"><Link className="hover:text-[#caff21]" to="/funcionalidades">Funcionalidades</Link><Link className="hover:text-[#caff21]" to="/solucoes">Segmentos</Link><Link className="hover:text-[#caff21]" to="/multiempresas">Multiempresa</Link><Link className="hover:text-[#caff21]" to="/seguranca">Segurança e banco de dados</Link><Link className="hover:text-[#caff21]" to="/planos">Planos e preços</Link></nav></div><div><h3 className="text-sm font-bold text-white">Políticas e legislação</h3><nav className="mt-5 grid gap-3 text-sm text-white/60"><Link className="hover:text-[#caff21]" to="/politicas">Central de políticas</Link><Link className="hover:text-[#caff21]" to="/termos">Termos de uso</Link><Link className="hover:text-[#caff21]" to="/licenca">Licença de uso</Link><Link className="hover:text-[#caff21]" to="/assinaturas">Política de assinaturas</Link><Link className="hover:text-[#caff21]" to="/privacidade">Privacidade e LGPD</Link><Link className="hover:text-[#caff21]" to="/aviso-legal">Aviso legal</Link></nav></div><div><h3 className="text-sm font-bold text-white">Suporte e acesso</h3><nav className="mt-5 grid gap-3 text-sm text-white/60"><Link className="hover:text-[#caff21]" to="/faq">FAQ detalhado</Link><a className="hover:text-[#caff21]" href="#duvidas">Dúvidas frequentes</a><Link className="hover:text-[#caff21]" to="/login">Área do cliente</Link><Link className="hover:text-[#caff21]" to="/registrar">Criar conta</Link></nav></div></div><div className="mx-auto max-w-[1440px] border-t border-white/10 px-5 py-7 lg:px-10"><p className="text-xs font-bold uppercase tracking-[.18em] text-[#caff21]">Tecnologias identificadas no projeto</p><div className="mt-4 flex flex-wrap items-center gap-3">{[["React","https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/react/react-original.svg"],["Supabase","https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/supabase/supabase-original.svg"],["Vercel","https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/vercel/vercel-original.svg"]].map(([name,url])=><div key={name} className="flex items-center gap-2 rounded-lg border border-white/15 bg-white/5 px-3 py-2"><img loading="lazy" src={url} alt="" className="h-5 w-5 object-contain" onError={e=>{e.currentTarget.style.display="none";}}/><span className="text-xs font-bold text-white/75">{name}</span></div>)}<div className="flex items-center rounded-lg border border-white/15 bg-white/5 px-3 py-2 text-xs font-bold text-white/75">Asaas · Cobranças</div></div><p className="mt-4 max-w-4xl text-[11px] leading-5 text-white/45">As marcas pertencem aos respectivos titulares. A menção identifica tecnologias utilizadas no projeto e não implica endosso, certificação ou garantia das empresas citadas. Configurações e fornecedores podem variar.</p></div><div className="mx-auto flex max-w-[1440px] flex-col justify-between gap-3 border-t border-white/10 px-5 py-6 text-xs text-white/45 sm:flex-row lg:px-10"><span>© {new Date().getFullYear()} ATR Studio · ATR SaaS Pro. Todos os direitos reservados.</span><div className="flex flex-wrap items-center gap-x-5 gap-y-3"><Link to="/politicas" className="hover:text-[#caff21]">Políticas e transparência</Link><a href="https://atrstudio.com.br/" target="_blank" rel="noopener noreferrer" aria-label="Desenvolvido por ATR Studio — acessar site oficial" className="inline-flex items-center gap-2 font-semibold text-white/65 transition hover:text-[#caff21]"><img src="https://atrstudio.com.br/favicon.ico" alt="" loading="lazy" width="20" height="20" className="h-5 w-5 rounded object-contain" onError={e=>{e.currentTarget.style.display="none";}}/><span>Desenvolvido por ATR Studio</span><ArrowRight size={13}/></a></div></div></footer></div>;
+/*
+ * Landing pública do ATR SaaS Pro.
+ * Escopo intencional: somente esta página pública do frontend.
+ * Nenhuma rota, autenticação, permissão, admin ou backend é alterado aqui;
+ * os links existentes de login/cadastro/planos são apenas preservados.
+ */
+
+const BASE_PRICE_BRL = 29.9;
+const PLAN_PRICES_BRL = [29.9, 49.9, 79.9]; // Essencial, Profissional, Completo (/planos)
+const FALLBACK_RATES = { USD: 5.6807, EUR: 6.0664 }; // PTAX 18/12/2026
+const WHATSAPP_NUMBER = "5511939026928";
+const REEL_URL = "https://www.instagram.com/reel/Dg2ngrJOx8-/";
+
+const COPY = {
+  "pt-BR": {
+    nav: ["Soluções", "Recursos", "Plataforma", "Na prática", "Preço", "Dúvidas"],
+    login: "Entrar", start: "Começar agora", plans: "Planos",
+    eyebrow: "ATR SAAS PRO · GESTÃO EMPRESARIAL",
+    h1a: "Seu negócio", h1b: "mais organizado,", h1c: "produtivo e lucrativo.",
+    hero: "CRM, vendas, estoque, financeiro, projetos, compras e multiempresa. Tudo em um só lugar para você focar no crescimento do seu negócio.",
+    seeFeatures: "Ver recursos", free30: "30 dias grátis",
+    initialPrice: "preço inicial para novos clientes", loyalty: "com fidelidade de 12 meses",
+    month: "/mês", want: "EU QUERO",
+    checks: ["Gestão integrada", "Acesso pelo navegador", "Perfis e permissões"],
+    socialProof: ["+150 empresas atendidas", "5,0 no Google"],
+    videoEyebrow: "Veja o sistema em ação", videoTitle: "Um minuto para ver como funciona.",
+    videoText: "Assista ao vídeo curto do ATR SaaS Pro no Instagram e veja a plataforma funcionando antes de testar.",
+    videoCta: "Assistir no Instagram", videoHandle: "@atrstudioof · ATR SaaS Pro",
+    waSticky: "Falar no WhatsApp",
+    demo: "Interface demonstrativa com dados ilustrativos",
+    kpis: ["Vendas do mês", "Clientes ativos", "Tarefas concluídas", "Fluxo previsto"],
+    marquee: ["CRM", "Vendas", "Estoque", "Financeiro", "Projetos e tarefas", "Compras", "Multiempresa"],
+    whyEyebrow: "Por que escolher?", whyTitle: "Mais controle. Mais resultados.",
+    whyText: "Uma plataforma para simplificar a gestão da sua empresa e conectar equipe, informações e processos — sem planilhas soltas e sem retrabalho.",
+    allSolutions: "Conheça todas as soluções",
+    benefits: [
+      ["Tudo em um só lugar", "Centralize clientes, projetos, materiais e finanças."],
+      ["Acesso de qualquer lugar", "Plataforma web adaptada ao celular e ao computador."],
+      ["Controle de acesso", "Autenticação e permissões conforme cada perfil."],
+      ["Operação organizada", "Acompanhe responsabilidades e etapas em cada fluxo."],
+      ["Indicadores claros", "Visualize o andamento da sua operação."],
+      ["Atendimento organizado", "Organize contatos e demandas dos seus clientes."],
+    ],
+    solEyebrow: "Soluções completas", solTitle: "Tudo que sua empresa precisa.",
+    allFeatures: "Ver todas as funcionalidades",
+    features: [
+      ["CRM e Vendas", "Leads, clientes, oportunidades e propostas conectados."],
+      ["Estoque", "Materiais, saldos e movimentações sob controle."],
+      ["Financeiro", "Contas, lançamentos e indicadores em um só lugar."],
+      ["Projetos e Tarefas", "Organize entregas, equipes, etapas e prazos."],
+      ["Compras", "Solicitações, aprovações e pedidos organizados."],
+      ["Multiempresa", "Gerencie organizações em contextos separados."],
+      ["Relatórios", "Informações da operação para apoiar decisões."],
+    ],
+    howEyebrow: "Como funciona", howTitle: "Do contato à entrega, em três passos.",
+    steps: [
+      ["Conquiste e organize clientes", "Registre contatos, acompanhe oportunidades e prepare propostas com informações centralizadas."],
+      ["Planeje e execute o trabalho", "Distribua responsabilidades, organize etapas e acompanhe entregas em projetos e tarefas."],
+      ["Acompanhe sua operação", "Consulte indicadores e informações financeiras para orientar a gestão do negócio."],
+    ],
+    priceEyebrow: "Preço inicial", priceTitle: "Comece pagando pouco. Cresça com o sistema inteiro.",
+    priceText: "Preço inicial para novos clientes, com fidelidade de 12 meses e 30 dias grátis para conhecer a plataforma.",
+    priceIncludes: ["CRM, vendas e propostas", "Estoque, compras e financeiro", "Projetos, tarefas e relatórios", "Multiempresa e permissões por perfil"],
+    currencyNote: "Conversão aproximada",
+    rateFallback: "PTAX Banco Central · 18/12/2026",
+    rateLive: "Cotação atualizada via AwesomeAPI",
+    faqEyebrow: "Perguntas frequentes", faqTitle: "Dúvidas sobre a plataforma?",
+    faq: [
+      ["Preciso instalar alguma coisa?", "Não. O sistema pode ser acessado pelo navegador em dispositivos compatíveis."],
+      ["Posso usar no celular?", "Sim. A interface web se adapta a diferentes tamanhos de tela."],
+      ["Como funciona o preço inicial?", "R$29,90/mês para novos clientes, com fidelidade de 12 meses e 30 dias grátis. Valores em euro e dólar são conversões aproximadas do preço em reais."],
+      ["Quais módulos estão disponíveis?", "CRM, propostas, projetos, tarefas, produção, estoque, compras, financeiro e outros recursos. A disponibilidade pode variar conforme seu acesso."],
+      ["Posso gerenciar mais de uma empresa?", "Sim. A plataforma possui estrutura multiempresa com permissões e separação de contextos."],
+    ],
+    finalTitle: "Sua empresa merece uma gestão mais inteligente.",
+    finalText: "Teste por 30 dias grátis ou fale agora no WhatsApp e feche pelo preço inicial.",
+    footerText: "Plataforma de gestão integrada, com transparência sobre segurança, dados e condições de utilização.",
+    meetAtr: "Conheça a ATR Studio",
+    footerCols: [
+      ["Plataforma", [["Funcionalidades", "/funcionalidades"], ["Segmentos", "/solucoes"], ["Multiempresa", "/multiempresas"], ["Segurança e banco de dados", "/seguranca"], ["Planos e preços", "/planos"]]],
+      ["Políticas e legislação", [["Central de políticas", "/politicas"], ["Termos de uso", "/termos"], ["Licença de uso", "/licenca"], ["Política de assinaturas", "/assinaturas"], ["Privacidade e LGPD", "/privacidade"], ["Aviso legal", "/aviso-legal"]]],
+      ["Suporte e acesso", [["FAQ detalhado", "/faq"], ["Dúvidas frequentes", "#duvidas"], ["Área do cliente", "/login"], ["Criar conta", "/registrar"]]],
+    ],
+    platformEyebrow: "Plataforma completa", platformTitle: "Da oportunidade ao resultado financeiro.",
+    platformText: "Centralize dados, processos e decisões em módulos conectados, mantendo permissões adequadas para cada equipe.",
+    modules: ["Dashboard executivo", "CRM e oportunidades", "Propostas e contratos", "Projetos e tarefas", "Produção e kanban", "Estoque e movimentações", "Compras e aprovações", "Financeiro e rentabilidade", "Documentos", "Clientes e portal", "Equipe e permissões", "Automações e WhatsApp"],
+    startNow: "Comece agora",
+    segmentsTitle: "Empresas de diferentes segmentos",
+    segments: ["Varejo", "Distribuição", "Serviços", "Indústria", "E-commerce", "Assistência técnica", "Consultorias"],
+    fromPrice: "a partir de",
+    plansEyebrow: "Planos e preços", plansTitle: "Planos para cada etapa da sua empresa.",
+    plansText: "Comece pelo Essencial, com preço inicial e fidelidade de 12 meses, e evolua conforme a operação cresce. Todos com 30 dias grátis para conhecer a plataforma.",
+    plans: [
+      ["Essencial", ["CRM e relacionamento", "Projetos e tarefas", "Financeiro", "Atendimento"], "Até 2 usuários e 1 empresa*"],
+      ["Profissional", ["Tudo do Essencial", "Compras e estoque", "WhatsApp integrado quando configurado", "Automações quando habilitadas"], "Até 5 usuários e 3 empresas*"],
+      ["Completo", ["Módulos do nicho habilitados", "Automação avançada", "Portal do cliente quando disponível", "Atendimento prioritário conforme contratação"], "Até 10 usuários e 10 empresas*"],
+    ],
+    planConditions: ["Cobrança mensal via Asaas.", "A liberação depende de confirmação, nicho e permissões.", "Terceiros, WhatsApp e personalizações podem exigir contratação adicional.", "* Limites conforme o catálogo de planos."],
+    seePlans: "Ver detalhes em Planos", createAccount: "Criar conta",
+    techTitle: "Tecnologias identificadas no projeto", asaasLabel: "Asaas · Cobranças",
+    techNotes: ["As marcas pertencem aos respectivos titulares. A menção identifica tecnologias utilizadas no projeto e não implica endosso, certificação ou garantia das empresas citadas.", "Configurações e fornecedores podem variar."],
+    rights: "Todos os direitos reservados.", policies: "Políticas e transparência",
+    developed: "Desenvolvido por ATR Studio",
+    waMessage: (price) => `EU QUERO o ATR SaaS Pro por ${price}/mês com fidelidade de 12 meses e 30 dias grátis`,
+  },
+  en: {
+    nav: ["Solutions", "Features", "Platform", "In practice", "Pricing", "FAQ"],
+    login: "Sign in", start: "Start now", plans: "Plans",
+    eyebrow: "ATR SAAS PRO · BUSINESS MANAGEMENT",
+    h1a: "Your business,", h1b: "more organized,", h1c: "productive and profitable.",
+    hero: "CRM, sales, inventory, finance, projects, purchasing and multi-company management. Everything in one place so you can focus on growing your business.",
+    seeFeatures: "See features", free30: "30 days free",
+    initialPrice: "introductory price for new customers", loyalty: "with a 12-month commitment",
+    month: "/month", want: "I WANT IT",
+    checks: ["Integrated management", "Browser access", "Profiles and permissions"],
+    socialProof: ["150+ businesses served", "5.0 on Google"],
+    videoEyebrow: "See the system in action", videoTitle: "One minute to see how it works.",
+    videoText: "Watch the short ATR SaaS Pro video on Instagram and see the platform working before you try it.",
+    videoCta: "Watch on Instagram", videoHandle: "@atrstudioof · ATR SaaS Pro",
+    waSticky: "Chat on WhatsApp",
+    demo: "Demo interface with illustrative data",
+    kpis: ["Monthly sales", "Active customers", "Tasks completed", "Forecast cash flow"],
+    marquee: ["CRM", "Sales", "Inventory", "Finance", "Projects & tasks", "Purchasing", "Multi-company"],
+    whyEyebrow: "Why choose it?", whyTitle: "More control. Better results.",
+    whyText: "One platform to simplify how you run your company and connect your team, information and processes — no scattered spreadsheets, no rework.",
+    allSolutions: "Explore all solutions",
+    benefits: [
+      ["Everything in one place", "Centralize customers, projects, materials and finances."],
+      ["Access from anywhere", "A web platform that adapts to phone and computer."],
+      ["Access control", "Authentication and permissions for every profile."],
+      ["Organized operations", "Track responsibilities and stages in every workflow."],
+      ["Clear indicators", "See how your operation is performing."],
+      ["Organized support", "Organize customer contacts and requests."],
+    ],
+    solEyebrow: "Complete solutions", solTitle: "Everything your company needs.",
+    allFeatures: "See all features",
+    features: [
+      ["CRM & Sales", "Leads, customers, opportunities and proposals connected."],
+      ["Inventory", "Materials, balances and movements under control."],
+      ["Finance", "Accounts, entries and indicators in one place."],
+      ["Projects & Tasks", "Organize deliverables, teams, stages and deadlines."],
+      ["Purchasing", "Requests, approvals and orders organized."],
+      ["Multi-company", "Manage organizations in separate contexts."],
+      ["Reports", "Operational information to support decisions."],
+    ],
+    howEyebrow: "How it works", howTitle: "From first contact to delivery, in three steps.",
+    steps: [
+      ["Win and organize customers", "Record contacts, track opportunities and prepare proposals with centralized information."],
+      ["Plan and execute the work", "Assign responsibilities, organize stages and track deliverables in projects and tasks."],
+      ["Track your operation", "Check indicators and financial information to guide your business."],
+    ],
+    priceEyebrow: "Introductory price", priceTitle: "Start for less. Grow with the full system.",
+    priceText: "Introductory price for new customers, with a 12-month commitment and 30 free days to explore the platform.",
+    priceIncludes: ["CRM, sales and proposals", "Inventory, purchasing and finance", "Projects, tasks and reports", "Multi-company and profile permissions"],
+    currencyNote: "Approximate conversion",
+    rateFallback: "Central Bank PTAX · Dec 18, 2026",
+    rateLive: "Exchange rate updated via AwesomeAPI",
+    faqEyebrow: "Frequently asked questions", faqTitle: "Questions about the platform?",
+    faq: [
+      ["Do I need to install anything?", "No. The system runs in your browser on compatible devices."],
+      ["Can I use it on my phone?", "Yes. The web interface adapts to different screen sizes."],
+      ["How does the introductory price work?", "R$29.90/month for new customers, with a 12-month commitment and 30 free days. Euro and dollar amounts are approximate conversions of the real-denominated price."],
+      ["Which modules are available?", "CRM, proposals, projects, tasks, production, inventory, purchasing, finance and more. Availability may vary by access level."],
+      ["Can I manage more than one company?", "Yes. The platform supports multiple companies with permissions and separated contexts."],
+    ],
+    finalTitle: "Your company deserves smarter management.",
+    finalText: "Try it free for 30 days or message us on WhatsApp now and lock in the introductory price.",
+    footerText: "An integrated management platform, transparent about security, data and terms of use.",
+    meetAtr: "Meet ATR Studio",
+    footerCols: [
+      ["Platform", [["Features", "/funcionalidades"], ["Segments", "/solucoes"], ["Multi-company", "/multiempresas"], ["Security & database", "/seguranca"], ["Plans & pricing", "/planos"]]],
+      ["Policies & legal", [["Policy center", "/politicas"], ["Terms of use", "/termos"], ["License", "/licenca"], ["Subscription policy", "/assinaturas"], ["Privacy & LGPD", "/privacidade"], ["Legal notice", "/aviso-legal"]]],
+      ["Support & access", [["Detailed FAQ", "/faq"], ["Frequent questions", "#duvidas"], ["Customer area", "/login"], ["Create account", "/registrar"]]],
+    ],
+    platformEyebrow: "Complete platform", platformTitle: "From opportunity to financial results.",
+    platformText: "Centralize data, processes and decisions in connected modules, with the right permissions for every team.",
+    modules: ["Executive dashboard", "CRM & opportunities", "Proposals & contracts", "Projects & tasks", "Production & kanban", "Inventory & movements", "Purchasing & approvals", "Finance & profitability", "Documents", "Customers & portal", "Team & permissions", "Automations & WhatsApp"],
+    startNow: "Start now",
+    segmentsTitle: "Companies from different segments",
+    segments: ["Retail", "Distribution", "Services", "Industry", "E-commerce", "Technical assistance", "Consultancies"],
+    fromPrice: "from",
+    plansEyebrow: "Plans & pricing", plansTitle: "Plans for every stage of your company.",
+    plansText: "Start with Essential, at the introductory price with a 12-month commitment, and grow as your operation expands. Every plan includes 30 free days to explore the platform.",
+    plans: [
+      ["Essential", ["CRM & relationships", "Projects & tasks", "Finance", "Customer support"], "Up to 2 users and 1 company*"],
+      ["Professional", ["Everything in Essential", "Purchasing & inventory", "Integrated WhatsApp when configured", "Automations when enabled"], "Up to 5 users and 3 companies*"],
+      ["Complete", ["Enabled niche modules", "Advanced automation", "Customer portal when available", "Priority support as contracted"], "Up to 10 users and 10 companies*"],
+    ],
+    planConditions: ["Monthly billing via Asaas.", "Activation depends on confirmation, niche and permissions.", "Third parties, WhatsApp and customizations may require additional contracting.", "* Limits per the plan catalog."],
+    seePlans: "See details on Plans", createAccount: "Create account",
+    techTitle: "Technologies identified in the project", asaasLabel: "Asaas · Billing",
+    techNotes: ["Trademarks belong to their respective owners. Mentioning them identifies technologies used in the project and does not imply endorsement, certification or warranty by the companies named.", "Configurations and providers may vary."],
+    rights: "All rights reserved.", policies: "Policies & transparency",
+    developed: "Developed by ATR Studio",
+    waMessage: (price) => `I WANT ATR SaaS Pro for ${price}/month with a 12-month commitment and 30 days free`,
+  },
+  es: {
+    nav: ["Soluciones", "Recursos", "Plataforma", "En la práctica", "Precio", "Dudas"],
+    login: "Entrar", start: "Empezar ahora", plans: "Planes",
+    eyebrow: "ATR SAAS PRO · GESTIÓN EMPRESARIAL",
+    h1a: "Tu negocio,", h1b: "más organizado,", h1c: "productivo y rentable.",
+    hero: "CRM, ventas, inventario, finanzas, proyectos, compras y multiempresa. Todo en un solo lugar para que te concentres en hacer crecer tu negocio.",
+    seeFeatures: "Ver recursos", free30: "30 días gratis",
+    initialPrice: "precio inicial para nuevos clientes", loyalty: "con compromiso de 12 meses",
+    month: "/mes", want: "LO QUIERO",
+    checks: ["Gestión integrada", "Acceso desde el navegador", "Perfiles y permisos"],
+    socialProof: ["+150 empresas atendidas", "5,0 en Google"],
+    videoEyebrow: "Mira el sistema en acción", videoTitle: "Un minuto para ver cómo funciona.",
+    videoText: "Mira el video corto de ATR SaaS Pro en Instagram y ve la plataforma funcionando antes de probarla.",
+    videoCta: "Ver en Instagram", videoHandle: "@atrstudioof · ATR SaaS Pro",
+    waSticky: "Hablar por WhatsApp",
+    demo: "Interfaz de demostración con datos ilustrativos",
+    kpis: ["Ventas del mes", "Clientes activos", "Tareas completadas", "Flujo previsto"],
+    marquee: ["CRM", "Ventas", "Inventario", "Finanzas", "Proyectos y tareas", "Compras", "Multiempresa"],
+    whyEyebrow: "¿Por qué elegirlo?", whyTitle: "Más control. Mejores resultados.",
+    whyText: "Una plataforma para simplificar la gestión de tu empresa y conectar equipo, información y procesos, sin hojas sueltas ni retrabajo.",
+    allSolutions: "Conoce todas las soluciones",
+    benefits: [
+      ["Todo en un solo lugar", "Centraliza clientes, proyectos, materiales y finanzas."],
+      ["Acceso desde cualquier lugar", "Plataforma web adaptada al celular y la computadora."],
+      ["Control de acceso", "Autenticación y permisos según cada perfil."],
+      ["Operación organizada", "Sigue responsabilidades y etapas en cada flujo."],
+      ["Indicadores claros", "Visualiza el avance de tu operación."],
+      ["Atención organizada", "Organiza contactos y demandas de tus clientes."],
+    ],
+    solEyebrow: "Soluciones completas", solTitle: "Todo lo que tu empresa necesita.",
+    allFeatures: "Ver todas las funcionalidades",
+    features: [
+      ["CRM y Ventas", "Leads, clientes, oportunidades y propuestas conectados."],
+      ["Inventario", "Materiales, saldos y movimientos bajo control."],
+      ["Finanzas", "Cuentas, registros e indicadores en un solo lugar."],
+      ["Proyectos y Tareas", "Organiza entregas, equipos, etapas y plazos."],
+      ["Compras", "Solicitudes, aprobaciones y pedidos organizados."],
+      ["Multiempresa", "Gestiona organizaciones en contextos separados."],
+      ["Informes", "Información de la operación para apoyar decisiones."],
+    ],
+    howEyebrow: "Cómo funciona", howTitle: "Del contacto a la entrega, en tres pasos.",
+    steps: [
+      ["Gana y organiza clientes", "Registra contactos, sigue oportunidades y prepara propuestas con información centralizada."],
+      ["Planifica y ejecuta el trabajo", "Distribuye responsabilidades, organiza etapas y sigue entregas en proyectos y tareas."],
+      ["Sigue tu operación", "Consulta indicadores e información financiera para orientar tu negocio."],
+    ],
+    priceEyebrow: "Precio inicial", priceTitle: "Empieza pagando poco. Crece con el sistema completo.",
+    priceText: "Precio inicial para nuevos clientes, con compromiso de 12 meses y 30 días gratis para conocer la plataforma.",
+    priceIncludes: ["CRM, ventas y propuestas", "Inventario, compras y finanzas", "Proyectos, tareas e informes", "Multiempresa y permisos por perfil"],
+    currencyNote: "Conversión aproximada",
+    rateFallback: "PTAX Banco Central · 18/12/2026",
+    rateLive: "Cotización actualizada vía AwesomeAPI",
+    faqEyebrow: "Preguntas frecuentes", faqTitle: "¿Dudas sobre la plataforma?",
+    faq: [
+      ["¿Necesito instalar algo?", "No. El sistema se usa desde el navegador en dispositivos compatibles."],
+      ["¿Puedo usarlo en el celular?", "Sí. La interfaz web se adapta a diferentes tamaños de pantalla."],
+      ["¿Cómo funciona el precio inicial?", "R$29,90/mes para nuevos clientes, con compromiso de 12 meses y 30 días gratis. Los valores en euros y dólares son conversiones aproximadas del precio en reales."],
+      ["¿Qué módulos están disponibles?", "CRM, propuestas, proyectos, tareas, producción, inventario, compras, finanzas y más. La disponibilidad puede variar según tu acceso."],
+      ["¿Puedo gestionar más de una empresa?", "Sí. La plataforma tiene estructura multiempresa con permisos y separación de contextos."],
+    ],
+    finalTitle: "Tu empresa merece una gestión más inteligente.",
+    finalText: "Pruébalo gratis por 30 días o habla ahora por WhatsApp y asegura el precio inicial.",
+    footerText: "Plataforma de gestión integrada, con transparencia sobre seguridad, datos y condiciones de uso.",
+    meetAtr: "Conoce ATR Studio",
+    footerCols: [
+      ["Plataforma", [["Funcionalidades", "/funcionalidades"], ["Segmentos", "/solucoes"], ["Multiempresa", "/multiempresas"], ["Seguridad y base de datos", "/seguranca"], ["Planes y precios", "/planos"]]],
+      ["Políticas y legislación", [["Central de políticas", "/politicas"], ["Términos de uso", "/termos"], ["Licencia de uso", "/licenca"], ["Política de suscripciones", "/assinaturas"], ["Privacidad y LGPD", "/privacidade"], ["Aviso legal", "/aviso-legal"]]],
+      ["Soporte y acceso", [["FAQ detallado", "/faq"], ["Preguntas frecuentes", "#duvidas"], ["Área del cliente", "/login"], ["Crear cuenta", "/registrar"]]],
+    ],
+    platformEyebrow: "Plataforma completa", platformTitle: "De la oportunidad al resultado financiero.",
+    platformText: "Centraliza datos, procesos y decisiones en módulos conectados, manteniendo los permisos adecuados para cada equipo.",
+    modules: ["Panel ejecutivo", "CRM y oportunidades", "Propuestas y contratos", "Proyectos y tareas", "Producción y kanban", "Inventario y movimientos", "Compras y aprobaciones", "Finanzas y rentabilidad", "Documentos", "Clientes y portal", "Equipo y permisos", "Automatizaciones y WhatsApp"],
+    startNow: "Empezar ahora",
+    segmentsTitle: "Empresas de diferentes segmentos",
+    segments: ["Comercio minorista", "Distribución", "Servicios", "Industria", "E-commerce", "Asistencia técnica", "Consultorías"],
+    fromPrice: "desde",
+    plansEyebrow: "Planes y precios", plansTitle: "Planes para cada etapa de tu empresa.",
+    plansText: "Empieza con el Esencial, con precio inicial y compromiso de 12 meses, y crece a medida que tu operación avanza. Todos con 30 días gratis para conocer la plataforma.",
+    plans: [
+      ["Esencial", ["CRM y relacionamiento", "Proyectos y tareas", "Finanzas", "Atención"], "Hasta 2 usuarios y 1 empresa*"],
+      ["Profesional", ["Todo lo del Esencial", "Compras e inventario", "WhatsApp integrado cuando esté configurado", "Automatizaciones cuando estén habilitadas"], "Hasta 5 usuarios y 3 empresas*"],
+      ["Completo", ["Módulos del nicho habilitados", "Automatización avanzada", "Portal del cliente cuando esté disponible", "Atención prioritaria según contratación"], "Hasta 10 usuarios y 10 empresas*"],
+    ],
+    planConditions: ["Cobro mensual vía Asaas.", "La activación depende de confirmación, nicho y permisos.", "Terceros, WhatsApp y personalizaciones pueden requerir contratación adicional.", "* Límites según el catálogo de planes."],
+    seePlans: "Ver detalles en Planes", createAccount: "Crear cuenta",
+    techTitle: "Tecnologías identificadas en el proyecto", asaasLabel: "Asaas · Cobros",
+    techNotes: ["Las marcas pertenecen a sus respectivos titulares. Su mención identifica tecnologías utilizadas en el proyecto y no implica respaldo, certificación ni garantía de las empresas citadas.", "Las configuraciones y los proveedores pueden variar."],
+    rights: "Todos los derechos reservados.", policies: "Políticas y transparencia",
+    developed: "Desarrollado por ATR Studio",
+    waMessage: (price) => `LO QUIERO: ATR SaaS Pro por ${price}/mes con compromiso de 12 meses y 30 días gratis`,
+  },
+};
+
+const FEATURE_ICONS = [Users, Boxes, Wallet, FolderKanban, ShoppingCart, Building2, BarChart3];
+const BENEFIT_ICONS = [LayoutDashboard, Globe2, ShieldCheck, CheckCircle2, TrendingUp, MessageCircle];
+const STEP_ICONS = [Users, ClipboardList, BarChart3];
+const SEGMENT_ICONS = [Store, Truck, BriefcaseBusiness, Factory, ShoppingCart, Wrench, Building2];
+const LANGS = [["pt-BR", "PT-BR"], ["en", "EN"], ["es", "ES"]];
+const CURRENCIES = ["BRL", "EUR", "USD"];
+
+function useReveal() {
+  const ref = useRef(null);
+  useEffect(() => {
+    const root = ref.current;
+    if (!root || typeof IntersectionObserver === "undefined") return undefined;
+    const els = root.querySelectorAll(".atr-reveal");
+    const io = new IntersectionObserver(
+      (entries) => entries.forEach((e) => { if (e.isIntersecting) { e.target.classList.add("atr-in"); io.unobserve(e.target); } }),
+      { threshold: 0.12 }
+    );
+    els.forEach((el) => io.observe(el));
+    return () => io.disconnect();
+  }, []);
+  return ref;
+}
+
+function Heading({ eyebrow, title, children }) {
+  return (
+    <div className="atr-reveal">
+      <p className="text-[11px] font-bold uppercase tracking-[.24em] text-[#caff21]">{eyebrow}</p>
+      <h2 className="mt-3 text-3xl font-black leading-[1.08] tracking-[-.04em] sm:text-4xl lg:text-5xl">{title}</h2>
+      {children}
+    </div>
+  );
+}
+
+export default function Landing() {
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [lang, setLang] = useState(() => {
+    try { const saved = window.localStorage.getItem("atr-saas-lang"); return COPY[saved] ? saved : "pt-BR"; }
+    catch { return "pt-BR"; }
+  });
+  const [currency, setCurrency] = useState(() => {
+    try { const saved = window.localStorage.getItem("atr-saas-currency"); return CURRENCIES.includes(saved) ? saved : "BRL"; }
+    catch { return "BRL"; }
+  });
+  const [rates, setRates] = useState(FALLBACK_RATES);
+  const [liveRate, setLiveRate] = useState(false);
+  const rootRef = useReveal();
+  const t = COPY[lang];
+
+  useEffect(() => {
+    try {
+      window.localStorage.setItem("atr-saas-lang", lang);
+      window.localStorage.setItem("atr-saas-currency", currency);
+    } catch { /* armazenamento indisponível: a página continua funcional */ }
+    document.documentElement.lang = lang;
+  }, [lang, currency]);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch("https://economia.awesomeapi.com.br/json/last/USD-BRL,EUR-BRL")
+      .then((r) => (r.ok ? r.json() : Promise.reject(new Error("fx"))))
+      .then((data) => {
+        const usd = Number(data?.USDBRL?.bid);
+        const eur = Number(data?.EURBRL?.bid);
+        if (!cancelled && usd > 0 && eur > 0) { setRates({ USD: usd, EUR: eur }); setLiveRate(true); }
+      })
+      .catch(() => { /* mantém fallback PTAX visível */ });
+    return () => { cancelled = true; };
+  }, []);
+
+  const priceValue = currency === "BRL" ? BASE_PRICE_BRL : BASE_PRICE_BRL / rates[currency];
+  const price = useMemo(
+    () => new Intl.NumberFormat(lang, { style: "currency", currency }).format(priceValue),
+    [lang, currency, priceValue]
+  );
+  const formatPrice = (brl) => new Intl.NumberFormat(lang, { style: "currency", currency })
+    .format(currency === "BRL" ? brl : brl / rates[currency]);
+  const waHref = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(t.waMessage(price))}`;
+
+  const chooseLang = (next) => {
+    setLang(next);
+    if (next === "en") setCurrency("USD");
+    setMenuOpen(false);
+  };
+
+  const langButtons = (
+    <div className="flex items-center rounded-full border border-white/20 p-1" role="group" aria-label="Language / Idioma">
+      {LANGS.map(([code, label]) => (
+        <button key={code} type="button" onClick={() => chooseLang(code)} aria-pressed={lang === code}
+          className={`rounded-full px-2.5 py-1 text-[11px] font-black transition ${lang === code ? "bg-[#caff21] text-[#061006]" : "text-white/70 hover:text-white"}`}>
+          {label}
+        </button>
+      ))}
+    </div>
+  );
+  const currencyButtons = (
+    <div className="flex items-center rounded-full border border-white/20 p-1" role="group" aria-label="Currency / Moeda">
+      {CURRENCIES.map((code) => (
+        <button key={code} type="button" onClick={() => setCurrency(code)} aria-pressed={currency === code}
+          className={`rounded-full px-2.5 py-1 text-[11px] font-black transition ${currency === code ? "bg-white text-[#061006]" : "text-white/70 hover:text-white"}`}>
+          {code}
+        </button>
+      ))}
+    </div>
+  );
+
+  return (
+    <div ref={rootRef} className="min-h-screen overflow-x-clip bg-[#020c08] pb-20 text-white md:pb-0">
+      <style>{`
+        @keyframes atr-float{0%,100%{transform:translateY(0) rotateY(-3deg) rotateX(1deg)}50%{transform:translateY(-12px) rotateY(-1deg) rotateX(0deg)}}
+        @keyframes atr-marquee{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+        @keyframes atr-bar{from{height:12%}to{height:var(--h)}}
+        @keyframes atr-glow{0%,100%{opacity:.55}50%{opacity:1}}
+        @keyframes atr-rise{from{opacity:0;transform:translateY(26px)}to{opacity:1;transform:none}}
+        .atr-hero-in{animation:atr-rise .9s cubic-bezier(.2,.7,.2,1) both}
+        .atr-hero-in-2{animation:atr-rise .9s .15s cubic-bezier(.2,.7,.2,1) both}
+        .atr-float{animation:atr-float 7s ease-in-out infinite;transform-style:preserve-3d}
+        .atr-marquee-track{animation:atr-marquee 26s linear infinite}
+        .atr-bar{animation:atr-bar 1.4s cubic-bezier(.2,.7,.2,1) both}
+        .atr-glow-dot{animation:atr-glow 2.4s ease-in-out infinite}
+        .atr-reveal{opacity:0;transform:translateY(28px);transition:opacity .8s ease,transform .8s cubic-bezier(.2,.7,.2,1)}
+        .atr-reveal.atr-in{opacity:1;transform:none}
+        .atr-card{transition:transform .35s ease,border-color .35s ease,box-shadow .35s ease}
+        .atr-logo-plain,.atr-logo-plain img{background:transparent!important;border:0!important;border-radius:0!important;box-shadow:none!important;outline:none!important}
+        .atr-logo-plain img{mix-blend-mode:screen}
+        .atr-card:hover{transform:translateY(-6px);box-shadow:0 18px 45px rgba(0,0,0,.45),0 0 0 1px rgba(202,255,33,.25),0 0 34px rgba(140,255,0,.10)}
+        @media (prefers-reduced-motion: reduce){
+          .atr-hero-in,.atr-hero-in-2,.atr-float,.atr-marquee-track,.atr-bar,.atr-glow-dot{animation:none!important}
+          .atr-reveal{opacity:1;transform:none;transition:none}
+          .atr-card{transition:none}
+        }
+      `}</style>
+      <ActivationCampaign />
+      <header className="sticky top-0 z-50 border-b border-white/10 bg-[#021008]/95 backdrop-blur-xl">
+        <div className="mx-auto flex h-[76px] max-w-[1440px] items-center justify-between gap-3 px-4 lg:px-10">
+          <a href="#inicio" aria-label="ATR SaaS Pro" className="atr-logo-plain shrink-0 rounded-none border-0 bg-transparent shadow-none ring-0"><AtrLogo compact /></a>
+          <nav className="hidden items-center gap-8 text-[13px] font-semibold text-white/85 xl:flex">
+            <a href="#solucoes" className="hover:text-[#d1ff12]">{t.nav[0]}</a>
+            <a href="#beneficios" className="hover:text-[#d1ff12]">{t.nav[1]}</a>
+            <a href="#plataforma" className="hover:text-[#d1ff12]">{t.nav[2]}</a>
+            <a href="#depoimentos" className="hover:text-[#d1ff12]">{t.nav[3]}</a>
+            <a href="#preco" className="hover:text-[#d1ff12]">{t.nav[4]}</a>
+            <Link to="/planos" className="hover:text-[#d1ff12]">{t.plans}</Link>
+            <a href="#duvidas" className="hover:text-[#d1ff12]">{t.nav[5]}</a>
+          </nav>
+          <div className="ml-auto flex items-center gap-2">
+            <div className="hidden md:block">{langButtons}</div>
+            <Link to="/login" className="hidden rounded-full border border-white/30 px-5 py-2.5 text-sm font-semibold transition hover:border-[#d1ff12] lg:inline-flex">{t.login}</Link>
+            <a href={waHref} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 rounded-full bg-[#caff21] px-4 py-3 text-xs font-black text-[#061006] shadow-[0_0_25px_rgba(182,255,0,.25)] transition hover:bg-[#deff59] sm:px-6 sm:text-sm">
+              {t.want} <ArrowRight size={16} />
+            </a>
+            <button aria-label={menuOpen ? "Fechar menu" : "Abrir menu"} aria-expanded={menuOpen} onClick={() => setMenuOpen((v) => !v)} className="rounded-lg border border-white/20 p-2 xl:hidden">
+              {menuOpen ? <X size={20} /> : <Menu size={20} />}
+            </button>
+          </div>
+        </div>
+        {menuOpen && (
+          <nav id="atr-saas-mobile-nav" aria-label="Menu" className="grid gap-1 border-t border-white/10 bg-[#021008] p-4 text-sm xl:hidden">
+            {[[t.nav[0], "#solucoes"], [t.nav[1], "#beneficios"], [t.nav[2], "#plataforma"], [t.nav[3], "#depoimentos"], [t.nav[4], "#preco"], [t.nav[5], "#duvidas"]].map(([label, href]) => (
+              <a key={href} href={href} onClick={() => setMenuOpen(false)} className="rounded-lg p-3 hover:bg-white/10">{label}</a>
+            ))}
+            <Link to="/planos" onClick={() => setMenuOpen(false)} className="rounded-lg p-3 hover:bg-white/10">{t.plans}</Link>
+            <Link to="/login" onClick={() => setMenuOpen(false)} className="rounded-lg p-3 hover:bg-white/10">{t.login}</Link>
+            <div className="flex flex-wrap gap-2 p-2">{langButtons}{currencyButtons}</div>
+          </nav>
+        )}
+      </header>
+
+      <main>
+        <section id="inicio" className="relative isolate scroll-mt-[88px] overflow-hidden border-b border-[#315c28]/35 bg-[#020a06]">
+          <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_78%_19%,rgba(166,255,0,.18),transparent_32%),radial-gradient(ellipse_at_56%_65%,rgba(0,168,83,.12),transparent_48%)]" />
+          <div aria-hidden="true" className="pointer-events-none absolute inset-0 opacity-20 [background-image:linear-gradient(115deg,transparent_25%,rgba(177,255,30,.12)_45%,transparent_67%)]" />
+          <div className="relative mx-auto max-w-[1440px] px-5 pb-16 pt-14 lg:flex lg:min-h-[760px] lg:items-center lg:px-10 lg:py-24">
+            <div className="atr-hero-in relative z-10 max-w-[600px] lg:w-1/2 lg:pr-10">
+              <p className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-[.19em] text-white/75">
+                <span className="atr-glow-dot inline-block h-2 w-2 rounded-full bg-[#caff21] shadow-[0_0_14px_#caff21]" />{t.eyebrow}
+              </p>
+              <h1 className="mt-5 text-[clamp(2.6rem,5vw,4.8rem)] font-black leading-[1.025] tracking-[-.06em]">
+                {t.h1a} <span className="text-[#caff21] drop-shadow-[0_0_24px_rgba(180,255,0,.35)]">{t.h1b}</span> {t.h1c}
+              </h1>
+              <p className="mt-6 max-w-[520px] text-[15px] leading-[1.7] text-white/75 sm:text-lg">{t.hero}</p>
+              <div className="mt-7 flex flex-wrap items-center gap-3">
+                <div>
+                  <p className="text-4xl font-black tracking-tight text-[#caff21]"><span className="mr-2 align-middle text-sm font-bold uppercase tracking-wider text-white/60">{t.fromPrice}</span>{price}<span className="text-base font-bold text-white/70">{t.month}</span></p>
+                  <p className="mt-1 text-xs font-semibold text-white/65">{t.initialPrice} · {t.loyalty} · {t.free30}</p>
+                </div>
+                {currencyButtons}
+              </div>
+              <div className="mt-8 flex flex-wrap gap-3">
+                <a href={waHref} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-[52px] items-center justify-center gap-3 rounded-full bg-[#caff21] px-7 py-3 font-black text-[#061006] shadow-[0_0_35px_rgba(187,255,0,.25)] transition hover:bg-[#ddff5b]">
+                  <MessageCircle size={18} /> {t.want}
+                </a>
+                <Link to="/registrar" className="inline-flex min-h-[52px] items-center justify-center gap-2 rounded-full border border-white/35 px-7 py-3 font-bold transition hover:border-[#caff21]">
+                  {t.start} <ArrowRight size={17} />
+                </Link>
+                <a href="#solucoes" className="inline-flex min-h-[52px] items-center justify-center gap-2 rounded-full px-4 py-3 font-bold text-white/80 transition hover:text-[#caff21]">
+                  <Play size={16} /> {t.seeFeatures}
+                </a>
+              </div>
+              <div className="mt-7 flex flex-wrap gap-x-5 gap-y-3 text-xs font-medium text-white/70">
+                {t.checks.map((check) => (
+                  <span key={check} className="flex items-center gap-2"><CheckCircle2 size={16} className="text-[#caff21]" />{check}</span>
+                ))}
+              </div>
+              <div className="mt-6 flex flex-wrap items-center gap-3">
+                <span className="inline-flex items-center gap-2 rounded-full border border-[#caff21]/35 bg-[#caff21]/10 px-4 py-2 text-xs font-black text-[#caff21]"><Users size={15} />{t.socialProof[0]}</span>
+                <a href="https://share.google/Zl4h9sNGft4JbGT8c" target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/5 px-4 py-2 text-xs font-black text-white transition hover:border-[#caff21]/50 hover:bg-white/10">
+                  <span className="flex items-center gap-0.5 text-[#caff21]" aria-hidden="true">{[0,1,2,3,4].map((i) => <Star key={i} size={13} fill="currentColor" />)}</span>
+                  {t.socialProof[1]}
+                </a>
+              </div>
+            </div>
+
+            <figure className="atr-hero-in-2 relative mt-12 h-[68vh] min-h-[480px] w-full overflow-hidden lg:absolute lg:inset-y-0 lg:right-0 lg:mt-0 lg:h-full lg:min-h-0 lg:w-1/2">
+              {/* Só o avatar falando (sem o reel completo). Arquivo binário: subir
+                  frontend/public/videos/avatar-saas.mp4 e avatar-saas-cover.jpg
+                  por upload direto no repo; o conector não envia binários. */}
+              <video src="/videos/avatar-saas.mp4" poster="/videos/Capa%20do%20avatar.jfif" title={t.videoTitle} controls playsInline preload="metadata" className="absolute inset-0 h-full w-full object-cover object-[50%_30%]" />
+              <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[linear-gradient(to_right,#020a06_0%,rgba(2,10,6,.72)_14%,transparent_42%)]" />
+              <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[linear-gradient(to_top,#020a06_0%,rgba(2,10,6,.55)_12%,transparent_38%)]" />
+              <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[linear-gradient(to_bottom,rgba(2,10,6,.65)_0%,transparent_22%)] lg:bg-[linear-gradient(to_bottom,rgba(2,10,6,.45)_0%,transparent_18%)]" />
+              <figcaption className="absolute bottom-5 left-5 z-10 lg:left-auto lg:right-8 lg:text-right">
+                <span className="block text-[11px] font-bold uppercase tracking-wider text-white/70">{t.videoEyebrow}</span>
+                <a href={REEL_URL} target="_blank" rel="noopener noreferrer" className="mt-1 inline-block text-xs font-black text-[#caff21] drop-shadow hover:underline">{t.videoCta} · {t.videoHandle}</a>
+              </figcaption>
+            </figure>
+          </div>
+          <div className="relative overflow-hidden border-t border-white/10 bg-[#02110a]/80 py-4" aria-hidden="true">
+            <div className="atr-marquee-track flex w-max gap-10 whitespace-nowrap text-sm font-black uppercase tracking-[.2em] text-white/55">
+              {[...t.marquee, ...t.marquee].map((item, i) => (
+                <span key={i} className="flex items-center gap-10">{item}<Sparkles size={15} className="text-[#caff21]" /></span>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        <section className="border-b border-[#2b5535]/45 bg-[#02110a]">
+          <div className="mx-auto grid max-w-[1440px] gap-6 px-5 py-8 lg:grid-cols-[210px_1fr] lg:items-center lg:px-10">
+            <p className="text-[11px] font-semibold uppercase leading-5 tracking-[.17em] text-white/75">{t.segmentsTitle}</p>
+            <div className="grid grid-cols-2 gap-4 sm:grid-cols-4 lg:grid-cols-7 lg:gap-3">
+              {t.segments.map((label, i) => {
+                const Icon = SEGMENT_ICONS[i];
+                return (
+                  <div key={label} className="atr-reveal flex min-h-[60px] flex-col items-center justify-center gap-2 text-center text-xs text-white/80" style={{ transitionDelay: `${i * 50}ms` }}>
+                    <Icon size={24} strokeWidth={1.5} className="text-white/90" /><span>{label}</span>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </section>
+
+        <section id="beneficios" className="mx-auto grid max-w-[1440px] scroll-mt-[88px] gap-11 px-5 py-20 lg:grid-cols-[.74fr_1.26fr] lg:items-center lg:gap-16 lg:px-10 lg:py-24">
+          <Heading eyebrow={t.whyEyebrow} title={t.whyTitle}>
+            <p className="mt-6 max-w-md text-[15px] leading-7 text-white/70">{t.whyText}</p>
+            <Link to="/funcionalidades" className="mt-7 inline-flex items-center gap-2 rounded-full bg-[#caff21] px-7 py-3.5 text-sm font-black text-[#061006]">{t.allSolutions} <ArrowRight size={16} /></Link>
+          </Heading>
+          <div className="grid gap-3 sm:grid-cols-2">
+            {t.benefits.map(([title, text], i) => {
+              const Icon = BENEFIT_ICONS[i];
+              return (
+                <div key={title} className="atr-reveal atr-card flex min-h-[124px] gap-4 rounded-xl border border-[#31503a]/60 bg-[#06160e] p-5" style={{ transitionDelay: `${i * 60}ms` }}>
+                  <div className="grid h-[52px] w-[52px] shrink-0 place-items-center rounded-xl bg-[#15371c] text-[#caff21]"><Icon size={25} strokeWidth={1.7} /></div>
+                  <div><h3 className="text-[15px] font-bold">{title}</h3><p className="mt-2 text-[13px] leading-5 text-white/65">{text}</p></div>
+                </div>
+              );
+            })}
+          </div>
+        </section>
+
+        <section id="solucoes" className="mx-auto max-w-[1440px] scroll-mt-[88px] px-5 pb-24 lg:px-10">
+          <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
+            <Heading eyebrow={t.solEyebrow} title={t.solTitle} />
+            <Link to="/funcionalidades" className="flex items-center gap-2 text-sm font-bold text-[#caff21]">{t.allFeatures} <ArrowRight size={16} /></Link>
+          </div>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+            {t.features.map(([title, text], i) => {
+              const Icon = FEATURE_ICONS[i];
+              return (
+                <article key={title} className="atr-reveal atr-card group relative overflow-hidden rounded-2xl border border-[#31543b]/70 bg-[#05170e] p-6" style={{ transitionDelay: `${i * 50}ms` }}>
+                  <div aria-hidden="true" className="pointer-events-none absolute -right-10 -top-10 h-32 w-32 rounded-full bg-lime-400/10 blur-2xl transition group-hover:bg-lime-400/20" />
+                  <Icon size={34} strokeWidth={1.6} className="relative text-[#caff21]" />
+                  <h3 className="relative mt-5 text-lg font-black">{title}</h3>
+                  <p className="relative mt-2 text-sm leading-6 text-white/65">{text}</p>
+                </article>
+              );
+            })}
+            <article className="atr-reveal atr-card relative overflow-hidden rounded-2xl border border-[#caff21]/50 bg-[linear-gradient(145deg,#123d1c,#04130b)] p-6">
+              <p className="text-3xl font-black text-[#caff21]">{price}<span className="text-sm text-white/70">{t.month}</span></p>
+              <p className="mt-2 text-sm leading-6 text-white/70">{t.initialPrice} · {t.loyalty} · {t.free30}</p>
+              <a href={waHref} target="_blank" rel="noopener noreferrer" className="mt-5 inline-flex items-center gap-2 rounded-full bg-[#caff21] px-5 py-3 text-sm font-black text-[#061006]">{t.want} <ArrowRight size={16} /></a>
+            </article>
+          </div>
+        </section>
+
+        <section id="plataforma" className="mx-auto max-w-[1440px] scroll-mt-[88px] px-5 pb-24 lg:px-10">
+          <Heading eyebrow={t.platformEyebrow} title={t.platformTitle}>
+            <p className="mt-5 max-w-2xl text-[15px] leading-7 text-white/70">{t.platformText}</p>
+          </Heading>
+          <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {t.modules.map((label, i) => (
+              <article key={label} className="atr-reveal atr-card relative overflow-hidden rounded-2xl border border-white/10 bg-[#0a0d0b] p-6" style={{ transitionDelay: `${(i % 3) * 70}ms` }}>
+                <div aria-hidden="true" className="pointer-events-none absolute -right-10 -top-10 h-28 w-28 rounded-full bg-lime-400/10 blur-2xl" />
+                <p className="relative text-sm font-black text-[#7ee787]">{String(i + 1).padStart(2, "0")}</p>
+                <h3 className="relative mt-3 text-lg font-black">{label}</h3>
+              </article>
+            ))}
+          </div>
+          <Link to="/registrar" className="mt-8 inline-flex items-center gap-2 rounded-xl bg-[#2ee59d] px-7 py-3.5 text-sm font-black text-[#04150c] transition hover:bg-[#5ff0b8]">
+            {t.startNow} <ArrowRight size={16} />
+          </Link>
+        </section>
+
+        <section id="depoimentos" className="scroll-mt-[88px] border-y border-white/10 bg-[#03120a]">
+          <div className="mx-auto max-w-[1440px] px-5 py-20 lg:px-10">
+            <Heading eyebrow={t.howEyebrow} title={t.howTitle} />
+            <div className="mt-9 grid gap-4 md:grid-cols-3">
+              {t.steps.map(([title, text], i) => {
+                const Icon = STEP_ICONS[i];
+                return (
+                  <article key={title} className="atr-reveal atr-card relative flex min-h-[240px] flex-col overflow-hidden rounded-2xl border border-[#31563a]/65 bg-[linear-gradient(145deg,#0b2615,#04130b)] p-7" style={{ transitionDelay: `${i * 80}ms` }}>
+                    <div className="flex items-start justify-between">
+                      <div className="grid h-12 w-12 place-items-center rounded-xl border border-[#caff21]/25 bg-[#164122] text-[#caff21]"><Icon size={24} /></div>
+                      <span className="text-4xl font-black text-[#caff21]/20">0{i + 1}</span>
+                    </div>
+                    <h3 className="mt-8 text-xl font-black leading-tight">{title}</h3>
+                    <p className="mt-3 text-sm leading-6 text-white/65">{text}</p>
+                  </article>
+                );
+              })}
+            </div>
+          </div>
+        </section>
+
+        <AgencyOffer surface="landing" />
+
+        <section id="preco" className="mx-auto max-w-[1440px] scroll-mt-[88px] px-5 py-20 lg:px-10">
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <Heading eyebrow={t.plansEyebrow} title={t.plansTitle}>
+              <p className="mt-5 max-w-2xl text-[15px] leading-7 text-white/70">{t.plansText}</p>
+            </Heading>
+            <div className="flex flex-col items-start gap-3 sm:items-end">
+              {currencyButtons}
+              {currency !== "BRL" && (
+                <p className="text-[11px] leading-5 text-white/45">
+                  {t.currencyNote} · 1 {currency} = R$ {rates[currency].toFixed(4).replace(".", ",")} · {liveRate ? t.rateLive : t.rateFallback}
+                </p>
+              )}
+            </div>
+          </div>
+          <div className="mt-10 grid gap-4 lg:grid-cols-3">
+            {t.plans.map(([name, items, limits], i) => (
+              <article key={name} className={`atr-reveal atr-card relative flex flex-col overflow-hidden rounded-[24px] border p-7 ${i === 0 ? "border-[#caff21]/60 bg-[linear-gradient(150deg,#123d1c,#04130b)] shadow-[0_0_50px_rgba(140,255,0,.12)]" : "border-white/12 bg-[#05170e]"}`} style={{ transitionDelay: `${i * 80}ms` }}>
+                <div aria-hidden="true" className="pointer-events-none absolute -right-12 -top-12 h-36 w-36 rounded-full bg-lime-400/10 blur-3xl" />
+                <h3 className="relative text-lg font-black">{name}</h3>
+                <p className="relative mt-4 text-5xl font-black tracking-tight text-[#caff21]">
+                  {i === 0 && <span className="mr-2 align-middle text-xs font-bold uppercase tracking-wider text-white/60">{t.fromPrice}</span>}
+                  {formatPrice(PLAN_PRICES_BRL[i])}<span className="text-sm font-bold text-white/70">{t.month}</span>
+                </p>
+                {i === 0 && <p className="relative mt-2 text-xs font-semibold text-white/65">{t.initialPrice} · {t.loyalty} · {t.free30}</p>}
+                <ul className="relative mt-6 grid flex-1 gap-3 text-sm font-medium text-white/80">
+                  {items.map((item) => (
+                    <li key={item} className="flex items-start gap-2"><CheckCircle2 size={17} className="mt-0.5 shrink-0 text-[#caff21]" />{item}</li>
+                  ))}
+                  <li className="flex items-start gap-2"><Users size={17} className="mt-0.5 shrink-0 text-[#caff21]" />{limits}</li>
+                </ul>
+                <Link to="/registrar" className={`relative mt-7 inline-flex min-h-[50px] items-center justify-center gap-2 rounded-full px-6 py-3 text-sm font-black transition ${i === 0 ? "bg-[#caff21] text-[#061006] hover:bg-[#ddff5b]" : "border border-white/30 text-white hover:border-[#caff21]"}`}>
+                  {t.createAccount} <ArrowRight size={16} />
+                </Link>
+              </article>
+            ))}
+          </div>
+          <div className="atr-reveal mt-6 flex flex-wrap items-center justify-between gap-5 rounded-2xl border border-white/10 bg-[#06150e] p-6">
+            <ul className="grid gap-1.5 text-xs leading-5 text-white/55">
+              {t.planConditions.map((c) => <li key={c}>{c}</li>)}
+            </ul>
+            <div className="flex flex-wrap gap-3">
+              <a href={waHref} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-[50px] items-center gap-2 rounded-full bg-[#caff21] px-6 py-3 text-sm font-black text-[#061006] shadow-[0_0_30px_rgba(187,255,0,.22)] transition hover:bg-[#ddff5b]">
+                <MessageCircle size={17} /> {t.want}
+              </a>
+              <Link to="/planos" className="inline-flex min-h-[50px] items-center gap-2 rounded-full border border-white/30 px-6 py-3 text-sm font-bold transition hover:border-[#caff21]">
+                {t.seePlans} <ArrowRight size={16} />
+              </Link>
+            </div>
+          </div>
+        </section>
+
+        <section id="duvidas" className="scroll-mt-[88px] border-t border-white/10 py-16">
+          <div className="mx-auto grid max-w-[1400px] gap-10 px-5 lg:grid-cols-[.7fr_1.3fr] lg:px-9">
+            <Heading eyebrow={t.faqEyebrow} title={t.faqTitle} />
+            <div className="space-y-3">
+              {t.faq.map(([q, a]) => (
+                <details key={q} className="atr-reveal group rounded-xl border border-white/10 bg-[#081710] p-5">
+                  <summary className="flex cursor-pointer list-none items-center justify-between gap-3 font-bold">{q}<ChevronDown size={18} className="shrink-0 text-[#caff21] transition group-open:rotate-180" /></summary>
+                  <p className="mt-4 text-sm leading-6 text-white/65">{a}</p>
+                </details>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        <section className="mx-auto max-w-[1440px] px-5 pb-20 lg:px-10">
+          <div className="atr-reveal relative overflow-hidden rounded-[28px] border border-white/10 bg-[#06150e] px-7 py-12 text-center sm:px-10">
+            <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_50%_0%,rgba(185,255,15,.18),transparent_55%)]" />
+            <h2 className="relative mx-auto max-w-3xl text-3xl font-black leading-tight tracking-[-.04em] sm:text-4xl">{t.finalTitle}</h2>
+            <p className="relative mx-auto mt-4 max-w-xl text-sm leading-7 text-white/70 sm:text-base">{t.finalText}</p>
+            <div className="relative mt-8 flex flex-wrap justify-center gap-3">
+              <a href={waHref} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-[52px] items-center gap-3 rounded-full bg-[#caff21] px-8 py-3 font-black text-[#061006] shadow-[0_0_35px_rgba(187,255,0,.25)] transition hover:bg-[#ddff5b]"><MessageCircle size={18} />{t.want}</a>
+              <Link to="/registrar" className="inline-flex min-h-[52px] items-center gap-2 rounded-full border border-white/35 px-8 py-3 font-bold transition hover:border-[#caff21]">{t.start} <ArrowRight size={17} /></Link>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <footer className="border-t border-[#294d32]/60 bg-[#010905]">
+        <div className="mx-auto grid max-w-[1440px] gap-10 px-5 py-14 sm:grid-cols-2 lg:grid-cols-[1.5fr_1fr_1fr_1fr] lg:gap-14 lg:px-10">
+          <div>
+            <div className="atr-logo-plain rounded-none border-0 bg-transparent shadow-none ring-0"><AtrLogo /></div>
+            <p className="mt-5 max-w-xs text-sm leading-6 text-white/55">{t.footerText}</p>
+            <a href="https://atrstudio.com.br" target="_blank" rel="noopener noreferrer" className="mt-5 inline-flex items-center gap-2 text-xs font-semibold text-[#caff21]">{t.meetAtr} <ArrowRight size={14} /></a>
+            <a href="https://www.instagram.com/atrstudioof/" target="_blank" rel="noopener noreferrer" className="mt-3 block text-sm font-bold text-white/75 transition hover:text-[#caff21]">@atrstudioof</a>
+          </div>
+          {t.footerCols.map(([title, links]) => (
+            <div key={title}>
+              <h3 className="text-sm font-bold text-white">{title}</h3>
+              <nav className="mt-5 grid gap-3 text-sm text-white/60">
+                {links.map(([label, href]) => href.startsWith("#") ? (
+                  <a key={href + label} className="hover:text-[#caff21]" href={href}>{label}</a>
+                ) : (
+                  <Link key={href + label} className="hover:text-[#caff21]" to={href}>{label}</Link>
+                ))}
+              </nav>
+            </div>
+          ))}
+        </div>
+        <div className="mx-auto max-w-[1440px] border-t border-white/10 px-5 py-7 lg:px-10">
+          <p className="text-xs font-bold uppercase tracking-[.18em] text-[#caff21]">{t.techTitle}</p>
+          <div className="mt-4 flex flex-wrap items-center gap-3">
+            {[["React", "https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/react/react-original.svg"], ["Supabase", "https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/supabase/supabase-original.svg"], ["Vercel", "https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/vercel/vercel-original.svg"]].map(([name, url]) => (
+              <div key={name} className="inline-flex min-h-[42px] shrink-0 items-center gap-2 whitespace-nowrap rounded-lg border border-white/15 bg-white/5 px-4 py-2.5">
+                <img loading="lazy" src={url} alt="" className="h-5 w-5 object-contain" onError={(e) => { e.currentTarget.style.display = "none"; }} />
+                <span className="text-xs font-bold text-white/75">{name}</span>
+              </div>
+            ))}
+            <div className="inline-flex min-h-[42px] shrink-0 items-center whitespace-nowrap rounded-lg border border-white/15 bg-white/5 px-4 py-2.5 text-xs font-bold text-white/75">{t.asaasLabel}</div>
+          </div>
+          {t.techNotes.map((note) => (
+            <p key={note} className="mt-3 max-w-4xl text-[11px] leading-5 text-white/45">{note}</p>
+          ))}
+        </div>
+        <div className="mx-auto flex max-w-[1440px] flex-col justify-between gap-3 border-t border-white/10 px-5 py-6 text-xs text-white/45 sm:flex-row lg:px-10">
+          <span>© {new Date().getFullYear()} ATR Studio · ATR SaaS Pro. {t.rights}</span>
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
+            <Link to="/politicas" className="hover:text-[#caff21]">{t.policies}</Link>
+            <a href="https://atrstudio.com.br/" target="_blank" rel="noopener noreferrer" aria-label={`${t.developed} — atrstudio.com.br`} className="inline-flex items-center gap-2 font-semibold text-white/65 transition hover:text-[#caff21]"><img src="https://atrstudio.com.br/favicon.ico" alt="" loading="lazy" width="20" height="20" className="h-5 w-5 rounded object-contain" onError={(e) => { e.currentTarget.style.display = "none"; }} /><span>{t.developed}</span> <ArrowRight size={13} /></a>
+          </div>
+        </div>
+      </footer>
+      <a href={waHref} target="_blank" rel="noopener noreferrer" aria-label={t.waSticky}
+        className="fixed bottom-4 right-4 z-40 inline-flex min-h-[52px] items-center gap-2 rounded-full bg-[#caff21] px-5 py-3 text-sm font-black text-[#061006] shadow-[0_12px_35px_rgba(0,0,0,.55),0_0_30px_rgba(187,255,0,.35)] transition hover:bg-[#ddff5b] md:hidden"
+        style={{ marginBottom: "env(safe-area-inset-bottom)" }}>
+        <MessageCircle size={19} />{t.waSticky}
+      </a>
+    </div>
+  );
 }
