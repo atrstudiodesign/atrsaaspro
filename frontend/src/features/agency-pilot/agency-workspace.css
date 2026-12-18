@@ -261,3 +261,7 @@
 .agency-workspace .agency-detail{background:#fff;border-color:#e8ebf0}
 @media(max-width:760px){.kit-dashboard{grid-template-columns:minmax(0,1fr)}.kit-rail{grid-template-columns:repeat(2,minmax(0,1fr))}.kit-quick{grid-column:1/-1}}
 @media(max-width:520px){.kit-rail{grid-template-columns:minmax(0,1fr)}.kit-finance>div{padding:.68rem;gap:.43rem}.kit-finance>div>svg{width:.88rem;height:.88rem;padding:.32rem}.kit-kpis .agency-metric{padding:.58rem;min-height:5.25rem;gap:.22rem}.kit-kpis .agency-metric>svg{padding:.36rem}.kit-plot-values li{min-width:26%}}
+
+/* Prevent the dark application shell from bleeding into the two light kit skins. */
+[data-operations-shell] .app-page[data-atr-module] .agency-workspace .kit-performance .agency-overview-heading select{background:#fff;border-color:#dfe3ea;color:#2f3445}
+[data-operations-shell] .app-page[data-atr-module] .agency-workspace .agency-studio :is(input,select){background:#f2f2f5;border-color:#e7e8ee;color:#273050}
