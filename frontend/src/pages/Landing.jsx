@@ -405,6 +405,8 @@ export default function Landing() {
         .atr-reveal{opacity:0;transform:translateY(28px);transition:opacity .8s ease,transform .8s cubic-bezier(.2,.7,.2,1)}
         .atr-reveal.atr-in{opacity:1;transform:none}
         .atr-card{transition:transform .35s ease,border-color .35s ease,box-shadow .35s ease}
+        .atr-logo-plain,.atr-logo-plain img{background:transparent!important;border:0!important;border-radius:0!important;box-shadow:none!important;outline:none!important}
+        .atr-logo-plain img{mix-blend-mode:screen}
         .atr-card:hover{transform:translateY(-6px);box-shadow:0 18px 45px rgba(0,0,0,.45),0 0 0 1px rgba(202,255,33,.25),0 0 34px rgba(140,255,0,.10)}
         @media (prefers-reduced-motion: reduce){
           .atr-hero-in,.atr-hero-in-2,.atr-float,.atr-marquee-track,.atr-bar,.atr-glow-dot{animation:none!important}
@@ -415,7 +417,7 @@ export default function Landing() {
       <ActivationCampaign />
       <header className="sticky top-0 z-50 border-b border-white/10 bg-[#021008]/95 backdrop-blur-xl">
         <div className="mx-auto flex h-[76px] max-w-[1440px] items-center justify-between gap-3 px-4 lg:px-10">
-          <a href="#inicio" aria-label="ATR SaaS Pro" className="shrink-0"><AtrLogo compact /></a>
+          <a href="#inicio" aria-label="ATR SaaS Pro" className="atr-logo-plain shrink-0 rounded-none border-0 bg-transparent shadow-none ring-0"><AtrLogo compact /></a>
           <nav className="hidden items-center gap-8 text-[13px] font-semibold text-white/85 xl:flex">
             <a href="#solucoes" className="hover:text-[#d1ff12]">{t.nav[0]}</a>
             <a href="#beneficios" className="hover:text-[#d1ff12]">{t.nav[1]}</a>
@@ -703,7 +705,7 @@ export default function Landing() {
       <footer className="border-t border-[#294d32]/60 bg-[#010905]">
         <div className="mx-auto grid max-w-[1440px] gap-10 px-5 py-14 sm:grid-cols-2 lg:grid-cols-[1.5fr_1fr_1fr_1fr] lg:gap-14 lg:px-10">
           <div>
-            <AtrLogo />
+            <div className="atr-logo-plain rounded-none border-0 bg-transparent shadow-none ring-0"><AtrLogo /></div>
             <p className="mt-5 max-w-xs text-sm leading-6 text-white/55">{t.footerText}</p>
             <a href="https://atrstudio.com.br" target="_blank" rel="noopener noreferrer" className="mt-5 inline-flex items-center gap-2 text-xs font-semibold text-[#caff21]">{t.meetAtr} <ArrowRight size={14} /></a>
             <a href="https://www.instagram.com/atrstudioof/" target="_blank" rel="noopener noreferrer" className="mt-3 block text-sm font-bold text-white/75 transition hover:text-[#caff21]">@atrstudioof</a>
