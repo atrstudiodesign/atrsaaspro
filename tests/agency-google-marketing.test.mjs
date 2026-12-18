@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {googleTargets,marketingSnapshot,monthBounds} from "../supabase/functions/google-insights/agency-marketing.mjs";
+import {googleSnapshotFreshness} from "../frontend/src/features/agency-finance/google-freshness.mjs";
 const bounds=monthBounds("2028-02");
 const row={period_start:"2028-01-20",period_end:"2028-02-03",synced_at:"2028-02-04T15:00:00Z"};
 test("mês limitado e alvos vinculados normalizados",()=>{
@@ -30,4 +31,15 @@ test("Ads preserva moeda da conta e não produz receita, ROAS ou recebimento",()
  assert.equal(result.completeMonth,true);
  assert.equal(Object.hasOwn(result,"revenue"),false);
  assert.equal(marketingSnapshot("ads",{...source,metrics:{...source.metrics,currency:null}},bounds).cost,null);
+});
+
+test("freshness distinguishes stale current month from historical recorts using Brasília dates",()=>{
+ const now=Date.parse("2026-12-18T23:00:00Z"), old="2026-12-11T02:32:14.115Z";
+ assert.deepEqual(googleSnapshotFreshness("2026-12",old,now),{at:Date.parse(old),stale:true});
+ assert.equal(googleSnapshotFreshness("2026-11",old,now).stale,false);
+ assert.equal(googleSnapshotFreshness("2026-12","2026-12-17T00:00:00Z",now).stale,false);
+ assert.equal(googleSnapshotFreshness("2026-12","2026-12-15T23:00:00Z",now).stale,true);
+ assert.equal(googleSnapshotFreshness("2026-12",old,Date.parse("2027-01-01T02:59:59Z")).stale,true);
+ assert.equal(googleSnapshotFreshness("2026-12",old,Date.parse("2027-01-01T03:00:00Z")).stale,false);
+ for(const invalid of [null,"not-a-date","2026-12-19T00:00:00Z"])assert.deepEqual(googleSnapshotFreshness("2026-12",invalid,now),{at:null,stale:false});
 });
