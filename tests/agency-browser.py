@@ -38,7 +38,7 @@ def mock(route):
  if u.path.endswith('/auth-profile'):
   data={'id':'test-user','tenant_id':tenant,'tenant_name':'ATR Synthetic','role':role,'name':'Synthetic','effective_permissions':{'crm.read':True,'crm.write':True,'finance.read':finance}}
  elif p=='/opportunities':
-  data=[{'id':'test-opp','client_id':'test-client','client':'Cliente Teste','title':'Projeto Teste','value':990,'stage':'proposta','expected_close':'2027-01-15'}]
+  data=[{'id':'test-opp','client_id':'test-client','client':'Cliente Teste','title':'Projeto Teste','value':990,'stage':'proposta','expected_close':'2027-01-15'}, {'id':'test-alt','client_id':'test-client','client':'Cliente Teste','title':'Venda Teste BRL','value':1500,'currency':'BRL','stage':'venda','expected_close':'2027-02-15'}]
  elif p=='/clients':
   data=[{'id':'test-client','name':'Cliente Teste'}]
  elif p=='/proposals' and req.method=='POST':
@@ -84,6 +84,15 @@ with sync_playwright() as pw:
  configure(p)
  assert p.get_by_text('600,00 €',exact=True).first.is_visible()
  assert not p.locator('.agency-legacy').evaluate('(node)=>node.open')
+ overview=p.get_by_role('region',name='Desempenho por mês')
+ currency_filter=overview.get_by_role('combobox',name='Moeda do gráfico')
+ assert currency_filter.input_value()=='EUR'
+ assert '01/2027' in overview.inner_text() and '02/2027' not in overview.inner_text()
+ currency_filter.select_option('BRL')
+ assert '02/2027' in overview.inner_text() and '01/2027' not in overview.inner_text()
+ currency_filter.select_option('EUR')
+ assert p.get_by_role('region',name='Pipeline por etapa').is_visible()
+ assert not saved
  screenshot(p,'ATR-Gestao-da-Agencia-desktop')
  p.get_by_role('button',name='Revisar proposta em rascunho').click()
  p.get_by_test_id('save-proposal-button').wait_for()
