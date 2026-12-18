@@ -1,0 +1,68 @@
+name: Agency Manual ATR Pilot Sandbox
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - ".github/workflows/agency-manual-pilot.yml"
+      - "tests/agency-sandbox/**"
+      - "supabase/functions/agency-*/**"
+      - "supabase/functions/_shared/agency-access.ts"
+      - "supabase/migrations/*agency*.sql"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  real-auth:
+
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.67.1
+      - name: Prepare disposable Supabase with exact Agency functions
+        shell: bash
+        run: |
+          set -euo pipefail
+          sandbox="$RUNNER_TEMP/atr-agency-auth"
+          mkdir -p "$sandbox"
+          cd "$sandbox"
+          supabase init
+          mkdir -p supabase/migrations
+          cp "$GITHUB_WORKSPACE/tests/agency-sandbox/base.sql" supabase/migrations/20260101000000_agency_synthetic_base.sql
+          cp "$GITHUB_WORKSPACE/supabase/migrations/20261218164800_agency_entitlements.sql" supabase/migrations/
+          cp "$GITHUB_WORKSPACE/supabase/migrations/20261218173500_agency_manual_super_admin.sql" supabase/migrations/
+          mkdir -p supabase/functions
+          for fn in _shared agency-access agency-manual-admin agency-commercial-audit-ai; do
+            cp -R "$GITHUB_WORKSPACE/supabase/functions/$fn" supabase/functions/
+          done
+          cat >> supabase/config.toml <<'TOML'
+
+          [functions.agency-access]
+          verify_jwt = true
+          [functions.agency-manual-admin]
+          verify_jwt = true
+          [functions.agency-commercial-audit-ai]
+          verify_jwt = true
+          TOML
+          printf '%s\n' 'AGENCY_COMMERCIAL_AUDIT_AI=false' > supabase/functions/.env
+          if ! supabase start > "$RUNNER_TEMP/atr-agency-start.log" 2>&1; then
+            grep -Ei 'error|failed|unhealthy|syntax|relation|SQLSTATE' "$RUNNER_TEMP/atr-agency-start.log" | cut -c1-460 || true
+            exit 1
+          fi
+          supabase status --output json > "$RUNNER_TEMP/atr-agency-local.json"
+      - name: Run live Auth, RLS, roles and grant-revocation smoke
+        run: node tests/agency-sandbox/manual-pilot.mjs "$RUNNER_TEMP/atr-agency-local.json"
+      - name: Remove only the disposable development project
+        if: always()
+        shell: bash
+        run: |
+          sandbox="$RUNNER_TEMP/atr-agency-auth"
+          if test -f "$sandbox/supabase/config.toml"; then
+            cd "$sandbox"
+            supabase stop --no-backup
+          fi

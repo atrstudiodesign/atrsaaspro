@@ -1,6 +1,7 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import {createClient} from "https://esm.sh/@supabase/supabase-js@2";
-import {agencyAccessMode,agencyAccessError,enforceAgencyAccess} from "../_shared/agency-access.ts";
+import {agencyAccessError,enforceAgencyAccess} from "../_shared/agency-access.ts";
+import {agencyPilotTenant} from "../_shared/agency-pilot-rollout.mjs";
 import {chooseAuditAction} from "./model.mjs";
 
 const cors={"Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"authorization,content-type,apikey,x-client-info","Access-Control-Allow-Methods":"POST, OPTIONS"};
@@ -33,7 +34,7 @@ async function validConsent(req:Request){
 
 Deno.serve(async req=>{
  if(req.method==="OPTIONS")return new Response(null,{status:204,headers:cors});
- if(!agencyAccessMode()||Deno.env.get("AGENCY_COMMERCIAL_AUDIT_AI")!=="true")return json({error:"Recurso indisponível."},404);
+ if(Deno.env.get("AGENCY_COMMERCIAL_AUDIT_AI")!=="true")return json({error:"Recurso indisponível."},404);
  if(req.method!=="POST")return json({error:"Método indisponível."},405);
  const token=req.headers.get("authorization")?.match(/^Bearer (\S+)$/i)?.[1];
  if(!token)return json({error:agencyAccessError(401)},401);
@@ -47,7 +48,7 @@ Deno.serve(async req=>{
   const caller=createClient(host,anon,opts);
   const {data:identity,error:authError}=await caller.auth.getUser(token);
   if(authError||!identity.user)return json({error:agencyAccessError(401)},401);
-  const access=await enforceAgencyAccess({token,actorId:identity.user.id,permission:"crm.write",scope:"commercial_audit_ai"});
+  const access=await enforceAgencyAccess({token,actorId:identity.user.id,expectedTenant:agencyPilotTenant,permission:"crm.write",scope:"commercial_audit_ai"});
   if(access.status!==200)return json({error:agencyAccessError(access.status)},access.status);
   const tenant=access.tenantId;
   const db=createClient(host,service,opts);

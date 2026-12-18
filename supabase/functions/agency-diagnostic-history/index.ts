@@ -1,15 +1,33 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import {agencyAccessMode,agencyAccessError,enforceAgencyAccess} from "../_shared/agency-access.ts";
+import {agencyAccessError,enforceAgencyAccess} from "../_shared/agency-access.ts";
+
+import {agencyPilotTenant} from "../_shared/agency-pilot-rollout.mjs";
 
 const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, content-type", "Access-Control-Allow-Methods": "GET, POST, OPTIONS" };
-const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), {status, headers:{...cors,"Content-Type":"application/json","Cache-Control":"no-store"}});
+const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), {status, headers:{...cors,"Content-Type":"application/json","Cache-Control":"no-store","Vary":"Authorization"}});
 const columns = "id,questionnaire_version,scores,created_at";
-const pilots = Deno.env.get("AGENCY_DIAGNOSTIC_TEST_TENANT_ID");
+
+async function readEvaluation(req:Request){
+ if(!req.body||!req.headers.get("content-type")?.match(/^application\/json(?:\s*;|$)/i))return null;
+ const reader=req.body.getReader();
+ const decoder=new TextDecoder("utf-8",{fatal:true});
+ let bytes=0,raw="";
+ try{
+  for(;;){
+   const chunk=await reader.read();
+   if(chunk.done)break;
+   bytes+=chunk.value.byteLength;
+   if(bytes>2048){void reader.cancel().catch(()=>{});return null;}
+   raw+=decoder.decode(chunk.value,{stream:true});
+  }
+  const data=JSON.parse(raw+decoder.decode());
+  return data&&typeof data==="object"&&!Array.isArray(data)?data:null;
+ }catch{return null;}
+ finally{reader.releaseLock();}
+}
 Deno.serve(async req => {
  if (req.method === "OPTIONS") return new Response(null,{status:204,headers:cors});
- const entitled=agencyAccessMode();
- if (!pilots&&!entitled) return json({error:"Histórico não habilitado."},404);
  if (req.method !== "GET" && req.method !== "POST") return json({error:"Método indisponível."},405);
  const token = req.headers.get("authorization")?.match(/^Bearer (\S+)$/i)?.[1];
  if (!token) return json({error:"Sessão necessária."},401);
@@ -18,35 +36,22 @@ Deno.serve(async req => {
   const identity = await a.auth.getUser(token);
   if (identity.error || !identity.data.user) return json({error:"Sessão inválida."},401);
   const userId = identity.data.user.id;
-  const expectedTenant=new URL(req.url).searchParams.get("tenant");
-  let tid: string;
-  if(entitled){
-   const isRead=req.method==="GET";
-   const access=await enforceAgencyAccess({token,actorId:userId,expectedTenant,
-     permission:isRead?"crm.read":"crm.write",scope:isRead?"history_read":"history_write"});
-   if(access.status!==200)return json({error:agencyAccessError(access.status)},access.status);
-   tid=access.tenantId;
-  }else{
-   const profile = await a.from("profiles").select("tenant_id,active_tenant_id").eq("id",userId).maybeSingle();
-   if (profile.error) throw profile.error;
-   const activeId = profile.data?.active_tenant_id || profile.data?.tenant_id;
-   if (!activeId || activeId!==pilots || activeId!==expectedTenant) return json({error:"Empresa indisponível."},403);
-   const current = await a.from("tenant_memberships").select("role,permissions").eq("tenant_id",activeId).eq("user_id",userId).eq("is_active",true).maybeSingle();
-   if (current.error) throw current.error;
-   const member=current.data;
-   if (!member || member.role==="client" || (!["owner","admin"].includes(member.role) && member.permissions?.["crm.write"]!==true)) return json({error:"Sem permissão."},403);
-   tid=activeId;
-  }
+  const params=new URL(req.url).searchParams;
+  const requested=params.getAll("tenant");
+  if(requested.length!==1||params.size!==1||requested[0]!==agencyPilotTenant)return json({error:"Empresa indisponível."},403);
+  const isRead=req.method==="GET";
+  const access=await enforceAgencyAccess({token,actorId:userId,expectedTenant:agencyPilotTenant,
+    permission:isRead?"crm.read":"crm.write",scope:isRead?"history_read":"history_write"});
+  if(access.status!==200)return json({error:agencyAccessError(access.status)},access.status);
+  const tid=access.tenantId;
   if (req.method==="GET") {
    const {data,error}=await a.from("agency_diagnostic_history").select(columns).eq("tenant_id",tid).order("created_at",{ascending:false}).order("id",{ascending:false}).limit(12);
    if(error) throw error;
    return json({records:data});
   }
-  const raw=await req.text();
-  if(raw.length>2048)return json({error:"Avaliação inválida."},400);
-  let payload;try{payload=JSON.parse(raw)}catch{return json({error:"Avaliação inválida."},400)}
+  const payload=await readEvaluation(req);
   const answers=payload?.answers;
-  if(payload?.version!==1 || !Array.isArray(answers) || answers.length!==30 || answers.some((x:unknown)=>typeof x!=="number"||!Number.isInteger(x)||x<0||x>4))return json({error:"Informe as 30 respostas."},400);
+  if(!payload||Object.keys(payload).length!==2||payload.version!==1 || !Array.isArray(answers) || answers.length!==30 || answers.some((x:unknown)=>typeof x!=="number"||!Number.isInteger(x)||x<0||x>4))return json({error:"Informe as 30 respostas."},400);
   const scores=Array.from({length:6},(_,i)=>answers.slice(i*5,i*5+5).reduce((sum:number,x:number)=>sum+x,0)*5);
   const {data,error}=await a.from("agency_diagnostic_history").insert({tenant_id:tid,questionnaire_version:1,scores}).select(columns).single();
   if(error) throw error;

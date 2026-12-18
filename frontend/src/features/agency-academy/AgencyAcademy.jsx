@@ -1,4 +1,5 @@
 import {useState} from "react";
+import {AgencyLessonPlayer} from "./AgencyLessonPlayer";
 import {Field,inputCls} from "@/components/ui-kit";
 import {COURSES, CREATIVE_MIN, DIMENSIONS, compareCreative, courseCSV, courseHandout, recordingScript} from "./model.mjs";
 
@@ -8,18 +9,20 @@ function download(content,type,filename){
  const url=URL.createObjectURL(new Blob([content],{type}));
  const a=document.createElement("a"); a.href=url;a.download=filename;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
-export default function AgencyAcademy(){
+export default function AgencyAcademy({premium=false,visible=true}){
+ const hasVideos=premium&&process.env.REACT_APP_AGENCY_ACADEMY_VIDEO==="true";
  const [a,setA]=useState({}),[b,setB]=useState({});
  const result=compareCreative(a,b);
  return <section id="academia-atr" className="space-y-5 rounded-xl border border-border bg-card p-4 sm:p-6" aria-labelledby="agency-academy-title">
-  <header><h2 id="agency-academy-title" className="text-xl font-bold">Academia ATR</h2><p className="text-sm text-muted-foreground">Guias em texto, listas de verificação e modelos CSV. Nenhum vídeo publicado nesta versão.</p></header>
+  <header><h2 id="agency-academy-title" className="text-xl font-bold">Academia ATR</h2><p className="text-sm text-muted-foreground">Guias em texto, listas de verificação e modelos CSV. {hasVideos?"Microaulas em vídeo disponíveis no piloto.":"Vídeos ainda não liberados."}</p></header>
   <div className="grid gap-3 lg:grid-cols-3">{COURSES.map(course=><article id={`academia-${course.id}`} className="space-y-2 rounded-lg border border-border p-3" key={course.id}>
     <h3 className="font-semibold">{course.title}</h3><p className="text-sm">{course.lesson}</p>
+    {hasVideos&&visible&&<AgencyLessonPlayer lesson={course.id} title={course.title}/>}
     <ul className="list-disc space-y-1 pl-5 text-sm">{course.steps.map(s=><li key={s}>{s}</li>)}</ul>
     <button type="button" className="rounded-md border border-border px-3 py-2 text-sm" onClick={()=>download(courseCSV(course),"text/csv;charset=utf-8",`atr-${course.id}.csv`)}>Baixar modelo de {course.title}</button>
     <button type="button" className="block rounded-md border border-border px-3 py-2 text-sm" onClick={()=>download(courseHandout(course),"text/html;charset=utf-8",`atr-${course.id}-guia.html`)}>Baixar guia para imprimir</button>
     <p className="text-xs text-muted-foreground">Abra o guia no navegador e use Imprimir → Salvar como PDF.</p>
-    <details><summary className="text-sm">Roteiro de gravação (aula ainda não gravada)</summary><ol className="list-decimal space-y-2 pl-4 text-sm">{recordingScript(course).map(([time,title,voice])=><li key={time}><strong>{time} · {title}</strong><br/>{voice}</li>)}</ol></details>
+    <details><summary className="text-sm">Roteiro de estudo</summary><ol className="list-decimal space-y-2 pl-4 text-sm">{recordingScript(course).map(([time,title,voice])=><li key={time}><strong>{time} · {title}</strong><br/>{voice}</li>)}</ol></details>
   </article>)}</div>
   <div className="space-y-3 border-t border-border pt-4"><h3 className="font-semibold">Comparar criativos</h3>
     <p className="text-sm text-muted-foreground">Dados manuais, sem envio ou publicação. Use a mesma janela de atribuição, a mesma oferta e um público dividido sem sobreposição. Conte no máximo um evento por impressão para esta análise.</p>

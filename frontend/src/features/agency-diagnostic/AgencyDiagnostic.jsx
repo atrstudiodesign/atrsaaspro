@@ -15,7 +15,8 @@ function Radar({metrics}){
  </svg></div>;
 }
 
-const durable=process.env.REACT_APP_AGENCY_DIAGNOSTIC_HISTORY==="true";
+const historyEnabled=process.env.REACT_APP_AGENCY_DIAGNOSTIC_HISTORY==="true";
+const pilotTenant=process.env.REACT_APP_AGENCY_PREMIUM_TENANT_ID;
 function snapshot(record){
  const date=Date.parse(record?.created_at);
  if(record?.questionnaire_version!==VERSION||!Number.isFinite(date)||!Array.isArray(record.scores)||record.scores.length!==6||
@@ -30,26 +31,27 @@ async function historyRequest(tid,token,signal,body){
  if(!response.ok)throw new Error("Histórico indisponível.");
  return response.json();
 }
-export function AgencyDiagnostic({scopeKey,academyLink}){
+export function AgencyDiagnostic({scopeKey,academyLink,visible=false}){
  if(typeof scopeKey!=="string"||!scopeKey.trim())return null;
- return <Diagnostic key={scopeKey} academyLink={academyLink}/>;
+ return <Diagnostic key={scopeKey} academyLink={academyLink} visible={visible}/>;
 }
 
-function Diagnostic({academyLink}){
+function Diagnostic({academyLink,visible}){
  const [answers,setAnswers]=useState({});
  const [history,setHistory]=useState([]);
  const {user,accessToken}=useAuth();
  const tenantId=user?.tenant_id;
+ const durable=historyEnabled&&!!pilotTenant&&tenantId===pilotTenant;
  const [busy,setBusy]=useState(false);
  const [status,setStatus]=useState("");
  useEffect(()=>{
-  if(!durable||!tenantId||!accessToken)return;
+  if(!durable||!visible||!tenantId||!accessToken)return;
   const controller=new AbortController();
   historyRequest(tenantId,accessToken,controller.signal)
    .then(({records})=>{if(!controller.signal.aborted)setHistory(prev=>[...new Map([...prev,...records.map(snapshot).filter(Boolean)].map(x=>[x.id,x])).values()].sort((a,b)=>b.createdAt-a.createdAt).slice(0,12));})
    .catch(()=>{if(!controller.signal.aborted)setStatus("Não foi possível carregar o histórico.");});
   return ()=>controller.abort();
- },[tenantId,accessToken]);
+ },[durable,visible,tenantId,accessToken]);
  const result=assess(answers);
  const latest=history[0];
  const delta=compareAssessments(latest,history[1]);
