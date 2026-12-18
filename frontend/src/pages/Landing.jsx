@@ -511,9 +511,18 @@ export default function Landing() {
               </div>
             </div>
 
-            <div className="atr-hero-in-2 relative min-w-0 [perspective:1400px]">
+            <div className="atr-hero-in-2 relative flex min-w-0 flex-col items-center gap-6 [perspective:1400px] lg:flex-row lg:items-center">
               <div aria-hidden="true" className="pointer-events-none absolute left-[8%] top-[4%] h-[80%] w-[82%] rounded-full bg-[radial-gradient(ellipse,rgba(176,255,26,.32),rgba(24,102,46,.13)_45%,transparent_73%)] blur-2xl" />
-              <div className="atr-float relative overflow-hidden rounded-[26px] border border-[#caff21]/25 bg-[#04140b]/90 p-5 shadow-[0_40px_90px_rgba(0,0,0,.75),0_0_60px_rgba(140,255,0,.10)] backdrop-blur sm:p-7">
+              <figure className="relative order-first w-[210px] shrink-0 sm:w-[230px] lg:order-last lg:w-[200px] xl:w-[220px]">
+                <div className="relative aspect-[9/16] overflow-hidden rounded-[24px] border border-[#caff21]/35 bg-black shadow-[0_30px_60px_rgba(0,0,0,.65),0_0_40px_rgba(140,255,0,.14)]">
+                  <iframe src="https://www.instagram.com/reel/Dg2ngrJOx8-/embed/" title={t.videoTitle} loading="lazy" allow="autoplay; encrypted-media; picture-in-picture" allowFullScreen scrolling="no" className="absolute inset-0 h-full w-full border-0" />
+                </div>
+                <figcaption className="mt-3 text-center">
+                  <span className="block text-[11px] font-bold uppercase tracking-wider text-white/55">{t.videoEyebrow}</span>
+                  <a href={REEL_URL} target="_blank" rel="noopener noreferrer" className="mt-1 inline-block text-xs font-black text-[#caff21] hover:underline">{t.videoCta} · {t.videoHandle}</a>
+                </figcaption>
+              </figure>
+              <div className="atr-float relative w-full min-w-0 flex-1 overflow-hidden rounded-[26px] border border-[#caff21]/25 bg-[#04140b]/90 p-5 shadow-[0_40px_90px_rgba(0,0,0,.75),0_0_60px_rgba(140,255,0,.10)] backdrop-blur sm:p-7">
                 <div className="flex items-center justify-between gap-3">
                   <p className="flex items-center gap-2 text-sm font-black"><LayoutDashboard size={18} className="text-[#caff21]" />ATR SaaS Pro</p>
                   <span className="rounded-full border border-[#caff21]/40 px-3 py-1 text-[11px] font-black text-[#caff21]">{t.free30}</span>
@@ -622,27 +631,6 @@ export default function Landing() {
           <Link to="/registrar" className="mt-8 inline-flex items-center gap-2 rounded-xl bg-[#2ee59d] px-7 py-3.5 text-sm font-black text-[#04150c] transition hover:bg-[#5ff0b8]">
             {t.startNow} <ArrowRight size={16} />
           </Link>
-        </section>
-
-        <section className="mx-auto max-w-[1440px] px-5 pb-24 lg:px-10">
-          <div className="atr-reveal relative overflow-hidden rounded-[28px] border border-[#caff21]/25 bg-[linear-gradient(145deg,#0b2615,#04130b)] px-7 py-10 sm:px-10 lg:py-12">
-            <div aria-hidden="true" className="pointer-events-none absolute -right-16 -top-16 h-56 w-56 rounded-full bg-lime-400/15 blur-3xl" />
-            <div className="relative grid items-center gap-8 lg:grid-cols-[1fr_auto]">
-              <div>
-                <p className="text-[11px] font-bold uppercase tracking-[.24em] text-[#caff21]">{t.videoEyebrow}</p>
-                <h2 className="mt-3 max-w-2xl text-3xl font-black leading-[1.08] tracking-[-.04em] sm:text-4xl">{t.videoTitle}</h2>
-                <p className="mt-4 max-w-xl text-[15px] leading-7 text-white/70">{t.videoText}</p>
-                <p className="mt-4 text-xs font-bold uppercase tracking-wider text-white/45">{t.videoHandle}</p>
-              </div>
-              <a href={REEL_URL} target="_blank" rel="noopener noreferrer" aria-label={t.videoCta}
-                className="group relative mx-auto flex aspect-[9/16] w-[190px] shrink-0 flex-col items-center justify-center gap-4 overflow-hidden rounded-[24px] border border-white/15 bg-[#020c08] shadow-[0_30px_60px_rgba(0,0,0,.6),0_0_40px_rgba(140,255,0,.12)] transition hover:border-[#caff21]/60 sm:w-[210px]">
-                <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_50%_35%,rgba(185,255,15,.22),transparent_60%)]" />
-                <span className="relative grid h-[72px] w-[72px] place-items-center rounded-full bg-[#caff21] text-[#061006] shadow-[0_0_35px_rgba(187,255,0,.45)] transition group-hover:scale-105"><Play size={30} fill="currentColor" /></span>
-                <span className="relative px-4 text-center text-sm font-black text-white">{t.videoCta}</span>
-                <span className="relative text-[11px] font-bold uppercase tracking-wider text-white/50">Instagram · Reel</span>
-              </a>
-            </div>
-          </div>
         </section>
 
         <section id="depoimentos" className="scroll-mt-[88px] border-y border-white/10 bg-[#03120a]">
