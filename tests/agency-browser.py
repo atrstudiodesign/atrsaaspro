@@ -68,10 +68,14 @@ with sync_playwright() as pw:
  selector.select_option('test-opp')
  p.get_by_label('Moeda da oportunidade').select_option('EUR')
  p.get_by_label('Probabilidade base (%)').fill('50')
- p.get_by_role('combobox',name='Cenário',exact=True).select_option('optimistic')
+ chart=p.get_by_test_id('agency-forecast-chart')
+ chart.get_by_role('button',name='Otimista:',exact=False).click()
+ assert '643,50' in p.get_by_test_id('agency-chart-value').inner_text()
+ assert p.get_by_role('combobox',name='Cenário',exact=True).input_value()=='optimistic'
  adjustment=p.get_by_label('Ajuste do cenário (pontos percentuais)')
  adjustment.fill('30')
- assert '792,00' in p.locator('#gestao-agencia').inner_text()
+ assert '792,00' in p.get_by_test_id('agency-chart-value').inner_text()
+ assert '792,00' in p.locator('#gestao-agencia').get_by_text('Previsto ponderado:',exact=False).inner_text()
  adjustment.fill('')
  p.get_by_text('Informe um ajuste válido:',exact=False).wait_for()
  p.get_by_role('button',name='Restaurar ajuste do cenário').click()
@@ -80,6 +84,18 @@ with sync_playwright() as pw:
  assert '495,00' in p.locator('#gestao-agencia').inner_text()
  for label,value in [('Horas','3'),('Custo por hora','100'),('Terceiros','90'),('Rateio','0'),('Taxas (%)','5'),('Margem-alvo (%)','30')]:
   p.get_by_label(label,exact=True).fill(value)
+ breakdown=p.get_by_test_id('agency-price-breakdown')
+ assert all(n in breakdown.inner_text() for n in ['600,00','390,00','30,00','180,00'])
+ for width in (1440,375):
+  p.set_viewport_size({'width':width,'height':900})
+  for widget in (chart,breakdown):
+   assert widget.evaluate('(e) => e.scrollWidth <= e.clientWidth')
+ if os.environ.get('AGENCY_SCREENSHOT_DIR'):
+  out=Path(os.environ['AGENCY_SCREENSHOT_DIR'])
+  out.mkdir(parents=True,exist_ok=True)
+  for width in (375,1440):
+   p.set_viewport_size({'width':width,'height':900})
+   p.locator('#gestao-agencia').screenshot(path=str(out/f'crm-agencia-{width}.png'))
  p.get_by_label('Periodicidade').select_option('monthly')
  p.get_by_label('Parcelas no ciclo (1–36)').fill('2')
  p.get_by_role('button',name='Revisar proposta em rascunho').click()

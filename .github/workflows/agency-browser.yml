@@ -38,3 +38,12 @@ jobs:
           python -m playwright install --with-deps chromium
       - name: Test pilot and module gates with synthetic data
         run: python tests/agency-browser.py
+        env:
+          AGENCY_SCREENSHOT_DIR: /tmp/agency-preview
+      - name: Preserve synthetic visual evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: agency-crm-visual-proof
+          path: /tmp/agency-preview/*.png
+          if-no-files-found: error
+          retention-days: 7
