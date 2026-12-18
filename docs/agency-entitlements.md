@@ -1,0 +1,15 @@
+# Acesso separado: Gestão da Agência
+
+## Fontes de verdade verificadas no repositório
+- `current_tenant_id()`, `tenant_memberships`, `tenant_has_permission` (migrações 20260812223708 e 20260816174507) já resolvem empresa e RBAC. O novo módulo exige vínculo ativo e interno mesmo para super admin, além da permissão vigente do CRM.
+- `subscriptions` e `subscription_plans.features` já sustentam Asaas e os planos. Um plano existente só libera este módulo com `features.agency_management === true`, plano ativo, assinatura ativa e período vigente. `all_modules`, nome do plano, preço, trial e pagamento sem período não liberam.
+- Add-on e liberação manual são registros com prazo explícito em `agency_entitlement_grants`, sem acesso direto para browser. Ambos continuam sujeitos ao status ativo da empresa e RBAC. Não há preço, SKU, checkout, webhook, painel de concessão ou concessão inicial nesta entrega. Configurações editáveis da empresa não são fonte de compra ou liberação.
+
+## Contrato
+- `GET /functions/v1/agency-access`, com Bearer e sem identificação de empresa fornecida pelo browser, em modo `AGENCY_ACCESS_MODE=entitlement`. Retorna `{allowed:true,tenant_id}` derivado da sessão, ou `{allowed:false}` com status 401/403/404/429/503. Sem representação comercial ou cache.
+- A UI verifica que `tenant_id` na resposta é igual à empresa ativa antes de exibir. Essa consulta não é autorização para escrever: toda ação no servidor deve repetir a checagem. No histórico/IA, parâmetro `tenant` só confirma a seleção, nunca autoriza. Leituras pedem `crm.read`, gravação e IA exigem `crm.write`. A antiga rota do piloto fica restrita à empresa de teste configurada quando o modo de assinatura não foi selecionado. Não definir pilot flags em produção.
+- Proveniência: o banco decide com `auth.uid()` e empresa ativa; o servidor recebe `actorId` de `getUser(token)`, nunca do usuário final. Proteções são por empresa, ator e operação e usam contagem atômica por minuto; falha do banco fecha a rota. IA mantém a cota diária e a habilitação separada já existentes. Fixar configuração de CORS, limites/gateway e monitoramento antes de abertura geral. Esses limites não substituem proteção de requisições não autenticadas.
+- Nenhuma sincronização, preço ou cobrança é iniciada pela consulta. Funções específicas da Agência devem usar o mesmo guard; permissões e RLS originais de CRM, propostas, contratos e financeiro permanecem intactas. Não passar custos, notas, margem ou dados de outras empresas para PDF, portal ou provedor de IA.
+
+## Validação e implantação
+O teste PostgreSQL usa duas empresas ativas, uma suspensa, papéis e dados sintéticos, base e premium, revogação, validade, diferenças por ação e limites isolados. Executa em banco efêmero com funções legadas simuladas, não valida a configuração da produção. Antes de liberar: homologar flags e JWT com contas de teste em ambiente isolado; conferir troca de empresa, clientes do portal, expiração do add-on e concorrência; validar grants do banco real em staging; aprovar catálogo e preços. Esta migração não tem alterações em registros existentes, e não foi aplicada a produção.
