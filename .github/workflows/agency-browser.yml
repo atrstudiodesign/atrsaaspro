@@ -31,6 +31,7 @@ jobs:
           REACT_APP_AGENCY_PILOT: 'true'
           REACT_APP_AGENCY_PILOT_TENANT_ID: pilot-test
           REACT_APP_AGENCY_FINANCE: 'true'
+          REACT_APP_AGENCY_ACADEMY_VIDEO: 'true'
           REACT_APP_AGENCY_GOOGLE_MARKETING: 'true'
           REACT_APP_AGENCY_PREMIUM: 'true'
           REACT_APP_AGENCY_PREMIUM_TENANT_ID: 'pilot-test'

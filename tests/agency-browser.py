@@ -25,6 +25,7 @@ premium_reads=[]
 audit_ai_requests=[]
 flow_requests=[]
 google_requests=[]
+video_requests=[]
 finance=True
 tenant='pilot-test'
 saved=[]
@@ -41,6 +42,11 @@ def mock(route):
   assert req.method=='POST' and not u.query and req.post_data_json=={'confirm':True}
   audit_ai_requests.append(req.post_data_json)
   data={'action':{'code':'NO_CLOSE_DATE','title':'Revisar data de fechamento','detail':'Atualize a previsão das oportunidades abertas.'}}
+ elif u.path.endswith('/agency-academy-video'):
+  assert req.method=='GET' and req.headers.get('authorization')=='Bearer synthetic-only'
+  video_requests.append(parse_qs(u.query).get('lesson'))
+  route.fulfill(status=200,content_type='video/mp4',body=b'V'*1600)
+  return
  elif u.path.endswith('/agency-flow-evidence'):
   assert req.method=='GET' and not u.query and req.headers.get('authorization')=='Bearer synthetic-only'
   flow_requests.append(tenant)
@@ -232,7 +238,7 @@ with sync_playwright() as pw:
  assert audit_ai_requests==[{'confirm':True}]
  assert ai.get_by_role('button',name='Gerar recomendação').is_disabled()
  p.get_by_role('button',name='Simuladores',exact=True).click()
- p.get_by_role('button',name='Marketing',exact=True).click()
+ p.locator('#agency-simuladores select').first.select_option(label='Marketing')
  google=p.get_by_role('region',name='Dados do Google Hub')
  assert google.get_by_role('button',name='Consultar dados salvos').is_disabled()
  p.get_by_label('Mês de referência',exact=True).fill('2026-12')
@@ -240,6 +246,12 @@ with sync_playwright() as pw:
  google.get_by_role('button',name='Consultar dados salvos').click()
  google.get_by_text('Google Analytics 4',exact=True).wait_for()
  assert google_requests==[['2026-12']]
+ p.get_by_role('button',name='Academia e Criativos',exact=True).click()
+ player=p.locator('#academia-prospeccao')
+ assert not video_requests
+ player.get_by_role('button',name='Assistir microaula',exact=True).click()
+ player.locator('video').wait_for()
+ assert video_requests==[['prospeccao']]
  p.close()
  write_permission=False
  p=page('/app/gestao-agencia')

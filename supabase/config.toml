@@ -38,3 +38,6 @@ verify_jwt = true
 
 [functions.agency-flow-evidence]
 verify_jwt = true
+
+[functions.agency-academy-video]
+verify_jwt = true

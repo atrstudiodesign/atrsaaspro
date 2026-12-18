@@ -38,11 +38,13 @@ jobs:
           cp "$GITHUB_WORKSPACE/supabase/migrations/20261218164800_agency_entitlements.sql" supabase/migrations/
           cp "$GITHUB_WORKSPACE/supabase/migrations/20261218173500_agency_manual_super_admin.sql" supabase/migrations/
           mkdir -p supabase/functions
-          for fn in _shared agency-access agency-diagnostic-history agency-manual-admin agency-commercial-audit-ai; do
+          for fn in _shared agency-academy-video agency-access agency-diagnostic-history agency-manual-admin agency-commercial-audit-ai; do
             cp -R "$GITHUB_WORKSPACE/supabase/functions/$fn" supabase/functions/
           done
           cat >> supabase/config.toml <<'TOML'
 
+          [functions.agency-academy-video]
+          verify_jwt = true
           [functions.agency-access]
           verify_jwt = true
           [functions.agency-diagnostic-history]

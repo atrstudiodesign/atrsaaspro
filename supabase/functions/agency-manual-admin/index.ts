@@ -1,5 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import {createClient} from "https://esm.sh/@supabase/supabase-js@2";
+import {agencyPilotTenant} from "../_shared/agency-pilot-rollout.mjs";
 const cors={"Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"authorization,apikey,x-client-info,content-type","Access-Control-Allow-Methods":"GET, POST, OPTIONS"};
 const json=(body:unknown,status:number)=>new Response(JSON.stringify(body),{status,headers:{...cors,"Content-Type":"application/json","Cache-Control":"no-store","Vary":"Authorization"}});
 const uuid=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
@@ -19,13 +20,14 @@ async function body(req:Request){
 }
 Deno.serve(async req=>{
  if(req.method==="OPTIONS")return new Response(null,{status:204,headers:cors});
- if(Deno.env.get("AGENCY_ACCESS_MODE")!=="entitlement"||Deno.env.get("AGENCY_MANUAL_ADMIN")!=="true")return json({error:"Controle indisponível."},404);
+ // Installing this function opts into the single ATR pilot; no setting can expand the scope.
  if(req.method!=="GET"&&req.method!=="POST")return json({error:"Método indisponível."},405);
  const token=req.headers.get("authorization")?.match(/^Bearer (\S+)$/i)?.[1];
  if(!token)return json({error:"Sessão necessária."},401);
  const params=new URL(req.url).searchParams,tenant=params.get("tenant");
  if(!tenant||!uuid.test(tenant)||params.getAll("tenant").length!==1)return json({error:"Selecione uma empresa válida."},400);
- let args={p_tenant:tenant,p_command:"read",p_expected:null as string|null,p_expiry:null as string|null,p_reason:null as string|null};
+ if(tenant.toLowerCase()!==agencyPilotTenant)return json({error:"Empresa indisponível."},404);
+ let args={p_tenant:agencyPilotTenant,p_command:"read",p_expected:null as string|null,p_expiry:null as string|null,p_reason:null as string|null};
  if(req.method==="POST"){
   const input=await body(req);
   if(!input||!["grant","revoke"].includes(input.command)||

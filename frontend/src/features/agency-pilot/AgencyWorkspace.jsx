@@ -27,7 +27,7 @@ export function AgencyWorkspace({user,premium=false,leadsCount,proposalsCount,co
   <div id="agency-pipeline" hidden={section!=="pipeline"}><AgencyPilot tenantId={user.tenant_id} {...pipelineProps}/></div>
   <div id="agency-simuladores" hidden={section!=="simuladores"}>{financeAllowed&&<AgencyFinance user={user} premium={premium}/>}</div>
   <div id="agency-diagnostico" hidden={section!=="diagnostico"}><AgencyDiagnostic visible={section==="diagnostico"} scopeKey={scopeKey} academyLink={pillar=>{const id=courseForPillar(pillar);return id?<a className="ml-2 underline" href={"#academia-"+id}>Material da Academia</a>:null;}}/></div>
-  <div id="agency-academia" hidden={section!=="academia"}><AgencyAcademy/></div>
+  <div id="agency-academia" hidden={section!=="academia"}><AgencyAcademy premium={premium} visible={section==="academia"}/></div>
   <div id="agency-auditoria" hidden={section!=="auditoria"}>{section==="auditoria"&&<AgencyOperationalAudit {...pipelineProps} leadsCount={leadsCount} proposalsCount={proposalsCount} contractsCount={contractsCount} linkedCount={linkedCount} canUseAuditAi={premium&&user.effective_permissions?.["crm.write"]===true} onPipeline={()=>setSection("pipeline")}/>}</div>
  </div>;
 }
