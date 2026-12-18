@@ -1,3 +1,4 @@
+import {AgencyPilot,agencyPilotEnabled} from "@/features/agency-pilot/AgencyPilot";
 import { useSearchParams } from "react-router-dom";
 import { originFocus } from "@/features/follow-up/model.mjs";
 import { CRM_STAGES as STAGES, selectOpportunities, summarizePipeline } from "@/features/crm-overview/model.mjs";
@@ -61,6 +62,7 @@ export default function CRM(){
  const openProposalDocument=async p=>{try{const {data}=await http.get(`/commercial/proposals/${p.id}`);printStructuredProposal(data.proposal,data.items||[])}catch(err){toast.error(apiError(err.response?.data?.error,"Não foi possível abrir a proposta."))}},approveProposal=async p=>{try{await http.post(`/commercial/proposals/${p.id}/approve`);toast.success("Proposta aprovada e fluxo de venda liberado");await load()}catch(err){toast.error(apiError(err.response?.data?.error,"Não foi possível aprovar a proposta."))}};
  return <div data-testid="crm-page" className="rise space-y-6">
   <PageHeader title={crmTitle} subtitle={`${profile.tagline}. Do lead à proposta, venda, projeto e faturamento com dados comerciais específicos do nicho.`} action={<div className="flex flex-wrap gap-2"><button onClick={()=>setOpenLead(true)} data-testid="new-lead-button" className="inline-flex h-10 items-center gap-2 rounded-md border border-border bg-card px-4 text-sm font-semibold hover:bg-secondary"><Plus size={15}/> Novo lead</button><button onClick={()=>setOpenOpp(true)} data-testid="new-opportunity-button" className="inline-flex h-10 items-center gap-2 rounded-md bg-primary px-4 text-sm font-semibold text-primary-foreground"><Plus size={15}/> Nova oportunidade</button></div>}/>
+  {agencyPilotEnabled(user)&&<AgencyPilot key={user.tenant_id} tenantId={user.tenant_id} opportunities={opps} stages={STAGES} loading={loading} available={sources.pipeline===true}/>}
   <ModuleOverview title="Central Comercial" loading={loading} actionLabel="Ir para a carteira"
     description="Resumo dos registros filtrados pela busca. Valor do pipeline não equivale a receita recebida."
     cards={[["Pipeline em aberto",sources.pipeline?brlFull(pipeline.open):null],["Vendas registradas",sources.pipeline?brlFull(pipeline.won):null],["Leads qualificados",sources.leads?filteredLeads.filter(l=>l.status==="qualificado").length:null],["Propostas formais",sources.propostas?filteredProposals.length:null]]}>

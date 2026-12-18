@@ -1,3 +1,5 @@
+import {agencyPilotEnabled} from "@/features/agency-pilot/AgencyPilot";
+import {proposalSeed as agencyProposalSeed} from "@/features/agency-pilot/model.mjs";
 import { originFocus } from "@/features/follow-up/model.mjs";
 import { proposalSeedFromCatalog } from "@/features/service-catalog/model.mjs";
 import { PROPOSAL_STATES, proposalState, summarizeProposals } from "@/features/proposal-overview/model.mjs";
@@ -6,7 +8,7 @@ import { ModuleOverview } from "@/features/module-overviews/ModuleOverview";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Archive, Copy, ExternalLink, FileCheck2, FileSignature, FileText, Pencil, Plus, ReceiptText, RotateCcw, Search, Sparkles, Trash2, UserPlus, X, Share2, Printer } from "lucide-react";
 import { toast } from "sonner";
-import { useLocation, useSearchParams } from "react-router-dom";
+import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { http, apiError } from "@/lib/api";
 import { Field, inputCls, PageHeader } from "@/components/ui-kit";
 import { useAuth } from "@/context/AuthContext";
@@ -37,7 +39,9 @@ function SignaturePad({value,onChange}){
 export default function Propostas(){
   const {user}=useAuth();
   const [searchParams,setSearchParams]=useSearchParams();
-  const {state}=useLocation();
+  const {state,pathname,search}=useLocation();
+  const navigate=useNavigate();
+  const consumedAgencySeed=useRef(null);
   const hunterPrefillDone=useRef(false);
   const [templates,setTemplates]=useState([]),[proposals,setProposals]=useState([]),[archivedProposals,setArchivedProposals]=useState([]),[services,setServices]=useState([]),[siteServices,setSiteServices]=useState([]),[clients,setClients]=useState([]),[opportunities,setOpportunities]=useState([]),[query,setQuery]=useState(""),[showArchived,setShowArchived]=useState(false);
   useEffect(()=>{if(typeof state?.dashboardSearch==="string")setQuery(state.dashboardSearch);},[state?.searchToken,state?.dashboardSearch]);
@@ -181,6 +185,20 @@ export default function Propostas(){
     setForm({...initialForm,title:seed.title});setItems([seed.item]);setFormTab("dados");setOpen(true);
     toast.info(seed.item.requiresQuote?"Selecione o cliente e informe o valor do serviço antes de salvar.":"Selecione o cliente e revise a proposta antes de salvar.");
   },[searchParams,setSearchParams,loading,sourceState.services,services,user?.is_super_admin,user?.effective_permissions]);
+  useEffect(()=>{
+    const input=state?.agencySeed;
+    if(!input||loading||consumedAgencySeed.current===input)return;
+    consumedAgencySeed.current=input;
+    navigate(pathname+search,{replace:true,state:null});
+    if(!agencyPilotEnabled(user)||input.tenantId!==user.tenant_id||!sourceState.opportunities||!sourceState.clients)return;
+    const row=opportunities.find(o=>o.id===input.opportunityId);
+    const client=clients.find(c=>c.id===row?.client_id);
+    const seed=agencyProposalSeed(row,client??(row?.client?{id:null,name:row.client}:null),input);
+    if(!seed){toast.error("Oportunidade indisponível nesta empresa ou cenário inválido.");return;}
+    setEditingId(null);setEditingNumber(null);setProposalImages([]);setPendingImages([]);
+    setForm({...initialForm,...seed.form});setItems([seed.item]);setFormTab("dados");setOpen(true);
+    toast.info("Revise o preço, a moeda e as condições antes de salvar o rascunho.");
+  },[state,loading,navigate,pathname,search,user,sourceState,opportunities,clients]);
   const loadDetail=async p=>{const {data}=await http.get(`/commercial/proposals/${p.id}`);return data};
   const fillEditor=(x,detailItems)=>{setForm({...initialForm,currency:x.currency??(x.signed_at?"":"BRL"),installments:x.installments??(x.signed_at?"":1),document_kind:x.document_kind||"proposal",title:x.title||"",client_name:x.client_name||"",client_id:x.client_id||null,opportunity_id:x.opportunity_id||null,valid_until:x.valid_until||"",discount:Number(x.discount||0),scope:x.scope||"",payment_method:x.payment_method||"",payment_terms:x.payment_terms||"",delivery_days:Number(x.delivery_days||0),start_forecast:x.start_forecast||"",warranty_days:Number(x.warranty_days||0),terms:x.terms||"",notes:x.notes||"",internal_notes:x.internal_notes||"",template_id:x.template_id||null});const mapped=(detailItems||[]).map(i=>({service_id:i.service_id||"",source_key:i.service_id||"",description:i.description||"",quantity:Number(i.quantity||1),unit_price:Number(i.unit_price||0)}));setItems(mapped.length?mapped:[emptyItem()]);setFormTab("dados");setOpen(true)};
   const openEdit=async proposalRow=>{
