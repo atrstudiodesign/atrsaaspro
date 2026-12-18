@@ -19,6 +19,11 @@ base=f'http://127.0.0.1:{server.server_port}'
 role='owner'
 finance=True
 tenant='pilot-test'
+evidence=Path(os.environ['AGENCY_VISUAL_DIR']) if os.environ.get('AGENCY_VISUAL_DIR') else None
+if evidence:
+ evidence.mkdir(parents=True,exist_ok=True)
+def capture(page,name):
+ if evidence: page.screenshot(path=str(evidence / (name+'.png')), animations='disabled',full_page=True)
 saved=[]
 proposals={}
 reads=[]
@@ -72,8 +77,10 @@ with sync_playwright() as pw:
   p.get_by_label(label,exact=True).fill(value)
  p.get_by_label('Periodicidade').select_option('monthly')
  p.get_by_label('Parcelas no ciclo (1–36)').fill('2')
+ capture(p,'01-pipeline-precificacao')
  p.get_by_role('button',name='Revisar proposta em rascunho').click()
  p.get_by_test_id('save-proposal-button').wait_for()
+ capture(p,'02-proposta-rascunho')
  assert not saved, saved
  p.get_by_test_id('save-proposal-button').click()
  p.wait_for_timeout(750)
@@ -99,6 +106,8 @@ with sync_playwright() as pw:
   pdf=popup.pdf(format='A4')
   assert pdf.startswith(b'%PDF') and len(pdf)>1500
   print(f'mock browser: {label} readback draft EUR 600 and A4 preview hides internal notes ({len(pdf)} bytes)')
+  capture(popup,'03-pdf-'+label)
+  if evidence and label=='desktop': (evidence / 'proposta-sintetica.pdf').write_bytes(pdf)
   popup.close()
  validate_preview(p,'desktop')
  p.close()
@@ -110,11 +119,14 @@ with sync_playwright() as pw:
  p.get_by_role('navigation',name='Gestão da Agência').wait_for()
  p.get_by_role('button',name='Simuladores',exact=True).click()
  assert p.locator('#agency-simuladores').is_visible()
+ capture(p,'04-simuladores')
  p.get_by_role('button',name='Diagnóstico',exact=True).click()
  assert p.locator('#agency-diagnostico').is_visible()
+ capture(p,'05-diagnostico')
  p.set_viewport_size({'width':390,'height':844})
  p.get_by_role('button',name='Academia e Criativos').click()
  assert p.locator('#agency-academia').is_visible()
+ capture(p,'06-academia-mobile')
  p.close()
  finance=False
  p=page()

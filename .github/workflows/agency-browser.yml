@@ -9,7 +9,7 @@ permissions:
 
 jobs:
   browser:
-    if: github.head_ref == 'codex/agency-workspace-integrated-preview' || github.head_ref == 'codex/agency-release-candidate'
+    if: github.head_ref == 'codex/agency-workspace-integrated-preview' || github.head_ref == 'codex/agency-release-candidate' || github.head_ref == 'codex/agency-synthetic-visual-evidence'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -37,4 +37,14 @@ jobs:
           python -m pip install playwright==1.51.0
           python -m playwright install --with-deps chromium
       - name: Test pilot and module gates with synthetic data
+        env:
+          AGENCY_VISUAL_DIR: ${{ github.head_ref == 'codex/agency-synthetic-visual-evidence' && 'agency-visual' || '' }}
         run: python tests/agency-browser.py
+      - name: Attach private synthetic UI evidence
+        if: github.head_ref == 'codex/agency-synthetic-visual-evidence'
+        uses: actions/upload-artifact@v4
+        with:
+          name: ATR-Gestao-da-Agencia-Demonstracao
+          path: agency-visual/
+          if-no-files-found: error
+          retention-days: 7
