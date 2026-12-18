@@ -125,7 +125,7 @@ begin
   if agency_consume_access_limit_v1(a,u,'unknown') is not false then raise exception 'unknown scope allowed'; end if;
 end $$;
 reset role;
-do $
+do $$
 begin
  if has_function_privilege('authenticated','public.agency_commercial_audit_counts_v1(uuid)','execute')
   or has_function_privilege('anon','public.agency_commercial_audit_counts_v1(uuid)','execute')
@@ -134,9 +134,9 @@ begin
   or has_table_privilege('authenticated','public.agency_commercial_audit_quota','select,insert,update,delete')
   or not exists(select 1 from pg_class where relname='agency_commercial_audit_quota' and relrowsecurity)
  then raise exception 'commercial audit grants too broad'; end if;
-end $;
+end $$;
 set local role service_role;
-do $
+do $$
 declare
  a constant uuid:='00000000-0000-0000-0000-00000000000a';
  b constant uuid:='00000000-0000-0000-0000-00000000000b';
@@ -158,5 +158,5 @@ begin
  end loop;
  if agency_consume_access_limit_v1(a,u,'commercial_audit_ai') is not false then raise exception 'audit minute cap missing'; end if;
  if agency_consume_access_limit_v1(a,u,'diagnostic_ai') is not true then raise exception 'audit and diagnosis minute caps collided'; end if;
-end $;
+end $$;
 rollback;
