@@ -85,6 +85,7 @@ with sync_playwright() as pw:
   p.get_by_test_id('propostas-page').wait_for()
   p.get_by_text('Projeto Teste',exact=True).wait_for()
   assert p.get_by_text('Rascunho',exact=True).count()>0
+  p.get_by_test_id('proposal-document-cards').get_by_text('Ações do documento',exact=True).click()
   pdf_button=p.get_by_test_id('proposal-document-cards').locator('button[title="Gerar proposta"]')
   assert pdf_button.count()==1, p.get_by_test_id('proposal-document-cards').inner_text()
   with p.expect_popup() as handle:
