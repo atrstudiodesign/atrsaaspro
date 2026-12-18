@@ -11,7 +11,7 @@ export function DiagnosticAi({assessmentId}){
 function AiRequest({assessmentId,tenantId,token}){
  const [permission,setPermission]=useState(false),[busy,setBusy]=useState(false),[actions,setActions]=useState([]),[status,setStatus]=useState("");
  const inflight=useRef(null);
- useEffect(()=>()=>{inflight.current?.abort();inflight.current=null;},[token]);
+ useEffect(()=>()=>{inflight.current?.abort();inflight.current=null;},[]);
  async function run(){
   if(!permission||inflight.current||actions.length)return;
   const controller=new AbortController();
