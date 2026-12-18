@@ -20,6 +20,8 @@ role='owner'
 finance=True
 tenant='pilot-test'
 saved=[]
+proposals={}
+reads=[]
 def mock(route):
  req=route.request
  u=urlparse(req.url)
@@ -33,20 +35,30 @@ def mock(route):
   data=[{'id':'test-client','name':'Cliente Teste'}]
  elif p=='/proposals' and req.method=='POST':
   saved.append(req.post_data_json)
-  data={'proposal':{'id':'new-test','number':1}}
+  x=saved[-1]
+  total=sum(i['unit_price']*i['quantity'] for i in x['items'])-x['discount']
+  proposal={**x,'id':'new-test','number':1,'status':'draft','total':total,'internal_notes':'INTERNAL_COST_MARGIN_SENTINEL_390_30'}
+  proposals['new-test']=proposal
+  data={'proposal':proposal}
+ elif p=='/proposals' and req.method=='GET':
+  data=list(proposals.values())
+ elif p=='/proposals/new-test' and req.method=='GET':
+  proposal=proposals['new-test']
+  reads.append((proposal['status'],proposal['total']))
+  data={'proposal':proposal,'items':proposal['items']}
  elif req.method not in ('GET','HEAD'):
   raise AssertionError(f'Unexpected mock write: {req.method} {u.path} {p}')
  route.fulfill(json=data or ([] if req.method=='GET' else {}))
 with sync_playwright() as pw:
  b=pw.chromium.launch(executable_path=os.environ.get('CHROMIUM_PATH'),args=['--no-sandbox'])
- def page():
-  c=b.new_context(service_workers='block')
+ def page(path='/app/crm',viewport=None):
+  c=b.new_context(service_workers='block',viewport=viewport)
   c.add_init_script("""sessionStorage.setItem('atr_saas_session',JSON.stringify({access_token:'synthetic-only',expires_at:4102444800}));""")
   c.route('**/mock/**', mock)
   c.route('https://**/*',lambda route:route.abort())
   p=c.new_page()
   p.on("pageerror",lambda e: print("PAGE ERROR",e))
-  p.goto(base+'/app/crm')
+  p.goto(base+path)
   return p
  p=page()
  p.get_by_role('heading',name='Gestão da Agência').wait_for()
@@ -69,6 +81,27 @@ with sync_playwright() as pw:
  x=saved[0]
  assert x['currency']=='EUR' and x['installments']==2 and x['client_id']=='test-client' and x['opportunity_id']=='test-opp' and x['items'][0]['unit_price']==600 and 'margin' not in str(x), x
  print("mock browser: CRM to draft, attachment to registered test client, EUR, two installments, no early POST")
+ def validate_preview(p, label):
+  p.get_by_test_id('propostas-page').wait_for()
+  p.get_by_text('Projeto Teste',exact=True).wait_for()
+  assert p.get_by_text('Rascunho',exact=True).count()>0
+  with p.expect_popup() as handle:
+   p.get_by_role('button',name='PDF',exact=True).click()
+  popup=handle.value
+  popup.get_by_text('Projeto Teste',exact=False).first.wait_for()
+  body=popup.locator('body').inner_text()
+  assert 'Cliente Teste' in body and '€' in body and '600,00' in body and '300,00' in body, body[:1000]
+  assert 'INTERNAL_COST_MARGIN_SENTINEL_390_30' not in popup.content() and 'Margem-alvo' not in body, body[:1000]
+  assert reads[-1]==('draft',600), reads
+  pdf=popup.pdf(format='A4')
+  assert pdf.startswith(b'%PDF') and len(pdf)>1500
+  print(f'mock browser: {label} readback draft EUR 600 and A4 preview hides internal notes ({len(pdf)} bytes)')
+  popup.close()
+ validate_preview(p,'desktop')
+ p.close()
+ p=page('/app/propostas',{'width':390,'height':844})
+ validate_preview(p,'mobile')
+ assert len(saved)==1 and len(reads)==2, (len(saved),reads)
  p.close()
  p=page()
  p.get_by_role('navigation',name='Gestão da Agência').wait_for()
