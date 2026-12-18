@@ -1,6 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { Invalid, authContextAllowed, blank, validate } from "./model.mjs";
+import { Invalid, authContextAllowed, canSeed, blank, validate } from "./model.mjs";
 const cors={"Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"authorization, content-type, apikey, x-client-info","Access-Control-Allow-Methods":"GET, POST, OPTIONS"};
 const json=(body:unknown,status=200,extra={})=>new Response(JSON.stringify(body),{status, headers:{...cors,...extra,"Content-Type":"application/json; charset=utf-8","Cache-Control":"private, no-store"}});
 const authOpts={persistSession:false,autoRefreshToken:false};
@@ -55,6 +55,7 @@ Deno.serve(async(req:Request)=>{
    return json({records:{...blank(),...(data??{})}});
   }
   const payload=await parse(req);
+  if(payload?.action==="seed"&&!canSeed(m.data,superRegistered))return json({error:"A importação inicial é reservada ao dono ou Super Admin."},403);
   if(payload?.action==="sync"&&Deno.env.get("PROSPECTING_SYNC_ENABLED")!=="true")return json({error:"A atualização externa não está habilitada."},403);
   const input=await validate(payload);
   const {data,error}=await admin.rpc("prospecting_apply_v1",{p_tenant:tid,p_actor:uid,p_action:input.action,p_rows:input.rows,p_tag:input.tag});
