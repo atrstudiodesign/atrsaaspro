@@ -126,3 +126,57 @@
 .agency-stage-list li:last-child .agency-track i{background:linear-gradient(90deg,#218c73,#64f5ac)}
 @media(max-width:900px){.agency-overview{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:560px){.agency-overview{gap:.65rem}.agency-overview-card{padding:.75rem}.agency-metric{padding:.56rem .65rem;min-height:0}.agency-metric>svg{width:.9rem;height:.9rem;padding:.36rem}.agency-hero{gap:.7rem}.agency-hero h2{font-size:clamp(1.6rem,6.3vw,2.35rem)}}
+
+
+/* The entry point is an operations dashboard, not a form with cards on top. */
+.agency-command-header{display:flex;align-items:center;justify-content:space-between;gap:.85rem;padding:.35rem .25rem .45rem}
+.agency-command-header h2{font-size:clamp(1.65rem,3vw,2.3rem);font-weight:780;line-height:1.12;letter-spacing:-.05em;margin:0}
+.agency-command-header .agency-kicker{margin-bottom:.32rem}
+.agency-workspace:has(.agency-command){background:radial-gradient(ellipse at 75% -30%,#174354 0,transparent 53%),#071521}
+.agency-command{display:grid;min-width:0;gap:1rem}
+.agency-command-toolbar,.agency-pricing-intro{display:flex;align-items:center;justify-content:space-between;gap:.7rem;padding:.1rem 0}
+.agency-command-toolbar h3,.agency-pricing-intro h3{font-size:1.27rem;font-weight:760;margin:0;letter-spacing:-.025em}
+.agency-command-toolbar p,.agency-pricing-intro p{color:var(--agency-muted);font-size:.81rem;margin:.2rem 0 0}
+.agency-command-toolbar .agency-action{flex:none;padding:.55rem .85rem}
+.agency-scoreboard{grid-template-columns:repeat(4,minmax(0,1fr));gap:.7rem}
+.agency-scoreboard .agency-metric{display:grid;grid-template-columns:1fr auto;align-items:start;overflow:hidden;min-height:6.9rem;padding:.85rem}
+.agency-scoreboard .agency-metric div{grid-column:1;grid-row:1}
+.agency-scoreboard .agency-metric>svg{grid-column:2;grid-row:1;padding:.36rem}
+.agency-scoreboard .agency-metric strong{padding-top:.23rem}
+.agency-scoreboard .agency-metric:nth-child(3)>svg{color:var(--agency-lime);background:#133c34;border-color:#326b5f}
+.agency-scoreboard .agency-metric:nth-child(2)>svg{color:var(--agency-accent);background:#113b4b;border-color:#2b6477}
+.agency-scoreboard .agency-metric:nth-child(4)>svg{color:#c9bcff;background:#282448;border-color:#554d78}
+.agency-command-charts{display:grid;grid-template-columns:minmax(0,1.85fr) minmax(0,1fr);gap:1rem}
+.agency-overview-heading p{font-size:.72rem;color:var(--agency-muted);margin:.22rem 0 0}
+.agency-column-chart{display:grid;grid-template-columns:repeat(var(--agency-columns),minmax(0,1fr));padding:0;margin:0;list-style:none;gap:.55rem}
+.agency-column-chart li{display:grid;min-width:0;text-align:center;gap:.2rem}
+.agency-column-chart li>strong{font-size:.75rem;padding-top:.25rem}
+.agency-column-pair{height:9.2rem;display:flex;justify-content:center;align-items:stretch;gap:.29rem;padding:0 .1rem;border-bottom:1px solid #347087;background:repeating-linear-gradient(to top,#2c5b702f 0,#2c5b702f 1px,transparent 1px,transparent 25%) }
+.agency-column-track{width:32%;max-width:2.6rem;display:flex;flex-direction:column;justify-content:flex-end;height:100%;min-width:0}
+.agency-column-track i{display:block;flex:none;border-radius:.28rem .28rem 0 0;background:linear-gradient(0deg,#0d5b8b,#49e2ff);box-shadow:0 0 12px #4ae4ff26}
+.agency-column-won i{background:linear-gradient(0deg,#1a7262,#64f5ac);box-shadow:0 0 12px #64f5ac27}
+.agency-column-values{font-size:.68rem;font-variant-numeric:tabular-nums;line-height:1.35;display:grid;overflow-wrap:anywhere}
+.agency-column-values>span:first-child{color:#93ebff}
+.agency-column-values>span:nth-child(2){color:#a5ffd5}
+.agency-column-card .agency-chart-key{justify-content:center;margin-top:.6rem}
+.agency-distribution-total{display:flex;align-items:baseline;gap:.55rem;margin:0 0 .65rem;border-bottom:1px solid #275365;padding-bottom:.52rem;color:var(--agency-muted);font-size:.75rem}
+.agency-distribution-total strong{font-size:1.85rem;line-height:1.1;letter-spacing:-.04em;color:var(--agency-fg)}
+.agency-distribution .agency-stage-list{gap:.66rem}
+.agency-distribution .agency-stage-list li{grid-template-columns:minmax(5rem,.85fr) minmax(1rem,1.3fr) 1.5rem}
+.agency-distribution .agency-stage-list .agency-track{height:.48rem}
+.agency-distribution li[data-stage-index="1"] .agency-track i{background:linear-gradient(90deg,#247b9f,#4dd6fb)}
+.agency-distribution li[data-stage-index="2"] .agency-track i{background:linear-gradient(90deg,#287a7d,#56dfd4)}
+.agency-distribution li[data-stage-index="3"] .agency-track i{background:linear-gradient(90deg,#328570,#68f0a8)}
+.agency-closing-list{padding:0;margin:0;list-style:none}
+.agency-closing-list li+li{border-top:1px solid #234356}
+.agency-closing-list button{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,.5fr) auto auto;gap:.65rem;align-items:center;text-align:left;padding:.63rem .35rem;color:var(--agency-fg);width:100%;border-radius:.4rem;font-size:.81rem}
+.agency-closing-list button:hover{background:#153548}
+.agency-closing-list button>span:first-child{display:grid;min-width:0;overflow-wrap:anywhere}
+.agency-closing-list button small{font-size:.73rem;color:var(--agency-muted)}
+.agency-closing-list button time{font-size:.72rem;font-variant-numeric:tabular-nums}
+.agency-closing-list button svg,.agency-closing-stage{color:var(--agency-accent)}
+.agency-closing-stage{font-size:.72rem}
+.agency-back{font-size:.78rem;color:var(--agency-accent);padding:.55rem;border:1px solid var(--agency-line);border-radius:.5rem;flex:none}
+@media(max-width:1100px){.agency-scoreboard{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:800px){.agency-command-charts{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:560px){.agency-command{gap:.68rem}.agency-command-header .agency-tag{align-self:start}.agency-scoreboard{gap:.45rem}.agency-scoreboard .agency-metric{padding:.6rem;grid-template-columns:minmax(0,1fr) auto;min-height:5.25rem;gap:.2rem}.agency-scoreboard .agency-metric div{width:auto;grid-template-columns:minmax(0,1fr)}.agency-scoreboard .agency-metric strong{text-align:left}.agency-scoreboard .agency-metric>svg{width:.72rem;height:.72rem;padding:.21rem}.agency-command-toolbar .agency-action{font-size:.74rem;padding:.45rem .6rem}.agency-column-chart{gap:.18rem}.agency-column-pair{height:6.5rem}.agency-column-chart li>strong,.agency-column-values{font-size:.59rem}.agency-closing-stage{display:none}.agency-closing-list button{grid-template-columns:minmax(0,1fr) auto auto}}
