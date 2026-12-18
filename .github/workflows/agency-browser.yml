@@ -1,0 +1,53 @@
+name: ATR Agency Synthetic Browser
+
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  browser:
+    if: github.head_ref == 'codex/agency-workspace-integrated-preview' || github.head_ref == 'codex/agency-release-candidate' || github.head_ref == 'codex/agency-pilot-homologacao'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npx --yes yarn@1.22.19 install --frozen-lockfile --non-interactive
+      - name: Validate audit summaries
+        run: node --test tests/agency-operational-audit.test.mjs tests/agency-offer.test.mjs tests/agency-premium-scope.test.mjs
+      - name: Compile app with isolated test settings
+        working-directory: frontend
+        env:
+          REACT_APP_AGENCY_PILOT: 'true'
+          REACT_APP_AGENCY_PILOT_TENANT_ID: pilot-test
+          REACT_APP_AGENCY_FINANCE: 'true'
+          REACT_APP_AGENCY_PREMIUM: 'true'
+          REACT_APP_AGENCY_COMMERCIAL_AUDIT_AI: 'true'
+          REACT_APP_SUPABASE_FUNCTIONS_URL: /mock
+          GENERATE_SOURCEMAP: 'false'
+        run: npx craco build
+      - name: Install test browser
+        run: |
+          python -m pip install playwright==1.51.0
+          python -m playwright install --with-deps chromium
+      - name: Test pilot and module gates with synthetic data
+        run: python tests/agency-browser.py
+        env:
+          AGENCY_SCREENSHOT_DIR: /tmp/agency-preview
+      - name: Preserve synthetic visual evidence
+        uses: actions/upload-artifact@v4
+        with:
+          name: agency-crm-visual-proof
+          path: /tmp/agency-preview/*.png
+          if-no-files-found: error
+          retention-days: 7

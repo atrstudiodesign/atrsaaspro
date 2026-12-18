@@ -20,3 +20,18 @@ verify_jwt = false
 
 [functions.private-growth-report-api]
 verify_jwt = true
+
+[functions.agency-access]
+verify_jwt = true
+
+[functions.agency-diagnostic-history]
+verify_jwt = true
+
+[functions.agency-diagnostic-ai]
+verify_jwt = true
+
+[functions.agency-commercial-audit-ai]
+verify_jwt = true
+
+[functions.agency-manual-admin]
+verify_jwt = true

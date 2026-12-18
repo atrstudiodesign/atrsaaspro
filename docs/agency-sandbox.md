@@ -1,0 +1,5 @@
+# Homologação autenticada e descartável
+
+O workflow Agency Authenticated Sandbox sobe Supabase local no runner (sem projeto cloud vinculado). Cria quatro usuários fictícios com senhas geradas na execução, autentica de verdade no Supabase Auth e usa os JWTs no gateway/Edge real, aplicando as migrações exatas de acesso e concessão no PostgreSQL local. Não usa chaves, usuários nem registros do SaaS oficial. Não chama Gemini nem sistemas de cobrança.
+
+O banco contém um esquema mínimo de teste para os módulos já existentes; os dois contratos legados de empresa ativa e função de permissão são modelados sobre Auth real. O teste demonstra login, isolamento, permissões, mudança de empresa na mesma sessão, concessão e revogação e trilha de auditoria. Não equivale a validar todos os módulos, ASaaS, ou configurações da conta hospedada. O workflow de navegador continua validando interface e PDF com dados fictícios separadamente. Antes de liberar em produção, rodar com a configuração real e duas contas de homologação separadas em staging.

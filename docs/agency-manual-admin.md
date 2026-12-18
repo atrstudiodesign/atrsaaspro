@@ -1,0 +1,8 @@
+# Concessão manual de acesso à Gestão da Agência
+
+- Tela Super Admin → Gestão da Agência: liberação manual. Seleção explícita da empresa e consulta de uma concessão, sem lista ampla de dados do módulo.
+- Para liberar/renovar, escolha validade futura (máximo 365 dias), motivo padronizado e confirme a empresa. Para revogar, informe o motivo e confirme. Nenhuma operação toca plano, preço, assinatura, Asaas ou a concessão de fonte `addon`.
+- A interface exige `REACT_APP_AGENCY_MANUAL_ADMIN=true`; o Edge exige separadamente `AGENCY_ACCESS_MODE=entitlement` e `AGENCY_MANUAL_ADMIN=true`. Ambas desativadas por padrão. A API autentica Bearer, resolve o ator via Auth e chama RPC exclusivo da service role. O SQL verifica novamente o perfil canônico do Super Admin, com o mesmo critério de `admin_assign_tenant_plan`; e-mail e permissão do navegador nunca são usados pela API.
+- O estado manual tem versão opaca. Se outra ação alterou a concessão desde a consulta, atualize antes de decidir. Cada mutação mantém a gravação e o registro estruturado da auditoria na mesma transação. Motivos são códigos sem texto pessoal ou informação de cobrança.
+- Limites do administrador: 30 consultas/minuto e 5 tentativas de alteração/minuto. As funções comuns de acesso e diagnóstico têm limites próprios. Revogar manual não retira acesso de uma assinatura válida.
+- Migração aditiva e sem seed. Testes PostgreSQL sintéticos cobrem escopo, perfil canônico, acesso direto negado, prazo, concorrência otimista, limites e rollback se a auditoria falhar; o pipeline também roda Deno check. Antes de habilitar: aprovar teste com usuários reais de homologação em banco isolado e verificar os requisitos de publicação do módulo. Nenhuma concessão real foi criada.
