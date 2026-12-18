@@ -515,7 +515,7 @@ export default function Landing() {
               {/* Só o avatar falando (sem o reel completo). Arquivo binário: subir
                   frontend/public/videos/avatar-saas.mp4 e avatar-saas-cover.jpg
                   por upload direto no repo; o conector não envia binários. */}
-              <video src="/videos/avatar-saas.mp4" poster="/videos/avatar-saas-cover.jpg" title={t.videoTitle} controls playsInline preload="metadata" className="absolute inset-0 h-full w-full object-cover object-[50%_30%]" />
+              <video src="/videos/avatar-saas.mp4" poster="/videos/Capa%20do%20avatar.jfif" title={t.videoTitle} controls playsInline preload="metadata" className="absolute inset-0 h-full w-full object-cover object-[50%_30%]" />
               <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[linear-gradient(to_right,#020a06_0%,rgba(2,10,6,.72)_14%,transparent_42%)]" />
               <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[linear-gradient(to_top,#020a06_0%,rgba(2,10,6,.55)_12%,transparent_38%)]" />
               <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[linear-gradient(to_bottom,rgba(2,10,6,.65)_0%,transparent_22%)] lg:bg-[linear-gradient(to_bottom,rgba(2,10,6,.45)_0%,transparent_18%)]" />
