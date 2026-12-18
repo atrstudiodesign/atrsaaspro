@@ -40,7 +40,7 @@ def mock(route):
 with sync_playwright() as pw:
  b=pw.chromium.launch(executable_path=os.environ.get('CHROMIUM_PATH'),args=['--no-sandbox'])
  def page():
-  c=b.new_context()
+  c=b.new_context(service_workers='block')
   c.add_init_script("""sessionStorage.setItem('atr_saas_session',JSON.stringify({access_token:'synthetic-only',expires_at:4102444800}));""")
   c.route('**/mock/**', mock)
   c.route('https://**/*',lambda route:route.abort())
@@ -50,7 +50,10 @@ with sync_playwright() as pw:
   return p
  p=page()
  p.get_by_role('heading',name='Gestão da Agência').wait_for()
- p.get_by_label('Oportunidade',exact=True).select_option('test-opp')
+ selector=p.locator('#gestao-agencia').get_by_role('combobox',name='Oportunidade',exact=True)
+ selector.wait_for(timeout=10000)
+ assert selector.locator('option[value="test-opp"]').count()==1, p.locator('#gestao-agencia').inner_text()
+ selector.select_option('test-opp')
  p.get_by_label('Moeda da oportunidade').select_option('EUR')
  p.get_by_label('Probabilidade base (%)').fill('50')
  for label,value in [('Horas','3'),('Custo por hora','100'),('Terceiros','90'),('Rateio','0'),('Taxas (%)','5'),('Margem-alvo (%)','30')]:
