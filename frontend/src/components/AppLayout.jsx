@@ -104,7 +104,7 @@ export default function AppLayout(){
    const permission=NAV_PERMISSIONS[item.id],permissionAllows=!permission||user?.is_super_admin||effectivePermissions[permission]===true;
    return nicheAllows&&permissionAllows;
   }).map(item=>({...item,label:nicheLabel(niche,item.id,item.label)}))})).filter(group=>group.items.length);
- },[allowed,canUseShop,effectivePermissions,isClient,niche,subscriptionLocked,user?.is_super_admin]);
+ },[allowed,canUseShop,effectivePermissions,isClient,niche,subscriptionLocked,user?.is_super_admin,user?.demo_active]);
  const launcherGroups=useMemo(()=>{
   if(isClient||subscriptionLocked)return [];
   const visible=groups.map(group=>({...group,items:group.items.filter(item=>item.id!=="dashboard")}));

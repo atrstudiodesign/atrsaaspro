@@ -7,7 +7,7 @@ import {courseForPillar} from "@/features/agency-academy/model.mjs";
 import {AgencyFinance,agencyFinanceEnabled} from "@/features/agency-finance/AgencyFinance";
 
 const sections=[["pipeline","Pipeline e Precificação"],["simuladores","Simuladores"],["diagnostico","Diagnóstico"],["academia","Academia e Criativos"],["auditoria","Auditoria"]];
-export function AgencyWorkspace({user,premium=false,leadsCount,proposalsCount,...pipelineProps}){
+export function AgencyWorkspace({user,premium=false,leadsCount,proposalsCount,contractsCount,linkedCount,...pipelineProps}){
  const [section,setSection]=useState("pipeline");
  const financeAllowed=agencyFinanceEnabled(user,premium);
  const scopeKey=JSON.stringify([user.tenant_id,user.id]);
@@ -28,6 +28,6 @@ export function AgencyWorkspace({user,premium=false,leadsCount,proposalsCount,..
   <div id="agency-simuladores" hidden={section!=="simuladores"}>{financeAllowed&&<AgencyFinance user={user} premium={premium}/>}</div>
   <div id="agency-diagnostico" hidden={section!=="diagnostico"}><AgencyDiagnostic scopeKey={scopeKey} academyLink={pillar=>{const id=courseForPillar(pillar);return id?<a className="ml-2 underline" href={"#academia-"+id}>Material da Academia</a>:null;}}/></div>
   <div id="agency-academia" hidden={section!=="academia"}><AgencyAcademy/></div>
-  <div id="agency-auditoria" hidden={section!=="auditoria"}>{section==="auditoria"&&<AgencyOperationalAudit {...pipelineProps} leadsCount={leadsCount} proposalsCount={proposalsCount} onPipeline={()=>setSection("pipeline")}/>}</div>
+  <div id="agency-auditoria" hidden={section!=="auditoria"}>{section==="auditoria"&&<AgencyOperationalAudit {...pipelineProps} leadsCount={leadsCount} proposalsCount={proposalsCount} contractsCount={contractsCount} linkedCount={linkedCount} onPipeline={()=>setSection("pipeline")}/>}</div>
  </div>;
 }

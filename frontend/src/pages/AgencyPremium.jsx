@@ -25,10 +25,10 @@ function AgencyForScope({user,accessToken}){
     if(!granted(response.status,data,tenantId)){
      setResult({state:[401,403,404].includes(response.status)?"denied":"unavailable"});return;
     }
-    const sources=await Promise.allSettled(["/opportunities","/leads","/commercial/proposals"].map(path=>http.get(path,{signal})));
+    const sources=await Promise.allSettled(["/opportunities","/leads","/commercial/proposals","/commercial/contracts"].map(path=>http.get(path,{signal})));
     if(signal.aborted)return;
-    const [opps,leads,proposals]=sources.map(x=>x.status==="fulfilled"?scopedRows(x.value.data,tenantId):null);
-    setResult({state:"allowed",opps:opps?.map(projectOpportunity),leads:leads?.length??null,proposals:proposals?.length??null});
+    const [opps,leads,proposals,contracts]=sources.map(x=>x.status==="fulfilled"?scopedRows(x.value.data,tenantId):null);
+    setResult({state:"allowed",opps:opps?.map(projectOpportunity),leads:leads?.length??null,proposals:proposals?.length??null,contracts:contracts?.length??null,linked:proposals?.filter(x=>!!x.opportunity_id).length??null});
    }catch(_){if(!signal.aborted)setResult({state:"unavailable"});}
   };
   load();
@@ -39,7 +39,7 @@ function AgencyForScope({user,accessToken}){
  if(result.state==="unavailable")return <div className="space-y-3"><p role="status">Não foi possível confirmar o acesso ao módulo.</p><button type="button" className="rounded-md border border-border p-2" onClick={()=>{setResult(null);setAttempt(n=>n+1);}}>Tentar novamente</button></div>;
  return <div data-testid="agency-premium-page" className="space-y-3">
   <Link className="text-sm underline" to="/app/crm">Voltar ao CRM</Link>
-  <AgencyWorkspace user={user} premium opportunities={result.opps??[]} stages={CRM_STAGES} loading={false} available={Array.isArray(result.opps)} leadsCount={result.leads} proposalsCount={result.proposals} canCreate={user.effective_permissions?.["crm.write"]===true} />
+  <AgencyWorkspace user={user} premium opportunities={result.opps??[]} stages={CRM_STAGES} loading={false} available={Array.isArray(result.opps)} leadsCount={result.leads} proposalsCount={result.proposals} contractsCount={result.contracts} linkedCount={result.linked} canCreate={user.effective_permissions?.["crm.write"]===true} />
  </div>;
 }
 export default function AgencyPremium(){
