@@ -10,7 +10,7 @@ permissions:
 jobs:
   browser:
     if: github.head_ref == 'codex/agency-workspace-integrated-preview'
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
