@@ -1,0 +1,34 @@
+name: Agency Commercial Flow Evidence
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/agency-flow-evidence.yml'
+      - 'supabase/functions/agency-flow-evidence/**'
+      - 'supabase/migrations/*agency_flow_evidence.sql'
+      - 'supabase/tests/agency_flow_evidence.isolated.sql'
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_PASSWORD: test-only-password
+        ports: [5432:5432]
+        options: >-
+          --health-cmd pg_isready --health-interval 4s --health-timeout 4s --health-retries 10
+    env:
+      PGPASSWORD: test-only-password
+    steps:
+      - uses: actions/checkout@v4
+      - run: psql -h localhost -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/agency_flow_evidence.isolated.sql
+  edge:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - run: deno check supabase/functions/agency-flow-evidence/index.ts
