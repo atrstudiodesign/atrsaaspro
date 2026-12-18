@@ -727,12 +727,12 @@ export default function Landing() {
           <p className="text-xs font-bold uppercase tracking-[.18em] text-[#caff21]">{t.techTitle}</p>
           <div className="mt-4 flex flex-wrap items-center gap-3">
             {[["React", "https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/react/react-original.svg"], ["Supabase", "https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/supabase/supabase-original.svg"], ["Vercel", "https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/vercel/vercel-original.svg"]].map(([name, url]) => (
-              <div key={name} className="flex items-center gap-2 rounded-lg border border-white/15 bg-white/5 px-3 py-2">
+              <div key={name} className="inline-flex min-h-[42px] shrink-0 items-center gap-2 whitespace-nowrap rounded-lg border border-white/15 bg-white/5 px-4 py-2.5">
                 <img loading="lazy" src={url} alt="" className="h-5 w-5 object-contain" onError={(e) => { e.currentTarget.style.display = "none"; }} />
                 <span className="text-xs font-bold text-white/75">{name}</span>
               </div>
             ))}
-            <div className="flex items-center rounded-lg border border-white/15 bg-white/5 px-3 py-2 text-xs font-bold text-white/75">{t.asaasLabel}</div>
+            <div className="inline-flex min-h-[42px] shrink-0 items-center whitespace-nowrap rounded-lg border border-white/15 bg-white/5 px-4 py-2.5 text-xs font-bold text-white/75">{t.asaasLabel}</div>
           </div>
           {t.techNotes.map((note) => (
             <p key={note} className="mt-3 max-w-4xl text-[11px] leading-5 text-white/45">{note}</p>
