@@ -1,3 +1,4 @@
+import {prospectingAllowed,PROSPECTING_ROUTE} from "@/features/prospecting/access.mjs";
 import { shopAdminAccess } from "@/features/shop-admin/model.mjs";
 import { useEffect, useMemo, useRef, useState } from "react";
 import "./auma-system-skin.css";
@@ -19,11 +20,11 @@ import { DashboardTaskbar } from "@/features/dashboard-workspace/DashboardWorksp
 import useLeadHunterAccess from "@/hooks/useLeadHunterAccess";
 
 
-const BASE_IDS=new Set(["atr-shop","campanhas","contas-ads","seo","trafego-pago","integracoes","conta-google","webhooks","seguranca","dashboard","inteligencia","assistente-ia","agenda","clientes","servicos","portal","planos","configuracoes","documentos","relatorios","equipe","cobranca","contratos","followup","capacidade","saude"]);
-const NAV_PERMISSIONS={campanhas:"crm.read","contas-ads":"crm.read",seo:"crm.read","trafego-pago":"crm.read",crm:"crm.read",propostas:"crm.read",clientes:"clients.read",servicos:"services.read",projetos:"projects.read",producao:"tasks.read",tarefas:"tasks.read",financeiro:"finance.read",estoque:"inventory.read",atendimento:"support.read",compras:"purchases.read",locacao:"rentals.read",whatsapp:"whatsapp.read",automacao:"automation.read",planos:"billing.read",relatorios:"reports.read"};
+const BASE_IDS=new Set(["prospeccao","atr-shop","campanhas","contas-ads","seo","trafego-pago","integracoes","conta-google","webhooks","seguranca","dashboard","inteligencia","assistente-ia","agenda","clientes","servicos","portal","planos","configuracoes","documentos","relatorios","equipe","cobranca","contratos","followup","capacidade","saude"]);
+const NAV_PERMISSIONS={prospeccao:"crm.read",campanhas:"crm.read","contas-ads":"crm.read",seo:"crm.read","trafego-pago":"crm.read",crm:"crm.read",propostas:"crm.read",clientes:"clients.read",servicos:"services.read",projetos:"projects.read",producao:"tasks.read",tarefas:"tasks.read",financeiro:"finance.read",estoque:"inventory.read",atendimento:"support.read",compras:"purchases.read",locacao:"rentals.read",whatsapp:"whatsapp.read",automacao:"automation.read",planos:"billing.read",relatorios:"reports.read"};
 const GROUPS=[
  {label:"Visão geral",items:[{to:"/app",label:"Dashboard",icon:LayoutDashboard,end:true,id:"dashboard"},{to:"/app/assistente-ia",label:"Assistente IA",icon:Bot,id:"assistente-ia"},{to:"/app/inteligencia",label:"Inteligência",icon:BarChart3,id:"inteligencia"},{to:"/app/agenda",label:"Agenda",icon:CalendarDays,id:"agenda"}]},
- {label:"Comercial",items:[{to:"/app/crm",label:"CRM",icon:Users,id:"crm"},{to:"/app/propostas",label:"Propostas",icon:FileSignature,id:"propostas"},{to:"/app/clientes",label:"Clientes",icon:UserRound,id:"clientes"},{to:"/app/servicos",label:"Serviços",icon:BriefcaseBusiness,id:"servicos"},{to:"/app/atr-shop",label:"ATR Shop Admin",icon:ShoppingCart,id:"atr-shop"},{to:"/app/seo",label:"SEO",icon:Search,id:"seo"},{to:"/app/trafego-pago",label:"Tráfego Pago",icon:BarChart3,id:"trafego-pago"},{to:"/app/contas-ads",label:"Contas Ads",icon:CreditCard,id:"contas-ads"},{to:"/app/campanhas",label:"Campanhas",icon:Megaphone,id:"campanhas"},{to:"/app/follow-up",label:"Follow-up",icon:Clock3,id:"followup"}]},
+ {label:"Comercial",items:[{to:"/app/crm",label:"CRM",icon:Users,id:"crm"},{to:PROSPECTING_ROUTE,label:"Painel de Prospecção",icon:Search,id:"prospeccao"},{to:"/app/propostas",label:"Propostas",icon:FileSignature,id:"propostas"},{to:"/app/clientes",label:"Clientes",icon:UserRound,id:"clientes"},{to:"/app/servicos",label:"Serviços",icon:BriefcaseBusiness,id:"servicos"},{to:"/app/atr-shop",label:"ATR Shop Admin",icon:ShoppingCart,id:"atr-shop"},{to:"/app/seo",label:"SEO",icon:Search,id:"seo"},{to:"/app/trafego-pago",label:"Tráfego Pago",icon:BarChart3,id:"trafego-pago"},{to:"/app/contas-ads",label:"Contas Ads",icon:CreditCard,id:"contas-ads"},{to:"/app/campanhas",label:"Campanhas",icon:Megaphone,id:"campanhas"},{to:"/app/follow-up",label:"Follow-up",icon:Clock3,id:"followup"}]},
  {label:"Operação",items:[{to:"/app/projetos",label:"Projetos",icon:FolderKanban,id:"projetos"},{to:"/app/producao",label:"Produção",icon:KanbanSquare,id:"producao"},{to:"/app/tarefas",label:"Tarefas",icon:CheckSquare,id:"tarefas"},{to:"/app/capacidade",label:"Capacidade & horas",icon:Gauge,id:"capacidade"},{to:"/app/estoque",label:"Estoque",icon:Boxes,id:"estoque"},{to:"/app/compras",label:"Compras",icon:ShoppingCart,id:"compras"},{to:"/app/locacao",label:"Locação",icon:Truck,id:"locacao"}]},
  {label:"Relacionamento",items:[{to:"/app/atendimento",label:"Help Desk",icon:Headphones,id:"atendimento"},{to:"/app/whatsapp",label:"WhatsApp",icon:MessageCircle,id:"whatsapp"},{to:"/app/portal-cliente",label:"Área do cliente",icon:PanelTop,id:"portal"}]},
  {label:"Gestão",items:[{to:"/app/financeiro",label:"Financeiro",icon:Wallet,id:"financeiro"},{to:"/app/cobranca",label:"Cobrança",icon:ReceiptText,id:"cobranca"},{to:"/app/contratos",label:"Contratos & renovações",icon:ScrollText,id:"contratos"},{to:"/app/documentos",label:"Documentos & Execução",icon:Files,id:"documentos"},{to:"/app/relatorios-servicos",label:"Relatórios de serviços",icon:ScrollText,id:"relatorios"},{to:"/app/automacao",label:"Automação",icon:Workflow,id:"automacao"},{to:"/app/equipe",label:"Equipe e acessos",icon:UserCog,id:"equipe"},{to:"/app/integracoes",label:"Integrações",icon:PlugZap,id:"integracoes"},{to:"/app/conta-google",label:"Conta Google",icon:Chrome,id:"conta-google"},{to:"/app/webhooks",label:"Webhooks",icon:Webhook,id:"webhooks"},{to:"/app/seguranca-acessos",label:"Segurança de acessos",icon:LockKeyhole,id:"seguranca"},{to:"/app/planos",label:"Planos e cobrança",icon:CreditCard,id:"planos"},{to:"/app/configuracoes",label:"Configurações",icon:Settings,id:"configuracoes"},{to:"/app/saude-integracoes",label:"Saúde & integrações",icon:HeartPulse,id:"saude"}]},
@@ -32,7 +33,7 @@ const hexToHsl=(hex)=>{const m=/^#([0-9a-f]{6})$/i.exec(String(hex||""));if(!m)r
 
 const operationsMenus=[
  ["dashboard","Dashboard"], ["clientes","Clientes"],
- ["comercial","Comercial",["crm","propostas","servicos","followup","contratos"]],
+ ["comercial","Comercial",["crm","prospeccao","propostas","servicos","followup","contratos"]],
  ["operacao","Projetos e tarefas",["projetos","tarefas","capacidade","agenda","producao"]],
  ["financeiro-grupo","Financeiro",["financeiro","cobranca","planos"]],
  ["marketing","Marketing",["conta-google","contas-ads","seo","campanhas","trafego-pago"]],
@@ -95,16 +96,18 @@ export default function AppLayout(){
  const allowed=useMemo(()=>new Set(Array.isArray(user?.effective_modules)&&user.effective_modules.length?user.effective_modules:nicheModules(niche)),[user?.effective_modules,niche]);
  const effectivePermissions=useMemo(()=>user?.effective_permissions||{},[user?.effective_permissions]);
  const canUseShop=shopAdminAccess(user).catalog;
+ const hasProspecting=prospectingAllowed(user);
  const groups=useMemo(()=>{
   if(isClient)return[{label:"Portal",items:[{to:"/app/portal-cliente",label:"Área do cliente",icon:PanelTop,id:"portal"}]}];
   if(subscriptionLocked)return[{label:"Ativação",items:[{to:"/app/planos",label:"Planos e cobrança",icon:CreditCard,id:"planos"},{to:"/app/configuracoes",label:"Configurações",icon:Settings,id:"configuracoes"}]}];
   return GROUPS.map(group=>({...group,items:group.items.filter(item=>{
+   if(item.id==="prospeccao"&&!hasProspecting)return false;
    if(item.id==="atr-shop"&&!canUseShop)return false;
    const nicheAllows=BASE_IDS.has(item.id)||(item.id==="propostas"&&allowed.has("crm"))||(item.id==="producao"&&niche==="industria")||allowed.has(item.id);
    const permission=NAV_PERMISSIONS[item.id],permissionAllows=!permission||user?.is_super_admin||effectivePermissions[permission]===true;
    return nicheAllows&&permissionAllows;
   }).map(item=>({...item,label:nicheLabel(niche,item.id,item.label)}))})).filter(group=>group.items.length);
- },[allowed,canUseShop,effectivePermissions,isClient,niche,subscriptionLocked,user?.is_super_admin]);
+ },[allowed,canUseShop,effectivePermissions,hasProspecting,isClient,niche,subscriptionLocked,user?.is_super_admin]);
  const launcherGroups=useMemo(()=>{
   if(isClient||subscriptionLocked)return [];
   const visible=groups.map(group=>({...group,items:group.items.filter(item=>item.id!=="dashboard")}));
@@ -142,3 +145,4 @@ export default function AppLayout(){
   <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-[#1d2420] bg-[#030504] px-1 pt-1.5 lg:hidden" style={{paddingBottom:"max(6px, env(safe-area-inset-bottom))"}} aria-label="Navegação mobile" data-testid="mobile-bottom-nav"><div className="mx-auto grid max-w-lg grid-flow-col auto-cols-fr">{mobileItems.map(({to,label,icon:Icon,end,id})=><NavLink key={to} to={to} end={end} data-testid={`mobile-nav-${id}`} className={({isActive})=>`flex min-w-0 flex-col items-center gap-1 rounded-md px-1 py-2 text-[9px] font-semibold ${isActive?"text-primary":"text-[#7f8a84]"}`}>{({isActive})=><><span className={`flex h-7 w-8 items-center justify-center rounded-md ${isActive?"bg-primary/15 ring-1 ring-inset ring-primary/20":""}`}><Icon size={17}/></span><span className="max-w-full truncate">{label}</span></>}</NavLink>)}</div></nav>
  </div>;
 }
+

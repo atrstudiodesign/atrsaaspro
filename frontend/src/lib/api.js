@@ -48,6 +48,7 @@ http.interceptors.request.use((config) => {
   else if (originalUrl === "/project-collaboration") config.url = PROJECT_COLLABORATION_URL;
   else if (originalUrl.startsWith("/project-guest")) config.url = `${FUNCTIONS_BASE}/project-guest-api${originalUrl.replace("/project-guest","")}`;
   else if (originalUrl === "/private-growth-report") config.url = `${FUNCTIONS_BASE}/private-growth-report-api`;
+  else if (originalUrl==="/prospecting") config.url = `${FUNCTIONS_BASE}/prospecting-api`;
   else if (/^\/social-studio(?:\?|$)/.test(originalUrl)) config.url = `${FUNCTIONS_BASE}/social-studio-api${originalUrl.slice("/social-studio".length)}`;
   else if (/^\/portal(\/|$)/.test(originalUrl)) config.url = `${PORTAL_URL}?path=${encodeURIComponent(originalUrl.replace(/^\/portal/, "") || "/summary")}`;
   else if (/^\/billing(\/|$)/.test(originalUrl)) config.url = `${BILLING_URL}?path=${encodeURIComponent(originalUrl.replace(/^\/billing/, "") || "/status")}`;
@@ -130,3 +131,4 @@ export function requestError(error, fallback = "Não foi possível concluir a so
 
 export const brl = (n) => (Number(n) || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 });
 export const brlFull = (n) => (Number(n) || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+

@@ -1,0 +1,41 @@
+name: ATR Prospecting Pilot
+on:
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  browser:
+    if: github.head_ref == 'codex/prospecting-atr-pilot'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 14
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Verify seed and API contracts without real data
+        run: node --test tests/prospecting-seed.test.mjs tests/prospecting-api.test.mjs
+      - name: Exercise migration on isolated PostgreSQL
+        run: |
+          npm install --prefix /tmp/prospecting-pg @electric-sql/pglite@0.3.14
+          PGLITE_MODULE=/tmp/prospecting-pg/node_modules/@electric-sql/pglite/dist/index.js node tests/prospecting-db-isolated.mjs
+      - name: Install dependencies
+        working-directory: frontend
+        run: npx --yes yarn@1.22.19 install --frozen-lockfile --non-interactive
+      - name: Build app with isolated test settings
+        working-directory: frontend
+        env:
+          REACT_APP_PROSPECTING_PILOT: 'true'
+          REACT_APP_PROSPECTING_PILOT_TENANT_ID: prospecting-test
+          REACT_APP_SUPABASE_FUNCTIONS_URL: /mock
+          GENERATE_SOURCEMAP: 'false'
+        run: npx craco build
+      - name: Validate module in Chromium
+        run: |
+          pip install playwright==1.51.0
+          python -m playwright install --with-deps chromium
+          python tests/prospecting-browser.py
