@@ -2,6 +2,9 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import {createClient} from "https://esm.sh/@supabase/supabase-js@2";
 import {businessProvider,locationPattern,businessMetricsUrl,readBusinessMetrics,businessApiFailure} from "./business-profile.mjs";
 import {collectAds,discoverAds,validAdsId} from "./google-ads.mjs";
+import {agencyAccessError,enforceAgencyAccess} from "../_shared/agency-access.ts";
+import {agencyStatusTenant} from "../_shared/agency-pilot-rollout.mjs";
+import {googleTargets,marketingSnapshot,monthBounds} from "./agency-marketing.mjs";
 const base=Deno.env.get("SUPABASE_URL")||"",key=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")||"",anon=Deno.env.get("SUPABASE_ANON_KEY")||"";
 const db=createClient(base,key,{auth:{persistSession:false,autoRefreshToken:false}});
 const cors={"Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"authorization, content-type","Access-Control-Allow-Methods":"GET,PUT,POST,OPTIONS"};
@@ -72,6 +75,44 @@ Deno.serve(async(req)=>{
   const q=new URL(req.url).searchParams;
   const mode=q.get("mode");
   const canManage=profile?.is_super_admin===true||["owner","admin"].includes(member?.role||"");
+  if(mode==="agency-marketing"){
+   if(req.method!=="GET")return json({error:"Método não permitido."},405);
+   const bounds=monthBounds(q.get("month"));
+   if(!bounds||q.getAll("month").length!==1||q.getAll("mode").length!==1||[...q.keys()].some(x=>x!=="mode"&&x!=="month"))return json({error:"Informe somente o mês de referência."},400);
+   const scope=await enforceAgencyAccess({token,actorId:ud.user.id,expectedTenant:agencyStatusTenant(Deno.env.get("AGENCY_ACCESS_MODE"))||tenant,permission:"crm.read",scope:"status"});
+   if(scope.status!==200)return json({error:agencyAccessError(scope.status)},scope.status);
+   if(scope.tenantId!==tenant)return json({error:"Empresa não confirmada."},403);
+   const {data:financeAllowed,error:financeError}=await usr.rpc("tenant_has_permission",{target_tenant:scope.tenantId,permission_key:"finance.read"});
+   if(financeError||financeAllowed!==true)return json({error:"Consulta requer acesso ao financeiro."},403);
+   const selected=async()=>{
+    const [target,connection]=await Promise.all([
+     db.from("google_sync_targets").select("ga4_property,ads_customer_id").eq("tenant_id",scope.tenantId).maybeSingle(),
+     db.from("tenant_integrations").select("status,updated_at").eq("tenant_id",scope.tenantId).eq("provider","google").maybeSingle(),
+    ]);
+    if(target.error||connection.error)return null;
+    return {connected:connection.data?.status==="connected",updatedAt:connection.data?.updated_at,targets:googleTargets(target.data)};
+   };
+   const initial=await selected();
+   if(!initial)return json({error:"Não foi possível confirmar a configuração Google."},503);
+   const envelope={tenant_id:scope.tenantId,month:q.get("month"),connected:initial.connected};
+   if(!initial.connected)return json({...envelope,sources:{analytics:{status:"not_connected"},ads:{status:"not_connected"}}});
+   const sourceResult=async(source:"analytics"|"ads")=>{
+    const id=initial.targets[source];
+    if(!id)return {status:"needs_configuration"};
+    const property=source==="analytics"?[id,"properties/"+id]:[id];
+    const r=await db.from("google_insight_snapshots").select("period_start,period_end,synced_at,metrics")
+     .eq("tenant_id",scope.tenantId).eq("source",source).in("property_id",property)
+     .lte("period_start",bounds.end).gte("period_end",bounds.start)
+     .order("period_end",{ascending:false}).order("synced_at",{ascending:false}).limit(1).maybeSingle();
+    if(r.error)return {status:"unavailable"};
+    const metric=marketingSnapshot(source,r.data,bounds);
+    return metric?{status:"ok",metric}:{status:"no_data"};
+   };
+   const [analytics,ads]=await Promise.all([sourceResult("analytics"),sourceResult("ads")]);
+   const latest=await selected();
+   if(!latest||JSON.stringify(initial)!==JSON.stringify(latest))return json({error:"A integração mudou. Consulte novamente."},409);
+   return json({...envelope,sources:{analytics,ads}});
+  }
   if(mode?.startsWith("business-")){
    const connected=await businessConnection(tenant);
    const authorized=connected?.status==="connected"&&Boolean(connected.secret_refs?.refresh_token);

@@ -1,4 +1,5 @@
 import {Link} from "react-router-dom";
+import {AgencyFlowEvidence} from "./AgencyFlowEvidence";
 import {AgencyCommercialAuditAi} from "./AgencyCommercialAuditAi";
 import {operationalAudit} from "./operational-audit.mjs";
 
@@ -20,6 +21,7 @@ export function AgencyOperationalAudit({onPipeline,canUseAuditAi=false,...input}
    <ul aria-label="Pendências nas oportunidades abertas" className="grid gap-2 sm:grid-cols-2">{checks.map(([key,label,description])=><li key={key} className="rounded-lg border border-border p-3"><strong>{label}: {a[key]}</strong><p className="text-sm text-muted-foreground">{description}</p></li>)}</ul>
    <p className="text-sm text-muted-foreground">Recebido não verificado. Ganho ou proposta aprovada não confirmam pagamento.</p>
   </>}
+  {input.contractsCount!==undefined&&a.state==="available"&&<AgencyFlowEvidence/>}
   {canUseAuditAi&&a.state==="available"&&<AgencyCommercialAuditAi/>}
   <div className="flex flex-wrap gap-2"><button type="button" className="rounded-md bg-primary px-3 py-2 text-sm font-semibold text-primary-foreground" onClick={onPipeline}>Revisar pipeline</button><Link className="rounded-md border border-border px-3 py-2 text-sm font-semibold" to="/app/propostas">Abrir Propostas</Link>{input.contractsCount!==undefined&&<Link className="rounded-md border border-border px-3 py-2 text-sm font-semibold" to="/app/contratos">Abrir Contratos</Link>}</div>
  </section>

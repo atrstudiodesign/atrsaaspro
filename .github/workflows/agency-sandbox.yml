@@ -13,7 +13,7 @@ permissions:
   contents: read
 jobs:
   real-auth:
-    if: github.head_ref == 'codex/agency-atr-only-beta' || github.head_ref == 'codex/agency-pilot-homologacao' || (github.event_name == 'workflow_dispatch' && github.ref_name == 'codex/agency-pilot-homologacao')
+    if: github.head_ref == 'codex/agency-four-phase-preview' || github.head_ref == 'codex/agency-diagnostic-pilot-history' || github.head_ref == 'codex/agency-atr-only-beta' || github.head_ref == 'codex/agency-pilot-homologacao' || (github.event_name == 'workflow_dispatch' && github.ref_name == 'codex/agency-pilot-homologacao')
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -34,15 +34,18 @@ jobs:
           supabase init
           mkdir -p supabase/migrations
           cp "$GITHUB_WORKSPACE/tests/agency-sandbox/base.sql" supabase/migrations/20260101000000_agency_synthetic_base.sql
+          cp "$GITHUB_WORKSPACE/supabase/migrations/20261218013900_agency_diagnostic_history.sql" supabase/migrations/
           cp "$GITHUB_WORKSPACE/supabase/migrations/20261218164800_agency_entitlements.sql" supabase/migrations/
           cp "$GITHUB_WORKSPACE/supabase/migrations/20261218173500_agency_manual_super_admin.sql" supabase/migrations/
           mkdir -p supabase/functions
-          for fn in _shared agency-access agency-manual-admin agency-commercial-audit-ai; do
+          for fn in _shared agency-access agency-diagnostic-history agency-manual-admin agency-commercial-audit-ai; do
             cp -R "$GITHUB_WORKSPACE/supabase/functions/$fn" supabase/functions/
           done
           cat >> supabase/config.toml <<'TOML'
 
           [functions.agency-access]
+          verify_jwt = true
+          [functions.agency-diagnostic-history]
           verify_jwt = true
           [functions.agency-manual-admin]
           verify_jwt = true

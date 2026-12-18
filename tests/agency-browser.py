@@ -23,6 +23,8 @@ row_tenant=None
 write_permission=True
 premium_reads=[]
 audit_ai_requests=[]
+flow_requests=[]
+google_requests=[]
 finance=True
 tenant='pilot-test'
 saved=[]
@@ -39,6 +41,14 @@ def mock(route):
   assert req.method=='POST' and not u.query and req.post_data_json=={'confirm':True}
   audit_ai_requests.append(req.post_data_json)
   data={'action':{'code':'NO_CLOSE_DATE','title':'Revisar data de fechamento','detail':'Atualize a previsão das oportunidades abertas.'}}
+ elif u.path.endswith('/agency-flow-evidence'):
+  assert req.method=='GET' and not u.query and req.headers.get('authorization')=='Bearer synthetic-only'
+  flow_requests.append(tenant)
+  data={'tenant_id':tenant,'window_days':90,'count_proposals':3,'count_linked_proposals':2,'count_signed_contracts':1,'receipt_access':True,'count_receipts':0}
+ elif u.path.endswith('/google-insights') and parse_qs(u.query).get('mode')==['agency-marketing']:
+  assert req.method=='GET'
+  google_requests.append(parse_qs(u.query).get('month'))
+  data={'tenant_id':tenant,'month':'2026-12','sources':{'analytics':{'status':'no_data'},'ads':{'status':'no_data'}}}
  elif u.path.endswith('/agency-access'):
   assert req.method=='GET' and not u.query and req.headers.get('authorization')=='Bearer synthetic-only'
   data={'allowed':access_allowed,'tenant_id':access_tenant or tenant}
@@ -208,6 +218,11 @@ with sync_playwright() as pw:
  p=page('/app/gestao-agencia')
  p.get_by_test_id('agency-premium-page').wait_for()
  p.get_by_role('button',name='Auditoria',exact=True).click()
+ flow=p.get_by_role('region',name='Trilha comercial verificada')
+ assert not flow_requests
+ flow.get_by_role('button',name='Verificar vínculos').click()
+ flow.get_by_text('Recebimentos vinculados no Asaas',exact=True).wait_for()
+ assert flow_requests==['pilot-test']
  ai=p.get_by_role('region',name='Auditoria comercial por IA')
  assert ai.get_by_role('button',name='Gerar recomendação').is_disabled()
  assert not audit_ai_requests
@@ -216,6 +231,15 @@ with sync_playwright() as pw:
  ai.get_by_text('Revisar data de fechamento',exact=True).wait_for()
  assert audit_ai_requests==[{'confirm':True}]
  assert ai.get_by_role('button',name='Gerar recomendação').is_disabled()
+ p.get_by_role('button',name='Simuladores',exact=True).click()
+ p.get_by_role('button',name='Marketing',exact=True).click()
+ google=p.get_by_role('region',name='Dados do Google Hub')
+ assert google.get_by_role('button',name='Consultar dados salvos').is_disabled()
+ p.get_by_label('Mês de referência',exact=True).fill('2026-12')
+ assert not google_requests
+ google.get_by_role('button',name='Consultar dados salvos').click()
+ google.get_by_text('Google Analytics 4',exact=True).wait_for()
+ assert google_requests==[['2026-12']]
  p.close()
  write_permission=False
  p=page('/app/gestao-agencia')

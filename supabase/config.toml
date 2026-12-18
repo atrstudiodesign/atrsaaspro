@@ -35,3 +35,6 @@ verify_jwt = true
 
 [functions.agency-manual-admin]
 verify_jwt = true
+
+[functions.agency-flow-evidence]
+verify_jwt = true
