@@ -45,7 +45,8 @@ def mock(route):
   route.fulfill(status=200 if access_allowed else 403,json=data)
   return
  elif p=='/opportunities':
-  premium_reads.append(p)
+  if parse_qs(u.query).get('agency_view')==['premium']:
+   premium_reads.append(p)
   data=[{'id':'test-opp','tenant_id':row_tenant or tenant,'client_id':'test-client','client':'Cliente Teste','title':'Projeto Teste','value':990,'stage':'proposta','expected_close':'2027-01-15'}]
  elif p=='/clients':
   data=[{'id':'test-client','name':'Cliente Teste'}]

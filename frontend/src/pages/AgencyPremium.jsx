@@ -25,7 +25,7 @@ function AgencyForScope({user,accessToken}){
     if(!granted(response.status,data,tenantId)){
      setResult({state:[401,403,404].includes(response.status)?"denied":"unavailable"});return;
     }
-    const sources=await Promise.allSettled(["/opportunities","/leads","/commercial/proposals","/commercial/contracts"].map(path=>http.get(path,{signal})));
+    const sources=await Promise.allSettled(["/opportunities","/leads","/commercial/proposals","/commercial/contracts"].map(path=>http.get(path,{signal,params:{agency_view:"premium"}})));
     if(signal.aborted)return;
     const [opps,leads,proposals,contracts]=sources.map(x=>x.status==="fulfilled"?scopedRows(x.value.data,tenantId):null);
     setResult({state:"allowed",opps:opps?.map(projectOpportunity),leads:leads?.length??null,proposals:proposals?.length??null,contracts:contracts?.length??null,linked:proposals?.filter(x=>!!x.opportunity_id).length??null});
