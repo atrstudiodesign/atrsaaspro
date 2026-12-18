@@ -1,0 +1,7 @@
+# Protótipo isolado de persistência do add-on
+
+Arquivos de teste somente, sem migração, rota de aplicação, preços ou credenciais. Cria esquema e papel fictícios: execute apenas num Postgres descartável. Complementa o [protótipo das regras](https://github.com/atrstudiodesign/atrsaaspro/pull/247) sem depender dele. As decisões passadas ao procedimento já representam verificação autoritativa do provedor (simulada pelo teste); não processar entrada do navegador.
+
+A transação serializa por empresa, protege versão da leitura, deduplica eventos por conta/ambiente, altera situação do período, grava trilha e recalcula acesso juntos. Períodos adjacentes pagos se unem, não incluindo lacunas. A revogação de um período não afeta o grant manual nem outra empresa.
+
+Antes da integração real: aprovar catálogo e termos, persistir pedido com preço e cliente; registrar eventos em inbox autenticada durável; usar o relógio do servidor; fazer leitura autoritativa no Asaas por versão e reler em conflito; usar procedimento com menor privilégio; migrar a origem dos grants `addon` com regra de posse explícita; programar a re-projeção no início de cada período não contínuo; respeitar o modo restrito atual até homologar todos os papéis e rotas. Validar no ambiente oficial [Asaas Sandbox](https://docs.asaas.com/docs/testing-in-sandbox) checkout e confirmação, liquidação, repetição, expiração, revogação e reversão de disputa, usando contas de teste e sem efeitos reais.
