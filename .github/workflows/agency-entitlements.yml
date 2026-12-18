@@ -6,6 +6,7 @@ on:
       - 'supabase/tests/agency_entitlements.isolated.sql'
       - 'supabase/functions/_shared/agency-access.ts'
       - 'supabase/functions/agency-access/**'
+      - 'supabase/functions/agency-commercial-audit-ai/**'
       - '.github/workflows/agency-entitlements.yml'
 permissions:
   contents: read
@@ -36,4 +37,5 @@ jobs:
       - uses: denoland/setup-deno@v2
         with:
           deno-version: v2.x
-      - run: deno check supabase/functions/agency-access/index.ts supabase/functions/agency-diagnostic-history/index.ts supabase/functions/agency-diagnostic-ai/index.ts
+      - run: deno check supabase/functions/agency-access/index.ts supabase/functions/agency-diagnostic-history/index.ts supabase/functions/agency-diagnostic-ai/index.ts supabase/functions/agency-commercial-audit-ai/index.ts
+      - run: deno test supabase/functions/agency-commercial-audit-ai/model.test.mjs
