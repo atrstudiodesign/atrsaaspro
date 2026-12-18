@@ -4,7 +4,7 @@ import {
   ArrowRight, Menu, X, CheckCircle2, Play, ShieldCheck, LayoutDashboard,
   Users, FolderKanban, Boxes, ShoppingCart, Wallet, BarChart3, Building2,
   ChevronDown, Globe2, MessageCircle, Sparkles, TrendingUp, ClipboardList,
-  Store, Truck, BriefcaseBusiness, Factory, Wrench,
+  Store, Truck, BriefcaseBusiness, Factory, Wrench, Star,
 } from "lucide-react";
 import { AtrLogo } from "@/components/Brand";
 import ActivationCampaign from "@/components/ActivationCampaign";
@@ -21,6 +21,7 @@ const BASE_PRICE_BRL = 29.9;
 const PLAN_PRICES_BRL = [29.9, 49.9, 79.9]; // Essencial, Profissional, Completo (/planos)
 const FALLBACK_RATES = { USD: 5.6807, EUR: 6.0664 }; // PTAX 18/12/2026
 const WHATSAPP_NUMBER = "5511939026928";
+const REEL_URL = "https://www.instagram.com/reel/Dg2ngrJOx8-/";
 
 const COPY = {
   "pt-BR": {
@@ -33,6 +34,11 @@ const COPY = {
     initialPrice: "preço inicial para novos clientes", loyalty: "com fidelidade de 12 meses",
     month: "/mês", want: "EU QUERO",
     checks: ["Gestão integrada", "Acesso pelo navegador", "Perfis e permissões"],
+    socialProof: ["+150 empresas atendidas", "5,0 no Google"],
+    videoEyebrow: "Veja o sistema em ação", videoTitle: "Um minuto para ver como funciona.",
+    videoText: "Assista ao vídeo curto do ATR SaaS Pro no Instagram e veja a plataforma funcionando antes de testar.",
+    videoCta: "Assistir no Instagram", videoHandle: "@atrstudioof · ATR SaaS Pro",
+    waSticky: "Falar no WhatsApp",
     demo: "Interface demonstrativa com dados ilustrativos",
     kpis: ["Vendas do mês", "Clientes ativos", "Tarefas concluídas", "Fluxo previsto"],
     marquee: ["CRM", "Vendas", "Estoque", "Financeiro", "Projetos e tarefas", "Compras", "Multiempresa"],
@@ -119,6 +125,11 @@ const COPY = {
     initialPrice: "introductory price for new customers", loyalty: "with a 12-month commitment",
     month: "/month", want: "I WANT IT",
     checks: ["Integrated management", "Browser access", "Profiles and permissions"],
+    socialProof: ["150+ businesses served", "5.0 on Google"],
+    videoEyebrow: "See the system in action", videoTitle: "One minute to see how it works.",
+    videoText: "Watch the short ATR SaaS Pro video on Instagram and see the platform working before you try it.",
+    videoCta: "Watch on Instagram", videoHandle: "@atrstudioof · ATR SaaS Pro",
+    waSticky: "Chat on WhatsApp",
     demo: "Demo interface with illustrative data",
     kpis: ["Monthly sales", "Active customers", "Tasks completed", "Forecast cash flow"],
     marquee: ["CRM", "Sales", "Inventory", "Finance", "Projects & tasks", "Purchasing", "Multi-company"],
@@ -205,6 +216,11 @@ const COPY = {
     initialPrice: "precio inicial para nuevos clientes", loyalty: "con compromiso de 12 meses",
     month: "/mes", want: "LO QUIERO",
     checks: ["Gestión integrada", "Acceso desde el navegador", "Perfiles y permisos"],
+    socialProof: ["+150 empresas atendidas", "5,0 en Google"],
+    videoEyebrow: "Mira el sistema en acción", videoTitle: "Un minuto para ver cómo funciona.",
+    videoText: "Mira el video corto de ATR SaaS Pro en Instagram y ve la plataforma funcionando antes de probarla.",
+    videoCta: "Ver en Instagram", videoHandle: "@atrstudioof · ATR SaaS Pro",
+    waSticky: "Hablar por WhatsApp",
     demo: "Interfaz de demostración con datos ilustrativos",
     kpis: ["Ventas del mes", "Clientes activos", "Tareas completadas", "Flujo previsto"],
     marquee: ["CRM", "Ventas", "Inventario", "Finanzas", "Proyectos y tareas", "Compras", "Multiempresa"],
@@ -389,7 +405,7 @@ export default function Landing() {
   );
 
   return (
-    <div ref={rootRef} className="min-h-screen overflow-x-clip bg-[#020c08] text-white">
+    <div ref={rootRef} className="min-h-screen overflow-x-clip bg-[#020c08] pb-20 text-white md:pb-0">
       <style>{`
         @keyframes atr-float{0%,100%{transform:translateY(0) rotateY(-3deg) rotateX(1deg)}50%{transform:translateY(-12px) rotateY(-1deg) rotateX(0deg)}}
         @keyframes atr-marquee{from{transform:translateX(0)}to{transform:translateX(-50%)}}
@@ -485,6 +501,13 @@ export default function Landing() {
                 {t.checks.map((check) => (
                   <span key={check} className="flex items-center gap-2"><CheckCircle2 size={16} className="text-[#caff21]" />{check}</span>
                 ))}
+              </div>
+              <div className="mt-6 flex flex-wrap items-center gap-3">
+                <span className="inline-flex items-center gap-2 rounded-full border border-[#caff21]/35 bg-[#caff21]/10 px-4 py-2 text-xs font-black text-[#caff21]"><Users size={15} />{t.socialProof[0]}</span>
+                <span className="inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/5 px-4 py-2 text-xs font-black text-white">
+                  <span className="flex items-center gap-0.5 text-[#caff21]" aria-hidden="true">{[0,1,2,3,4].map((i) => <Star key={i} size={13} fill="currentColor" />)}</span>
+                  {t.socialProof[1]}
+                </span>
               </div>
             </div>
 
@@ -599,6 +622,27 @@ export default function Landing() {
           <Link to="/registrar" className="mt-8 inline-flex items-center gap-2 rounded-xl bg-[#2ee59d] px-7 py-3.5 text-sm font-black text-[#04150c] transition hover:bg-[#5ff0b8]">
             {t.startNow} <ArrowRight size={16} />
           </Link>
+        </section>
+
+        <section className="mx-auto max-w-[1440px] px-5 pb-24 lg:px-10">
+          <div className="atr-reveal relative overflow-hidden rounded-[28px] border border-[#caff21]/25 bg-[linear-gradient(145deg,#0b2615,#04130b)] px-7 py-10 sm:px-10 lg:py-12">
+            <div aria-hidden="true" className="pointer-events-none absolute -right-16 -top-16 h-56 w-56 rounded-full bg-lime-400/15 blur-3xl" />
+            <div className="relative grid items-center gap-8 lg:grid-cols-[1fr_auto]">
+              <div>
+                <p className="text-[11px] font-bold uppercase tracking-[.24em] text-[#caff21]">{t.videoEyebrow}</p>
+                <h2 className="mt-3 max-w-2xl text-3xl font-black leading-[1.08] tracking-[-.04em] sm:text-4xl">{t.videoTitle}</h2>
+                <p className="mt-4 max-w-xl text-[15px] leading-7 text-white/70">{t.videoText}</p>
+                <p className="mt-4 text-xs font-bold uppercase tracking-wider text-white/45">{t.videoHandle}</p>
+              </div>
+              <a href={REEL_URL} target="_blank" rel="noopener noreferrer" aria-label={t.videoCta}
+                className="group relative mx-auto flex aspect-[9/16] w-[190px] shrink-0 flex-col items-center justify-center gap-4 overflow-hidden rounded-[24px] border border-white/15 bg-[#020c08] shadow-[0_30px_60px_rgba(0,0,0,.6),0_0_40px_rgba(140,255,0,.12)] transition hover:border-[#caff21]/60 sm:w-[210px]">
+                <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_50%_35%,rgba(185,255,15,.22),transparent_60%)]" />
+                <span className="relative grid h-[72px] w-[72px] place-items-center rounded-full bg-[#caff21] text-[#061006] shadow-[0_0_35px_rgba(187,255,0,.45)] transition group-hover:scale-105"><Play size={30} fill="currentColor" /></span>
+                <span className="relative px-4 text-center text-sm font-black text-white">{t.videoCta}</span>
+                <span className="relative text-[11px] font-bold uppercase tracking-wider text-white/50">Instagram · Reel</span>
+              </a>
+            </div>
+          </div>
         </section>
 
         <section id="depoimentos" className="scroll-mt-[88px] border-y border-white/10 bg-[#03120a]">
@@ -746,6 +790,11 @@ export default function Landing() {
           </div>
         </div>
       </footer>
+      <a href={waHref} target="_blank" rel="noopener noreferrer" aria-label={t.waSticky}
+        className="fixed bottom-4 right-4 z-40 inline-flex min-h-[52px] items-center gap-2 rounded-full bg-[#caff21] px-5 py-3 text-sm font-black text-[#061006] shadow-[0_12px_35px_rgba(0,0,0,.55),0_0_30px_rgba(187,255,0,.35)] transition hover:bg-[#ddff5b] md:hidden"
+        style={{ marginBottom: "env(safe-area-inset-bottom)" }}>
+        <MessageCircle size={19} />{t.waSticky}
+      </a>
     </div>
   );
 }
