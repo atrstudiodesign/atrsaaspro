@@ -1,5 +1,6 @@
 import {useState} from "react";
-import {CheckCircle2,ChevronDown,FileText,TrendingUp,Wallet,ChartNoAxesCombined,Layers3,ArrowRight,BriefcaseBusiness,CalendarDays} from "lucide-react";
+import {CheckCircle2,ChevronDown,FileText,TrendingUp,Wallet,Layers3,ArrowRight,BriefcaseBusiness,CalendarDays,Target,KanbanSquare,ArrowUpRight} from "lucide-react";
+import {Area,AreaChart,CartesianGrid,Legend,ResponsiveContainer,Tooltip,XAxis,YAxis} from "recharts";
 import {useNavigate} from "react-router-dom";
 import {Field,inputCls} from "@/components/ui-kit";
 import {formatDocumentMoney as money} from "@/lib/documents";
@@ -98,55 +99,66 @@ function Overview({cells,unit,onUnit,opportunities,stages,openPricing}){
  const currency=units.includes(unit)?unit:units[0];
  const months=cells.filter(c=>c.currency===currency).slice(-6);
  const recent=months.at(-1);
- const peak=months.reduce((largest,c)=>Math.max(largest,c.forecastCents,c.wonCents),1);
- const countByStage=opportunities.reduce((counts,row)=>{counts.set(row.stage,(counts.get(row.stage)||0)+1);return counts;},new Map());
+ const countByStage=opportunities.reduce((map,row)=>map.set(row.stage,(map.get(row.stage)||0)+1),new Map());
  const activeStages=stages.filter(s=>s.id!=="perdido"&&s.id!=="venda");
  const activeIds=new Set(activeStages.map(s=>s.id));
  const countOpen=activeStages.reduce((n,s)=>n+(countByStage.get(s.id)||0),0);
- const maxStage=Math.max(1,...activeStages.map(s=>countByStage.get(s.id)||0));
+ const countWon=countByStage.get("venda")||0;
+ const countLost=countByStage.get("perdido")||0;
+ const outcomes=[{label:"Em negociação",value:countOpen,color:"#4576cd"},{label:"Ganhas",value:countWon,color:"#52b141"},{label:"Perdidas",value:countLost,color:"#ec7837"}];
+ const countTotal=countOpen+countWon+countLost;
  const dateNow=new Date();
  const today=[dateNow.getFullYear(),String(dateNow.getMonth()+1).padStart(2,"0"),String(dateNow.getDate()).padStart(2,"0")].join("-");
  const closing=opportunities.filter(row=>activeIds.has(row.stage)&&/^\d{4}-\d{2}-\d{2}$/.test(row.expected_close)&&row.expected_close>=today).sort((a,b)=>a.expected_close.localeCompare(b.expected_close)).slice(0,4);
- const percent=(value,max)=>Math.max(0,Math.min(100,(value/max)*100))+"%";
  const monthLabel=value=>value.split("-").reverse().join("/");
- const focus=recent?monthLabel(recent.month)+" · "+recent.currency:"Sem valores classificados";
- return <div className="agency-command">
+ const chart=months.map(c=>({label:monthLabel(c.month),Previsto:c.forecastCents/100,Ganhas:c.wonCents/100}));
+ const axisMoney=v=>new Intl.NumberFormat("pt-BR",{notation:"compact",maximumFractionDigits:1}).format(v);
+ return <div className="agency-command kit-eclan">
   <div className="agency-command-toolbar">
-   <div><h3>Visão geral</h3><p>Veja onde estão seus negócios e quais fechamentos merecem atenção.</p></div>
-   <button type="button" className="agency-action" onClick={()=>openPricing()}>Simular preço <ArrowRight size={17} aria-hidden="true"/></button>
+   <div><h3>Visão geral</h3><p>Oportunidades, previsão de vendas e próximos fechamentos.</p></div>
+   <button type="button" className="agency-action" onClick={()=>openPricing()}>Simular preço <ArrowRight size={16} aria-hidden="true"/></button>
   </div>
-  <div className="agency-metrics agency-scoreboard" aria-label="Indicadores comerciais">
-   <Metric icon={BriefcaseBusiness} title="Em negociação" value={countOpen.toLocaleString("pt-BR")} detail="Oportunidades abertas"/>
-   <Metric icon={TrendingUp} title="Previsão ponderada" value={recent?money(recent.forecastCents/100,currency):"—"} detail={focus}/>
-   <Metric icon={CheckCircle2} title="Vendas ganhas" value={recent?money(recent.wonCents/100,currency):"—"} detail={focus}/>
-   <Metric icon={Wallet} title="Recebido" value="Indisponível" detail="Sem liquidação validada"/>
-  </div>
-  <div className="agency-command-charts">
-   <section className="agency-overview-card agency-column-card" aria-label="Desempenho por mês">
-    <div className="agency-overview-heading">
-     <div><h3><ChartNoAxesCombined size={17} aria-hidden="true"/> Desempenho por mês</h3><p>Pela data prevista de fechamento</p></div>
-     {!!units.length&&<label>Moeda <select aria-label="Moeda do gráfico" value={currency} onChange={e=>onUnit(e.target.value)}>{units.map(c=><option key={c}>{c}</option>)}</select></label>}
+  <div className="kit-dashboard">
+   <div className="kit-main">
+    <div className="kit-kpis" aria-label="Indicadores comerciais">
+     <Metric icon={BriefcaseBusiness} title="Em negociação" value={countOpen.toLocaleString("pt-BR")} detail="Oportunidades abertas"/>
+     <Metric icon={CheckCircle2} title="Vendas ganhas" value={countWon.toLocaleString("pt-BR")} detail="Negócios marcados como venda"/>
     </div>
-    {months.length?<><ul className="agency-column-chart" aria-label="Valores por período" style={{"--agency-columns":months.length}}>
-     {months.map(c=><li key={c.month}>
-      <div className="agency-column-pair"><div className="agency-column-track"><i style={{height:percent(c.forecastCents,peak)}} aria-hidden="true"/></div><div className="agency-column-track agency-column-won"><i style={{height:percent(c.wonCents,peak)}} aria-hidden="true"/></div></div>
-      <strong>{monthLabel(c.month)}</strong>
-      <div className="agency-column-values">
-       <span><span className="sr-only">Previsto </span>{money(c.forecastCents/100,currency)}</span>
-       <span><span className="sr-only">Ganho </span>{money(c.wonCents/100,currency)}</span>
-      </div>
-     </li>)}
-    </ul><div className="agency-chart-key"><span>Previsão ponderada</span><span>Vendas ganhas</span></div></>:<p className="agency-overview-empty">Sem valores classificados. Abra a precificação para informar moeda e probabilidade.</p>}
-   </section>
-   <section className="agency-overview-card agency-distribution" aria-label="Pipeline por etapa">
-    <div className="agency-overview-heading"><div><h3><Layers3 size={17} aria-hidden="true"/> Pipeline por etapa</h3><p>Volume atual, não taxa de conversão</p></div></div>
-    <div className="agency-distribution-total"><strong>{countOpen.toLocaleString("pt-BR")}</strong><span>negócios em aberto</span></div>
-    <ul className="agency-stage-list">{activeStages.map((s,i)=>{const total=countByStage.get(s.id)||0;return <li key={s.id} data-stage-index={i}><span>{s.label}</span><span className="agency-track" aria-hidden="true"><i style={{width:percent(total,maxStage)}}/></span><b>{total}</b></li>;})}</ul>
-   </section>
+    <div className="kit-finance" aria-label="Previsão e recebimentos">
+     <div><TrendingUp aria-hidden="true"/><span>Previsão ponderada<strong>{recent?money(recent.forecastCents/100,currency):"—"}</strong><small>{recent?monthLabel(recent.month)+" · "+currency:"Sem valores classificados"}</small></span></div>
+     <div><Wallet aria-hidden="true"/><span>Recebido<strong>Indisponível</strong><small>Sem liquidação validada</small></span></div>
+    </div>
+    <section className="agency-overview-card kit-performance" aria-label="Desempenho por mês">
+     <div className="agency-overview-heading">
+      <div><h3>Desempenho por mês</h3><p>Pela data prevista de fechamento</p></div>
+      {!!units.length&&<label>Moeda <select aria-label="Moeda do gráfico" value={currency} onChange={e=>onUnit(e.target.value)}>{units.map(c=><option key={c}>{c}</option>)}</select></label>}
+     </div>
+     {chart.length?<><div className="kit-plot" aria-hidden="true">
+      <ResponsiveContainer width="100%" height="100%"><AreaChart data={chart} margin={{left:0,right:12,top:12,bottom:2}}>
+       <CartesianGrid vertical={false} stroke="#eceef2" strokeDasharray="3 3"/><XAxis dataKey="label" axisLine={false} tickLine={false} tick={{fontSize:11,fill:"#515665"}}/><YAxis width={46} tickFormatter={axisMoney} axisLine={false} tickLine={false} tick={{fontSize:11,fill:"#515665"}}/>
+       <Tooltip formatter={(value)=>money(value,currency)}/><Legend iconType="circle" wrapperStyle={{fontSize:12}}/>
+       <Area type="linear" dataKey="Ganhas" name="Vendas ganhas" stroke="#ed7a21" fill="#ff8e26" fillOpacity={.55} strokeWidth={2} dot={{r:3,fill:"#ed7a21"}} isAnimationActive={false}/>
+       <Area type="linear" dataKey="Previsto" name="Previsão ponderada" stroke="#398b2f" fill="#52b141" fillOpacity={.52} strokeWidth={2} dot={{r:3,fill:"#398b2f"}} isAnimationActive={false}/>
+      </AreaChart></ResponsiveContainer>
+     </div><ul className="kit-plot-values" aria-label="Valores por período">{chart.map(c=><li key={c.label}><strong>{c.label}</strong><span><span className="sr-only">Previsto </span>{money(c.Previsto,currency)}</span><span><span className="sr-only">Ganhas </span>{money(c.Ganhas,currency)}</span></li>)}</ul></>:<p className="agency-overview-empty">Sem valores classificados. Informe moeda e probabilidade na precificação.</p>}
+    </section>
+    <section className="agency-overview-card agency-closing" aria-label="Próximos fechamentos">
+     <div className="agency-overview-heading"><div><h3>Próximos fechamentos</h3><p>Abra uma oportunidade e simule o preço.</p></div><CalendarDays size={20} aria-hidden="true"/></div>
+     {closing.length?<ul className="agency-closing-list">{closing.map(row=><li key={row.id}><button type="button" onClick={()=>openPricing(row.id)}><span><b>{row.title}</b><small>{row.client||"Cliente a confirmar"}</small></span><span className="agency-closing-stage">{stages.find(s=>s.id===row.stage)?.label}</span><time dateTime={row.expected_close}>{row.expected_close.split("-").reverse().join("/")}</time><ArrowRight size={16} aria-hidden="true"/></button></li>)}</ul>:<p className="agency-overview-empty">Sem oportunidades com fechamento futuro informado.</p>}
+    </section>
+   </div>
+   <aside className="kit-rail" aria-label="Indicadores do pipeline">
+    <section className="agency-overview-card kit-pipeline" aria-label="Pipeline por etapa">
+     <div className="agency-overview-heading"><div><h3>Pipeline por etapa</h3><p>Participação nos negócios em aberto</p></div><Layers3 size={19} aria-hidden="true"/></div>
+     <ul className="kit-stage-list">{activeStages.map((s,i)=>{const total=countByStage.get(s.id)||0;return <li key={s.id} data-index={i}><span className="kit-stage-icon"><KanbanSquare size={17} aria-hidden="true"/></span><span><b>{s.label}</b><span className="agency-track" aria-hidden="true"><i style={{width:(countOpen?100*total/countOpen:0)+"%"}}/></span></span><strong>{total}</strong></li>;})}</ul>
+    </section>
+    <section className="agency-overview-card kit-outcomes" aria-label="Distribuição por situação">
+     <div className="agency-overview-heading"><div><h3>Distribuição por situação</h3><p>Carteira comercial do CRM</p></div><Target size={19} aria-hidden="true"/></div>
+     <div className="kit-gauges" aria-hidden="true">{outcomes.map((o,i)=><i key={o.label} style={{"--kit-ring":o.color,"--kit-level":i,"--kit-angle":(countTotal?180*o.value/countTotal:0)+"deg"}}/>)}</div>
+     <ul className="kit-outcome-list">{outcomes.map(o=><li key={o.label}><i aria-hidden="true" style={{background:o.color}}/><span>{o.label}</span><strong>{o.value}</strong></li>)}</ul>
+    </section>
+    <div className="kit-quick"><div><FileText size={20} aria-hidden="true"/><strong>Montar proposta</strong></div><p>Revise custos e parcelas antes de salvar o rascunho.</p><button type="button" onClick={()=>openPricing()} aria-label="Abrir precificação"><ArrowUpRight size={21} aria-hidden="true"/></button></div>
+   </aside>
   </div>
-  <section className="agency-overview-card agency-closing" aria-label="Próximos fechamentos">
-   <div className="agency-overview-heading"><div><h3><CalendarDays size={17} aria-hidden="true"/> Próximos fechamentos</h3><p>Abra uma oportunidade para simular o preço.</p></div></div>
-   {closing.length?<ul className="agency-closing-list">{closing.map(row=><li key={row.id}><button type="button" onClick={()=>openPricing(row.id)}><span><b>{row.title}</b><small>{row.client||"Cliente a confirmar"}</small></span><span className="agency-closing-stage">{stages.find(s=>s.id===row.stage)?.label}</span><time dateTime={row.expected_close}>{row.expected_close.split("-").reverse().join("/")}</time><ArrowRight size={16} aria-hidden="true"/></button></li>)}</ul>:<p className="agency-overview-empty">Nenhuma oportunidade aberta com fechamento futuro informado.</p>}
-  </section>
  </div>;
 }
