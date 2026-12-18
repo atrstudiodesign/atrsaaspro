@@ -28,7 +28,7 @@ const COPY = {
     nav: ["Soluções", "Recursos", "Plataforma", "Na prática", "Preço", "Dúvidas"],
     login: "Entrar", start: "Começar agora", plans: "Planos",
     eyebrow: "ATR SAAS PRO · GESTÃO EMPRESARIAL",
-    h1a: "Seu negócio", h1b: "mais organizado,", h1c: "produtivo e lucrativo.",
+    h1a: "Sua empresa inteira.", h1b: "Um sistema", h1c: "só.",
     hero: "CRM, vendas, estoque, financeiro, projetos, compras e multiempresa. Tudo em um só lugar para você focar no crescimento do seu negócio.",
     seeFeatures: "Ver recursos", free30: "30 dias grátis",
     initialPrice: "preço inicial para novos clientes", loyalty: "com fidelidade de 12 meses",
@@ -119,7 +119,7 @@ const COPY = {
     nav: ["Solutions", "Features", "Platform", "In practice", "Pricing", "FAQ"],
     login: "Sign in", start: "Start now", plans: "Plans",
     eyebrow: "ATR SAAS PRO · BUSINESS MANAGEMENT",
-    h1a: "Your business,", h1b: "more organized,", h1c: "productive and profitable.",
+    h1a: "Your entire company.", h1b: "One single", h1c: "system.",
     hero: "CRM, sales, inventory, finance, projects, purchasing and multi-company management. Everything in one place so you can focus on growing your business.",
     seeFeatures: "See features", free30: "30 days free",
     initialPrice: "introductory price for new customers", loyalty: "with a 12-month commitment",
@@ -210,7 +210,7 @@ const COPY = {
     nav: ["Soluciones", "Recursos", "Plataforma", "En la práctica", "Precio", "Dudas"],
     login: "Entrar", start: "Empezar ahora", plans: "Planes",
     eyebrow: "ATR SAAS PRO · GESTIÓN EMPRESARIAL",
-    h1a: "Tu negocio,", h1b: "más organizado,", h1c: "productivo y rentable.",
+    h1a: "Toda tu empresa.", h1b: "Un solo", h1c: "sistema.",
     hero: "CRM, ventas, inventario, finanzas, proyectos, compras y multiempresa. Todo en un solo lugar para que te concentres en hacer crecer tu negocio.",
     seeFeatures: "Ver recursos", free30: "30 días gratis",
     initialPrice: "precio inicial para nuevos clientes", loyalty: "con compromiso de 12 meses",
@@ -432,9 +432,9 @@ export default function Landing() {
       `}</style>
       <ActivationCampaign />
       <header className="sticky top-0 z-50 border-b border-white/10 bg-[#021008]/95 backdrop-blur-xl">
-        <div className="mx-auto flex h-[76px] max-w-[1440px] items-center justify-between gap-3 px-4 lg:px-10">
+        <div className="mx-auto flex h-[76px] w-full max-w-[1440px] items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
           <a href="#inicio" aria-label="ATR SaaS Pro" className="atr-logo-plain shrink-0 rounded-none border-0 bg-transparent shadow-none ring-0"><AtrLogo compact /></a>
-          <nav className="hidden items-center gap-8 text-[13px] font-semibold text-white/85 xl:flex">
+          <nav className="hidden shrink-0 items-center gap-6 whitespace-nowrap text-[13px] font-semibold text-white/85 2xl:flex">
             <a href="#solucoes" className="hover:text-[#d1ff12]">{t.nav[0]}</a>
             <a href="#beneficios" className="hover:text-[#d1ff12]">{t.nav[1]}</a>
             <a href="#plataforma" className="hover:text-[#d1ff12]">{t.nav[2]}</a>
@@ -443,19 +443,19 @@ export default function Landing() {
             <Link to="/planos" className="hover:text-[#d1ff12]">{t.plans}</Link>
             <a href="#duvidas" className="hover:text-[#d1ff12]">{t.nav[5]}</a>
           </nav>
-          <div className="ml-auto flex items-center gap-2">
-            <div className="hidden md:block">{langButtons}</div>
-            <Link to="/login" className="hidden rounded-full border border-white/30 px-5 py-2.5 text-sm font-semibold transition hover:border-[#d1ff12] lg:inline-flex">{t.login}</Link>
-            <a href={waHref} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 rounded-full bg-[#caff21] px-4 py-3 text-xs font-black text-[#061006] shadow-[0_0_25px_rgba(182,255,0,.25)] transition hover:bg-[#deff59] sm:px-6 sm:text-sm">
+          <div className="ml-auto flex shrink-0 items-center gap-2 sm:gap-3">
+            <div className="hidden shrink-0 lg:block">{langButtons}</div>
+            <Link to="/login" className="hidden shrink-0 whitespace-nowrap rounded-full border border-white/30 px-5 py-2.5 text-sm font-semibold transition hover:border-[#d1ff12] xl:inline-flex">{t.login}</Link>
+            <a href={waHref} target="_blank" rel="noopener noreferrer" className="inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-full bg-[#caff21] px-4 py-3 text-xs font-black text-[#061006] shadow-[0_0_25px_rgba(182,255,0,.25)] transition hover:bg-[#deff59] sm:px-6 sm:text-sm">
               {t.want} <ArrowRight size={16} />
             </a>
-            <button aria-label={menuOpen ? "Fechar menu" : "Abrir menu"} aria-expanded={menuOpen} onClick={() => setMenuOpen((v) => !v)} className="rounded-lg border border-white/20 p-2 xl:hidden">
+            <button aria-label={menuOpen ? "Fechar menu" : "Abrir menu"} aria-expanded={menuOpen} onClick={() => setMenuOpen((v) => !v)} className="shrink-0 rounded-lg border border-white/20 p-2 2xl:hidden">
               {menuOpen ? <X size={20} /> : <Menu size={20} />}
             </button>
           </div>
         </div>
         {menuOpen && (
-          <nav id="atr-saas-mobile-nav" aria-label="Menu" className="grid gap-1 border-t border-white/10 bg-[#021008] p-4 text-sm xl:hidden">
+          <nav id="atr-saas-mobile-nav" aria-label="Menu" className="grid gap-1 border-t border-white/10 bg-[#021008] p-4 text-sm 2xl:hidden">
             {[[t.nav[0], "#solucoes"], [t.nav[1], "#beneficios"], [t.nav[2], "#plataforma"], [t.nav[3], "#depoimentos"], [t.nav[4], "#preco"], [t.nav[5], "#duvidas"]].map(([label, href]) => (
               <a key={href} href={href} onClick={() => setMenuOpen(false)} className="rounded-lg p-3 hover:bg-white/10">{label}</a>
             ))}
@@ -470,8 +470,8 @@ export default function Landing() {
         <section id="inicio" className="relative isolate scroll-mt-[88px] overflow-hidden border-b border-[#315c28]/35 bg-[#020a06]">
           <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_78%_19%,rgba(166,255,0,.18),transparent_32%),radial-gradient(ellipse_at_56%_65%,rgba(0,168,83,.12),transparent_48%)]" />
           <div aria-hidden="true" className="pointer-events-none absolute inset-0 opacity-20 [background-image:linear-gradient(115deg,transparent_25%,rgba(177,255,30,.12)_45%,transparent_67%)]" />
-          <div className="relative mx-auto max-w-[1440px] px-5 pb-16 pt-14 lg:flex lg:min-h-[760px] lg:items-center lg:px-10 lg:py-24">
-            <div className="atr-hero-in relative z-10 max-w-[600px] lg:w-1/2 lg:pr-10">
+          <div className="relative grid w-full lg:min-h-[760px] lg:grid-cols-2">
+            <div className="atr-hero-in relative z-10 mx-auto w-full max-w-[720px] px-5 pb-14 pt-14 sm:px-8 lg:mx-0 lg:ml-auto lg:self-center lg:px-10 lg:py-24">
               <p className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-[.19em] text-white/75">
                 <span className="atr-glow-dot inline-block h-2 w-2 rounded-full bg-[#caff21] shadow-[0_0_14px_#caff21]" />{t.eyebrow}
               </p>
@@ -511,7 +511,7 @@ export default function Landing() {
               </div>
             </div>
 
-            <figure className="atr-hero-in-2 relative mt-12 h-[68vh] min-h-[480px] w-full overflow-hidden lg:absolute lg:inset-y-0 lg:right-0 lg:mt-0 lg:h-full lg:min-h-0 lg:w-1/2">
+            <figure className="atr-hero-in-2 relative h-[68vh] min-h-[480px] w-full overflow-hidden rounded-none lg:h-auto lg:min-h-full">
               {/* Só o avatar falando (sem o reel completo). Arquivo binário: subir
                   frontend/public/videos/avatar-saas.mp4 e avatar-saas-cover.jpg
                   por upload direto no repo; o conector não envia binários. */}
