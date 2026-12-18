@@ -12,6 +12,7 @@ create table public.profiles(id uuid primary key,is_super_admin boolean,email te
 create table public.tenant_memberships(tenant_id uuid,user_id uuid,role text,is_active boolean);
 create table public.subscription_plans(id uuid primary key,active boolean,features jsonb);
 create table public.subscriptions(tenant_id uuid,plan_id uuid,status text,current_period_start timestamptz,current_period_end timestamptz);
+create table public.opportunities(tenant_id uuid,expected_close date,client_id uuid,value numeric,stage text);
 create table public.audit_logs(tenant_id uuid,actor_id uuid,action text,entity_type text,entity_id text,metadata jsonb);
 \ir ../migrations/20261218164800_agency_entitlements.sql
 \ir ../migrations/20261218173500_agency_manual_super_admin.sql
@@ -30,7 +31,7 @@ do $$
 declare
  authz constant uuid:='00000000-0000-0000-0000-000000000001';
  other_admin constant uuid:='00000000-0000-0000-0000-000000000002';
- fake constAnt uuid:='00000000-0000-0000-0000-000000000003';
+ fake constant uuid:='00000000-0000-0000-0000-000000000003';
  a constant uuid:='00000000-0000-0000-0000-00000000000a';
  b constant uuid:='00000000-0000-0000-0000-00000000000b';
  result jsonb;
