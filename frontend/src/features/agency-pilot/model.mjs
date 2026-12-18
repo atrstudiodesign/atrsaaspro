@@ -14,6 +14,13 @@ export function quote({hours,hourCost,thirdParty,allocated,fee,margin}){
  if(!Number.isFinite(price)||!Number.isSafeInteger(Math.round(price*100)))return null;
  return {cost:cost/100,minimum,price,profit:Math.round((price*(1-f/100)-cost/100)*100)/100};
 }
+export function scenarioOffset(mode,value){
+ if(mode==="base")return 0;
+ if(!["conservative","optimistic"].includes(mode))return null;
+ const n=num(value);
+ if(!Number.isInteger(n)||Math.abs(n)>100|| (mode==="conservative"?n>0:n<0))return null;
+ return n;
+}
 export function forecast(rows,definitions={},offset=0){
  const cells=new Map(); const excluded=[];
  for(const row of rows){

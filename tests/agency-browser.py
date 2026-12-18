@@ -68,6 +68,16 @@ with sync_playwright() as pw:
  selector.select_option('test-opp')
  p.get_by_label('Moeda da oportunidade').select_option('EUR')
  p.get_by_label('Probabilidade base (%)').fill('50')
+ p.get_by_label('Cenário').select_option('optimistic')
+ adjustment=p.get_by_label('Ajuste do cenário (pontos percentuais)')
+ adjustment.fill('30')
+ assert '792,00' in p.locator('#gestao-agencia').inner_text()
+ adjustment.fill('')
+ p.get_by_text('Informe um ajuste válido:',exact=False).wait_for()
+ p.get_by_role('button',name='Restaurar ajuste do cenário').click()
+ assert adjustment.input_value()=='15'
+ p.get_by_label('Cenário').select_option('base')
+ assert '495,00' in p.locator('#gestao-agencia').inner_text()
  for label,value in [('Horas','3'),('Custo por hora','100'),('Terceiros','90'),('Rateio','0'),('Taxas (%)','5'),('Margem-alvo (%)','30')]:
   p.get_by_label(label,exact=True).fill(value)
  p.get_by_label('Periodicidade').select_option('monthly')

@@ -9,7 +9,7 @@ permissions:
 
 jobs:
   browser:
-    if: github.head_ref == 'codex/agency-workspace-integrated-preview' || github.head_ref == 'codex/agency-release-candidate'
+    if: github.head_ref == 'codex/agency-workspace-integrated-preview' || github.head_ref == 'codex/agency-release-candidate' || github.head_ref == 'codex/agency-pilot-homologacao'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:

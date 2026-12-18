@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import {quote,forecast,proposalSeed} from "../frontend/src/features/agency-pilot/model.mjs";
+import {quote,forecast,proposalSeed,scenarioOffset} from "../frontend/src/features/agency-pilot/model.mjs";
 test("precificação arredonda e recusa premissas ausentes ou inválidas",()=>{
  const params={hours:3,hourCost:100,thirdParty:90,allocated:0,fee:5,margin:30};
  assert.equal(quote(params).price,600);
@@ -25,4 +25,19 @@ test("proposta tem um ciclo, duas parcelas e só campos comerciais",()=>{
  assert.equal(JSON.stringify(seed).includes("margin"),false);
  assert.equal(JSON.stringify(seed).includes("received"),false);
  assert.equal(proposalSeed(row,client,{...input,currency:""}),null);
+});
+test("premissas de cenário são editáveis sem misturar previsto e ganho",()=>{
+ const rows=[{id:"open",currency:"BRL",stage:"proposta",value:600,expected_close:"2027-01-10"},{id:"won",currency:"BRL",stage:"venda",value:100,expected_close:"2027-01-10"}];
+ const definitions={open:{probability:50}};
+ assert.equal(scenarioOffset("conservative","-25"),-25);
+ assert.equal(scenarioOffset("optimistic","30"),30);
+ assert.equal(scenarioOffset("conservative","25"),null);
+ assert.equal(scenarioOffset("optimistic",""),null);
+ assert.equal(scenarioOffset("optimistic","1.5"),null);
+ assert.equal(scenarioOffset("base","99"),0);
+ const change=forecast(rows,definitions,scenarioOffset("optimistic","30")).cells[0];
+ assert.equal(change.forecastCents,48000);
+ assert.equal(change.wonCents,10000);
+ assert.equal(forecast(rows,definitions,scenarioOffset("optimistic","100")).cells[0].forecastCents,60000);
+ assert.equal(definitions.open.probability,50);
 });
