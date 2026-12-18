@@ -424,6 +424,26 @@ export default function Landing() {
         .atr-logo-plain,.atr-logo-plain img{background:transparent!important;border:0!important;border-radius:0!important;box-shadow:none!important;outline:none!important}
         .atr-logo-plain img{mix-blend-mode:screen}
         .atr-card:hover{transform:translateY(-6px);box-shadow:0 18px 45px rgba(0,0,0,.45),0 0 0 1px rgba(202,255,33,.25),0 0 34px rgba(140,255,0,.10)}
+
+        /* Hero/header fiéis à prévia aprovada, sem depender de breakpoints utilitários */
+        .atr-header{position:sticky;top:0;z-index:50}
+        .atr-header-inner{display:flex;align-items:center;gap:16px;width:100%;max-width:1440px;height:76px;margin:0 auto;padding:0 16px;box-sizing:border-box;overflow:hidden}
+        .atr-header nav{flex-shrink:0;white-space:nowrap}
+        .atr-header-actions{margin-left:auto;display:flex;align-items:center;gap:10px;flex-shrink:0;white-space:nowrap}
+        .atr-nav-desktop{display:none}
+        .atr-lang-desktop{display:none;flex-shrink:0}
+        .atr-login-desktop{display:none;flex-shrink:0;white-space:nowrap}
+        .atr-menu-btn{flex-shrink:0}
+        @media(min-width:1024px){.atr-lang-desktop{display:block}.atr-header-inner{padding:0 32px}}
+        @media(min-width:1280px){.atr-login-desktop{display:inline-flex}}
+        @media(min-width:1536px){.atr-nav-desktop{display:flex}.atr-menu-btn{display:none}}
+        .atr-hero-grid{position:relative;display:grid;width:100%;grid-template-columns:1fr}
+        .atr-hero-video{position:relative;width:100%;height:68vh;min-height:480px;overflow:hidden}
+        .atr-hero-video video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 30%}
+        @media(min-width:1024px){
+          .atr-hero-grid{grid-template-columns:1fr 1fr;min-height:760px}
+          .atr-hero-video{height:auto;min-height:100%}
+        }
         @media (prefers-reduced-motion: reduce){
           .atr-hero-in,.atr-hero-in-2,.atr-float,.atr-marquee-track,.atr-bar,.atr-glow-dot{animation:none!important}
           .atr-reveal{opacity:1;transform:none;transition:none}
@@ -431,10 +451,10 @@ export default function Landing() {
         }
       `}</style>
       <ActivationCampaign />
-      <header className="sticky top-0 z-50 border-b border-white/10 bg-[#021008]/95 backdrop-blur-xl">
-        <div className="mx-auto flex h-[76px] w-full max-w-[1440px] items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
+      <header className="atr-header sticky top-0 z-50 border-b border-white/10 bg-[#021008]/95 backdrop-blur-xl">
+        <div className="atr-header-inner mx-auto flex h-[76px] w-full max-w-[1440px] items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
           <a href="#inicio" aria-label="ATR SaaS Pro" className="atr-logo-plain shrink-0 rounded-none border-0 bg-transparent shadow-none ring-0"><AtrLogo compact /></a>
-          <nav className="hidden shrink-0 items-center gap-6 whitespace-nowrap text-[13px] font-semibold text-white/85 2xl:flex">
+          <nav className="atr-nav-desktop hidden shrink-0 items-center gap-6 whitespace-nowrap text-[13px] font-semibold text-white/85 2xl:flex">
             <a href="#solucoes" className="hover:text-[#d1ff12]">{t.nav[0]}</a>
             <a href="#beneficios" className="hover:text-[#d1ff12]">{t.nav[1]}</a>
             <a href="#plataforma" className="hover:text-[#d1ff12]">{t.nav[2]}</a>
@@ -443,13 +463,13 @@ export default function Landing() {
             <Link to="/planos" className="hover:text-[#d1ff12]">{t.plans}</Link>
             <a href="#duvidas" className="hover:text-[#d1ff12]">{t.nav[5]}</a>
           </nav>
-          <div className="ml-auto flex shrink-0 items-center gap-2 sm:gap-3">
-            <div className="hidden shrink-0 lg:block">{langButtons}</div>
-            <Link to="/login" className="hidden shrink-0 whitespace-nowrap rounded-full border border-white/30 px-5 py-2.5 text-sm font-semibold transition hover:border-[#d1ff12] xl:inline-flex">{t.login}</Link>
+          <div className="atr-header-actions ml-auto flex shrink-0 items-center gap-2 sm:gap-3">
+            <div className="atr-lang-desktop hidden shrink-0 lg:block">{langButtons}</div>
+            <Link to="/login" className="atr-login-desktop hidden shrink-0 whitespace-nowrap rounded-full border border-white/30 px-5 py-2.5 text-sm font-semibold transition hover:border-[#d1ff12] xl:inline-flex">{t.login}</Link>
             <a href={waHref} target="_blank" rel="noopener noreferrer" className="inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-full bg-[#caff21] px-4 py-3 text-xs font-black text-[#061006] shadow-[0_0_25px_rgba(182,255,0,.25)] transition hover:bg-[#deff59] sm:px-6 sm:text-sm">
               {t.want} <ArrowRight size={16} />
             </a>
-            <button aria-label={menuOpen ? "Fechar menu" : "Abrir menu"} aria-expanded={menuOpen} onClick={() => setMenuOpen((v) => !v)} className="shrink-0 rounded-lg border border-white/20 p-2 2xl:hidden">
+            <button aria-label={menuOpen ? "Fechar menu" : "Abrir menu"} aria-expanded={menuOpen} onClick={() => setMenuOpen((v) => !v)} className="atr-menu-btn shrink-0 rounded-lg border border-white/20 p-2 2xl:hidden">
               {menuOpen ? <X size={20} /> : <Menu size={20} />}
             </button>
           </div>
@@ -470,7 +490,7 @@ export default function Landing() {
         <section id="inicio" className="relative isolate scroll-mt-[88px] overflow-hidden border-b border-[#315c28]/35 bg-[#020a06]">
           <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_78%_19%,rgba(166,255,0,.18),transparent_32%),radial-gradient(ellipse_at_56%_65%,rgba(0,168,83,.12),transparent_48%)]" />
           <div aria-hidden="true" className="pointer-events-none absolute inset-0 opacity-20 [background-image:linear-gradient(115deg,transparent_25%,rgba(177,255,30,.12)_45%,transparent_67%)]" />
-          <div className="relative grid w-full lg:min-h-[760px] lg:grid-cols-2">
+          <div className="atr-hero-grid relative grid w-full lg:min-h-[760px] lg:grid-cols-2">
             <div className="atr-hero-in relative z-10 mx-auto w-full max-w-[720px] px-5 pb-14 pt-14 sm:px-8 lg:mx-0 lg:ml-auto lg:self-center lg:px-10 lg:py-24">
               <p className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-[.19em] text-white/75">
                 <span className="atr-glow-dot inline-block h-2 w-2 rounded-full bg-[#caff21] shadow-[0_0_14px_#caff21]" />{t.eyebrow}
@@ -511,7 +531,7 @@ export default function Landing() {
               </div>
             </div>
 
-            <figure className="atr-hero-in-2 relative h-[68vh] min-h-[480px] w-full overflow-hidden rounded-none lg:h-auto lg:min-h-full">
+            <figure className="atr-hero-video atr-hero-in-2 relative h-[68vh] min-h-[480px] w-full overflow-hidden rounded-none lg:h-auto lg:min-h-full">
               {/* Só o avatar falando (sem o reel completo). Arquivo binário: subir
                   frontend/public/videos/avatar-saas.mp4 e avatar-saas-cover.jpg
                   por upload direto no repo; o conector não envia binários. */}
