@@ -1,5 +1,5 @@
 import {useState} from "react";
-import {CheckCircle2,ChevronDown,FileText,TrendingUp,Wallet} from "lucide-react";
+import {CheckCircle2,ChevronDown,FileText,TrendingUp,Wallet,ChartNoAxesCombined,Layers3} from "lucide-react";
 import {useNavigate} from "react-router-dom";
 import {Field,inputCls} from "@/components/ui-kit";
 import {formatDocumentMoney as money} from "@/lib/documents";
@@ -11,6 +11,7 @@ const costFields={hours:"Horas",hourCost:"Custo por hora",thirdParty:"Terceiros"
 export const agencyPilotEnabled=(user)=>process.env.REACT_APP_AGENCY_PILOT==="true"&&Boolean(user?.role!=="client"&&user?.tenant_id&&user.tenant_id===process.env.REACT_APP_AGENCY_PILOT_TENANT_ID&&(user.is_super_admin||user.effective_permissions?.["crm.write"]===true));
 export function AgencyPilot({tenantId,opportunities,stages,loading,available}){
  const navigate=useNavigate();
+ const [chartCurrency,setChartCurrency]=useState("");
  const [choice,setChoice]=useState(""),[overrides,setOverrides]=useState({}),[scenario,setScenario]=useState("base");
  const [cost,setCost]=useState({}),[cycle,setCycle]=useState(""),[installments,setInstallments]=useState("");
  const row=opportunities.find(o=>String(o.id)===choice);
@@ -40,6 +41,7 @@ export function AgencyPilot({tenantId,opportunities,stages,loading,available}){
    <Metric icon={Wallet} title="Recebido" value="Indisponível" detail="Sem vínculo de liquidação validado"/>
   </div>
   {loading?<p className="agency-notice" role="status">Carregando oportunidades…</p>:!available?<p className="agency-notice" role="status">Não foi possível consultar o CRM.</p>:<>
+  <Overview cells={summary.cells} unit={chartCurrency || (validCurrency(currency)?currency:"")} onUnit={setChartCurrency} opportunities={opportunities} stages={stages}/>
   <div className="agency-studio">
    <div className="agency-inputs">
     <div className="agency-card">
@@ -89,4 +91,37 @@ function Metric({icon:Icon,title,value,detail}){
 }
 function BlockTitle({number,title,text}){
  return <header className="agency-block-title"><span aria-hidden="true">{number}</span><div><h3>{title}</h3><p>{text}</p></div></header>;
+}
+
+
+function Overview({cells,unit,onUnit,opportunities,stages}){
+ const units=[...new Set(cells.map(c=>c.currency))];
+ const currency=units.includes(unit)?unit:units[0];
+ const months=cells.filter(c=>c.currency===currency);
+ const peak=months.reduce((largest,c)=>Math.max(largest,c.forecastCents,c.wonCents),1);
+ const countByStage=opportunities.reduce((counts,row)=>{counts.set(row.stage,(counts.get(row.stage)||0)+1);return counts;},new Map());
+ const visibleStages=stages.filter(s=>s.id!=="perdido");
+ const stagePeak=visibleStages.reduce((largest,s)=>Math.max(largest,countByStage.get(s.id)||0),1);
+ const width=(value,max)=>({width:Math.max(0,Math.min(100,(value/max)*100))+"%"});
+ return <div className="agency-overview">
+  <section className="agency-overview-card" aria-label="Desempenho por mês">
+   <div className="agency-overview-heading">
+    <h3><ChartNoAxesCombined size={17} aria-hidden="true"/> Desempenho por mês</h3>
+    {!!units.length&&<label>Moeda <select aria-label="Moeda do gráfico" value={currency} onChange={e=>onUnit(e.target.value)}>{units.map(c=><option key={c}>{c}</option>)}</select></label>}
+   </div>
+   {months.length?<><ul className="agency-chart-list" aria-label="Previsão e vendas ganhas por mês">
+    {months.map(c=><li key={c.month} className="agency-chart-row">
+     <span className="agency-chart-date">{c.month.split("-").reverse().join("/")}</span>
+     <div className="agency-series">
+      <div><span className="agency-track" aria-hidden="true"><i style={width(c.forecastCents,peak)}/></span><b aria-label={"Previsto "+money(c.forecastCents/100,currency)}>{money(c.forecastCents/100,currency)}</b></div>
+      <div><span className="agency-track is-won" aria-hidden="true"><i style={width(c.wonCents,peak)}/></span><b aria-label={"Ganho "+money(c.wonCents/100,currency)}>{money(c.wonCents/100,currency)}</b></div>
+     </div>
+    </li>)}
+   </ul><div className="agency-chart-key"><span>Previsão ponderada</span><span>Vendas ganhas</span></div></>:<p className="agency-overview-empty">Sem valores classificados. Informe moeda, previsão de fechamento e probabilidade para acompanhar o mês.</p>}
+  </section>
+  <section className="agency-overview-card" aria-label="Pipeline por etapa">
+   <div className="agency-overview-heading"><h3><Layers3 size={17} aria-hidden="true"/> Pipeline por etapa</h3></div>
+   {visibleStages.some(s=>countByStage.has(s.id))?<ul className="agency-stage-list">{visibleStages.map(s=>{const total=countByStage.get(s.id)||0;return <li key={s.id}><span>{s.label}</span><span className="agency-track" aria-hidden="true"><i style={width(total,stagePeak)}/></span><b>{total}</b></li>;})}</ul>:<p className="agency-overview-empty">Nenhuma oportunidade nas etapas em acompanhamento.</p>}
+  </section>
+ </div>;
 }
