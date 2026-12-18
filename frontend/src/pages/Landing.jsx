@@ -426,17 +426,31 @@ export default function Landing() {
         .atr-card:hover{transform:translateY(-6px);box-shadow:0 18px 45px rgba(0,0,0,.45),0 0 0 1px rgba(202,255,33,.25),0 0 34px rgba(140,255,0,.10)}
 
         /* Hero/header fiéis à prévia aprovada, sem depender de breakpoints utilitários */
-        .atr-header{position:sticky;top:0;z-index:50}
-        .atr-header-inner{display:flex;align-items:center;gap:16px;width:100%;max-width:1440px;height:76px;margin:0 auto;padding:0 16px;box-sizing:border-box;overflow:hidden}
-        .atr-header nav{flex-shrink:0;white-space:nowrap}
-        .atr-header-actions{margin-left:auto;display:flex;align-items:center;gap:10px;flex-shrink:0;white-space:nowrap}
-        .atr-nav-desktop{display:none}
-        .atr-lang-desktop{display:none;flex-shrink:0}
-        .atr-login-desktop{display:none;flex-shrink:0;white-space:nowrap}
-        .atr-menu-btn{flex-shrink:0}
-        @media(min-width:1024px){.atr-lang-desktop{display:block}.atr-header-inner{padding:0 32px}}
-        @media(min-width:1280px){.atr-login-desktop{display:inline-flex}}
-        @media(min-width:1536px){.atr-nav-desktop{display:flex}.atr-menu-btn{display:none}}
+        /* Header autossuficiente: nenhum conteúdo além de logo/nav/idiomas/Entrar/EU QUERO,
+           sem depender de classes utilitárias e sem transbordo em nenhuma largura. */
+        .atr-header{position:sticky;top:0;z-index:50;background:rgba(2,16,8,.95);border-bottom:1px solid rgba(255,255,255,.1)}
+        .atr-header-inner{display:flex;align-items:center;gap:14px;width:100%;max-width:1440px;height:76px;margin:0 auto;padding:0 16px;box-sizing:border-box;overflow:hidden}
+        .atr-header-inner>*{min-width:0}
+        .atr-header-logo{flex:0 1 auto;min-width:0}
+        .atr-header-logo img{max-width:132px;height:44px;object-fit:contain;object-position:left}
+        .atr-nav-desktop{display:none;align-items:center;gap:22px;flex:0 1 auto;min-width:0;white-space:nowrap;font-size:13px;font-weight:600}
+        .atr-header-actions{margin-left:auto;display:flex;align-items:center;gap:10px;flex:0 0 auto;white-space:nowrap}
+        .atr-lang-desktop{display:none;flex:0 0 auto}
+        .atr-login-desktop{display:none;flex:0 0 auto;white-space:nowrap}
+        .atr-cta-header{flex:0 0 auto;white-space:nowrap}
+        .atr-menu-btn{flex:0 0 auto}
+        @media(min-width:768px){.atr-lang-desktop{display:block}.atr-header-inner{padding:0 24px}}
+        @media(min-width:1024px){.atr-login-desktop{display:inline-flex}.atr-header-inner{padding:0 32px}}
+        @media(min-width:1600px){.atr-nav-desktop{display:flex}.atr-menu-btn{display:none}}
+        @media(max-width:480px){.atr-header-logo img{max-width:104px}.atr-cta-header{padding-left:14px!important;padding-right:14px!important}}
+        /* Planos: só na seção de preços, grade e listas com quebra normal,
+           nunca em linha única nem sobre o topo. */
+        .atr-plans-section{position:static;clear:both}
+        .atr-plans-grid{display:grid;grid-template-columns:1fr;gap:16px;margin-top:40px}
+        @media(min-width:1024px){.atr-plans-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+        .atr-plan-card{position:relative;display:flex;flex-direction:column;min-width:0;overflow:hidden;overflow-wrap:break-word}
+        .atr-plan-card ul{list-style:none;margin:24px 0 0;padding:0;display:grid;gap:12px;flex:1}
+        .atr-plan-card li{display:flex;align-items:flex-start;gap:8px;min-width:0;white-space:normal;line-height:1.45}
         .atr-hero-grid{position:relative;display:grid;width:100%;grid-template-columns:1fr}
         .atr-hero-video{position:relative;width:100%;height:68vh;min-height:480px;overflow:hidden}
         .atr-hero-video video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 30%}
@@ -453,7 +467,7 @@ export default function Landing() {
       <ActivationCampaign />
       <header className="atr-header sticky top-0 z-50 border-b border-white/10 bg-[#021008]/95 backdrop-blur-xl">
         <div className="atr-header-inner mx-auto flex h-[76px] w-full max-w-[1440px] items-center justify-between gap-4 px-4 sm:px-6 lg:px-8">
-          <a href="#inicio" aria-label="ATR SaaS Pro" className="atr-logo-plain shrink-0 rounded-none border-0 bg-transparent shadow-none ring-0"><AtrLogo compact /></a>
+          <a href="#inicio" aria-label="ATR SaaS Pro" className="atr-logo-plain atr-header-logo shrink-0 rounded-none border-0 bg-transparent shadow-none ring-0"><AtrLogo compact /></a>
           <nav className="atr-nav-desktop hidden shrink-0 items-center gap-6 whitespace-nowrap text-[13px] font-semibold text-white/85 2xl:flex">
             <a href="#solucoes" className="hover:text-[#d1ff12]">{t.nav[0]}</a>
             <a href="#beneficios" className="hover:text-[#d1ff12]">{t.nav[1]}</a>
@@ -466,16 +480,16 @@ export default function Landing() {
           <div className="atr-header-actions ml-auto flex shrink-0 items-center gap-2 sm:gap-3">
             <div className="atr-lang-desktop hidden shrink-0 lg:block">{langButtons}</div>
             <Link to="/login" className="atr-login-desktop hidden shrink-0 whitespace-nowrap rounded-full border border-white/30 px-5 py-2.5 text-sm font-semibold transition hover:border-[#d1ff12] xl:inline-flex">{t.login}</Link>
-            <a href={waHref} target="_blank" rel="noopener noreferrer" className="inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-full bg-[#caff21] px-4 py-3 text-xs font-black text-[#061006] shadow-[0_0_25px_rgba(182,255,0,.25)] transition hover:bg-[#deff59] sm:px-6 sm:text-sm">
+            <a href={waHref} target="_blank" rel="noopener noreferrer" className="atr-cta-header inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-full bg-[#caff21] px-4 py-3 text-xs font-black text-[#061006] shadow-[0_0_25px_rgba(182,255,0,.25)] transition hover:bg-[#deff59] sm:px-6 sm:text-sm">
               {t.want} <ArrowRight size={16} />
             </a>
-            <button aria-label={menuOpen ? "Fechar menu" : "Abrir menu"} aria-expanded={menuOpen} onClick={() => setMenuOpen((v) => !v)} className="atr-menu-btn shrink-0 rounded-lg border border-white/20 p-2 2xl:hidden">
+            <button aria-label={menuOpen ? "Fechar menu" : "Abrir menu"} aria-expanded={menuOpen} onClick={() => setMenuOpen((v) => !v)} className="atr-menu-btn shrink-0 rounded-lg border border-white/20 p-2">
               {menuOpen ? <X size={20} /> : <Menu size={20} />}
             </button>
           </div>
         </div>
         {menuOpen && (
-          <nav id="atr-saas-mobile-nav" aria-label="Menu" className="grid gap-1 border-t border-white/10 bg-[#021008] p-4 text-sm 2xl:hidden">
+          <nav id="atr-saas-mobile-nav" aria-label="Menu" className="grid gap-1 border-t border-white/10 bg-[#021008] p-4 text-sm">
             {[[t.nav[0], "#solucoes"], [t.nav[1], "#beneficios"], [t.nav[2], "#plataforma"], [t.nav[3], "#depoimentos"], [t.nav[4], "#preco"], [t.nav[5], "#duvidas"]].map(([label, href]) => (
               <a key={href} href={href} onClick={() => setMenuOpen(false)} className="rounded-lg p-3 hover:bg-white/10">{label}</a>
             ))}
@@ -654,7 +668,7 @@ export default function Landing() {
 
         <AgencyOffer surface="landing" />
 
-        <section id="preco" className="mx-auto max-w-[1440px] scroll-mt-[88px] px-5 py-20 lg:px-10">
+        <section id="preco" className="atr-plans-section mx-auto max-w-[1440px] scroll-mt-[88px] px-5 py-20 lg:px-10">
           <div className="flex flex-wrap items-end justify-between gap-4">
             <Heading eyebrow={t.plansEyebrow} title={t.plansTitle}>
               <p className="mt-5 max-w-2xl text-[15px] leading-7 text-white/70">{t.plansText}</p>
@@ -668,9 +682,9 @@ export default function Landing() {
               )}
             </div>
           </div>
-          <div className="mt-10 grid gap-4 lg:grid-cols-3">
+          <div className="atr-plans-grid mt-10 grid gap-4 lg:grid-cols-3">
             {t.plans.map(([name, items, limits], i) => (
-              <article key={name} className={`atr-reveal atr-card relative flex flex-col overflow-hidden rounded-[24px] border p-7 ${i === 0 ? "border-[#caff21]/60 bg-[linear-gradient(150deg,#123d1c,#04130b)] shadow-[0_0_50px_rgba(140,255,0,.12)]" : "border-white/12 bg-[#05170e]"}`} style={{ transitionDelay: `${i * 80}ms` }}>
+              <article key={name} className={`atr-plan-card atr-reveal atr-card relative flex flex-col overflow-hidden rounded-[24px] border p-7 ${i === 0 ? "border-[#caff21]/60 bg-[linear-gradient(150deg,#123d1c,#04130b)] shadow-[0_0_50px_rgba(140,255,0,.12)]" : "border-white/12 bg-[#05170e]"}`} style={{ transitionDelay: `${i * 80}ms` }}>
                 <div aria-hidden="true" className="pointer-events-none absolute -right-12 -top-12 h-36 w-36 rounded-full bg-lime-400/10 blur-3xl" />
                 <h3 className="relative text-lg font-black">{name}</h3>
                 <p className="relative mt-4 text-5xl font-black tracking-tight text-[#caff21]">
