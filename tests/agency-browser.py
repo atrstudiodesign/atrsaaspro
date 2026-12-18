@@ -23,8 +23,10 @@ evidence=Path(os.environ['AGENCY_VISUAL_DIR']) if os.environ.get('AGENCY_VISUAL_
 if evidence: evidence.mkdir(parents=True,exist_ok=True)
 def screenshot(p,name):
  if evidence:
-  p.evaluate('document.activeElement?.blur()')
-  p.screenshot(path=str(evidence / (name+'.png')),animations='disabled',full_page=True)
+  p.evaluate('document.activeElement?.blur(); window.scrollTo(0, 0)')
+  # Fixed navigation is verified separately in the app; suppress it only for the full-page composite.
+  style='.atr-skip-content,[data-testid="mobile-bottom-nav"]{visibility:hidden!important}' if name.endswith('-mobile') else '.atr-skip-content{visibility:hidden!important}'
+  p.screenshot(path=str(evidence / (name+'.png')),animations='disabled',full_page=True,style=style)
 saved=[]
 proposals={}
 reads=[]
