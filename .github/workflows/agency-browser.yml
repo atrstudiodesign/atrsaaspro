@@ -24,13 +24,14 @@ jobs:
         working-directory: frontend
         run: npx --yes yarn@1.22.19 install --frozen-lockfile --non-interactive
       - name: Validate audit summaries
-        run: node --test tests/agency-operational-audit.test.mjs tests/agency-offer.test.mjs
+        run: node --test tests/agency-operational-audit.test.mjs tests/agency-offer.test.mjs tests/agency-premium-scope.test.mjs
       - name: Compile app with isolated test settings
         working-directory: frontend
         env:
           REACT_APP_AGENCY_PILOT: 'true'
           REACT_APP_AGENCY_PILOT_TENANT_ID: pilot-test
           REACT_APP_AGENCY_FINANCE: 'true'
+          REACT_APP_AGENCY_PREMIUM: 'true'
           REACT_APP_SUPABASE_FUNCTIONS_URL: /mock
           GENERATE_SOURCEMAP: 'false'
         run: npx craco build

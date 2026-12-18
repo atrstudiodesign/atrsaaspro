@@ -1,5 +1,6 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import {agencyAccessMode,agencyAccessError,enforceAgencyAccess} from "../_shared/agency-access.ts";
 
 const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, content-type", "Access-Control-Allow-Methods": "GET, POST, OPTIONS" };
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), {status, headers:{...cors,"Content-Type":"application/json","Cache-Control":"no-store"}});
@@ -7,7 +8,8 @@ const columns = "id,questionnaire_version,scores,created_at";
 const pilots = Deno.env.get("AGENCY_DIAGNOSTIC_TEST_TENANT_ID");
 Deno.serve(async req => {
  if (req.method === "OPTIONS") return new Response(null,{status:204,headers:cors});
- if (!pilots) return json({error:"Histórico não habilitado."},404);
+ const entitled=agencyAccessMode();
+ if (!pilots&&!entitled) return json({error:"Histórico não habilitado."},404);
  if (req.method !== "GET" && req.method !== "POST") return json({error:"Método indisponível."},405);
  const token = req.headers.get("authorization")?.match(/^Bearer (\S+)$/i)?.[1];
  if (!token) return json({error:"Sessão necessária."},401);
@@ -16,14 +18,25 @@ Deno.serve(async req => {
   const identity = await a.auth.getUser(token);
   if (identity.error || !identity.data.user) return json({error:"Sessão inválida."},401);
   const userId = identity.data.user.id;
-  const profile = await a.from("profiles").select("tenant_id,active_tenant_id").eq("id",userId).maybeSingle();
-  if (profile.error) throw profile.error;
-  const tid = profile.data?.active_tenant_id || profile.data?.tenant_id;
-  if (!tid || tid!==pilots || tid!==new URL(req.url).searchParams.get("tenant")) return json({error:"Empresa indisponível."},403);
-  const current = await a.from("tenant_memberships").select("role,permissions").eq("tenant_id",tid).eq("user_id",userId).eq("is_active",true).maybeSingle();
-  if (current.error) throw current.error;
-  const member=current.data;
-  if (!member || member.role==="client" || (!["owner","admin"].includes(member.role) && member.permissions?.["crm.write"]!==true)) return json({error:"Sem permissão."},403);
+  const expectedTenant=new URL(req.url).searchParams.get("tenant");
+  let tid: string;
+  if(entitled){
+   const isRead=req.method==="GET";
+   const access=await enforceAgencyAccess({token,actorId:userId,expectedTenant,
+     permission:isRead?"crm.read":"crm.write",scope:isRead?"history_read":"history_write"});
+   if(access.status!==200)return json({error:agencyAccessError(access.status)},access.status);
+   tid=access.tenantId;
+  }else{
+   const profile = await a.from("profiles").select("tenant_id,active_tenant_id").eq("id",userId).maybeSingle();
+   if (profile.error) throw profile.error;
+   const activeId = profile.data?.active_tenant_id || profile.data?.tenant_id;
+   if (!activeId || activeId!==pilots || activeId!==expectedTenant) return json({error:"Empresa indisponível."},403);
+   const current = await a.from("tenant_memberships").select("role,permissions").eq("tenant_id",activeId).eq("user_id",userId).eq("is_active",true).maybeSingle();
+   if (current.error) throw current.error;
+   const member=current.data;
+   if (!member || member.role==="client" || (!["owner","admin"].includes(member.role) && member.permissions?.["crm.write"]!==true)) return json({error:"Sem permissão."},403);
+   tid=activeId;
+  }
   if (req.method==="GET") {
    const {data,error}=await a.from("agency_diagnostic_history").select(columns).eq("tenant_id",tid).order("created_at",{ascending:false}).order("id",{ascending:false}).limit(12);
    if(error) throw error;

@@ -41,7 +41,7 @@ function PriceVisual({result,currency}){
 }
 
 export const agencyPilotEnabled=(user)=>process.env.REACT_APP_AGENCY_PILOT==="true"&&Boolean(user?.role!=="client"&&user?.tenant_id&&user.tenant_id===process.env.REACT_APP_AGENCY_PILOT_TENANT_ID&&(user.is_super_admin||user.effective_permissions?.["crm.write"]===true));
-export function AgencyPilot({tenantId,opportunities,stages,loading,available}){
+export function AgencyPilot({tenantId,opportunities,stages,loading,available,canCreate=true}){
  const navigate=useNavigate();
  const [choice,setChoice]=useState(""),[overrides,setOverrides]=useState({}),[scenario,setScenario]=useState("base"),[adjustments,setAdjustments]=useState(defaults);
  const [cost,setCost]=useState({}),[cycle,setCycle]=useState(""),[installments,setInstallments]=useState("");
@@ -53,7 +53,7 @@ export function AgencyPilot({tenantId,opportunities,stages,loading,available}){
  const summary=offset===null?null:forecast(opportunities,overrides,offset);
  const result=quote(cost);
  const count=Number(installments);
- const ready=available&&row&&result&&validCurrency(currency)&&cycle&&Number.isInteger(count)&&count>=1&&count<=36;
+ const ready=canCreate&&available&&row&&result&&validCurrency(currency)&&cycle&&Number.isInteger(count)&&count>=1&&count<=36;
  const rows=opportunities.filter(x=>x.stage!=="perdido");
  return <section id="gestao-agencia" aria-labelledby="agency-heading" className="space-y-4 rounded-xl border border-border bg-card p-4 sm:p-6">
   <div><p className="text-xs font-semibold uppercase tracking-wide text-primary">Piloto interno</p><h2 id="agency-heading" className="text-xl font-bold">Gestão da Agência</h2>
@@ -84,6 +84,7 @@ export function AgencyPilot({tenantId,opportunities,stages,loading,available}){
     <Field label="Periodicidade"><select aria-label="Periodicidade" value={cycle} className={inputCls} onChange={e=>setCycle(e.target.value)}><option value="">Selecione</option><option value="unique">Pagamento único</option><option value="monthly">Mensal</option></select></Field>
     <Field label="Parcelas no ciclo (1–36)"><input aria-label="Parcelas no ciclo (1–36)" className={inputCls} type="number" min="1" max="36" value={installments} onChange={e=>setInstallments(e.target.value)}/></Field>
    </div>
+   {!canCreate&&<p className="text-sm text-muted-foreground">Seu perfil permite simular, mas não criar propostas.</p>}
    <button type="button" disabled={!ready} className="rounded-md bg-primary px-4 py-2 font-semibold text-primary-foreground disabled:opacity-50" onClick={()=>navigate("/app/propostas",{state:{agencySeed:{tenantId,opportunityId:row.id,currency,price:result.price,cycle,installments:count}}})}>Revisar proposta em rascunho</button>
   </div></>}
  </section>

@@ -24,9 +24,9 @@ const modules=[
   fields:[["fixed","Remuneração fixa"],["target","Meta de vendas"],["attained","Vendas realizadas"],["below","Taxa da primeira faixa (%)","pct"],["at","Taxa da segunda faixa (%)","pct"],["above","Taxa acima da meta (%)","pct"]],
   result:(f,m)=>{const x=ote(f);return x&&[["Remuneração na meta (OTE)",m(x.goal)],["Remuneração simulada",m(x.simulated)],["Comissão simulada",m(x.variable)],["Atingimento",pct(x.achievement)]];}}
 ];
-export const agencyFinanceEnabled=user=>process.env.REACT_APP_AGENCY_FINANCE==="true"&&agencyPilotEnabled(user)&&Boolean(user.is_super_admin||user.effective_permissions?.["finance.read"]===true);
-export function AgencyFinance({user}){
- return agencyFinanceEnabled(user)?<FinanceSimulators key={user.tenant_id+":"+user.id}/>:null;
+export const agencyFinanceEnabled=(user,premium=false)=>process.env.REACT_APP_AGENCY_FINANCE==="true"&&(premium||agencyPilotEnabled(user))&&Boolean(user.is_super_admin||user.effective_permissions?.["finance.read"]===true);
+export function AgencyFinance({user,premium=false}){
+ return agencyFinanceEnabled(user,premium)?<FinanceSimulators key={user.tenant_id+":"+user.id}/>:null;
 }
 function FinanceSimulators(){
  const [active,setActive]=useState(0),[forms,setForms]=useState({});

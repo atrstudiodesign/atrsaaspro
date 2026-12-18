@@ -17,6 +17,11 @@ server=ThreadingHTTPServer(('127.0.0.1',0),partial(SPA,directory=build))
 Thread(target=server.serve_forever,daemon=True).start()
 base=f'http://127.0.0.1:{server.server_port}'
 role='owner'
+access_allowed=True
+access_tenant=None
+row_tenant=None
+write_permission=True
+premium_reads=[]
 finance=True
 tenant='pilot-test'
 saved=[]
@@ -28,9 +33,15 @@ def mock(route):
  p=parse_qs(u.query).get('path',[''])[0]
  data=[]
  if u.path.endswith('/auth-profile'):
-  data={'id':'test-user','tenant_id':tenant,'tenant_name':'ATR Synthetic','role':role,'name':'Synthetic','effective_permissions':{'crm.read':True,'crm.write':True,'finance.read':finance}}
+  data={'id':'test-user','tenant_id':tenant,'tenant_name':'ATR Synthetic','role':role,'name':'Synthetic','effective_permissions':{'crm.read':True,'crm.write':write_permission,'finance.read':finance}}
+ elif u.path.endswith('/agency-access'):
+  assert req.method=='GET' and not u.query and req.headers.get('authorization')=='Bearer synthetic-only'
+  data={'allowed':access_allowed,'tenant_id':access_tenant or tenant}
+  route.fulfill(status=200 if access_allowed else 403,json=data)
+  return
  elif p=='/opportunities':
-  data=[{'id':'test-opp','client_id':'test-client','client':'Cliente Teste','title':'Projeto Teste','value':990,'stage':'proposta','expected_close':'2027-01-15'}]
+  premium_reads.append(p)
+  data=[{'id':'test-opp','tenant_id':row_tenant or tenant,'client_id':'test-client','client':'Cliente Teste','title':'Projeto Teste','value':990,'stage':'proposta','expected_close':'2027-01-15'}]
  elif p=='/clients':
   data=[{'id':'test-client','name':'Cliente Teste'}]
  elif p=='/proposals' and req.method=='POST':
@@ -165,4 +176,35 @@ with sync_playwright() as pw:
  p.wait_for_url('**/app/portal-cliente')
  assert p.get_by_role('heading',name='Gestão da Agência').count()==0
  print("mock browser: second tenant and client denied")
+ p.close()
+ role='owner'
+ finance=True
+ access_allowed=False
+ premium_reads.clear()
+ p=page('/app/gestao-agencia')
+ p.get_by_text('O módulo não está liberado para esta empresa ou perfil.',exact=True).wait_for()
+ assert not premium_reads
+ p.close()
+ access_allowed=True
+ access_tenant='other-tenant'
+ p=page('/app/gestao-agencia')
+ p.get_by_text('Não foi possível confirmar o acesso ao módulo.',exact=True).wait_for()
+ assert not premium_reads
+ p.close()
+ access_tenant=None
+ row_tenant='other-tenant'
+ p=page('/app/gestao-agencia')
+ p.get_by_test_id('agency-premium-page').wait_for()
+ assert p.get_by_text('Não foi possível consultar o CRM.',exact=True).is_visible()
+ assert not p.get_by_text('Projeto Teste',exact=True).count()
+ p.close()
+ row_tenant=None
+ write_permission=False
+ p=page('/app/gestao-agencia')
+ p.get_by_test_id('agency-premium-page').wait_for()
+ p.get_by_label('Oportunidade',exact=True).select_option('test-opp')
+ assert p.get_by_text('Seu perfil permite simular, mas não criar propostas.',exact=True).is_visible()
+ assert p.get_by_role('button',name='Revisar proposta em rascunho').is_disabled()
+ print('mock browser: premium grant, scope mismatch, mixed tenant result discarded, reader cannot start proposal')
+ p.close()
  b.close()
