@@ -1,3 +1,5 @@
+import {AgencyWorkspace} from "@/features/agency-pilot/AgencyWorkspace";
+import {agencyPilotEnabled} from "@/features/agency-pilot/AgencyPilot";
 import { useSearchParams } from "react-router-dom";
 import { originFocus } from "@/features/follow-up/model.mjs";
 import { CRM_STAGES as STAGES, selectOpportunities, summarizePipeline } from "@/features/crm-overview/model.mjs";
@@ -11,7 +13,7 @@ import { Modal, Field, inputCls, PageHeader, useForm } from "@/components/ui-kit
 import { NicheFieldGroup, useNicheFields } from "@/components/NicheFields";
 import { useAuth } from "@/context/AuthContext";
 import { nicheLabel, nicheProfile } from "@/lib/nicheProfiles";
-import { documentIssuerFromUser, printAtrDocument } from "@/lib/documents";
+import { documentIssuerFromUser, printAtrDocument, formatDocumentMoney } from "@/lib/documents";
 
 const LEAD_STATUS=["novo","contato","qualificado","descartado"];
 const LEAD_LABELS={novo:"Novo",contato:"Em contato",qualificado:"Qualificado",descartado:"Descartado"};
@@ -45,6 +47,7 @@ export default function CRM(){
  };
  useEffect(()=>{const seq=requestSeq.current;load();return()=>{seq.value++;};},[]);
  const nq=query.trim().toLowerCase(),filteredOpps=useMemo(()=>opps.filter(o=>(focusType!=="opportunity"||o.id===focusId)&&(!nq||`${o.title} ${o.client} ${Object.values(o.niche_data||{}).join(" ")}`.toLowerCase().includes(nq))),[opps,nq,focusId,focusType]),filteredLeads=useMemo(()=>leads.filter(l=>(focusType!=="lead"||l.id===focusId)&&(!nq||`${l.name} ${l.company||""} ${l.email||""} ${l.phone||""}`.toLowerCase().includes(nq))),[leads,nq,focusId,focusType]),filteredProposals=useMemo(()=>proposals.filter(p=>!nq||`${p.title} ${p.client_name} ${p.number}`.toLowerCase().includes(nq)),[proposals,nq]);
+ const pilot=agencyPilotEnabled(user);
  const pipeline=summarizePipeline(filteredOpps);
  const visibleOpps=selectOpportunities(filteredOpps,phase);
  const upcoming=filteredProposals.filter(p=>p.valid_until&&["sent","draft"].includes(p.status)&&p.valid_until>=new Date().toISOString().slice(0,10)).sort((a,b)=>a.valid_until.localeCompare(b.valid_until)).slice(0,4);
@@ -61,9 +64,10 @@ export default function CRM(){
  const openProposalDocument=async p=>{try{const {data}=await http.get(`/commercial/proposals/${p.id}`);printStructuredProposal(data.proposal,data.items||[])}catch(err){toast.error(apiError(err.response?.data?.error,"Não foi possível abrir a proposta."))}},approveProposal=async p=>{try{await http.post(`/commercial/proposals/${p.id}/approve`);toast.success("Proposta aprovada e fluxo de venda liberado");await load()}catch(err){toast.error(apiError(err.response?.data?.error,"Não foi possível aprovar a proposta."))}};
  return <div data-testid="crm-page" className="rise space-y-6">
   <PageHeader title={crmTitle} subtitle={`${profile.tagline}. Do lead à proposta, venda, projeto e faturamento com dados comerciais específicos do nicho.`} action={<div className="flex flex-wrap gap-2"><button onClick={()=>setOpenLead(true)} data-testid="new-lead-button" className="inline-flex h-10 items-center gap-2 rounded-md border border-border bg-card px-4 text-sm font-semibold hover:bg-secondary"><Plus size={15}/> Novo lead</button><button onClick={()=>setOpenOpp(true)} data-testid="new-opportunity-button" className="inline-flex h-10 items-center gap-2 rounded-md bg-primary px-4 text-sm font-semibold text-primary-foreground"><Plus size={15}/> Nova oportunidade</button></div>}/>
+  {pilot&&<AgencyWorkspace key={JSON.stringify([user.tenant_id,user.id])} user={user} opportunities={opps} stages={STAGES} loading={loading} available={sources.pipeline===true}/>}
   <ModuleOverview title="Central Comercial" loading={loading} actionLabel="Ir para a carteira"
     description="Resumo dos registros filtrados pela busca. Valor do pipeline não equivale a receita recebida."
-    cards={[["Pipeline em aberto",sources.pipeline?brlFull(pipeline.open):null],["Vendas registradas",sources.pipeline?brlFull(pipeline.won):null],["Leads qualificados",sources.leads?filteredLeads.filter(l=>l.status==="qualificado").length:null],["Propostas formais",sources.propostas?filteredProposals.length:null]]}>
+    cards={[...(pilot?[]:[["Pipeline em aberto",sources.pipeline?brlFull(pipeline.open):null],["Vendas registradas",sources.pipeline?brlFull(pipeline.won):null]]),["Leads qualificados",sources.leads?filteredLeads.filter(l=>l.status==="qualificado").length:null],["Propostas formais",sources.propostas?filteredProposals.length:null]]}>
     <div className="atr-crm-overview" data-testid="crm-live-overview">
       <section className="atr-ops-box" aria-label="Oportunidades por etapa"><h3>Oportunidades por etapa</h3><small>Quantidade no funil comercial, inclusive negócios perdidos.</small>
         {loading||!sources.pipeline||!filteredOpps.length?<p className="mt-2">{panelEmpty("pipeline","Nenhuma oportunidade neste filtro.")}</p>:<ul>{pipeline.stages.map(x=><li key={x.id}><span>{x.label}</span><strong>{x.count}</strong><span className="atr-crm-track" aria-hidden="true"><span style={{width:(x.count/filteredOpps.length*100)+"%"}}/></span></li>)}</ul>}
@@ -84,9 +88,9 @@ export default function CRM(){
   </section>
   {tab==="pipeline"&&<section className="atr-ops atr-crm-cards" data-testid="crm-opportunity-cards" aria-label="Oportunidades">
     {visibleOpps.map(o=><article key={o.id} className="atr-ops-box"><div className="flex items-start justify-between gap-2"><h3 className="text-sm font-semibold">{o.title}</h3><span className="rounded-full border border-primary/25 px-2 py-1 text-[10px] text-primary">{STAGES.find(x=>x.id===o.stage)?.label||"Sem etapa"}</span></div>
-      <dl><div><dt>Cliente</dt><dd>{o.client||"Não informado"}</dd></div><div><dt>Valor</dt><dd>{val(o.value)}</dd></div><div><dt>Previsão de fechamento</dt><dd>{o.expected_close||"Não informada"}</dd></div></dl>
+      <dl><div><dt>Cliente</dt><dd>{o.client||"Não informado"}</dd></div><div><dt>Valor</dt><dd>{pilot?(o.value!=null&&o.value!==""&&Number.isFinite(Number(o.value))?(["BRL","EUR","USD"].includes(o.currency)?formatDocumentMoney(o.value,o.currency):`${o.value} (moeda não classificada)`):"Não informado"):val(o.value)}</dd></div><div><dt>Previsão de fechamento</dt><dd>{o.expected_close||"Não informada"}</dd></div></dl>
       {Object.values(o.niche_data||{}).some(v=>v!==""&&v!=null)&&<div className="flex flex-wrap gap-1">{Object.values(o.niche_data||{}).filter(v=>v!==""&&v!=null).slice(0,2).map((v,i)=><span key={i} className="rounded bg-secondary px-2 py-1 text-xs">{String(v)}</span>)}</div>}
-      <div className="mt-3 flex gap-2 border-t border-border pt-3"><select value={o.stage||""} onChange={e=>moveStage(o,e.target.value)} data-testid={`opp-stage-${o.id}`} className="h-8 min-w-0 flex-1 rounded-md border border-input bg-background px-2 text-[11px]" aria-label="Etapa da oportunidade">{!STAGES.some(x=>x.id===o.stage)&&<option value={o.stage||""}>Sem etapa conhecida</option>}{STAGES.map(x=><option key={x.id} value={x.id}>{x.label}</option>)}</select>{["proposta","venda"].includes(o.stage)&&<button onClick={()=>startProposal(o)} data-testid={`opp-proposal-${o.id}`} aria-label="Criar proposta estruturada" title="Criar proposta estruturada" className="flex h-8 w-8 items-center justify-center rounded-md border border-primary/30 text-primary"><Layers3 size={13}/></button>}{!o.project_id&&<button onClick={()=>convert(o)} data-testid={`opp-convert-${o.id}`} aria-label="Converter em venda ou projeto" title="Converter em venda/projeto" className="flex h-8 w-8 items-center justify-center rounded-md border border-primary/30 text-primary"><Zap size={13}/></button>}<button aria-label="Excluir oportunidade" onClick={()=>remove("opportunities",o.id)} data-testid={`opp-delete-${o.id}`} className="flex h-8 w-8 items-center justify-center rounded-md border border-border text-muted-foreground hover:text-destructive"><Trash2 size={13}/></button></div>
+      <div className="mt-3 flex gap-2 border-t border-border pt-3"><select value={o.stage||""} onChange={e=>moveStage(o,e.target.value)} data-testid={`opp-stage-${o.id}`} className="h-8 min-w-0 flex-1 rounded-md border border-input bg-background px-2 text-[11px]" aria-label="Etapa da oportunidade">{!STAGES.some(x=>x.id===o.stage)&&<option value={o.stage||""}>Sem etapa conhecida</option>}{STAGES.map(x=><option key={x.id} value={x.id}>{x.label}</option>)}</select>{!pilot&&["proposta","venda"].includes(o.stage)&&<button onClick={()=>startProposal(o)} data-testid={`opp-proposal-${o.id}`} aria-label="Criar proposta estruturada" title="Criar proposta estruturada" className="flex h-8 w-8 items-center justify-center rounded-md border border-primary/30 text-primary"><Layers3 size={13}/></button>}{!o.project_id&&<button onClick={()=>convert(o)} data-testid={`opp-convert-${o.id}`} aria-label="Converter em venda ou projeto" title="Converter em venda/projeto" className="flex h-8 w-8 items-center justify-center rounded-md border border-primary/30 text-primary"><Zap size={13}/></button>}<button aria-label="Excluir oportunidade" onClick={()=>remove("opportunities",o.id)} data-testid={`opp-delete-${o.id}`} className="flex h-8 w-8 items-center justify-center rounded-md border border-border text-muted-foreground hover:text-destructive"><Trash2 size={13}/></button></div>
     </article>)}
     {!visibleOpps.length&&<p className="atr-ops-box">{panelEmpty("pipeline","Nenhuma oportunidade nesta etapa. As propostas já cadastradas estão na aba Propostas.")}</p>}
   </section>}
@@ -101,7 +105,7 @@ export default function CRM(){
   </section>}
   {tab==="propostas"&&<section className="atr-ops atr-crm-cards" data-testid="crm-proposal-cards" aria-label="Propostas do Comercial">
     {filteredProposals.map(p=><article key={p.id} className="atr-ops-box"><div className="flex justify-between gap-2"><div><h3 className="text-sm font-semibold">{p.title||"Proposta"}</h3><small>{p.client_name||"Cliente não informado"}{p.number?` · #${p.number}`:""}</small></div><span className="rounded-full border border-primary/25 px-2 py-1 text-[10px] text-primary">{PROPOSAL_LABELS[p.status]||"Status não informado"}</span></div>
-      <dl><div><dt>Valor</dt><dd>{val(p.total)}</dd></div><div><dt>Validade</dt><dd>{p.valid_until||"Não informada"}</dd></div></dl>
+      <dl><div><dt>Valor</dt><dd>{pilot?(["BRL","EUR","USD"].includes(p.currency)&&p.total!=null?formatDocumentMoney(p.total,p.currency):"Não classificado"):val(p.total)}</dd></div><div><dt>Validade</dt><dd>{p.valid_until||"Não informada"}</dd></div></dl>
       <div className="flex flex-wrap gap-2"><button type="button" onClick={()=>openProposalDocument(p)} data-testid={`proposal-pdf-${p.id}`} className="atr-ops-link"><FileText size={13}/>Abrir documento</button>{p.status!=="approved"&&<button type="button" onClick={()=>approveProposal(p)} data-testid={`proposal-approve-${p.id}`} className="atr-ops-link"><CheckCircle2 size={13}/>Aprovar</button>}</div>
     </article>)}
     {!filteredProposals.length&&<p className="atr-ops-box">{panelEmpty("propostas","Nenhuma proposta neste filtro.")}</p>}
