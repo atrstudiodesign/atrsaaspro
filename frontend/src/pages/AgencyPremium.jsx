@@ -8,6 +8,7 @@ import {AgencyWorkspace} from "@/features/agency-pilot/AgencyWorkspace";
 import {scopedRows,granted} from "@/features/agency-pilot/premium-scope.mjs";
 
 const buildEnabled=process.env.REACT_APP_AGENCY_PREMIUM==="true";
+const pilotTenant=process.env.REACT_APP_AGENCY_PREMIUM_TENANT_ID;
 const fields=["id","title","client_id","client","stage","expected_close","value","currency"];
 const projectOpportunity=row=>Object.fromEntries(fields.map(k=>[k,row[k]]));
 
@@ -44,7 +45,7 @@ function AgencyForScope({user,accessToken}){
 }
 export default function AgencyPremium(){
  const {user,accessToken}=useAuth();
- if(!buildEnabled||user?.demo_active||!user?.id||!user?.tenant_id||!accessToken)return <p role="status">Gestão da Agência não disponível neste ambiente.</p>;
+ if(!buildEnabled||!pilotTenant||user?.tenant_id!==pilotTenant||user?.demo_active||!user?.id||!accessToken)return <p role="status">Gestão da Agência não disponível neste ambiente.</p>;
  // Never keep a previously granted view mounted across tenant or identity switches.
  return <AgencyForScope key={JSON.stringify([user.id,user.tenant_id])} user={user} accessToken={accessToken}/>;
 }

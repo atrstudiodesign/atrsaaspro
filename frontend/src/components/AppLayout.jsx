@@ -100,11 +100,11 @@ export default function AppLayout(){
   if(subscriptionLocked)return[{label:"Ativação",items:[{to:"/app/planos",label:"Planos e cobrança",icon:CreditCard,id:"planos"},{to:"/app/configuracoes",label:"Configurações",icon:Settings,id:"configuracoes"}]}];
   return GROUPS.map(group=>({...group,items:group.items.filter(item=>{
    if(item.id==="atr-shop"&&!canUseShop)return false;
-   const nicheAllows=(item.id==="gestao-agencia"&&process.env.REACT_APP_AGENCY_PREMIUM==="true"&&!user?.demo_active)||BASE_IDS.has(item.id)||(item.id==="propostas"&&allowed.has("crm"))||(item.id==="producao"&&niche==="industria")||allowed.has(item.id);
+   const nicheAllows=(item.id==="gestao-agencia"&&!!process.env.REACT_APP_AGENCY_PREMIUM_TENANT_ID&&user?.tenant_id===process.env.REACT_APP_AGENCY_PREMIUM_TENANT_ID&&process.env.REACT_APP_AGENCY_PREMIUM==="true"&&!user?.demo_active)||BASE_IDS.has(item.id)||(item.id==="propostas"&&allowed.has("crm"))||(item.id==="producao"&&niche==="industria")||allowed.has(item.id);
    const permission=NAV_PERMISSIONS[item.id],permissionAllows=!permission||user?.is_super_admin||effectivePermissions[permission]===true;
    return nicheAllows&&permissionAllows;
   }).map(item=>({...item,label:nicheLabel(niche,item.id,item.label)}))})).filter(group=>group.items.length);
- },[allowed,canUseShop,effectivePermissions,isClient,niche,subscriptionLocked,user?.is_super_admin,user?.demo_active]);
+ },[allowed,canUseShop,effectivePermissions,isClient,niche,subscriptionLocked,user?.is_super_admin,user?.demo_active,user?.tenant_id]);
  const launcherGroups=useMemo(()=>{
   if(isClient||subscriptionLocked)return [];
   const visible=groups.map(group=>({...group,items:group.items.filter(item=>item.id!=="dashboard")}));

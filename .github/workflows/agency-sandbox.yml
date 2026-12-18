@@ -13,7 +13,7 @@ permissions:
   contents: read
 jobs:
   real-auth:
-    if: github.head_ref == 'codex/agency-pilot-homologacao' || (github.event_name == 'workflow_dispatch' && github.ref_name == 'codex/agency-pilot-homologacao')
+    if: github.head_ref == 'codex/agency-atr-only-beta' || github.head_ref == 'codex/agency-pilot-homologacao' || (github.event_name == 'workflow_dispatch' && github.ref_name == 'codex/agency-pilot-homologacao')
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:

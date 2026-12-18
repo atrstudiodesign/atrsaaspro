@@ -9,7 +9,7 @@ permissions:
 
 jobs:
   browser:
-    if: github.head_ref == 'codex/agency-workspace-integrated-preview' || github.head_ref == 'codex/agency-release-candidate' || github.head_ref == 'codex/agency-pilot-homologacao'
+    if: github.head_ref == 'codex/agency-workspace-integrated-preview' || github.head_ref == 'codex/agency-release-candidate' || github.head_ref == 'codex/agency-pilot-homologacao' || github.head_ref == 'codex/agency-atr-only-beta'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -24,7 +24,7 @@ jobs:
         working-directory: frontend
         run: npx --yes yarn@1.22.19 install --frozen-lockfile --non-interactive
       - name: Validate audit summaries
-        run: node --test tests/agency-operational-audit.test.mjs tests/agency-offer.test.mjs tests/agency-premium-scope.test.mjs
+        run: node --test tests/agency-operational-audit.test.mjs tests/agency-offer.test.mjs tests/agency-premium-scope.test.mjs tests/agency-pilot-release.test.mjs
       - name: Compile app with isolated test settings
         working-directory: frontend
         env:
@@ -32,6 +32,7 @@ jobs:
           REACT_APP_AGENCY_PILOT_TENANT_ID: pilot-test
           REACT_APP_AGENCY_FINANCE: 'true'
           REACT_APP_AGENCY_PREMIUM: 'true'
+          REACT_APP_AGENCY_PREMIUM_TENANT_ID: 'pilot-test'
           REACT_APP_AGENCY_COMMERCIAL_AUDIT_AI: 'true'
           REACT_APP_SUPABASE_FUNCTIONS_URL: /mock
           GENERATE_SOURCEMAP: 'false'
