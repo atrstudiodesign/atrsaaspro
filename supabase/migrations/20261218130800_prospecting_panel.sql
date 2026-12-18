@@ -71,6 +71,10 @@ begin
  -- Align matching by native_value key and direct ID under one tenant transaction lock.
  perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended('prospecting:v1:'||p_tenant::text,0));
  if p_action='seed' then
+  if not (
+    exists (select 1 from public.tenant_memberships m where m.user_id=p_actor and m.tenant_id=p_tenant and m.is_active=true and m.role='owner')
+    or exists (select 1 from public.profiles p join public.super_admins a on a.user_id=p.id where p.id=p_actor and p.is_super_admin=true)
+  ) then raise exception using errcode='42501',message='Importação inicial reservada ao dono ou Super Admin.'; end if;
   insert into public.prospecting_imports(tenant_id,version,imported_by) values(p_tenant,p_tag,p_actor) on conflict do nothing;
   get diagnostics found_rows = row_count;
   if found_rows=0 then return jsonb_build_object('ok',true,'alreadyImported',true,'applied',0,'protected',0); end if;
