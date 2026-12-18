@@ -8,22 +8,23 @@ const D = /^\d{4}-\d{2}-\d{2}$/;
 const T = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
 const formats = ["feed","reel","story"];
 const fields = {
- baseline:["followers","following","views30","followerShare","date","instagram","notes","recentReelsMin","recentReelsMax","historicPlaysMin","historicPlaysMax"],
+ baseline:["followers","following","views30","followerShare","date","instagram","notes","recentReelsMin","recentReelsMax","historicPlaysMin","historicPlaysMax","reelViewsMin","reelViewsMax","olderReelViewsMin","olderReelViewsMax","whatsapp"],
  goals:["from","to","leads","followers","combined","notes","mode"],
  leads:["name","instagram","niche","product","stage","nextAction","date","notes"],
- posts:["title","url","date","views","likes","comments","viewsMin","viewsMax","approximate","niche","product","format","notes"],
+ posts:["title","url","date","views","likes","comments","viewsMin","viewsMax","approximate","approx","niche","product","format","notes"],
  schedules:["date","time","niche","product","caption","status","format","title","notes","url"],
  tasks:["date","time","type","description","status","url","notes"],
  scripts:["niche","title","message"],
- sprint:["date","title","done","notes","tasks","items"],
+ sprint:["date","title","done","notes","niche","tasks","items"],
  metrics:["date","followers","views","comments","dmSent","dmReplied","euQuero","leads","notes"],
- products:["name","price","url","notes","trial","trialDays","conditions","description"],
+ products:["name","price","url","notes","trial","trialDays","conditions","description","benefits"],
 };
-const numberFields = new Set(["followers","following","views30","followerShare","leads","combined","views","likes","comments","viewsMin","viewsMax","dmSent","dmReplied","euQuero","recentReelsMin","recentReelsMax","historicPlaysMin","historicPlaysMax","trialDays"]);
+const numberFields = new Set(["followers","following","views30","followerShare","leads","combined","views","likes","comments","viewsMin","viewsMax","dmSent","dmReplied","euQuero","recentReelsMin","recentReelsMax","historicPlaysMin","historicPlaysMax","reelViewsMin","reelViewsMax","olderReelViewsMin","olderReelViewsMax","trialDays"]);
 const isObject = v=>v !== null && typeof v==="object" && !Array.isArray(v);
 export class Invalid extends Error {}
 const reject=message=>{throw new Invalid(message);};
 export const blank=()=>Object.fromEntries(KINDS.map(k=>[k,[]]));
+export const canSeed=(membership,superRegistered)=>membership?.role==="owner"||superRegistered===true;
 export const authContextAllowed=(membership,superRegistered)=>membership?.role!=="client" && (membership?.is_active===true || superRegistered===true);
 function date(value){
  if(typeof value!=="string"||!D.test(value)||value.slice(0,4)<"1000")return false;
@@ -74,10 +75,12 @@ async function adapt(kind,input,source) {
    if(!url(value))reject("Use um link HTTPS válido.");
   } else if(field==="instagram"){
    if(!handle(value))reject("Perfil do Instagram inválido.");
-  } else if(field==="done"||field==="approximate"){
+  } else if(field==="done"||field==="approximate"||field==="approx"){
    if(typeof value!=="boolean")reject("Opção inválida em "+field+".");
   } else if(field==="price"){
    if(!((typeof value==="string"&&value.length<=300)||(typeof value==="number"&&Number.isFinite(value)&&value>=0)))reject("Preço inválido.");
+  } else if(field==="benefits"&&Array.isArray(value)){
+   if(value.length>20||value.some(item=>typeof item!=="string"||item.length>300))reject("Benefícios inválidos.");
   } else if((field==="tasks"||field==="items")&&kind==="sprint"){
    if(!Array.isArray(value)||value.length>40||value.some(item=>typeof item!=="string"||item.length>300))reject("Lista do sprint inválida.");
   } else if(typeof value!=="string"||value.length>4000){
