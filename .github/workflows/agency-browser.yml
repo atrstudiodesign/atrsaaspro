@@ -24,7 +24,7 @@ jobs:
         working-directory: frontend
         run: npx --yes yarn@1.22.19 install --frozen-lockfile --non-interactive
       - name: Validate audit summaries
-        run: node --test tests/agency-operational-audit.test.mjs
+        run: node --test tests/agency-operational-audit.test.mjs tests/agency-offer.test.mjs
       - name: Compile app with isolated test settings
         working-directory: frontend
         env:
