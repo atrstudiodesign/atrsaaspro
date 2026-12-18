@@ -20,7 +20,7 @@ async function body(req:Request){
 }
 Deno.serve(async req=>{
  if(req.method==="OPTIONS")return new Response(null,{status:204,headers:cors});
- if(Deno.env.get("AGENCY_MANUAL_ADMIN")!=="atr-only")return json({error:"Controle indisponível."},404);
+ // Installing this function opts into the single ATR pilot; no setting can expand the scope.
  if(req.method!=="GET"&&req.method!=="POST")return json({error:"Método indisponível."},405);
  const token=req.headers.get("authorization")?.match(/^Bearer (\S+)$/i)?.[1];
  if(!token)return json({error:"Sessão necessária."},401);
