@@ -5,6 +5,7 @@ import {formatDocumentMoney as money} from "@/lib/documents";
 import {agencyPilotEnabled} from "../agency-pilot/AgencyPilot";
 import {clientEconomics,monthlyDre,marketing,ote} from "./model.mjs";
 
+const googleMarketingEnabled=process.env.REACT_APP_AGENCY_GOOGLE_MARKETING==="true";
 const currencies=["BRL","EUR","USD"];
 const pct=n=>n===null?"Sem base suficiente":new Intl.NumberFormat("pt-BR",{style:"percent",maximumFractionDigits:2}).format(n);
 const decimal=n=>n===null?"Sem base suficiente":new Intl.NumberFormat("pt-BR",{maximumFractionDigits:2}).format(n);
@@ -45,7 +46,7 @@ function FinanceSimulators({tenantId,premium}){
    <Field label="Mês de referência"><input className={inputCls} type="month" value={f.month||""} onChange={e=>set("month",e.target.value)}/></Field>
    {config.fields.map(([key,label,type])=><Field key={key} label={label}><input className={inputCls} type={type==="text"?"text":"number"} min={type==="text"?undefined:0} max={type==="pct"?100:undefined} step={type==="count"?1:type==="text"?undefined:0.01} value={f[key]??""} onChange={e=>set(key,e.target.value)}/></Field>)}
   </div>
-  {premium&&config.id==="marketing"&&<AgencyGoogleMarketing key={tenantId+":"+String(f.month||"")} tenantId={tenantId} month={f.month||""}/>}
+  {googleMarketingEnabled&&premium&&config.id==="marketing"&&<AgencyGoogleMarketing key={tenantId+":"+String(f.month||"")} tenantId={tenantId} month={f.month||""}/>}
   <div aria-live="polite">{result?<dl className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">{result.map(([name,value])=><div className="rounded border border-border p-3" key={name}><dt>{name}</dt><dd className="font-semibold">{value}</dd></div>)}</dl>:<p className="text-sm text-muted-foreground">Preencha moeda, mês e os campos válidos para simular. No OTE, use meta maior que zero e taxas em ordem crescente ou iguais.</p>}</div>
  </section>;
 }
