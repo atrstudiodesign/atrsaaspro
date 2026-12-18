@@ -21,6 +21,13 @@ const PROPOSAL_LABELS={draft:"Rascunho",sent:"Enviada",approved:"Aprovada",rejec
 const emptyItem=()=>({service_id:"",description:"",quantity:1,unit_price:0});
 
 export default function CRM(){
+ const {user}=useAuth();
+ const scope=user?.tenant_id&&user?.id?JSON.stringify([user.tenant_id,user.id]):"";
+ // The whole page, including open modals and pending requests, belongs to one active identity.
+ return scope?<CRMForScope key={scope}/>:<p role="status">Selecione uma empresa ativa para abrir o CRM.</p>;
+}
+
+function CRMForScope(){
  const {user}=useAuth(),niche=user?.tenant?.niche_code||"servicos",profile=nicheProfile(niche),crmTitle=nicheLabel(niche,"crm","CRM");
  const {fields:opportunityFields,nicheName}=useNicheFields("opportunity_fields");
  const [params,setParams]=useSearchParams(),focus=originFocus(params,["lead","opportunity"]),focusId=focus?.id,focusType=focus?.kind;
@@ -64,7 +71,7 @@ export default function CRM(){
  const openProposalDocument=async p=>{try{const {data}=await http.get(`/commercial/proposals/${p.id}`);printStructuredProposal(data.proposal,data.items||[])}catch(err){toast.error(apiError(err.response?.data?.error,"Não foi possível abrir a proposta."))}},approveProposal=async p=>{try{await http.post(`/commercial/proposals/${p.id}/approve`);toast.success("Proposta aprovada e fluxo de venda liberado");await load()}catch(err){toast.error(apiError(err.response?.data?.error,"Não foi possível aprovar a proposta."))}};
  return <div data-testid="crm-page" className="rise space-y-6">
   <PageHeader title={crmTitle} subtitle={`${profile.tagline}. Do lead à proposta, venda, projeto e faturamento com dados comerciais específicos do nicho.`} action={<div className="flex flex-wrap gap-2"><button onClick={()=>setOpenLead(true)} data-testid="new-lead-button" className="inline-flex h-10 items-center gap-2 rounded-md border border-border bg-card px-4 text-sm font-semibold hover:bg-secondary"><Plus size={15}/> Novo lead</button><button onClick={()=>setOpenOpp(true)} data-testid="new-opportunity-button" className="inline-flex h-10 items-center gap-2 rounded-md bg-primary px-4 text-sm font-semibold text-primary-foreground"><Plus size={15}/> Nova oportunidade</button></div>}/>
-  {pilot&&<AgencyWorkspace key={JSON.stringify([user.tenant_id,user.id])} user={user} opportunities={opps} stages={STAGES} loading={loading} available={sources.pipeline===true}/>}
+  {pilot&&<AgencyWorkspace key={JSON.stringify([user.tenant_id,user.id])} user={user} opportunities={opps} stages={STAGES} loading={loading} available={sources.pipeline===true} leadsCount={sources.leads===true?leads.length:null} proposalsCount={sources.propostas===true?proposals.length:null}/>}
   <ModuleOverview title="Central Comercial" loading={loading} actionLabel="Ir para a carteira"
     description="Resumo dos registros filtrados pela busca. Valor do pipeline não equivale a receita recebida."
     cards={[...(pilot?[]:[["Pipeline em aberto",sources.pipeline?brlFull(pipeline.open):null],["Vendas registradas",sources.pipeline?brlFull(pipeline.won):null]]),["Leads qualificados",sources.leads?filteredLeads.filter(l=>l.status==="qualificado").length:null],["Propostas formais",sources.propostas?filteredProposals.length:null]]}>
