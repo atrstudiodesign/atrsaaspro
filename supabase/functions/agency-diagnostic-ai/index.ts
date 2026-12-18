@@ -45,9 +45,11 @@ Deno.serve(async req=>{
    input,
    reserve:async()=>{const {data,error}=await db.rpc("reserve_agency_diagnostic_ai_v1",{p_tenant_id:tenant});if(error)throw error;return data;},
    generate:async (data:NonNullable<ReturnType<typeof buildModelInput>>)=>{
+    const responseSchema={type:"OBJECT",required:["choices"],properties:{choices:{type:"ARRAY",items:{type:"OBJECT",required:["pillar","code"],properties:{pillar:{type:"STRING"},code:{type:"STRING"}}}}}};
+    const generationConfig={temperature:0,maxOutputTokens:1024,responseMimeType:"application/json",responseSchema};
     const response=await fetch("https://generativelanguage.googleapis.com/v1beta/models/"+encodeURIComponent(model)+":generateContent",{
      method:"POST",signal:AbortSignal.timeout(12000),headers:{"Content-Type":"application/json","x-goog-api-key":key},
-     body:JSON.stringify({contents:[{parts:[{text:"Use somente estas notas de um diagnóstico. Escolha um código dentre as opções de cada pilar solicitado. Retorne somente escolhas em JSON. Dados: "+JSON.stringify(data)}]}],generationConfig:{temperature:0,maxOutputTokens:1024,responseMimeType:"application/json",responseSchema:{type:"OBJECT",required:["choices"],properties:{choices:{type:"ARRAY",items:{type:"OBJECT",required:["pillar","code"],properties:{pillar:{type:"STRING"},code:{type:"STRING"}}}}}}})
+     body:JSON.stringify({contents:[{parts:[{text:"Use somente estas notas de um diagnóstico. Escolha um código dentre as opções de cada pilar solicitado. Retorne somente escolhas em JSON. Dados: "+JSON.stringify(data)}]}],generationConfig})
     });
     if(!response.ok)throw new Error("provider_unavailable");
     const dataResponse=await response.json();
