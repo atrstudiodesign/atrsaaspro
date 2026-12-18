@@ -19,6 +19,12 @@ base=f'http://127.0.0.1:{server.server_port}'
 role='owner'
 finance=True
 tenant='pilot-test'
+evidence=Path(os.environ['AGENCY_VISUAL_DIR']) if os.environ.get('AGENCY_VISUAL_DIR') else None
+if evidence: evidence.mkdir(parents=True,exist_ok=True)
+def screenshot(p,name):
+ if evidence:
+  p.evaluate('document.activeElement?.blur()')
+  p.screenshot(path=str(evidence / (name+'.png')),animations='disabled',full_page=True)
 saved=[]
 proposals={}
 reads=[]
@@ -60,18 +66,23 @@ with sync_playwright() as pw:
   p.on("pageerror",lambda e: print("PAGE ERROR",e))
   p.goto(base+path)
   return p
- p=page()
- p.get_by_role('heading',name='Gestão da Agência').wait_for()
- selector=p.locator('#gestao-agencia').get_by_role('combobox',name='Oportunidade',exact=True)
- selector.wait_for(timeout=10000)
- assert selector.locator('option[value="test-opp"]').count()==1, p.locator('#gestao-agencia').inner_text()
- selector.select_option('test-opp')
- p.get_by_label('Moeda da oportunidade').select_option('EUR')
- p.get_by_label('Probabilidade base (%)').fill('50')
- for label,value in [('Horas','3'),('Custo por hora','100'),('Terceiros','90'),('Rateio','0'),('Taxas (%)','5'),('Margem-alvo (%)','30')]:
-  p.get_by_label(label,exact=True).fill(value)
- p.get_by_label('Periodicidade').select_option('monthly')
- p.get_by_label('Parcelas no ciclo (1–36)').fill('2')
+ def configure(p):
+  p.get_by_role('heading',name='Gestão da Agência').wait_for()
+  selector=p.locator('#gestao-agencia').get_by_role('combobox',name='Oportunidade',exact=True)
+  selector.wait_for(timeout=10000)
+  assert selector.locator('option[value="test-opp"]').count()==1, p.locator('#gestao-agencia').inner_text()
+  selector.select_option('test-opp')
+  p.get_by_label('Moeda da oportunidade').select_option('EUR')
+  p.get_by_label('Probabilidade base (%)').fill('50')
+  for label,value in [('Horas','3'),('Custo por hora','100'),('Terceiros','90'),('Rateio','0'),('Taxas (%)','5'),('Margem-alvo (%)','30')]:
+   p.get_by_label(label,exact=True).fill(value)
+  p.get_by_label('Periodicidade').select_option('monthly')
+  p.get_by_label('Parcelas no ciclo (1–36)').fill('2')
+ p=page(viewport={'width':1440,'height':1050})
+ configure(p)
+ assert p.get_by_text('600,00 €',exact=True).first.is_visible()
+ assert not p.locator('.agency-legacy').evaluate('(node)=>node.open')
+ screenshot(p,'ATR-Gestao-da-Agencia-desktop')
  p.get_by_role('button',name='Revisar proposta em rascunho').click()
  p.get_by_test_id('save-proposal-button').wait_for()
  assert not saved, saved
@@ -105,6 +116,16 @@ with sync_playwright() as pw:
  p=page('/app/propostas',{'width':390,'height':844})
  validate_preview(p,'mobile')
  assert len(saved)==1 and len(reads)==2, (len(saved),reads)
+ p.close()
+ p=page(viewport={'width':390,'height':844})
+ configure(p)
+ assert p.locator('#gestao-agencia').evaluate('(node)=>node.scrollWidth <= node.clientWidth+1')
+ assert p.get_by_text('600,00 €',exact=True).first.is_visible()
+ screenshot(p,'ATR-Gestao-da-Agencia-mobile')
+ p.get_by_role('button',name='Revisar proposta em rascunho').click()
+ p.get_by_test_id('save-proposal-button').wait_for()
+ assert len(saved)==1, saved
+ print('mock browser: mobile pricing, no horizontal overflow and safe draft handoff')
  p.close()
  p=page()
  p.get_by_role('navigation',name='Gestão da Agência').wait_for()

@@ -1,4 +1,5 @@
 import {useState} from "react";
+import {CheckCircle2,ChevronDown,FileText,TrendingUp,Wallet} from "lucide-react";
 import {useNavigate} from "react-router-dom";
 import {Field,inputCls} from "@/components/ui-kit";
 import {formatDocumentMoney as money} from "@/lib/documents";
@@ -21,33 +22,71 @@ export function AgencyPilot({tenantId,opportunities,stages,loading,available}){
  const count=Number(installments);
  const ready=available&&row&&result&&validCurrency(currency)&&cycle&&Number.isInteger(count)&&count>=1&&count<=36;
  const rows=opportunities.filter(x=>x.stage!=="perdido");
- return <section id="gestao-agencia" aria-labelledby="agency-heading" className="space-y-4 rounded-xl border border-border bg-card p-4 sm:p-6">
-  <div><p className="text-xs font-semibold uppercase tracking-wide text-primary">Piloto interno</p><h2 id="agency-heading" className="text-xl font-bold">Gestão da Agência</h2>
-  <p className="text-sm text-muted-foreground">Pipeline por moeda e simulação de preço. Premissas temporárias, sem alterar o CRM ou o financeiro.</p></div>
-  {loading?<p role="status">Carregando oportunidades…</p>:!available?<p role="status">Não foi possível consultar o CRM.</p>:<>
-  <div className="grid gap-3 md:grid-cols-2">
-   <Field label="Oportunidade"><select aria-label="Oportunidade" className={inputCls} value={choice} onChange={e=>{setChoice(e.target.value);setCost({});setCycle("");setInstallments("");}}><option value="">Selecione no CRM</option>{rows.map(o=><option key={o.id} value={o.id}>{o.title} · {o.client||"Cliente a confirmar"}</option>)}</select></Field>
-   <Field label="Cenário"><select className={inputCls} value={scenario} onChange={e=>setScenario(e.target.value)}><option value="conservative">Conservador (−15 p.p.)</option><option value="base">Base</option><option value="optimistic">Otimista (+15 p.p.)</option></select></Field>
+ const month=String(row?.expected_close||"").slice(0,7);
+ const selectedSummary=row?summary.cells.find(c=>c.currency===currency&&c.month===month):summary.cells.length===1?summary.cells[0]:null;
+ const moneyValue=(cents,unit)=>money(cents/100,unit);
+ const priced=result&&validCurrency(currency);
+ const showCount=Number.isInteger(count)&&count>=1&&count<=36;
+ const cents=priced?Math.round(result.price*100):0;
+ const unit=showCount?Math.floor(cents/count):0;
+ const rest=showCount?cents%count:0;
+ const parcel=showCount&&priced?(rest?`${count-rest} × ${moneyValue(unit,currency)} + ${rest} × ${moneyValue(unit+1,currency)}`:`${count} × ${moneyValue(unit,currency)}`):null;
+ const field=(key)=><Field key={key} label={costFields[key]}><input aria-label={costFields[key]} className={inputCls} type="number" min="0" step="0.01" value={cost[key]??""} onChange={e=>setCost({...cost,[key]:e.target.value})}/></Field>;
+ const focus=selectedSummary?`${selectedSummary.month.split("-").reverse().join("/")} · ${selectedSummary.currency}`:"Por período e moeda";
+ return <section id="gestao-agencia" aria-label="Pipeline e precificação" className="agency-pilot">
+  <div className="agency-metrics" aria-label="Resumo do pipeline">
+   <Metric icon={TrendingUp} title="Previsão ponderada" value={selectedSummary?moneyValue(selectedSummary.forecastCents,selectedSummary.currency):"—"} detail={focus}/>
+   <Metric icon={CheckCircle2} title="Vendas ganhas" value={selectedSummary?moneyValue(selectedSummary.wonCents,selectedSummary.currency):"—"} detail={focus}/>
+   <Metric icon={Wallet} title="Recebido" value="Indisponível" detail="Sem vínculo de liquidação validado"/>
   </div>
-  {row&&<div className="grid gap-3 md:grid-cols-2">
-   <p className="text-sm">Fecho previsto: {row.expected_close||"Não informado"} · Etapa: {stages.find(x=>x.id===row.stage)?.label||"Não informada"}</p>
-   <Field label="Moeda da oportunidade"><select aria-label="Moeda da oportunidade" className={inputCls} value={validCurrency(currency)?currency:""} onChange={e=>{setCost({});setOverride("currency",e.target.value||null)}}><option value="">Moeda não classificada</option>{currencies.map(c=><option key={c}>{c}</option>)}</select></Field>
-   {row.value!==null&&row.value!==undefined&&row.value!==""&&<p className="text-sm">Valor informado: {validCurrency(currency)?money(Number(row.value),currency):`${row.value} (moeda não classificada)`}</p>}
-   {row.stage!=="venda"&&<Field label="Probabilidade base (%)"><input aria-label="Probabilidade base (%)" className={inputCls} type="number" min="0" max="100" value={current.probability??""} onChange={e=>setOverride("probability",e.target.value)}/></Field>}
-  </div>}
-  <div className="grid gap-2 md:grid-cols-2">{summary.cells.map(c=><div className="rounded-md border border-border p-3" key={c.month+c.currency}><strong>{c.month} · {c.currency}</strong><p>Previsto ponderado: {money(c.forecastCents/100,c.currency)}</p><p>Ganho: {money(c.wonCents/100,c.currency)}</p></div>)}</div>
-  {!summary.cells.length&&<p className="text-sm">Sem valores classificados para previsão.</p>}
-  {!!summary.excluded.length&&<p className="text-sm">{summary.excluded.length} fora dos totais por falta de moeda, mês, valor ou probabilidade válidos.</p>}
-  <p className="text-sm text-muted-foreground">Recebido: indisponível por oportunidade, sem vínculo de liquidação validado.</p>
-  <div className="space-y-3 border-t border-border pt-4"><h3 className="font-bold">Precificação</h3>
-   <p className="text-sm text-muted-foreground">Informe todos os custos na mesma moeda. Digite 0 para itens não aplicáveis.</p>
-   <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">{Object.entries(costFields).map(([key,label])=><Field key={key} label={label}><input aria-label={label} className={inputCls} type="number" min="0" step="0.01" value={cost[key]??""} onChange={e=>setCost({...cost,[key]:e.target.value})}/></Field>)}</div>
-   {result&&validCurrency(currency)?<p aria-live="polite">Mínimo: {money(result.minimum,currency)} · Recomendado: <strong>{money(result.price,currency)}</strong> · Resultado estimado: {money(result.profit,currency)} ({(100*result.profit/result.price).toFixed(2)}%)</p>:<p className="text-sm">Selecione uma oportunidade e sua moeda. Informe custos válidos e mantenha taxas + margem abaixo de 100%.</p>}
-   <div className="grid gap-3 sm:grid-cols-2">
-    <Field label="Periodicidade"><select aria-label="Periodicidade" value={cycle} className={inputCls} onChange={e=>setCycle(e.target.value)}><option value="">Selecione</option><option value="unique">Pagamento único</option><option value="monthly">Mensal</option></select></Field>
-    <Field label="Parcelas no ciclo (1–36)"><input aria-label="Parcelas no ciclo (1–36)" className={inputCls} type="number" min="1" max="36" value={installments} onChange={e=>setInstallments(e.target.value)}/></Field>
+  {loading?<p className="agency-notice" role="status">Carregando oportunidades…</p>:!available?<p className="agency-notice" role="status">Não foi possível consultar o CRM.</p>:<>
+  <div className="agency-studio">
+   <div className="agency-inputs">
+    <div className="agency-card">
+     <BlockTitle number="01" title="Oportunidade" text="Escolha um negócio do CRM e revise a previsão."/>
+     <div className="agency-grid-two">
+      <Field label="Oportunidade"><select aria-label="Oportunidade" className={inputCls} value={choice} onChange={e=>{setChoice(e.target.value);setCost({});setCycle("");setInstallments("");}}><option value="">Selecione no CRM</option>{rows.map(o=><option key={o.id} value={o.id}>{o.title} · {o.client||"Cliente a confirmar"}</option>)}</select></Field>
+      <Field label="Cenário"><select aria-label="Cenário" className={inputCls} value={scenario} onChange={e=>setScenario(e.target.value)}><option value="conservative">Conservador (−15 p.p.)</option><option value="base">Base</option><option value="optimistic">Otimista (+15 p.p.)</option></select></Field>
+      {row&&<>
+       <Field label="Moeda da oportunidade"><select aria-label="Moeda da oportunidade" className={inputCls} value={validCurrency(currency)?currency:""} onChange={e=>{setCost({});setOverride("currency",e.target.value||null)}}><option value="">Moeda não classificada</option>{currencies.map(c=><option key={c}>{c}</option>)}</select></Field>
+       {row.stage!=="venda"&&<Field label="Probabilidade base (%)"><input aria-label="Probabilidade base (%)" className={inputCls} type="number" min="0" max="100" value={current.probability??""} onChange={e=>setOverride("probability",e.target.value)}/></Field>}
+      </>}
+     </div>
+     {row&&<p className="agency-opportunity"><span>{stages.find(x=>x.id===row.stage)?.label||"Sem etapa"}</span><span>{row.expected_close?row.expected_close.split("-").reverse().join("/"):"Fecho não informado"}</span>{row.value!=null&&row.value!==""&&<strong>{validCurrency(currency)?money(Number(row.value),currency):`${row.value} (sem moeda)`}</strong>}</p>}
+    </div>
+    <div className="agency-card">
+     <BlockTitle number="02" title="Precificação" text="Use a mesma moeda em todos os campos. Informe zero quando não se aplicar."/>
+     <div className="agency-grid-three">{["hours","hourCost","margin","thirdParty","allocated","fee"].map(field)}</div>
+    </div>
    </div>
-   <button type="button" disabled={!ready} className="rounded-md bg-primary px-4 py-2 font-semibold text-primary-foreground disabled:opacity-50" onClick={()=>navigate("/app/propostas",{state:{agencySeed:{tenantId,opportunityId:row.id,currency,price:result.price,cycle,installments:count}}})}>Revisar proposta em rascunho</button>
-  </div></>}
+   <aside className="agency-card agency-result" aria-label="Resumo da proposta">
+    <BlockTitle number="03" title="Resumo da proposta" text="Pronto para revisar no editor, sem enviar ou cobrar."/>
+    <div className="agency-recommendation" aria-live="polite">
+     <span>Preço recomendado</span>
+     <strong>{priced?money(result.price,currency):"—"}</strong>
+     <small>{priced?`Mínimo ${money(result.minimum,currency)} · Margem ${(100*result.profit/result.price).toLocaleString("pt-BR",{maximumFractionDigits:2})}%`:"Preencha custos, moeda e margem para calcular."}</small>
+    </div>
+    <div className="agency-grid-two">
+     <Field label="Periodicidade"><select aria-label="Periodicidade" value={cycle} className={inputCls} onChange={e=>setCycle(e.target.value)}><option value="">Selecione</option><option value="unique">Pagamento único</option><option value="monthly">Mensal</option></select></Field>
+     <Field label="Parcelas no ciclo (1–36)"><input aria-label="Parcelas no ciclo (1–36)" className={inputCls} type="number" min="1" max="36" value={installments} onChange={e=>setInstallments(e.target.value)}/></Field>
+    </div>
+    {parcel&&<p className="agency-parcel">{parcel} <small>{cycle==="monthly"?"por ciclo mensal":"sem juros"}</small></p>}
+    <button type="button" disabled={!ready} className="agency-action" onClick={()=>navigate("/app/propostas",{state:{agencySeed:{tenantId,opportunityId:row.id,currency,price:result.price,cycle,installments:count}}})}><FileText aria-hidden="true" size={17}/> Revisar proposta em rascunho</button>
+   </aside>
+  </div>
+  <details className="agency-detail">
+   <summary><ChevronDown size={17} aria-hidden="true"/> Previsões por período e moeda</summary>
+   <div className="agency-detail-body">
+    {summary.cells.length?<div className="agency-forecast-list">{summary.cells.map(c=><div key={c.month+c.currency}><strong>{c.month.split("-").reverse().join("/")} · {c.currency}</strong><span>Previsto {moneyValue(c.forecastCents,c.currency)}</span><span>Ganho {moneyValue(c.wonCents,c.currency)}</span></div>)}</div>:<p>Sem valores classificados para previsão.</p>}
+    {!!summary.excluded.length&&<p>{summary.excluded.length} fora dos totais por falta de moeda, mês, valor ou probabilidade válidos.</p>}
+   </div>
+  </details>
+  </>}
  </section>
+}
+function Metric({icon:Icon,title,value,detail}){
+ return <div className="agency-metric"><Icon aria-hidden="true" size={18}/><div><span>{title}</span><strong>{value}</strong><small>{detail}</small></div></div>;
+}
+function BlockTitle({number,title,text}){
+ return <header className="agency-block-title"><span aria-hidden="true">{number}</span><div><h3>{title}</h3><p>{text}</p></div></header>;
 }

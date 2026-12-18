@@ -1,11 +1,13 @@
 import {useState} from "react";
+import {BookOpen,ChartNoAxesCombined,ClipboardCheck,LayoutGrid,LineChart} from "lucide-react";
+import "./agency-workspace.css";
 import {AgencyPilot} from "@/features/agency-pilot/AgencyPilot";
 import {AgencyDiagnostic} from "@/features/agency-diagnostic/AgencyDiagnostic";
 import AgencyAcademy from "@/features/agency-academy/AgencyAcademy";
 import {courseForPillar} from "@/features/agency-academy/model.mjs";
 import {AgencyFinance,agencyFinanceEnabled} from "@/features/agency-finance/AgencyFinance";
 
-const sections=[["pipeline","Pipeline e Precificação"],["simuladores","Simuladores"],["diagnostico","Diagnóstico"],["academia","Academia e Criativos"]];
+const sections=[["pipeline","Pipeline e Precificação",LineChart],["simuladores","Simuladores",ChartNoAxesCombined],["diagnostico","Diagnóstico",ClipboardCheck],["academia","Academia e Criativos",BookOpen]];
 export function AgencyWorkspace({user,...pipelineProps}){
  const [section,setSection]=useState("pipeline");
  const financeAllowed=agencyFinanceEnabled(user);
@@ -19,9 +21,10 @@ export function AgencyWorkspace({user,...pipelineProps}){
    setSection("academia");
    requestAnimationFrame(()=>document.getElementById(id)?.scrollIntoView({block:"start"}));
  };
- return <div className="space-y-3" onClickCapture={openAcademyLink}>
-  <nav aria-label="Gestão da Agência" className="flex flex-wrap gap-2 rounded-xl border border-border bg-card p-3">
-   {sections.filter(([key])=>key!=="simuladores"||financeAllowed).map(([key,label])=><button className={`rounded-md px-3 py-2 text-sm font-medium ${section===key?"bg-primary text-primary-foreground":"border border-border hover:bg-secondary"}`} type="button" key={key} aria-pressed={section===key} aria-controls={`agency-${key}`} onClick={()=>setSection(key)}>{label}</button>)}
+ return <div className="agency-workspace" onClickCapture={openAcademyLink} data-testid="agency-workspace">
+  <header className="agency-hero"><div><p className="agency-kicker"><LayoutGrid size={14} aria-hidden="true"/> Comercial ATR</p><h2>Gestão da Agência</h2><p>Preveja vendas, calcule preços e revise propostas no mesmo painel.</p></div><span className="agency-tag">Piloto interno</span></header>
+  <nav aria-label="Gestão da Agência" className="agency-tabs">
+   {sections.filter(([key])=>key!=="simuladores"||financeAllowed).map(([key,label,Icon])=><button type="button" key={key} aria-pressed={section===key} aria-controls={`agency-${key}`} onClick={()=>setSection(key)}><Icon size={16} aria-hidden="true"/>{label}</button>)}
   </nav>
   <div id="agency-pipeline" hidden={section!=="pipeline"}><AgencyPilot tenantId={user.tenant_id} {...pipelineProps}/></div>
   <div id="agency-simuladores" hidden={section!=="simuladores"}>{financeAllowed&&<AgencyFinance user={user}/>}</div>
