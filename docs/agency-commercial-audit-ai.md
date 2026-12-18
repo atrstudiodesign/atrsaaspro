@@ -1,0 +1,10 @@
+# IA de Auditoria Comercial (opcional)
+ 
+Complementa a auditoria manual e não corrige, cobra, publica ou grava oportunidades. O código permanece desativado por padrão.
+
+- Endpoint POST /functions/v1/agency-commercial-audit-ai com Bearer e application/json. Corpo exato: {"confirm":true}, até 64 bytes. Não aceita parâmetros de URL, empresa, texto ou dados de CRM. Exibir confirmação explícita antes do envio. O usuário precisa de vínculo interno ativo, acesso ao módulo e crm.write.
+- Sucesso: {"action":null} se não houver nenhuma das pendências cobertas, ou {"action":{"code":"NO_CLOSE_DATE","title":"…","detail":"…"}}. Outros códigos elegíveis são NO_LINKED_CLIENT e NO_POSITIVE_VALUE. Os textos exibidos são definidos pelo sistema; nenhuma instrução retornada pelo provedor é executada.
+- A consulta server-side filtra pela empresa validada, cobre somente oportunidades abertas e verifica previsão de fechamento, vínculo com cliente e valor comercial positivo. Não consulta recebimentos, moedas, nomes, contatos, notas, custos ou documento de cliente. O provedor recebe apenas códigos de problemas presentes e faixas de quantidades (BAIXA, MEDIA, ALTA), nunca contagem exata, nome/ID de empresa ou registros.
+- Limites independentes do diagnóstico: 2 consultas/usuário/minuto e 10/empresa/minuto no servidor; até 3 tentativas de geração/empresa/dia UTC. Tentativa é reservada antes de chamar o provedor. Se não houver pendência, não usa tentativa diária. Falhas após reserva contam; não há repetição automática. As tabelas de controle não têm acesso direto de usuários.
+- Gate no servidor: AGENCY_ACCESS_MODE=entitlement e AGENCY_COMMERCIAL_AUDIT_AI=true. O ambiente deve ter AGENCY_COMMERCIAL_AUDIT_GEMINI_MODEL e AGENCY_COMMERCIAL_AUDIT_GEMINI_KEY válidos, nunca embutidos no frontend. A rota continua bloqueada sem configuração.
+- Antes de habilitar: homologar a migração ainda não aplicada, papéis/isolamento e concorrência em banco descartável, login em duas empresas e conversa de consentimento, CORS/limites de gateway e custo aprovado para a configuração específica. Os testes daqui contêm somente dados fictícios e provedor simulado.

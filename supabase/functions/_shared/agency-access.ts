@@ -1,6 +1,6 @@
 import {createClient} from "https://esm.sh/@supabase/supabase-js@2";
 
-type AgencyScope = "status" | "history_read" | "history_write" | "diagnostic_ai";
+type AgencyScope = "status" | "history_read" | "history_write" | "diagnostic_ai" | "commercial_audit_ai";
 type AgencyPermission = "crm.read" | "crm.write";
 type VerifyResult = {status:401|403|429|503} | {status:200;tenantId:string};
 const uuid=/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
