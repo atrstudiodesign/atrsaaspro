@@ -4,6 +4,7 @@ import {
   ArrowRight, Menu, X, CheckCircle2, Play, ShieldCheck, LayoutDashboard,
   Users, FolderKanban, Boxes, ShoppingCart, Wallet, BarChart3, Building2,
   ChevronDown, Globe2, MessageCircle, Sparkles, TrendingUp, ClipboardList,
+  Store, Truck, BriefcaseBusiness, Factory, Wrench,
 } from "lucide-react";
 import { AtrLogo } from "@/components/Brand";
 import ActivationCampaign from "@/components/ActivationCampaign";
@@ -17,12 +18,13 @@ import AgencyOffer from "@/components/AgencyOffer";
  */
 
 const BASE_PRICE_BRL = 29.9;
+const PLAN_PRICES_BRL = [29.9, 49.9, 79.9]; // Essencial, Profissional, Completo (/planos)
 const FALLBACK_RATES = { USD: 5.6807, EUR: 6.0664 }; // PTAX 18/12/2026
 const WHATSAPP_NUMBER = "5511939026928";
 
 const COPY = {
   "pt-BR": {
-    nav: ["Soluções", "Recursos", "Preço", "Dúvidas"],
+    nav: ["Soluções", "Recursos", "Plataforma", "Na prática", "Preço", "Dúvidas"],
     login: "Entrar", start: "Começar agora", plans: "Planos",
     eyebrow: "ATR SAAS PRO · GESTÃO EMPRESARIAL",
     h1a: "Seu negócio", h1b: "mais organizado,", h1c: "produtivo e lucrativo.",
@@ -83,14 +85,32 @@ const COPY = {
     footerCols: [
       ["Plataforma", [["Funcionalidades", "/funcionalidades"], ["Segmentos", "/solucoes"], ["Multiempresa", "/multiempresas"], ["Segurança e banco de dados", "/seguranca"], ["Planos e preços", "/planos"]]],
       ["Políticas e legislação", [["Central de políticas", "/politicas"], ["Termos de uso", "/termos"], ["Licença de uso", "/licenca"], ["Política de assinaturas", "/assinaturas"], ["Privacidade e LGPD", "/privacidade"], ["Aviso legal", "/aviso-legal"]]],
-      ["Suporte e acesso", [["FAQ detalhado", "/faq"], ["Área do cliente", "/login"], ["Criar conta", "/registrar"]]],
+      ["Suporte e acesso", [["FAQ detalhado", "/faq"], ["Dúvidas frequentes", "#duvidas"], ["Área do cliente", "/login"], ["Criar conta", "/registrar"]]],
     ],
+    platformEyebrow: "Plataforma completa", platformTitle: "Da oportunidade ao resultado financeiro.",
+    platformText: "Centralize dados, processos e decisões em módulos conectados, mantendo permissões adequadas para cada equipe.",
+    modules: ["Dashboard executivo", "CRM e oportunidades", "Propostas e contratos", "Projetos e tarefas", "Produção e kanban", "Estoque e movimentações", "Compras e aprovações", "Financeiro e rentabilidade", "Documentos", "Clientes e portal", "Equipe e permissões", "Automações e WhatsApp"],
+    startNow: "Comece agora",
+    segmentsTitle: "Empresas de diferentes segmentos",
+    segments: ["Varejo", "Distribuição", "Serviços", "Indústria", "E-commerce", "Assistência técnica", "Consultorias"],
+    fromPrice: "a partir de",
+    plansEyebrow: "Planos e preços", plansTitle: "Planos para cada etapa da sua empresa.",
+    plansText: "Comece pelo Essencial, com preço inicial e fidelidade de 12 meses, e evolua conforme a operação cresce. Todos com 30 dias grátis para conhecer a plataforma.",
+    plans: [
+      ["Essencial", ["CRM e relacionamento", "Projetos e tarefas", "Financeiro", "Atendimento"], "Até 2 usuários e 1 empresa*"],
+      ["Profissional", ["Tudo do Essencial", "Compras e estoque", "WhatsApp integrado quando configurado", "Automações quando habilitadas"], "Até 5 usuários e 3 empresas*"],
+      ["Completo", ["Módulos do nicho habilitados", "Automação avançada", "Portal do cliente quando disponível", "Atendimento prioritário conforme contratação"], "Até 10 usuários e 10 empresas*"],
+    ],
+    planConditions: ["Cobrança mensal via Asaas.", "A liberação depende de confirmação, nicho e permissões.", "Terceiros, WhatsApp e personalizações podem exigir contratação adicional.", "* Limites conforme o catálogo de planos."],
+    seePlans: "Ver detalhes em Planos", createAccount: "Criar conta",
+    techTitle: "Tecnologias identificadas no projeto", asaasLabel: "Asaas · Cobranças",
+    techNotes: ["As marcas pertencem aos respectivos titulares. A menção identifica tecnologias utilizadas no projeto e não implica endosso, certificação ou garantia das empresas citadas.", "Configurações e fornecedores podem variar."],
     rights: "Todos os direitos reservados.", policies: "Políticas e transparência",
     developed: "Desenvolvido por ATR Studio",
     waMessage: (price) => `EU QUERO o ATR SaaS Pro por ${price}/mês com fidelidade de 12 meses e 30 dias grátis`,
   },
   en: {
-    nav: ["Solutions", "Features", "Pricing", "FAQ"],
+    nav: ["Solutions", "Features", "Platform", "In practice", "Pricing", "FAQ"],
     login: "Sign in", start: "Start now", plans: "Plans",
     eyebrow: "ATR SAAS PRO · BUSINESS MANAGEMENT",
     h1a: "Your business,", h1b: "more organized,", h1c: "productive and profitable.",
@@ -151,14 +171,32 @@ const COPY = {
     footerCols: [
       ["Platform", [["Features", "/funcionalidades"], ["Segments", "/solucoes"], ["Multi-company", "/multiempresas"], ["Security & database", "/seguranca"], ["Plans & pricing", "/planos"]]],
       ["Policies & legal", [["Policy center", "/politicas"], ["Terms of use", "/termos"], ["License", "/licenca"], ["Subscription policy", "/assinaturas"], ["Privacy & LGPD", "/privacidade"], ["Legal notice", "/aviso-legal"]]],
-      ["Support & access", [["Detailed FAQ", "/faq"], ["Customer area", "/login"], ["Create account", "/registrar"]]],
+      ["Support & access", [["Detailed FAQ", "/faq"], ["Frequent questions", "#duvidas"], ["Customer area", "/login"], ["Create account", "/registrar"]]],
     ],
+    platformEyebrow: "Complete platform", platformTitle: "From opportunity to financial results.",
+    platformText: "Centralize data, processes and decisions in connected modules, with the right permissions for every team.",
+    modules: ["Executive dashboard", "CRM & opportunities", "Proposals & contracts", "Projects & tasks", "Production & kanban", "Inventory & movements", "Purchasing & approvals", "Finance & profitability", "Documents", "Customers & portal", "Team & permissions", "Automations & WhatsApp"],
+    startNow: "Start now",
+    segmentsTitle: "Companies from different segments",
+    segments: ["Retail", "Distribution", "Services", "Industry", "E-commerce", "Technical assistance", "Consultancies"],
+    fromPrice: "from",
+    plansEyebrow: "Plans & pricing", plansTitle: "Plans for every stage of your company.",
+    plansText: "Start with Essential, at the introductory price with a 12-month commitment, and grow as your operation expands. Every plan includes 30 free days to explore the platform.",
+    plans: [
+      ["Essential", ["CRM & relationships", "Projects & tasks", "Finance", "Customer support"], "Up to 2 users and 1 company*"],
+      ["Professional", ["Everything in Essential", "Purchasing & inventory", "Integrated WhatsApp when configured", "Automations when enabled"], "Up to 5 users and 3 companies*"],
+      ["Complete", ["Enabled niche modules", "Advanced automation", "Customer portal when available", "Priority support as contracted"], "Up to 10 users and 10 companies*"],
+    ],
+    planConditions: ["Monthly billing via Asaas.", "Activation depends on confirmation, niche and permissions.", "Third parties, WhatsApp and customizations may require additional contracting.", "* Limits per the plan catalog."],
+    seePlans: "See details on Plans", createAccount: "Create account",
+    techTitle: "Technologies identified in the project", asaasLabel: "Asaas · Billing",
+    techNotes: ["Trademarks belong to their respective owners. Mentioning them identifies technologies used in the project and does not imply endorsement, certification or warranty by the companies named.", "Configurations and providers may vary."],
     rights: "All rights reserved.", policies: "Policies & transparency",
     developed: "Developed by ATR Studio",
     waMessage: (price) => `I WANT ATR SaaS Pro for ${price}/month with a 12-month commitment and 30 days free`,
   },
   es: {
-    nav: ["Soluciones", "Recursos", "Precio", "Dudas"],
+    nav: ["Soluciones", "Recursos", "Plataforma", "En la práctica", "Precio", "Dudas"],
     login: "Entrar", start: "Empezar ahora", plans: "Planes",
     eyebrow: "ATR SAAS PRO · GESTIÓN EMPRESARIAL",
     h1a: "Tu negocio,", h1b: "más organizado,", h1c: "productivo y rentable.",
@@ -219,8 +257,26 @@ const COPY = {
     footerCols: [
       ["Plataforma", [["Funcionalidades", "/funcionalidades"], ["Segmentos", "/solucoes"], ["Multiempresa", "/multiempresas"], ["Seguridad y base de datos", "/seguranca"], ["Planes y precios", "/planos"]]],
       ["Políticas y legislación", [["Central de políticas", "/politicas"], ["Términos de uso", "/termos"], ["Licencia de uso", "/licenca"], ["Política de suscripciones", "/assinaturas"], ["Privacidad y LGPD", "/privacidade"], ["Aviso legal", "/aviso-legal"]]],
-      ["Soporte y acceso", [["FAQ detallado", "/faq"], ["Área del cliente", "/login"], ["Crear cuenta", "/registrar"]]],
+      ["Soporte y acceso", [["FAQ detallado", "/faq"], ["Preguntas frecuentes", "#duvidas"], ["Área del cliente", "/login"], ["Crear cuenta", "/registrar"]]],
     ],
+    platformEyebrow: "Plataforma completa", platformTitle: "De la oportunidad al resultado financiero.",
+    platformText: "Centraliza datos, procesos y decisiones en módulos conectados, manteniendo los permisos adecuados para cada equipo.",
+    modules: ["Panel ejecutivo", "CRM y oportunidades", "Propuestas y contratos", "Proyectos y tareas", "Producción y kanban", "Inventario y movimientos", "Compras y aprobaciones", "Finanzas y rentabilidad", "Documentos", "Clientes y portal", "Equipo y permisos", "Automatizaciones y WhatsApp"],
+    startNow: "Empezar ahora",
+    segmentsTitle: "Empresas de diferentes segmentos",
+    segments: ["Comercio minorista", "Distribución", "Servicios", "Industria", "E-commerce", "Asistencia técnica", "Consultorías"],
+    fromPrice: "desde",
+    plansEyebrow: "Planes y precios", plansTitle: "Planes para cada etapa de tu empresa.",
+    plansText: "Empieza con el Esencial, con precio inicial y compromiso de 12 meses, y crece a medida que tu operación avanza. Todos con 30 días gratis para conocer la plataforma.",
+    plans: [
+      ["Esencial", ["CRM y relacionamiento", "Proyectos y tareas", "Finanzas", "Atención"], "Hasta 2 usuarios y 1 empresa*"],
+      ["Profesional", ["Todo lo del Esencial", "Compras e inventario", "WhatsApp integrado cuando esté configurado", "Automatizaciones cuando estén habilitadas"], "Hasta 5 usuarios y 3 empresas*"],
+      ["Completo", ["Módulos del nicho habilitados", "Automatización avanzada", "Portal del cliente cuando esté disponible", "Atención prioritaria según contratación"], "Hasta 10 usuarios y 10 empresas*"],
+    ],
+    planConditions: ["Cobro mensual vía Asaas.", "La activación depende de confirmación, nicho y permisos.", "Terceros, WhatsApp y personalizaciones pueden requerir contratación adicional.", "* Límites según el catálogo de planes."],
+    seePlans: "Ver detalles en Planes", createAccount: "Crear cuenta",
+    techTitle: "Tecnologías identificadas en el proyecto", asaasLabel: "Asaas · Cobros",
+    techNotes: ["Las marcas pertenecen a sus respectivos titulares. Su mención identifica tecnologías utilizadas en el proyecto y no implica respaldo, certificación ni garantía de las empresas citadas.", "Las configuraciones y los proveedores pueden variar."],
     rights: "Todos los derechos reservados.", policies: "Políticas y transparencia",
     developed: "Desarrollado por ATR Studio",
     waMessage: (price) => `LO QUIERO: ATR SaaS Pro por ${price}/mes con compromiso de 12 meses y 30 días gratis`,
@@ -230,6 +286,7 @@ const COPY = {
 const FEATURE_ICONS = [Users, Boxes, Wallet, FolderKanban, ShoppingCart, Building2, BarChart3];
 const BENEFIT_ICONS = [LayoutDashboard, Globe2, ShieldCheck, CheckCircle2, TrendingUp, MessageCircle];
 const STEP_ICONS = [Users, ClipboardList, BarChart3];
+const SEGMENT_ICONS = [Store, Truck, BriefcaseBusiness, Factory, ShoppingCart, Wrench, Building2];
 const LANGS = [["pt-BR", "PT-BR"], ["en", "EN"], ["es", "ES"]];
 const CURRENCIES = ["BRL", "EUR", "USD"];
 
@@ -300,6 +357,8 @@ export default function Landing() {
     () => new Intl.NumberFormat(lang, { style: "currency", currency }).format(priceValue),
     [lang, currency, priceValue]
   );
+  const formatPrice = (brl) => new Intl.NumberFormat(lang, { style: "currency", currency })
+    .format(currency === "BRL" ? brl : brl / rates[currency]);
   const waHref = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(t.waMessage(price))}`;
 
   const chooseLang = (next) => {
@@ -360,9 +419,11 @@ export default function Landing() {
           <nav className="hidden items-center gap-8 text-[13px] font-semibold text-white/85 xl:flex">
             <a href="#solucoes" className="hover:text-[#d1ff12]">{t.nav[0]}</a>
             <a href="#beneficios" className="hover:text-[#d1ff12]">{t.nav[1]}</a>
-            <a href="#preco" className="hover:text-[#d1ff12]">{t.nav[2]}</a>
+            <a href="#plataforma" className="hover:text-[#d1ff12]">{t.nav[2]}</a>
+            <a href="#depoimentos" className="hover:text-[#d1ff12]">{t.nav[3]}</a>
+            <a href="#preco" className="hover:text-[#d1ff12]">{t.nav[4]}</a>
             <Link to="/planos" className="hover:text-[#d1ff12]">{t.plans}</Link>
-            <a href="#duvidas" className="hover:text-[#d1ff12]">{t.nav[3]}</a>
+            <a href="#duvidas" className="hover:text-[#d1ff12]">{t.nav[5]}</a>
           </nav>
           <div className="ml-auto flex items-center gap-2">
             <div className="hidden md:block">{langButtons}</div>
@@ -376,8 +437,8 @@ export default function Landing() {
           </div>
         </div>
         {menuOpen && (
-          <nav aria-label="Menu" className="grid gap-1 border-t border-white/10 bg-[#021008] p-4 text-sm xl:hidden">
-            {[[t.nav[0], "#solucoes"], [t.nav[1], "#beneficios"], [t.nav[2], "#preco"], [t.nav[3], "#duvidas"]].map(([label, href]) => (
+          <nav id="atr-saas-mobile-nav" aria-label="Menu" className="grid gap-1 border-t border-white/10 bg-[#021008] p-4 text-sm xl:hidden">
+            {[[t.nav[0], "#solucoes"], [t.nav[1], "#beneficios"], [t.nav[2], "#plataforma"], [t.nav[3], "#depoimentos"], [t.nav[4], "#preco"], [t.nav[5], "#duvidas"]].map(([label, href]) => (
               <a key={href} href={href} onClick={() => setMenuOpen(false)} className="rounded-lg p-3 hover:bg-white/10">{label}</a>
             ))}
             <Link to="/planos" onClick={() => setMenuOpen(false)} className="rounded-lg p-3 hover:bg-white/10">{t.plans}</Link>
@@ -402,7 +463,7 @@ export default function Landing() {
               <p className="mt-6 max-w-[520px] text-[15px] leading-[1.7] text-white/75 sm:text-lg">{t.hero}</p>
               <div className="mt-7 flex flex-wrap items-center gap-3">
                 <div>
-                  <p className="text-4xl font-black tracking-tight text-[#caff21]">{price}<span className="text-base font-bold text-white/70">{t.month}</span></p>
+                  <p className="text-4xl font-black tracking-tight text-[#caff21]"><span className="mr-2 align-middle text-sm font-bold uppercase tracking-wider text-white/60">{t.fromPrice}</span>{price}<span className="text-base font-bold text-white/70">{t.month}</span></p>
                   <p className="mt-1 text-xs font-semibold text-white/65">{t.initialPrice} · {t.loyalty} · {t.free30}</p>
                 </div>
                 {currencyButtons}
@@ -461,6 +522,22 @@ export default function Landing() {
           </div>
         </section>
 
+        <section className="border-b border-[#2b5535]/45 bg-[#02110a]">
+          <div className="mx-auto grid max-w-[1440px] gap-6 px-5 py-8 lg:grid-cols-[210px_1fr] lg:items-center lg:px-10">
+            <p className="text-[11px] font-semibold uppercase leading-5 tracking-[.17em] text-white/75">{t.segmentsTitle}</p>
+            <div className="grid grid-cols-2 gap-4 sm:grid-cols-4 lg:grid-cols-7 lg:gap-3">
+              {t.segments.map((label, i) => {
+                const Icon = SEGMENT_ICONS[i];
+                return (
+                  <div key={label} className="atr-reveal flex min-h-[60px] flex-col items-center justify-center gap-2 text-center text-xs text-white/80" style={{ transitionDelay: `${i * 50}ms` }}>
+                    <Icon size={24} strokeWidth={1.5} className="text-white/90" /><span>{label}</span>
+                  </div>
+                );
+              })}
+            </div>
+          </div>
+        </section>
+
         <section id="beneficios" className="mx-auto grid max-w-[1440px] scroll-mt-[88px] gap-11 px-5 py-20 lg:grid-cols-[.74fr_1.26fr] lg:items-center lg:gap-16 lg:px-10 lg:py-24">
           <Heading eyebrow={t.whyEyebrow} title={t.whyTitle}>
             <p className="mt-6 max-w-md text-[15px] leading-7 text-white/70">{t.whyText}</p>
@@ -504,7 +581,25 @@ export default function Landing() {
           </div>
         </section>
 
-        <section className="border-y border-white/10 bg-[#03120a]">
+        <section id="plataforma" className="mx-auto max-w-[1440px] scroll-mt-[88px] px-5 pb-24 lg:px-10">
+          <Heading eyebrow={t.platformEyebrow} title={t.platformTitle}>
+            <p className="mt-5 max-w-2xl text-[15px] leading-7 text-white/70">{t.platformText}</p>
+          </Heading>
+          <div className="mt-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {t.modules.map((label, i) => (
+              <article key={label} className="atr-reveal atr-card relative overflow-hidden rounded-2xl border border-white/10 bg-[#0a0d0b] p-6" style={{ transitionDelay: `${(i % 3) * 70}ms` }}>
+                <div aria-hidden="true" className="pointer-events-none absolute -right-10 -top-10 h-28 w-28 rounded-full bg-lime-400/10 blur-2xl" />
+                <p className="relative text-sm font-black text-[#7ee787]">{String(i + 1).padStart(2, "0")}</p>
+                <h3 className="relative mt-3 text-lg font-black">{label}</h3>
+              </article>
+            ))}
+          </div>
+          <Link to="/registrar" className="mt-8 inline-flex items-center gap-2 rounded-xl bg-[#2ee59d] px-7 py-3.5 text-sm font-black text-[#04150c] transition hover:bg-[#5ff0b8]">
+            {t.startNow} <ArrowRight size={16} />
+          </Link>
+        </section>
+
+        <section id="depoimentos" className="scroll-mt-[88px] border-y border-white/10 bg-[#03120a]">
           <div className="mx-auto max-w-[1440px] px-5 py-20 lg:px-10">
             <Heading eyebrow={t.howEyebrow} title={t.howTitle} />
             <div className="mt-9 grid gap-4 md:grid-cols-3">
@@ -528,37 +623,52 @@ export default function Landing() {
         <AgencyOffer surface="landing" />
 
         <section id="preco" className="mx-auto max-w-[1440px] scroll-mt-[88px] px-5 py-20 lg:px-10">
-          <div className="atr-reveal relative isolate overflow-hidden rounded-[28px] border border-[#7da529]/45 bg-[#092316] px-7 py-10 sm:px-10 lg:px-14 lg:py-14">
-            <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_85%_40%,rgba(185,255,15,.22),transparent_47%),linear-gradient(110deg,rgba(2,17,9,.92),rgba(7,47,18,.65))]" />
-            <div className="relative grid gap-10 lg:grid-cols-[1.1fr_.9fr] lg:items-center">
-              <div>
-                <p className="text-xs font-bold uppercase tracking-[.2em] text-[#caff21]">{t.priceEyebrow}</p>
-                <h2 className="mt-4 text-3xl font-black leading-[1.08] tracking-[-.045em] sm:text-4xl lg:text-5xl">{t.priceTitle}</h2>
-                <p className="mt-4 max-w-xl text-sm leading-7 text-white/70 sm:text-base">{t.priceText}</p>
-                <ul className="mt-6 grid gap-3 text-sm font-semibold text-white/80 sm:grid-cols-2">
-                  {t.priceIncludes.map((item) => (
-                    <li key={item} className="flex items-center gap-2"><CheckCircle2 size={17} className="shrink-0 text-[#caff21]" />{item}</li>
+          <div className="flex flex-wrap items-end justify-between gap-4">
+            <Heading eyebrow={t.plansEyebrow} title={t.plansTitle}>
+              <p className="mt-5 max-w-2xl text-[15px] leading-7 text-white/70">{t.plansText}</p>
+            </Heading>
+            <div className="flex flex-col items-start gap-3 sm:items-end">
+              {currencyButtons}
+              {currency !== "BRL" && (
+                <p className="text-[11px] leading-5 text-white/45">
+                  {t.currencyNote} · 1 {currency} = R$ {rates[currency].toFixed(4).replace(".", ",")} · {liveRate ? t.rateLive : t.rateFallback}
+                </p>
+              )}
+            </div>
+          </div>
+          <div className="mt-10 grid gap-4 lg:grid-cols-3">
+            {t.plans.map(([name, items, limits], i) => (
+              <article key={name} className={`atr-reveal atr-card relative flex flex-col overflow-hidden rounded-[24px] border p-7 ${i === 0 ? "border-[#caff21]/60 bg-[linear-gradient(150deg,#123d1c,#04130b)] shadow-[0_0_50px_rgba(140,255,0,.12)]" : "border-white/12 bg-[#05170e]"}`} style={{ transitionDelay: `${i * 80}ms` }}>
+                <div aria-hidden="true" className="pointer-events-none absolute -right-12 -top-12 h-36 w-36 rounded-full bg-lime-400/10 blur-3xl" />
+                <h3 className="relative text-lg font-black">{name}</h3>
+                <p className="relative mt-4 text-5xl font-black tracking-tight text-[#caff21]">
+                  {i === 0 && <span className="mr-2 align-middle text-xs font-bold uppercase tracking-wider text-white/60">{t.fromPrice}</span>}
+                  {formatPrice(PLAN_PRICES_BRL[i])}<span className="text-sm font-bold text-white/70">{t.month}</span>
+                </p>
+                {i === 0 && <p className="relative mt-2 text-xs font-semibold text-white/65">{t.initialPrice} · {t.loyalty} · {t.free30}</p>}
+                <ul className="relative mt-6 grid flex-1 gap-3 text-sm font-medium text-white/80">
+                  {items.map((item) => (
+                    <li key={item} className="flex items-start gap-2"><CheckCircle2 size={17} className="mt-0.5 shrink-0 text-[#caff21]" />{item}</li>
                   ))}
+                  <li className="flex items-start gap-2"><Users size={17} className="mt-0.5 shrink-0 text-[#caff21]" />{limits}</li>
                 </ul>
-              </div>
-              <div className="rounded-3xl border border-[#caff21]/35 bg-black/35 p-7 text-center shadow-[0_0_50px_rgba(140,255,0,.12)] backdrop-blur">
-                <div className="flex justify-center">{currencyButtons}</div>
-                <p className="mt-6 text-6xl font-black tracking-tight text-[#caff21] drop-shadow-[0_0_28px_rgba(180,255,0,.35)]">{price}</p>
-                <p className="mt-1 text-sm font-bold text-white/70">{t.month} · {t.initialPrice}</p>
-                <p className="mt-1 text-xs font-semibold text-white/55">{t.loyalty} · {t.free30}</p>
-                {currency !== "BRL" && (
-                  <p className="mt-3 text-[11px] leading-5 text-white/45">
-                    {t.currencyNote} · 1 {currency} = R$ {rates[currency].toFixed(4).replace(".", ",")} · {liveRate ? t.rateLive : t.rateFallback}
-                  </p>
-                )}
-                <a href={waHref} target="_blank" rel="noopener noreferrer" className="mt-7 inline-flex min-h-[54px] w-full items-center justify-center gap-3 rounded-full bg-[#caff21] px-8 py-4 text-sm font-black text-[#061006] shadow-[0_0_35px_rgba(187,255,0,.25)] transition hover:bg-[#e0ff61]">
-                  <MessageCircle size={18} /> {t.want}
-                </a>
-                <Link to="/registrar" className="mt-3 inline-flex min-h-[50px] w-full items-center justify-center gap-2 rounded-full border border-white/30 px-8 py-3 text-sm font-bold transition hover:border-[#caff21]">
-                  {t.start} <ArrowRight size={16} />
+                <Link to="/registrar" className={`relative mt-7 inline-flex min-h-[50px] items-center justify-center gap-2 rounded-full px-6 py-3 text-sm font-black transition ${i === 0 ? "bg-[#caff21] text-[#061006] hover:bg-[#ddff5b]" : "border border-white/30 text-white hover:border-[#caff21]"}`}>
+                  {t.createAccount} <ArrowRight size={16} />
                 </Link>
-                <Link to="/planos" className="mt-4 inline-block text-xs font-bold text-white/60 underline-offset-4 hover:text-[#caff21] hover:underline">{t.plans}</Link>
-              </div>
+              </article>
+            ))}
+          </div>
+          <div className="atr-reveal mt-6 flex flex-wrap items-center justify-between gap-5 rounded-2xl border border-white/10 bg-[#06150e] p-6">
+            <ul className="grid gap-1.5 text-xs leading-5 text-white/55">
+              {t.planConditions.map((c) => <li key={c}>{c}</li>)}
+            </ul>
+            <div className="flex flex-wrap gap-3">
+              <a href={waHref} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-[50px] items-center gap-2 rounded-full bg-[#caff21] px-6 py-3 text-sm font-black text-[#061006] shadow-[0_0_30px_rgba(187,255,0,.22)] transition hover:bg-[#ddff5b]">
+                <MessageCircle size={17} /> {t.want}
+              </a>
+              <Link to="/planos" className="inline-flex min-h-[50px] items-center gap-2 rounded-full border border-white/30 px-6 py-3 text-sm font-bold transition hover:border-[#caff21]">
+                {t.seePlans} <ArrowRight size={16} />
+              </Link>
             </div>
           </div>
         </section>
@@ -602,18 +712,35 @@ export default function Landing() {
             <div key={title}>
               <h3 className="text-sm font-bold text-white">{title}</h3>
               <nav className="mt-5 grid gap-3 text-sm text-white/60">
-                {links.map(([label, href]) => (
+                {links.map(([label, href]) => href.startsWith("#") ? (
+                  <a key={href + label} className="hover:text-[#caff21]" href={href}>{label}</a>
+                ) : (
                   <Link key={href + label} className="hover:text-[#caff21]" to={href}>{label}</Link>
                 ))}
               </nav>
             </div>
           ))}
         </div>
+        <div className="mx-auto max-w-[1440px] border-t border-white/10 px-5 py-7 lg:px-10">
+          <p className="text-xs font-bold uppercase tracking-[.18em] text-[#caff21]">{t.techTitle}</p>
+          <div className="mt-4 flex flex-wrap items-center gap-3">
+            {[["React", "https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/react/react-original.svg"], ["Supabase", "https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/supabase/supabase-original.svg"], ["Vercel", "https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/vercel/vercel-original.svg"]].map(([name, url]) => (
+              <div key={name} className="flex items-center gap-2 rounded-lg border border-white/15 bg-white/5 px-3 py-2">
+                <img loading="lazy" src={url} alt="" className="h-5 w-5 object-contain" onError={(e) => { e.currentTarget.style.display = "none"; }} />
+                <span className="text-xs font-bold text-white/75">{name}</span>
+              </div>
+            ))}
+            <div className="flex items-center rounded-lg border border-white/15 bg-white/5 px-3 py-2 text-xs font-bold text-white/75">{t.asaasLabel}</div>
+          </div>
+          {t.techNotes.map((note) => (
+            <p key={note} className="mt-3 max-w-4xl text-[11px] leading-5 text-white/45">{note}</p>
+          ))}
+        </div>
         <div className="mx-auto flex max-w-[1440px] flex-col justify-between gap-3 border-t border-white/10 px-5 py-6 text-xs text-white/45 sm:flex-row lg:px-10">
           <span>© {new Date().getFullYear()} ATR Studio · ATR SaaS Pro. {t.rights}</span>
           <div className="flex flex-wrap items-center gap-x-5 gap-y-3">
             <Link to="/politicas" className="hover:text-[#caff21]">{t.policies}</Link>
-            <a href="https://atrstudio.com.br/" target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 font-semibold text-white/65 transition hover:text-[#caff21]">{t.developed} <ArrowRight size={13} /></a>
+            <a href="https://atrstudio.com.br/" target="_blank" rel="noopener noreferrer" aria-label={`${t.developed} — atrstudio.com.br`} className="inline-flex items-center gap-2 font-semibold text-white/65 transition hover:text-[#caff21]"><img src="https://atrstudio.com.br/favicon.ico" alt="" loading="lazy" width="20" height="20" className="h-5 w-5 rounded object-contain" onError={(e) => { e.currentTarget.style.display = "none"; }} /><span>{t.developed}</span> <ArrowRight size={13} /></a>
           </div>
         </div>
       </footer>
