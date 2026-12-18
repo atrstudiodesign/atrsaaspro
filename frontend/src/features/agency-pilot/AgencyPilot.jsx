@@ -29,7 +29,7 @@ export function AgencyPilot({tenantId,opportunities,stages,loading,available}){
   {loading?<p role="status">Carregando oportunidades…</p>:!available?<p role="status">Não foi possível consultar o CRM.</p>:<>
   <div className="grid gap-3 md:grid-cols-2">
    <Field label="Oportunidade"><select aria-label="Oportunidade" className={inputCls} value={choice} onChange={e=>{setChoice(e.target.value);setCost({});setCycle("");setInstallments("");}}><option value="">Selecione no CRM</option>{rows.map(o=><option key={o.id} value={o.id}>{o.title} · {o.client||"Cliente a confirmar"}</option>)}</select></Field>
-   <Field label="Cenário"><select className={inputCls} value={scenario} onChange={e=>setScenario(e.target.value)}>{Object.entries(scenarioLabels).map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></Field>
+   <Field label="Cenário"><select aria-label="Cenário" className={inputCls} value={scenario} onChange={e=>setScenario(e.target.value)}>{Object.entries(scenarioLabels).map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></Field>
   </div>
   {scenario!=="base"&&<div className="grid gap-3 md:grid-cols-2"><Field label="Ajuste do cenário (pontos percentuais)"><input aria-label="Ajuste do cenário (pontos percentuais)" className={inputCls} type="number" step="1" min={scenario==="conservative"?-100:0} max={scenario==="conservative"?0:100} value={adjustments[scenario]} onChange={e=>setAdjustments({...adjustments,[scenario]:e.target.value})}/></Field><button type="button" className="self-end rounded-md border border-border p-2" onClick={()=>setAdjustments({...adjustments,[scenario]:defaults[scenario]})}>Restaurar ajuste do cenário</button></div>}
   {row&&<div className="grid gap-3 md:grid-cols-2">
