@@ -470,8 +470,8 @@ export default function Landing() {
         <section id="inicio" className="relative isolate scroll-mt-[88px] overflow-hidden border-b border-[#315c28]/35 bg-[#020a06]">
           <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_78%_19%,rgba(166,255,0,.18),transparent_32%),radial-gradient(ellipse_at_56%_65%,rgba(0,168,83,.12),transparent_48%)]" />
           <div aria-hidden="true" className="pointer-events-none absolute inset-0 opacity-20 [background-image:linear-gradient(115deg,transparent_25%,rgba(177,255,30,.12)_45%,transparent_67%)]" />
-          <div className="relative mx-auto grid max-w-[1440px] items-center gap-12 px-5 pb-20 pt-14 lg:min-h-[720px] lg:grid-cols-[.9fr_1.1fr] lg:px-10 lg:py-24">
-            <div className="atr-hero-in relative z-10 max-w-[600px]">
+          <div className="relative mx-auto max-w-[1440px] px-5 pb-16 pt-14 lg:flex lg:min-h-[760px] lg:items-center lg:px-10 lg:py-24">
+            <div className="atr-hero-in relative z-10 max-w-[600px] lg:w-1/2 lg:pr-10">
               <p className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-[.19em] text-white/75">
                 <span className="atr-glow-dot inline-block h-2 w-2 rounded-full bg-[#caff21] shadow-[0_0_14px_#caff21]" />{t.eyebrow}
               </p>
@@ -511,41 +511,16 @@ export default function Landing() {
               </div>
             </div>
 
-            <div className="atr-hero-in-2 relative flex min-w-0 flex-col items-center gap-6 [perspective:1400px] lg:flex-row lg:items-center">
-              <div aria-hidden="true" className="pointer-events-none absolute left-[8%] top-[4%] h-[80%] w-[82%] rounded-full bg-[radial-gradient(ellipse,rgba(176,255,26,.32),rgba(24,102,46,.13)_45%,transparent_73%)] blur-2xl" />
-              <figure className="relative order-first w-[210px] shrink-0 sm:w-[230px] lg:order-last lg:w-[200px] xl:w-[220px]">
-                <div className="relative aspect-[9/16] overflow-hidden rounded-[24px] border border-[#caff21]/35 bg-black shadow-[0_30px_60px_rgba(0,0,0,.65),0_0_40px_rgba(140,255,0,.14)]">
-                  <iframe src="https://www.instagram.com/reel/Dg2ngrJOx8-/embed/" title={t.videoTitle} loading="lazy" allow="autoplay; encrypted-media; picture-in-picture" allowFullScreen scrolling="no" className="absolute inset-0 h-full w-full border-0" />
-                </div>
-                <figcaption className="mt-3 text-center">
-                  <span className="block text-[11px] font-bold uppercase tracking-wider text-white/55">{t.videoEyebrow}</span>
-                  <a href={REEL_URL} target="_blank" rel="noopener noreferrer" className="mt-1 inline-block text-xs font-black text-[#caff21] hover:underline">{t.videoCta} · {t.videoHandle}</a>
-                </figcaption>
-              </figure>
-              <div className="atr-float relative w-full min-w-0 flex-1 overflow-hidden rounded-[26px] border border-[#caff21]/25 bg-[#04140b]/90 p-5 shadow-[0_40px_90px_rgba(0,0,0,.75),0_0_60px_rgba(140,255,0,.10)] backdrop-blur sm:p-7">
-                <div className="flex items-center justify-between gap-3">
-                  <p className="flex items-center gap-2 text-sm font-black"><LayoutDashboard size={18} className="text-[#caff21]" />ATR SaaS Pro</p>
-                  <span className="rounded-full border border-[#caff21]/40 px-3 py-1 text-[11px] font-black text-[#caff21]">{t.free30}</span>
-                </div>
-                <div className="mt-6 grid grid-cols-2 gap-3">
-                  {t.kpis.map((label, i) => (
-                    <div key={label} className="rounded-2xl border border-white/10 bg-white/[.04] p-4">
-                      <p className="text-[11px] font-semibold uppercase tracking-wider text-white/50">{label}</p>
-                      <p className="mt-2 text-2xl font-black text-white">{["R$ 48,2k", "1.284", "92%", "R$ 61,7k"][i]}</p>
-                      <p className="mt-1 flex items-center gap-1 text-[11px] font-bold text-[#caff21]"><TrendingUp size={13} />+{["18", "12", "9", "21"][i]}%</p>
-                    </div>
-                  ))}
-                </div>
-                <div className="mt-4 rounded-2xl border border-white/10 bg-white/[.03] p-4">
-                  <div className="flex h-32 items-end gap-2" aria-hidden="true">
-                    {[38, 52, 44, 66, 58, 78, 70, 92, 84, 100].map((h, i) => (
-                      <div key={i} className="atr-bar flex-1 rounded-t-md bg-gradient-to-t from-[#1d6b2e] to-[#caff21] shadow-[0_0_16px_rgba(180,255,0,.25)]" style={{ "--h": `${h}%`, animationDelay: `${i * 90}ms` }} />
-                    ))}
-                  </div>
-                </div>
-                <p className="mt-4 text-[11px] text-white/40">{t.demo}</p>
-              </div>
-            </div>
+            <figure className="atr-hero-in-2 relative mt-12 h-[68vh] min-h-[480px] w-full overflow-hidden lg:absolute lg:inset-y-0 lg:right-0 lg:mt-0 lg:h-full lg:min-h-0 lg:w-1/2">
+              <iframe src="https://www.instagram.com/reel/Dg2ngrJOx8-/embed/" title={t.videoTitle} loading="lazy" allow="autoplay; encrypted-media; picture-in-picture" allowFullScreen scrolling="no" className="absolute left-1/2 top-1/2 aspect-[9/16] h-[112%] min-w-full -translate-x-1/2 -translate-y-1/2 border-0 lg:h-[118%]" />
+              <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[linear-gradient(to_right,#020a06_0%,rgba(2,10,6,.72)_14%,transparent_42%)]" />
+              <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[linear-gradient(to_top,#020a06_0%,rgba(2,10,6,.55)_12%,transparent_38%)]" />
+              <div aria-hidden="true" className="pointer-events-none absolute inset-0 bg-[linear-gradient(to_bottom,rgba(2,10,6,.65)_0%,transparent_22%)] lg:bg-[linear-gradient(to_bottom,rgba(2,10,6,.45)_0%,transparent_18%)]" />
+              <figcaption className="absolute bottom-5 left-5 z-10 lg:left-auto lg:right-8 lg:text-right">
+                <span className="block text-[11px] font-bold uppercase tracking-wider text-white/70">{t.videoEyebrow}</span>
+                <a href={REEL_URL} target="_blank" rel="noopener noreferrer" className="mt-1 inline-block text-xs font-black text-[#caff21] drop-shadow hover:underline">{t.videoCta} · {t.videoHandle}</a>
+              </figcaption>
+            </figure>
           </div>
           <div className="relative overflow-hidden border-t border-white/10 bg-[#02110a]/80 py-4" aria-hidden="true">
             <div className="atr-marquee-track flex w-max gap-10 whitespace-nowrap text-sm font-black uppercase tracking-[.2em] text-white/55">
