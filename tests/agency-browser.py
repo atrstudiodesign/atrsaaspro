@@ -38,7 +38,7 @@ def mock(route):
  if u.path.endswith('/auth-profile'):
   data={'id':'test-user','tenant_id':tenant,'tenant_name':'ATR Synthetic','role':role,'name':'Synthetic','effective_permissions':{'crm.read':True,'crm.write':True,'finance.read':finance}}
  elif p=='/opportunities':
-  data=[{'id':'test-opp','client_id':'test-client','client':'Cliente Teste','title':'Projeto Teste','value':990,'stage':'proposta','expected_close':'2027-01-15'}, {'id':'test-alt','client_id':'test-client','client':'Cliente Teste','title':'Venda Teste BRL','value':1500,'currency':'BRL','stage':'venda','expected_close':'2027-02-15'}]
+  data=[{'id':'test-opp','client_id':'test-client','client':'Cliente Teste','title':'Projeto Teste','value':990,'stage':'proposta','expected_close':'2027-01-15'}, {'id':'test-alt','client_id':'test-client','client':'Cliente Teste','title':'Venda Teste BRL','value':1500,'currency':'BRL','stage':'venda','expected_close':'2027-02-15'}, {'id':'test-eur-nov','client_id':'test-client','title':'Venda Teste EUR Novembro','value':490,'currency':'EUR','stage':'venda','expected_close':'2026-11-15'}, {'id':'test-eur-dec','client_id':'test-client','title':'Venda Teste EUR Dezembro','value':680,'currency':'EUR','stage':'venda','expected_close':'2026-12-15'}, {'id':'test-active','client_id':'test-client','title':'Segundo Projeto Teste','value':350,'currency':'EUR','stage':'contato','expected_close':'2027-01-26'}, {'id':'test-lead','client_id':'test-client','title':'Terceiro Projeto Teste','stage':'lead','expected_close':'2027-02-10'}]
  elif p=='/clients':
   data=[{'id':'test-client','name':'Cliente Teste'}]
  elif p=='/proposals' and req.method=='POST':
@@ -70,6 +70,9 @@ with sync_playwright() as pw:
   return p
  def configure(p):
   p.get_by_role('heading',name='Gestão da Agência').wait_for()
+  assert p.get_by_role('region',name='Visão geral da agência').is_visible()
+  assert p.locator('#gestao-agencia').get_by_role('combobox',name='Oportunidade',exact=True).count()==0
+  p.get_by_role('button',name='Simular preço').click()
   selector=p.locator('#gestao-agencia').get_by_role('combobox',name='Oportunidade',exact=True)
   selector.wait_for(timeout=10000)
   assert selector.locator('option[value="test-opp"]').count()==1, p.locator('#gestao-agencia').inner_text()
@@ -84,9 +87,10 @@ with sync_playwright() as pw:
  configure(p)
  assert p.get_by_text('600,00 €',exact=True).first.is_visible()
  assert not p.locator('.agency-legacy').evaluate('(node)=>node.open')
+ p.get_by_role('button',name='Visão geral',exact=True).click()
  overview=p.get_by_role('region',name='Desempenho por mês')
  currency_filter=overview.get_by_role('combobox',name='Moeda do gráfico')
- assert currency_filter.input_value()=='EUR'
+ currency_filter.select_option('EUR')
  assert '01/2027' in overview.inner_text() and '02/2027' not in overview.inner_text()
  currency_filter.select_option('BRL')
  assert '02/2027' in overview.inner_text() and '01/2027' not in overview.inner_text()
@@ -94,6 +98,9 @@ with sync_playwright() as pw:
  assert p.get_by_role('region',name='Pipeline por etapa').is_visible()
  assert not saved
  screenshot(p,'ATR-Gestao-da-Agencia-desktop')
+ p.get_by_role('button',name='Precificação',exact=True).click()
+ assert p.get_by_text('600,00 €',exact=True).first.is_visible()
+ screenshot(p,'ATR-Precificacao-desktop')
  p.get_by_role('button',name='Revisar proposta em rascunho').click()
  p.get_by_test_id('save-proposal-button').wait_for()
  assert not saved, saved
@@ -132,7 +139,11 @@ with sync_playwright() as pw:
  configure(p)
  assert p.locator('#gestao-agencia').evaluate('(node)=>node.scrollWidth <= node.clientWidth+1')
  assert p.get_by_text('600,00 €',exact=True).first.is_visible()
+ p.get_by_role('button',name='Visão geral',exact=True).click()
+ assert p.locator('#gestao-agencia').evaluate('(node)=>node.scrollWidth <= node.clientWidth+1')
+ p.get_by_label('Moeda do gráfico').select_option('EUR')
  screenshot(p,'ATR-Gestao-da-Agencia-mobile')
+ p.get_by_role('button',name='Precificação',exact=True).click()
  p.get_by_role('button',name='Revisar proposta em rascunho').click()
  p.get_by_test_id('save-proposal-button').wait_for()
  assert len(saved)==1, saved
