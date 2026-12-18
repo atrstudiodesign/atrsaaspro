@@ -22,6 +22,7 @@ access_tenant=None
 row_tenant=None
 write_permission=True
 premium_reads=[]
+audit_ai_requests=[]
 finance=True
 tenant='pilot-test'
 saved=[]
@@ -34,6 +35,10 @@ def mock(route):
  data=[]
  if u.path.endswith('/auth-profile'):
   data={'id':'test-user','tenant_id':tenant,'tenant_name':'ATR Synthetic','role':role,'name':'Synthetic','effective_permissions':{'crm.read':True,'crm.write':write_permission,'finance.read':finance}}
+ elif u.path.endswith('/agency-commercial-audit-ai'):
+  assert req.method=='POST' and not u.query and req.post_data_json=={'confirm':True}
+  audit_ai_requests.append(req.post_data_json)
+  data={'action':{'code':'NO_CLOSE_DATE','title':'Revisar data de fechamento','detail':'Atualize a previsão das oportunidades abertas.'}}
  elif u.path.endswith('/agency-access'):
   assert req.method=='GET' and not u.query and req.headers.get('authorization')=='Bearer synthetic-only'
   data={'allowed':access_allowed,'tenant_id':access_tenant or tenant}
@@ -199,6 +204,18 @@ with sync_playwright() as pw:
  assert not p.get_by_text('Projeto Teste',exact=True).count()
  p.close()
  row_tenant=None
+ p=page('/app/gestao-agencia')
+ p.get_by_test_id('agency-premium-page').wait_for()
+ p.get_by_role('button',name='Auditoria',exact=True).click()
+ ai=p.get_by_role('region',name='Auditoria comercial por IA')
+ assert ai.get_by_role('button',name='Gerar recomendação').is_disabled()
+ assert not audit_ai_requests
+ ai.get_by_label('Autorizo esta consulta').check()
+ ai.get_by_role('button',name='Gerar recomendação').click()
+ ai.get_by_text('Revisar data de fechamento',exact=True).wait_for()
+ assert audit_ai_requests==[{'confirm':True}]
+ assert ai.get_by_role('button',name='Gerar recomendação').is_disabled()
+ p.close()
  write_permission=False
  p=page('/app/gestao-agencia')
  p.get_by_test_id('agency-premium-page').wait_for()

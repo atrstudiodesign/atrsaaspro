@@ -12,6 +12,15 @@ create function public.current_tenant_id() returns uuid language sql stable as
 -- role hook verifies the new independent membership guard.
 create function public.tenant_has_permission(uuid,text) returns boolean language sql stable as
   $$ select $2='crm.read' or nullif(current_setting('test.can_write',true),'')='yes' $$;
+create table public.opportunities(
+ tenant_id uuid not null,stage text not null,expected_close date,client_id uuid,value numeric(14,2),private_note text
+);
+alter table public.opportunities enable row level security;
+grant select on public.opportunities to service_role;
+insert into opportunities values
+ ('00000000-0000-0000-0000-00000000000a','lead',null,null,0,'SYNTHETIC PRIVATE A'),
+ ('00000000-0000-0000-0000-00000000000a','venda',null,null,0,'SYNTHETIC PRIVATE WON'),
+ ('00000000-0000-0000-0000-00000000000b','proposta','2027-01-01','00000000-0000-0000-0000-00000000000c',100,'SYNTHETIC PRIVATE B');
 create table public.tenants(id uuid primary key,status text not null);
 create table public.tenant_memberships(tenant_id uuid,user_id uuid,role text,is_active boolean);
 create table public.subscription_plans(id uuid primary key,active boolean,features jsonb);
@@ -115,4 +124,39 @@ begin
   if agency_consume_access_limit_v1(a,'10000000-0000-0000-0000-000000000006','history_write') is not false then raise exception 'missing tenant cap'; end if;
   if agency_consume_access_limit_v1(a,u,'unknown') is not false then raise exception 'unknown scope allowed'; end if;
 end $$;
+reset role;
+do $
+begin
+ if has_function_privilege('authenticated','public.agency_commercial_audit_counts_v1(uuid)','execute')
+  or has_function_privilege('anon','public.agency_commercial_audit_counts_v1(uuid)','execute')
+  or has_function_privilege('authenticated','public.reserve_agency_commercial_audit_ai_v1(uuid)','execute')
+  or has_function_privilege('anon','public.reserve_agency_commercial_audit_ai_v1(uuid)','execute')
+  or has_table_privilege('authenticated','public.agency_commercial_audit_quota','select,insert,update,delete')
+  or not exists(select 1 from pg_class where relname='agency_commercial_audit_quota' and relrowsecurity)
+ then raise exception 'commercial audit grants too broad'; end if;
+end $;
+set local role service_role;
+do $
+declare
+ a constant uuid:='00000000-0000-0000-0000-00000000000a';
+ b constant uuid:='00000000-0000-0000-0000-00000000000b';
+ u constant uuid:='00000000-0000-0000-0000-000000000001';
+begin
+ if agency_commercial_audit_counts_v1(a) is distinct from '{"NO_CLOSE_DATE":1,"NO_LINKED_CLIENT":1,"NO_POSITIVE_VALUE":1}'::jsonb
+ or agency_commercial_audit_counts_v1(b) is distinct from '{"NO_CLOSE_DATE":0,"NO_LINKED_CLIENT":0,"NO_POSITIVE_VALUE":0}'::jsonb
+ then raise exception 'commercial audit count isolation or projection error'; end if;
+ for n in 1..3 loop
+  if reserve_agency_commercial_audit_ai_v1(a) is not true then raise exception 'daily cap early'; end if;
+ end loop;
+ if reserve_agency_commercial_audit_ai_v1(a) is not false then raise exception 'daily cap missing'; end if;
+ if reserve_agency_commercial_audit_ai_v1(b) is not true then raise exception 'daily quota shared between tenants'; end if;
+ update public.agency_commercial_audit_quota set day_utc=day_utc-1 where tenant_id=a;
+ if reserve_agency_commercial_audit_ai_v1(a) is not true then raise exception 'daily rollover rejected'; end if;
+ if (select used from agency_commercial_audit_quota where tenant_id=a)<>1 then raise exception 'daily rollover failed'; end if;
+ for n in 1..2 loop
+  if agency_consume_access_limit_v1(a,u,'commercial_audit_ai') is not true then raise exception 'audit minute cap too early'; end if;
+ end loop;
+ if agency_consume_access_limit_v1(a,u,'commercial_audit_ai') is not false then raise exception 'audit minute cap missing'; end if;
+ if agency_consume_access_limit_v1(a,u,'diagnostic_ai') is not true then raise exception 'audit and diagnosis minute caps collided'; end if;
+end $;
 rollback;

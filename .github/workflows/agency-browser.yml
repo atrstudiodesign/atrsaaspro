@@ -32,6 +32,7 @@ jobs:
           REACT_APP_AGENCY_PILOT_TENANT_ID: pilot-test
           REACT_APP_AGENCY_FINANCE: 'true'
           REACT_APP_AGENCY_PREMIUM: 'true'
+          REACT_APP_AGENCY_COMMERCIAL_AUDIT_AI: 'true'
           REACT_APP_SUPABASE_FUNCTIONS_URL: /mock
           GENERATE_SOURCEMAP: 'false'
         run: npx craco build

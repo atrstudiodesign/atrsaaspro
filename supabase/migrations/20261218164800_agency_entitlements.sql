@@ -54,7 +54,7 @@ grant execute on function public.agency_access_v1(text) to authenticated;
 create table public.agency_access_limits (
   tenant_id uuid not null references public.tenants(id) on delete cascade,
   actor_id uuid not null,
-  scope text not null check (scope in ('status','history_read','history_write','diagnostic_ai')),
+  scope text not null check (scope in ('status','history_read','history_write','diagnostic_ai','commercial_audit_ai')),
   window_at timestamptz not null,
   used integer not null check (used>0),
   primary key (tenant_id, actor_id, scope)
@@ -71,7 +71,7 @@ declare
   tenant_bucket constant uuid := '00000000-0000-0000-0000-000000000000';
   minute_at timestamptz := date_trunc('minute',clock_timestamp());
   per_user integer := case p_scope when 'status' then 60 when 'history_read' then 30
-    when 'history_write' then 6 when 'diagnostic_ai' then 6 else 0 end;
+    when 'history_write' then 6 when 'diagnostic_ai' then 6 when 'commercial_audit_ai' then 2 else 0 end;
   accepted integer;
 begin
   if p_tenant is null or p_actor is null or p_actor=tenant_bucket or per_user=0 then return false; end if;
@@ -96,3 +96,51 @@ end;
 $$;
 revoke all on function public.agency_consume_access_limit_v1(uuid,uuid,text) from public, anon, authenticated, service_role;
 grant execute on function public.agency_consume_access_limit_v1(uuid,uuid,text) to service_role;
+
+
+-- Commercial-audit snapshots are server-only; the Edge resolves and authorizes
+-- the active tenant before passing it. No records or free text are returned.
+create function public.agency_commercial_audit_counts_v1(p_tenant uuid)
+returns jsonb language sql stable security invoker set search_path = ''
+as $$
+ select jsonb_build_object(
+  'NO_CLOSE_DATE', count(*) filter (where o.expected_close is null),
+  'NO_LINKED_CLIENT', count(*) filter (where o.client_id is null),
+  'NO_POSITIVE_VALUE', count(*) filter (where o.value is null or o.value <= 0 or o.value = 'NaN'::numeric)
+ )
+ from public.opportunities o
+ where o.tenant_id=p_tenant and o.stage in ('lead','contato','oportunidade','proposta');
+$$;
+revoke all on function public.agency_commercial_audit_counts_v1(uuid) from public, anon, authenticated, service_role;
+grant execute on function public.agency_commercial_audit_counts_v1(uuid) to service_role;
+
+-- One bounded row per tenant, independent of diagnosis usage. Advance UTC
+-- day monotonically and reserve the attempt in one atomic upsert.
+create table public.agency_commercial_audit_quota (
+ tenant_id uuid primary key references public.tenants(id) on delete cascade,
+ day_utc date not null,
+ used integer not null check (used between 1 and 3)
+);
+alter table public.agency_commercial_audit_quota enable row level security;
+revoke all on table public.agency_commercial_audit_quota from public, anon, authenticated, service_role;
+grant select,insert,update on table public.agency_commercial_audit_quota to service_role;
+
+create function public.reserve_agency_commercial_audit_ai_v1(p_tenant uuid)
+returns boolean language plpgsql security invoker set search_path = ''
+as $$
+declare
+ d date := (clock_timestamp() at time zone 'UTC')::date;
+ accepted integer;
+begin
+ if p_tenant is null then return false; end if;
+ insert into public.agency_commercial_audit_quota as q (tenant_id,day_utc,used)
+ values(p_tenant,d,1)
+ on conflict (tenant_id) do update
+ set day_utc=excluded.day_utc,used=case when q.day_utc<excluded.day_utc then 1 else q.used+1 end
+ where q.day_utc<excluded.day_utc or (q.day_utc=excluded.day_utc and q.used<3)
+ returning used into accepted;
+ return accepted is not null;
+end;
+$$;
+revoke all on function public.reserve_agency_commercial_audit_ai_v1(uuid) from public, anon, authenticated, service_role;
+grant execute on function public.reserve_agency_commercial_audit_ai_v1(uuid) to service_role;
