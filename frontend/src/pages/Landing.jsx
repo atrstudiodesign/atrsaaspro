@@ -496,10 +496,12 @@ export default function Landing() {
         .atr-pv-proof .stars{color:#f5c518;letter-spacing:3px;margin-right:10px}
         .atr-pv-proof .by{color:rgba(255,255,255,.55);font-weight:600;margin-left:12px}
         .atr-pv-bigcta{display:inline-flex;align-items:center;gap:12px;margin-top:30px;background:linear-gradient(90deg,#caff21,#2ee59d);color:#061006;font-weight:900;font-size:15px;letter-spacing:.02em;padding:19px 32px;border-radius:999px;text-decoration:none;box-shadow:0 0 38px rgba(140,255,0,.28)}
-        .atr-pv-video{position:relative;overflow:hidden;height:68vh;min-height:480px;margin:0}
-        .atr-pv-video video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 28%}
-        .atr-pv-video .fade{position:absolute;inset:0;pointer-events:none;background:linear-gradient(to right,#020a06 0%,rgba(2,10,6,.55) 16%,transparent 45%),linear-gradient(to top,#020a06 0%,transparent 34%),linear-gradient(to bottom,rgba(2,10,6,.5),transparent 22%)}
-        .atr-pv-play{position:absolute;right:16%;bottom:22%;width:104px;height:104px;border-radius:50%;border:0;background:linear-gradient(145deg,#caff21,#2ee59d);color:#061006;display:grid;place-items:center;cursor:pointer;box-shadow:0 0 0 16px rgba(94,232,59,.18),0 18px 45px rgba(0,0,0,.5);z-index:3}
+        .atr-pv-video{position:relative;overflow:hidden;height:68vh;min-height:480px;margin:0;background:#020a06}
+        .atr-pv-video video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 28%;z-index:0}
+        /* Degrade full: funde o video no fundo preto/verde a esquerda, no topo e na base.
+           Fica acima do video (z-index) e nao bloqueia play/controles. */
+        .atr-pv-video .atr-pv-fade{position:absolute;inset:0;z-index:2;pointer-events:none;background:linear-gradient(to right,#020a06 0%,rgba(2,10,6,.96) 10%,rgba(2,10,6,.78) 26%,rgba(2,10,6,.38) 46%,rgba(2,10,6,0) 68%),linear-gradient(to top,#020a06 0%,rgba(2,10,6,.72) 14%,rgba(2,10,6,0) 42%),linear-gradient(to bottom,#020a06 0%,rgba(2,10,6,.62) 12%,rgba(2,10,6,0) 34%),linear-gradient(to left,rgba(2,10,6,.45) 0%,rgba(2,10,6,0) 18%)}
+        .atr-pv-play{pointer-events:auto;position:absolute;right:16%;bottom:22%;width:104px;height:104px;border-radius:50%;border:0;background:linear-gradient(145deg,#caff21,#2ee59d);color:#061006;display:grid;place-items:center;cursor:pointer;box-shadow:0 0 0 16px rgba(94,232,59,.18),0 18px 45px rgba(0,0,0,.5);z-index:3}
         @media(min-width:1024px){
           .atr-pv-hero{grid-template-columns:1.04fr .96fr;min-height:calc(100vh - 76px)}
           .atr-pv-left{margin-left:auto;width:100%;padding:64px 44px 64px 36px;align-self:center}
@@ -567,7 +569,7 @@ export default function Landing() {
             <figure className="atr-pv-video">
               <video ref={videoRef} src="/videos/avatar-saas.mp4" poster="/videos/Capa%20do%20avatar.jfif" title={t.videoTitle} controls={videoPlaying} playsInline preload="metadata"
                 onPlay={() => setVideoPlaying(true)} onPause={() => setVideoPlaying(false)} onEnded={() => setVideoPlaying(false)} />
-              <div aria-hidden="true" className="fade" />
+              <div aria-hidden="true" className="atr-pv-fade" />
               {!videoPlaying && (
                 <button type="button" aria-label={t.videoTitle} className="atr-pv-play" onClick={() => videoRef.current && videoRef.current.play()}>
                   <Play size={40} fill="currentColor" />
