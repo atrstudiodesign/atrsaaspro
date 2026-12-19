@@ -90,7 +90,7 @@ export default function MarketingRoute() {
     return publicPage ? <button type="button" onClick={() => setEditing(true)} className="fixed bottom-3 left-3 z-40 rounded-full border border-white/20 bg-[#0c1911] px-3 py-2 text-xs font-medium text-white">Preferências de medição</button> : null;
   }
   return (
-    <aside aria-label="Preferências de medição" className="fixed bottom-3 left-3 z-40 right-[4.5rem] max-w-[23rem] rounded-xl border border-white/20 bg-[#0c1911] p-3 text-left text-white shadow-lg">
+    <aside aria-label="Preferências de medição" className="fixed bottom-20 left-3 right-3 z-[45] max-w-[23rem] md:bottom-3 rounded-xl border border-white/20 bg-[#0c1911] p-3 text-left text-white shadow-lg">
       <p className="text-xs leading-relaxed">A medição com Google Analytics é opcional. A recusa não afeta o uso do sistema. <Link to="/privacidade" className="underline">Privacidade</Link></p>
       <div className="mt-2 flex flex-wrap gap-2">
         <button type="button" onClick={() => choose("deny")} className="rounded-md border border-white/35 px-3 py-2 text-xs font-bold">Não permitir</button>
