@@ -1,3 +1,5 @@
+import pages from "@/marketing-pages.json";
+import { trackMarketing } from "@/lib/marketing-measurement.mjs";
 import { useMemo, useState } from "react";
 import { Link, Navigate, useNavigate } from "react-router-dom";
 import { useAuth } from "@/context/AuthContext";
@@ -22,7 +24,7 @@ export default function Register() {
     if (!payload.name || !payload.company || !payload.email || !payload.password) return setError("Preencha todos os campos para criar a empresa.");
     if (payload.password.length < 8) return setError("A senha deve ter pelo menos 8 caracteres.");
     setLoading(true); setError("");
-    try { await register(payload); navigate("/app", { replace: true }); }
+    try { await register(payload); try { trackMarketing(window, "sign_up", null, pages); } catch { /* optional measurement must not disrupt a successful signup */ } navigate("/app", { replace: true }); }
     catch (err) { setError(err?.message || "Não foi possível criar sua empresa."); }
     finally { setLoading(false); }
   };

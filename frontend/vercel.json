@@ -11,6 +11,24 @@
       ]
     },
     {
+      "source": "/convite/:path*",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow, noarchive, nosnippet"
+        }
+      ]
+    },
+    {
+      "source": "/seo-shell/:path*",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow, noarchive, nosnippet"
+        }
+      ]
+    },
+    {
       "source": "/login",
       "headers": [
         {
@@ -49,8 +67,56 @@
   ],
   "rewrites": [
     {
+      "source": "/planos",
+      "destination": "/seo-shell/planos.html"
+    },
+    {
+      "source": "/funcionalidades",
+      "destination": "/seo-shell/funcionalidades.html"
+    },
+    {
+      "source": "/solucoes",
+      "destination": "/seo-shell/solucoes.html"
+    },
+    {
+      "source": "/multiempresas",
+      "destination": "/seo-shell/multiempresas.html"
+    },
+    {
+      "source": "/seguranca",
+      "destination": "/seo-shell/seguranca.html"
+    },
+    {
+      "source": "/privacidade",
+      "destination": "/seo-shell/privacidade.html"
+    },
+    {
+      "source": "/termos",
+      "destination": "/seo-shell/termos.html"
+    },
+    {
+      "source": "/politicas",
+      "destination": "/seo-shell/politicas.html"
+    },
+    {
+      "source": "/licenca",
+      "destination": "/seo-shell/licenca.html"
+    },
+    {
+      "source": "/assinaturas",
+      "destination": "/seo-shell/assinaturas.html"
+    },
+    {
+      "source": "/aviso-legal",
+      "destination": "/seo-shell/aviso-legal.html"
+    },
+    {
+      "source": "/faq",
+      "destination": "/seo-shell/faq.html"
+    },
+    {
       "source": "/(.*)",
-      "destination": "/index.html"
+      "destination": "/seo-shell/fallback.html"
     }
   ],
   "functions": {

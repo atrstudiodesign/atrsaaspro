@@ -567,7 +567,7 @@ export default function Landing() {
               <a href={waHref} target="_blank" rel="noopener noreferrer" className="atr-pv-bigcta">{t.wantTest} <ArrowRight size={18} /></a>
             </div>
             <figure className="atr-pv-video">
-              <video ref={videoRef} src="/videos/avatar-saas.mp4" poster="/videos/Capa%20do%20avatar.jfif" title={t.videoTitle} controls={videoPlaying} playsInline preload="metadata"
+              <video ref={videoRef} src="/videos/avatar-saas.mp4" poster="/videos/Capa%20do%20avatar.jfif" title={t.videoTitle} controls={videoPlaying} playsInline preload="none"
                 onPlay={() => setVideoPlaying(true)} onPause={() => setVideoPlaying(false)} onEnded={() => setVideoPlaying(false)} />
               <div aria-hidden="true" className="atr-pv-fade" />
               {!videoPlaying && (

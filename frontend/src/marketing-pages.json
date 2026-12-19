@@ -1,0 +1,54 @@
+{
+  "/": {
+    "title": "ATR SaaS Pro | CRM, Projetos, Estoque e Gestão Empresarial",
+    "description": "Gerencie clientes, propostas, projetos, estoque e financeiro com o ATR SaaS Pro. Integre sua operação, automatize tarefas e acompanhe o portal do cliente."
+  },
+  "/planos": {
+    "title": "Planos e assinaturas | ATR SaaS Pro",
+    "description": "Compare os planos mensais do ATR SaaS Pro, os módulos disponíveis e os limites de usuários e empresas de cada assinatura."
+  },
+  "/funcionalidades": {
+    "title": "Funcionalidades de gestão empresarial | ATR SaaS Pro",
+    "description": "Conheça os módulos de CRM, propostas, contratos, projetos, tarefas, estoque, compras, financeiro e portal do cliente do ATR SaaS Pro."
+  },
+  "/solucoes": {
+    "title": "Soluções de gestão por setor | ATR SaaS Pro",
+    "description": "Veja como empresas de diferentes setores podem conectar vendas, projetos, produção, estoque e financeiro no ATR SaaS Pro."
+  },
+  "/multiempresas": {
+    "title": "Gestão multiempresa | ATR SaaS Pro",
+    "description": "Entenda como organizar múltiplas empresas, equipes e permissões em contextos empresariais separados no ATR SaaS Pro."
+  },
+  "/seguranca": {
+    "title": "Segurança, acesso e permissões | ATR SaaS Pro",
+    "description": "Conheça os controles de acesso, as permissões por equipe e a organização de dados por empresa no ATR SaaS Pro."
+  },
+  "/privacidade": {
+    "title": "Política de privacidade | ATR SaaS Pro",
+    "description": "Saiba como o ATR SaaS Pro trata dados pessoais e como consultar seus direitos e preferências de privacidade."
+  },
+  "/termos": {
+    "title": "Termos de uso | ATR SaaS Pro",
+    "description": "Consulte as regras de uso, as condições e as responsabilidades aplicáveis ao acesso ao ATR SaaS Pro."
+  },
+  "/politicas": {
+    "title": "Central de políticas | ATR SaaS Pro",
+    "description": "Consulte em um só lugar a documentação de privacidade, segurança, licença, uso e assinatura do ATR SaaS Pro."
+  },
+  "/licenca": {
+    "title": "Licença de uso | ATR SaaS Pro",
+    "description": "Consulte as condições para licenciamento e uso da plataforma de gestão ATR SaaS Pro."
+  },
+  "/assinaturas": {
+    "title": "Política de assinaturas | ATR SaaS Pro",
+    "description": "Consulte as regras de contratação, pagamento e acesso relacionadas às assinaturas do ATR SaaS Pro."
+  },
+  "/aviso-legal": {
+    "title": "Aviso legal | ATR SaaS Pro",
+    "description": "Conheça os avisos legais e as responsabilidades relacionados à plataforma ATR SaaS Pro."
+  },
+  "/faq": {
+    "title": "Perguntas frequentes | ATR SaaS Pro",
+    "description": "Tire dúvidas sobre acesso, módulos, contratação e uso do ATR SaaS Pro."
+  }
+}
