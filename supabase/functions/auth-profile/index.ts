@@ -31,12 +31,12 @@ Deno.serve(async(req)=>{
    tenant?.niche_code?admin.from("niches").select("code,name,description,enabled_modules,field_schema,operation_schema").eq("code",tenant.niche_code).maybeSingle():Promise.resolve({data:null})
   ]);
   const user=createClient(url,Deno.env.get("SUPABASE_ANON_KEY")??"",{global:{headers:{Authorization:`Bearer ${token}`}},auth:{autoRefreshToken:false,persistSession:false}});
-  const [{data:effectivePermissions},{data:effectiveModules}]=await Promise.all([user.rpc("current_tenant_permissions"),user.rpc("tenant_effective_modules",{target_tenant:activeTenantId})]);
+  const [{data:effectivePermissions},{data:effectiveModules},{data:demoExpiry}]=await Promise.all([user.rpc("current_tenant_permissions"),user.rpc("tenant_effective_modules",{target_tenant:activeTenantId}),admin.rpc("tenant_demo_expiry",{target_tenant:activeTenantId})]);
   const subscriptionRequired=Boolean(tenant?.settings?.subscription_required);
-  const demoActive=Boolean(tenant?.status==="trial" && tenant?.created_at && Date.now()-new Date(tenant.created_at).getTime()<7*24*60*60*1000 && Date.now()>=new Date(tenant.created_at).getTime() && subscription?.status!=="active" && subscriptionRequired);
+  const demoExpiresAt=typeof demoExpiry==="string" && Number.isFinite(Date.parse(demoExpiry)) ? demoExpiry : null;
+  const demoActive=demoExpiresAt!==null;
   const subscriptionActive=!subscriptionRequired||profile.is_super_admin||subscription?.status==="active";
 
-  const demoExpiresAt=demoActive&&tenant?.created_at?new Date(new Date(tenant.created_at).getTime()+7*24*60*60*1000).toISOString():null;
   return json({id:profile.id,tenant_id:activeTenantId,primary_tenant_id:profile.tenant_id,active_tenant_id:activeTenantId,tenant_name:tenant?.name||"Minha empresa",tenant:tenant||null,niche_profile:nicheProfile||null,name:profile.name,email:profile.email,role:activeMembership?.role||profile.role,primary_role:profile.role,is_super_admin:Boolean(profile.is_super_admin),permissions:activeMembership?.permissions||profile.permissions||{},effective_permissions:effectivePermissions||{},effective_modules:effectiveModules||[],subscription:subscription||null,subscription_required:subscriptionRequired,subscription_active:subscriptionActive,demo_active:demoActive,demo_expires_at:demoExpiresAt,onboarding_completed:Boolean(tenant?.settings?.onboarding_completed),memberships:activeMemberships});
  }catch(_){return json({error:"Não foi possível validar sua sessão."},500);}
 });
