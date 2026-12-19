@@ -420,7 +420,7 @@ export default function Landing() {
         .atr-hero-in{animation:atr-rise .9s cubic-bezier(.2,.7,.2,1) both}
         .atr-hero-in-2{animation:atr-rise .9s .15s cubic-bezier(.2,.7,.2,1) both}
         .atr-float{animation:atr-float 7s ease-in-out infinite;transform-style:preserve-3d}
-        .atr-marquee-track{animation:atr-marquee 26s linear infinite}
+        .atr-marquee-track{display:flex;width:max-content;flex-wrap:nowrap;white-space:nowrap;animation:atr-marquee 28s linear infinite;will-change:transform}.atr-marquee:hover .atr-marquee-track{animation-play-state:paused}.atr-marquee-item{display:inline-flex;align-items:center;gap:2.5rem;padding-right:2.5rem;flex:0 0 auto}
         .atr-bar{animation:atr-bar 1.4s cubic-bezier(.2,.7,.2,1) both}
         .atr-glow-dot{animation:atr-glow 2.4s ease-in-out infinite}
         .atr-reveal{opacity:0;transform:translateY(28px);transition:opacity .8s ease,transform .8s cubic-bezier(.2,.7,.2,1)}
@@ -577,10 +577,14 @@ export default function Landing() {
               )}
             </figure>
           </div>
-          <div className="relative overflow-hidden border-t border-white/10 bg-[#02110a]/80 py-4" aria-hidden="true">
-            <div className="atr-marquee-track flex w-max gap-10 whitespace-nowrap text-sm font-black uppercase tracking-[.2em] text-white/55">
-              {[...t.marquee, ...t.marquee].map((item, i) => (
-                <span key={i} className="flex items-center gap-10">{item}<Sparkles size={15} className="text-[#caff21]" /></span>
+          <div className="atr-marquee relative overflow-hidden border-t border-white/10 bg-[#02110a]/80 py-4" aria-hidden="true">
+            <div className="atr-marquee-track text-sm font-black uppercase tracking-[.2em] text-white/55">
+              {[0,1].map(copy => (
+                <span key={copy} className="flex flex-nowrap" aria-hidden={copy===1}>
+                  {t.marquee.map((item, i) => (
+                    <span key={i} className="atr-marquee-item">{item}<Sparkles size={15} className="text-[#caff21]" /></span>
+                  ))}
+                </span>
               ))}
             </div>
           </div>
