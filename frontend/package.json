@@ -65,7 +65,7 @@
   },
   "scripts": {
     "start": "craco start",
-    "build": "node scripts/cache-feature-images.cjs && craco build",
+    "build": "node scripts/cache-feature-images.cjs && craco build && node scripts/build-marketing-pages.cjs",
     "test": "craco test"
   },
   "browserslist": {
