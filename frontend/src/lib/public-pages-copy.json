@@ -1,0 +1,1756 @@
+{
+ "en": {
+  "agency": {
+   "badge1": "Premium module",
+   "badge2": "In approval testing",
+   "intro": "From sales forecasting to proposal review. Discover the scope being validated for teams that want to price with clarity.",
+   "items": [
+    {
+     "description": "Compare funnel scenarios with amounts separated by currency.",
+     "title": "Sales forecasting"
+    },
+    {
+     "description": "Simulate costs, fees, and margin before reviewing a proposal draft.",
+     "title": "Pricing"
+    },
+    {
+     "description": "Explore agency priorities, simulators, and support materials.",
+     "title": "Diagnosis and learning"
+    }
+   ],
+   "note": "Not yet available for contracting. The access modality and commercial conditions will be announced after approval testing. No current plan is changed.",
+   "seePlans": "See plans available today",
+   "title": "Agency Management"
+  },
+  "consent": {
+   "allow": "Allow measurement",
+   "deny": "Do not allow",
+   "preferences": "Measurement preferences",
+   "privacy": "Privacy",
+   "text": "Measurement with Google Analytics is optional. Refusing does not affect use of the system."
+  },
+  "features": {
+   "cta": "Get started now",
+   "eyebrow": "COMPLETE PLATFORM",
+   "h1": "From opportunity to financial result.",
+   "intro": "Centralize data, processes, and decisions in connected modules, keeping appropriate permissions for each team.",
+   "items": [
+    "Executive dashboard",
+    "CRM and opportunities",
+    "Proposals and contracts",
+    "Projects and tasks",
+    "Production and kanban",
+    "Inventory and movements",
+    "Purchasing and approvals",
+    "Finance and profitability",
+    "Documents",
+    "Clients and portal",
+    "Team and permissions",
+    "Automations and WhatsApp"
+   ]
+  },
+  "legalLayout": {
+   "allPolicies": "All policies",
+   "detailedFaq": "Detailed FAQ",
+   "onThisPage": "On this page",
+   "policies": [
+    {
+     "description": "Rules of use, obligations, and legal limitations.",
+     "label": "Terms of Use"
+    },
+    {
+     "description": "Access permission, intellectual property, and restrictions.",
+     "label": "Usage License"
+    },
+    {
+     "description": "Billing, renewal, late payment, and cancellation.",
+     "label": "Subscription Policy"
+    },
+    {
+     "description": "Data processing, rights, and responsibilities.",
+     "label": "Privacy and LGPD"
+    },
+    {
+     "description": "Architecture, controls, and best practices.",
+     "label": "Information Security"
+    },
+    {
+     "description": "Information, disclaimers, and responsibility.",
+     "label": "Legal Notice"
+    },
+    {
+     "description": "Questions and answers about use, security, and billing.",
+     "label": "Detailed FAQ"
+    }
+   ],
+   "policiesCenter": "Policy center",
+   "policyIndex": {
+    "consult": "View",
+    "eyebrow": "Transparency",
+    "intro": "Review the rules of use, license, commercial conditions, data protection, and information about platform security. Also read the particular conditions presented during contracting.",
+    "note": "This center presents general information. Legal and operational review is required before treating clauses as a definitive contractual instrument.",
+    "title": "Policy center"
+   },
+   "updatedNote": "Informational version updated on {date}. Particular contracting conditions prevail when legally valid."
+  },
+  "meta": {
+   "/assinaturas": {
+    "description": "Review the contracting, payment, and access rules related to ATR SaaS Pro subscriptions.",
+    "title": "Subscription policy | ATR SaaS Pro"
+   },
+   "/aviso-legal": {
+    "description": "Learn about the legal notices and responsibilities related to the ATR SaaS Pro platform.",
+    "title": "Legal notice | ATR SaaS Pro"
+   },
+   "/faq": {
+    "description": "Get answers about access, modules, contracting, and use of ATR SaaS Pro.",
+    "title": "Frequently asked questions | ATR SaaS Pro"
+   },
+   "/funcionalidades": {
+    "description": "Discover the ATR SaaS Pro modules for CRM, proposals, contracts, projects, tasks, inventory, purchasing, finance, and client portal.",
+    "title": "Business management features | ATR SaaS Pro"
+   },
+   "/licenca": {
+    "description": "Review the conditions for licensing and using the ATR SaaS Pro management platform.",
+    "title": "Usage license | ATR SaaS Pro"
+   },
+   "/multiempresas": {
+    "description": "Understand how to organize multiple companies, teams, and permissions in separate business contexts in ATR SaaS Pro.",
+    "title": "Multi-company management | ATR SaaS Pro"
+   },
+   "/planos": {
+    "description": "Compare ATR SaaS Pro monthly plans, available modules, and the user and company limits of each subscription.",
+    "title": "Plans and subscriptions | ATR SaaS Pro"
+   },
+   "/politicas": {
+    "description": "Review, in one place, the privacy, security, license, use, and subscription documentation for ATR SaaS Pro.",
+    "title": "Policy center | ATR SaaS Pro"
+   },
+   "/privacidade": {
+    "description": "Learn how ATR SaaS Pro processes personal data and how to review your privacy rights and preferences.",
+    "title": "Privacy policy | ATR SaaS Pro"
+   },
+   "/seguranca": {
+    "description": "Discover access controls, team permissions, and data organization by company in ATR SaaS Pro.",
+    "title": "Security, access, and permissions | ATR SaaS Pro"
+   },
+   "/solucoes": {
+    "description": "See how companies in different sectors can connect sales, projects, production, inventory, and finance in ATR SaaS Pro.",
+    "title": "Management solutions by sector | ATR SaaS Pro"
+   },
+   "/termos": {
+    "description": "Review the rules of use, conditions, and responsibilities applicable to accessing ATR SaaS Pro.",
+    "title": "Terms of use | ATR SaaS Pro"
+   }
+  },
+  "multi": {
+   "cards": [
+    [
+     "Separate organizations",
+     "Each company operates in its own data context."
+    ],
+    [
+     "Users and roles",
+     "Permissions define which modules and actions each person can use."
+    ],
+    [
+     "Administrative view",
+     "Central management for those with authorization, without turning administrative access into public access."
+    ]
+   ],
+   "cta": "Create my account",
+   "eyebrow": "MULTI-COMPANY",
+   "h1": "Centralized management without mixing data.",
+   "intro": "Structure organizations, teams, clients, and operations separately, maintaining a single management experience and access controls per company."
+  },
+  "pricing": {
+   "conditions": "Billing is monthly and processed through integration with Asaas, according to the payment methods available at checkout. Feature release depends on subscription confirmation, the company's niche, and the assigned permissions. Third-party services, WhatsApp, and customizations may require additional contracting or configuration; they are not automatically included. Cancellation, late payment, refunds, and data processing follow the contracted conditions and applicable laws.",
+   "conditionsTitle": "Commercial conditions and access",
+   "createAccount": "Create account",
+   "eyebrow": "Monthly subscription",
+   "footnote": "* The quantities shown are the limits registered in the plan catalog; the effective application of all quotas depends on technical validation of the implementation. No plan guarantees features that are unavailable for the contracted niche.",
+   "h1": "A plan for every stage of the company.",
+   "intro": "Monthly prices in Brazilian reais. The effective features depend on the chosen niche, each organization's configuration, and user permissions.",
+   "links": {
+    "lgpd": "LGPD →",
+    "subscriptions": "Subscription policy →",
+    "terms": "Terms of use →"
+   },
+   "perMonth": "/ month",
+   "plans": [
+    {
+     "items": [
+      "CRM and relationships",
+      "Projects and tasks",
+      "Finance",
+      "Support",
+      "Up to 2 users and 1 company*"
+     ],
+     "summary": "To organize the initial operation.",
+     "title": "Essential"
+    },
+    {
+     "items": [
+      "All Essential modules",
+      "Purchasing and inventory",
+      "Integrated WhatsApp, when configured",
+      "Automations, when enabled",
+      "Up to 5 users and 3 companies*"
+     ],
+     "summary": "For teams that need to integrate processes.",
+     "title": "Professional"
+    },
+    {
+     "items": [
+      "Niche modules enabled in the system",
+      "Advanced automation features",
+      "Client portal, when available",
+      "Priority support as contracted",
+      "Up to 10 users and 10 companies*"
+     ],
+     "summary": "For operations with greater breadth.",
+     "title": "Complete"
+    }
+   ],
+   "secureNote": "Payment must be confirmed in a secure checkout environment, never by transfer requested outside the official channels."
+  },
+  "solutions": {
+   "configure": "Set up my operation",
+   "cta": "Get started now →",
+   "eyebrow": "Solutions by sector",
+   "finalText": "A connected flow, adapted to the sector and to each company's authorized context.",
+   "finalTitle": "CRM → Proposal → Project → Production → Costs → Finance → Profit",
+   "flowLabel": "Recommended flow",
+   "h1": "Robust features for every type of operation.",
+   "intro": "The core is one, but each sector combines CRM, proposals, projects, production, inventory, purchasing, finance, documents, team, support, and automations according to its real workflow.",
+   "navFeatures": "Features",
+   "resourcesLabel": "Sector features",
+   "sectors": [
+    {
+     "features": [
+      "CRM and sales funnel",
+      "Briefings and client history",
+      "Proposals and contracts",
+      "Projects, jobs, tasks, and owners",
+      "Delivery and approval calendar",
+      "Costs, hours, and profitability by project",
+      "Client portal and documents",
+      "Follow-up and support automations"
+     ],
+     "flow": "Lead → briefing → proposal → approval → project → production → delivery → billing → margin",
+     "intro": "From prospecting to margin by client, campaign, and project.",
+     "title": "Agencies and marketing"
+    },
+    {
+     "features": [
+      "CRM and technical quoting",
+      "Schedule, visits, and owners",
+      "Execution checklist",
+      "Materials and inventory",
+      "Purchasing and suppliers",
+      "Documents and evidence",
+      "Costs and margin by service",
+      "Complete client history"
+     ],
+     "flow": "Opportunity → quote → approval → schedule → execution → materials → evidence → billing",
+     "intro": "Sales control, field execution, materials, team, and finance.",
+     "title": "Technical services"
+    },
+    {
+     "features": [
+      "Client and unit registration",
+      "Equipment, capacities, and location",
+      "Contracts and recurrences",
+      "Visits and preventive schedule",
+      "PMOC and documentation",
+      "Technical team and tasks",
+      "Parts, inventory, and purchasing",
+      "Costs, billing, and profitability"
+     ],
+     "flow": "Lead → inspection → proposal → contract → installation/PMOC → visits → inventory → invoicing",
+     "intro": "Installations, recurring contracts, visits, equipment, and maintenance.",
+     "title": "HVAC and maintenance"
+    },
+    {
+     "features": [
+      "CRM by unit",
+      "Leads and acquisition source",
+      "Clients and history",
+      "Tasks and follow-ups",
+      "Documents and files",
+      "Team and permissions by store",
+      "Indicators by operation",
+      "Multi-unit management without crossing data"
+     ],
+     "flow": "Lead → service → opportunity → sale → follow-up → relationship",
+     "intro": "Relationships, opportunities, units, team, and indicators in one environment.",
+     "title": "Optical stores and retail"
+    },
+    {
+     "features": [
+      "CRM and client portfolio",
+      "Projects and sales demands",
+      "Catalog and items",
+      "Inventory and movements",
+      "Purchasing and suppliers",
+      "Operating costs",
+      "Finance and tracking",
+      "Permissions by team and company"
+     ],
+     "flow": "Client → opportunity → order/project → purchasing → inventory → execution → cost → finance",
+     "intro": "Sales, clients, inventory, purchasing, projects, and costs connected.",
+     "title": "Food and distribution"
+    },
+    {
+     "features": [
+      "Proposals and contracts",
+      "Projects and schedules",
+      "Tasks, owners, and deadlines",
+      "Materials and requisitions",
+      "Purchasing and receipts",
+      "Execution documentation",
+      "Costs and profitability",
+      "Client tracking"
+     ],
+     "flow": "Lead → proposal → contract → project → schedule → purchasing → production → delivery → result",
+     "intro": "From proposal to schedule, materials, execution, measurement, and margin.",
+     "title": "Construction and installation"
+    },
+    {
+     "features": [
+      "CRM and opportunities",
+      "Proposals and contracts",
+      "Projects and tasks",
+      "Schedule and support",
+      "Files and documents",
+      "Client portal",
+      "Finance and billing",
+      "Process automation"
+     ],
+     "flow": "Lead → diagnosis → proposal → contract → project → tasks → delivery → billing",
+     "intro": "CRM, contracts, projects, support, documents, and billing.",
+     "title": "Professional services"
+    },
+    {
+     "features": [
+      "Separate organizations and tenants",
+      "Active company context",
+      "Granular roles and permissions",
+      "RLS in data access",
+      "Team by company/unit",
+      "Indicators by authorized context",
+      "Audit trail",
+      "Controlled central administration"
+     ],
+     "flow": "Group → company → unit → user → role → permission → operation → audit",
+     "intro": "Central governance with isolated companies, units, users, and permissions.",
+     "title": "Groups and multi-company operations"
+    }
+   ]
+  },
+  "privacy": {
+   "description": "How personal data may be processed in the operation, support and provision of ATR SaaS Pro.",
+   "eyebrow": "ATR SaaS Pro · Transparency",
+   "sections": [
+    {
+     "paragraphs": [
+      "The contracting company normally defines the purpose and essential means of the data entered into its processes, acting as controller; ATR Studio may act as processor when providing the service. For commercial registration, billing, security of the platform itself and customer service, it may act as an independent controller depending on each operation.",
+      "These roles depend on the concrete processing and must be stated in the contractual instrument or data protection document."
+     ],
+     "title": "Roles in data protection"
+    },
+    {
+     "paragraphs": [
+      "There may be registration information, contacts of customers and employees, proposals, documents, inventory movements, financial records, permissions, technical logs, identifiers and data necessary for the enabled integrations.",
+      "The contracting party should avoid excessive collection and verify the legal basis before registering sensitive data, including health data, which require additional care."
+     ],
+     "title": "Data categories"
+    },
+    {
+     "paragraphs": [
+      "Data is processed for authentication, performance of services, operation of the modules, billing, security, support, compliance with legal obligations and the regular exercise of rights, in accordance with the legal bases applicable to the purpose.",
+      "Consent is not presumed for all processing: consent is only one of the bases provided for in the LGPD and requires specific conditions when used."
+     ],
+     "title": "Purposes and legal bases"
+    },
+    {
+     "paragraphs": [
+      "The project uses integration with Supabase for database and backend services, Vercel for publishing the application and Asaas in billing flows. Other integrations may be activated according to the organization's configurations.",
+      "Necessary sharing must be limited to the legitimate purpose and documented; each provider's terms, location, sub-processors and configurations need to be assessed in the contracted context."
+     ],
+     "title": "Third parties and providers"
+    },
+    {
+     "paragraphs": [
+      "The physical location of processing and any international transfers depend on the infrastructure and configurations of the services used. There is no statement on this page that all data remains in Brazil.",
+      "Where there is an international transfer of personal data, the relevant legal hypotheses and safeguards must be observed."
+     ],
+     "title": "International transfer"
+    },
+    {
+     "paragraphs": [
+      "The architecture includes authentication, access controls in the application and organization by business context. The effectiveness of isolation policies and permissions requires ongoing testing and reviews.",
+      "Zero risk is not guaranteed. Incidents will be assessed according to their characteristics, with communication to those involved and to the ANPD where legally required."
+     ],
+     "title": "Security and segregation"
+    },
+    {
+     "paragraphs": [
+      "Under the LGPD, data subjects may exercise rights of confirmation, access, correction, anonymization, blocking, deletion, portability where regulated, information about sharing and other applicable rights.",
+      "Requests relating to information controlled by the contracting company should be directed primarily to the contracting party itself; ATR Studio will cooperate in accordance with its role and legal obligations."
+     ],
+     "title": "Data subject rights"
+    },
+    {
+     "paragraphs": [
+      "Retention periods vary according to purpose, contractual relationship, security, legal obligations and the need for defense in proceedings. Instant deletion of backups or a single retention period is not promised without a confirmed operational policy.",
+      "Upon termination, processing, export and deletion will be assessed in accordance with the contract, retention obligations, technical feasibility and the rights involved."
+     ],
+     "title": "Retention and deletion"
+    },
+    {
+     "paragraphs": [
+      "The platform may use session storage, records necessary for security and operation, in addition to enabled measurement features. Non-essential cookies must observe consent or another relevant legal basis, where required.",
+      "The technologies actually implemented must be detailed and reviewed periodically to keep this policy up to date."
+     ],
+     "title": "Cookies and records"
+    },
+    {
+     "paragraphs": [
+      "Requests should be sent through the official channels made available at contracting or in ATR Studio customer service. The full details of the controller, the data protection officer where applicable and a dedicated channel must be inserted after formal confirmation.",
+      "Publication of this policy does not replace the mandatory identification of the processing agents or the management of requests within the legal deadlines."
+     ],
+     "title": "Privacy channel"
+    }
+   ],
+   "title": "Privacy Policy and LGPD",
+   "warning": "General information subject to legal review and to validation of the operational configurations. No provision waives mandatory legal rights and responsibilities."
+  },
+  "security": {
+   "description": "Technical overview and shared responsibilities for protecting business accounts and records in ATR SaaS Pro.",
+   "eyebrow": "ATR SaaS Pro · Transparency",
+   "sections": [
+    {
+     "paragraphs": [
+      "The platform code shows a React frontend and backend and database integrations associated with Supabase, in addition to the frontend being published on Vercel. Identified billing flows use Asaas.",
+      "The mere use of these providers does not represent certification of the application, a guarantee of the absence of flaws, or proof of a specific infrastructure configuration."
+     ],
+     "title": "Identified architecture"
+    },
+    {
+     "paragraphs": [
+      "The system uses concepts of organizations, profiles and permissions and an access structure based on the business context. The architecture was designed to limit users' access to authorized resources and records.",
+      "The effectiveness of this separation, including data access rules across all tables and functions, depends on audits, authorization testing and correct management of configurations."
+     ],
+     "title": "Isolation by company"
+    },
+    {
+     "paragraphs": [
+      "There are private routes, authenticated sessions and authorization checks by roles and modules. The client's administration defines internal access, while the operator must maintain the controls under its management.",
+      "Avoiding shared credentials, adopting strong passwords and revoking unnecessary access are recommended practices."
+     ],
+     "title": "Authentication and authorization"
+    },
+    {
+     "paragraphs": [
+      "Data security depends on the providers' concrete configurations and on the application code. No algorithm, key, encryption standard or backup protection is stated here without evidence of a verified configuration.",
+      "Technical reviews should assess TLS, database policies, secrets management, isolation and endpoint exposure according to the actual environment."
+     ],
+     "title": "Transport, storage and encryption"
+    },
+    {
+     "paragraphs": [
+      "Technical records may be necessary for operation, support, abuse analysis and incident investigation. Auditing features in the system should not be interpreted as proof of a complete trail for all events.",
+      "The availability, integrity and retention periods of logs depend on the configurations applied and need to be tested."
+     ],
+     "title": "Logs, auditing and monitoring"
+    },
+    {
+     "paragraphs": [
+      "The client should have its own proportionate measures for business continuity, including checking and exporting relevant information when available.",
+      "Frequency, retention, restore testing, RPO and RTO are not promised on this page without specific verification and contracting."
+     ],
+     "title": "Backups and continuity"
+    },
+    {
+     "paragraphs": [
+      "The contracting party administers the information it enters, internal profiles, authorized integrations and operational procedures. ATR Studio and providers are responsible for their respective activities and contractual and legal obligations.",
+      "The client's responsibility does not waive security, privacy, diligence or redress obligations legally attributable to ATR Studio."
+     ],
+     "title": "Shared responsibility"
+    },
+    {
+     "paragraphs": [
+      "Suspected leaks, compromised accounts or unauthorized access should be reported promptly through the service channel stated at contracting, with a description sufficient for investigation.",
+      "Analysis of the facts will guide containment and recovery measures and communications legally applicable to controllers, data subjects and authorities."
+     ],
+     "title": "Incidents and responses"
+    },
+    {
+     "paragraphs": [
+      "React is used in the web interface; Supabase appears in the services and data layer; Vercel hosts the web publication; Asaas integrates the billing process. The configuration and scope of each technology may change through technical evolution.",
+      "Third-party trademarks and logos belong to their owners and their presence does not imply endorsement, certification or a joint guarantee."
+     ],
+     "title": "Technologies used"
+    }
+   ],
+   "title": "Information and Database Security",
+   "warning": "General information subject to legal review and to validation of the operational configurations. No provision waives mandatory legal rights and responsibilities."
+  },
+  "terms": {
+   "description": "General conditions for accessing and using the ATR SaaS Pro platform.",
+   "eyebrow": "ATR SaaS Pro · Transparency",
+   "sections": [
+    {
+     "paragraphs": [
+      "ATR SaaS Pro provides business management features subject to contracting and applicable permissions. These terms do not replace a commercial proposal, order, specific contract, plan conditions or mandatory legal rules.",
+      "When creating accounts and allowing users access, the contracting company must communicate internal rules of use. Material changes to conditions require adequate communication and respect for applicable rights."
+     ],
+     "title": "Purpose and scope"
+    },
+    {
+     "paragraphs": [
+      "The contracting party is responsible for the truthfulness, legality and updating of the data it registers; for choosing administrators, assigning permissions, checking entries, tax records, contracts, employment information and commercial decisions.",
+      "It is up to the company to define checking, reconciliation and operational continuity procedures appropriate to the risks of its activity. Reports and automations support management and do not replace human analysis or an accounting or legal professional."
+     ],
+     "title": "Responsibilities of the user company"
+    },
+    {
+     "paragraphs": [
+      "Passwords and devices must be kept protected, improper sharing of access must be prevented, and permissions must be revoked when people leave the team. Activities carried out through authorized accounts must be investigated and corrected where there is suspicion of improper use.",
+      "The provider remains responsible for the security controls incumbent upon it, and the user's duty of care is not a general exemption."
+     ],
+     "title": "Credentials and users"
+    },
+    {
+     "paragraphs": [
+      "Unauthorized access, improper collection of personal data, attempts to exploit vulnerabilities, distribution of malware, violation of third-party rights, unlawful sending of messages and activities that contravene the law are prohibited.",
+      "Proportionate containment, blocking and suspension measures may be adopted in the face of proven risk, observing the contracting rules and the law."
+     ],
+     "title": "Prohibited conduct"
+    },
+    {
+     "paragraphs": [
+      "The service depends on networks, hosting infrastructure, databases and integrations with providers. External failures, maintenance and force majeure events may affect availability, without waiving legal duties of diligence and redress where applicable.",
+      "Uninterrupted availability, the total absence of vulnerabilities, and automatic suitability for every specific sector obligation are not guaranteed."
+     ],
+     "title": "Technical dependencies and continuity"
+    },
+    {
+     "paragraphs": [
+      "ATR Studio is not responsible for the legitimacy of commercial, tax and operational decisions taken exclusively by the contracting party, nor for incorrect data provided by it, to the extent that it did not contribute to the damage.",
+      "No clause excludes liability for willful misconduct, fault where legally applicable, failures attributable to the provider, consumer rights, data protection obligations or other non-waivable rights."
+     ],
+     "title": "Limitation of liability within the law"
+    },
+    {
+     "paragraphs": [
+      "Charges, renewal, suspension, cancellation and any data export follow the subscription policy and the specific conditions presented to the contracting party, without contravening the law.",
+      "The company should plan the removal of data and request information about export possibilities before termination, as formats and deadlines depend on the contract and the available technical capacity."
+     ],
+     "title": "Subscriptions and termination"
+    },
+    {
+     "paragraphs": [
+      "Brazilian laws apply, including the LGPD, the Marco Civil da Internet and the Consumer Defense Code where relevant. Any disputes will observe the legally competent forums, without abusive forum selection.",
+      "Electronic acceptance and version records may help prove the conditions displayed, but do not replace mandatory information during contracting."
+     ],
+     "title": "Law and dispute resolution"
+    }
+   ],
+   "title": "Terms of Use",
+   "warning": "General information subject to legal review and to validation of the operational configurations. No provision waives mandatory legal rights and responsibilities."
+  },
+  "faq": {
+   "description": "Detailed answers about access, modules, data protection, payments and responsibilities.",
+   "eyebrow": "ATR SaaS Pro · Policy Center",
+   "sections": [
+    {
+     "paragraphs": [
+      "It is a web-based business management platform with CRM, proposals, projects, tasks, documents, inventory, purchasing, financial and team administration features, according to the contracted scope and permissions."
+     ],
+     "title": "What is ATR SaaS Pro?"
+    },
+    {
+     "paragraphs": [
+      "The interface is accessed via a compatible browser. Installable applications or future platforms should only be considered available when formally announced and approved."
+     ],
+     "title": "Do I need to install a program?"
+    },
+    {
+     "paragraphs": [
+      "The application has a responsive web presentation. The suitability of tasks and screens must be checked on the device and browser used."
+     ],
+     "title": "Does it work on mobile phones and tablets?"
+    },
+    {
+     "paragraphs": [
+      "Profiles and permissions define which modules a user can view or operate. The contracting party's administrators must configure and review their organization's access."
+     ],
+     "title": "How do users and companies work?"
+    },
+    {
+     "paragraphs": [
+      "Not necessarily. The features actually available depend on the plan, configuration, subscription status and user permissions."
+     ],
+     "title": "Are all modules part of the plan?"
+    },
+    {
+     "paragraphs": [
+      "Specific requests require assessment of scope, feasibility, timeframe and a commercial proposal. They are not automatically included in the standard service."
+     ],
+     "title": "Can I request customization?"
+    },
+    {
+     "paragraphs": [
+      "The project code indicates checkout and billing reconciliation through Asaas. Methods and confirmation follow the current configuration and the provider's terms."
+     ],
+     "title": "How are payments processed?"
+    },
+    {
+     "paragraphs": [
+      "It depends on the conditions expressly provided during contracting. This page does not replace an offer, acceptance or contract."
+     ],
+     "title": "Is the subscription renewed automatically?"
+    },
+    {
+     "paragraphs": [
+      "The subscription may appear as pending, with possible proportionate restrictions provided for in the accepted conditions, safeguarding legal rights."
+     ],
+     "title": "What happens in the event of late payment?"
+    },
+    {
+     "paragraphs": [
+      "Use the official contracting channels to receive confirmation of the consequences, any amounts due and guidance on termination and data."
+     ],
+     "title": "How do I request cancellation?"
+    },
+    {
+     "paragraphs": [
+      "The company determines the purposes and legitimacy of the data in its processes. ATR Studio is responsible for its own processing and for obligations as a supplier and possible operator; responsibilities are shared according to each activity."
+     ],
+     "title": "Who is responsible for registered data?"
+    },
+    {
+     "paragraphs": [
+      "The application has an architecture with authentication, profiles, organization contexts and Supabase in the data services. No system guarantees zero risk. Database policies, backups and permissions require continuous operational auditing."
+     ],
+     "title": "Is the database secure?"
+    },
+    {
+     "paragraphs": [
+      "The specific configuration of these controls has not been fully verified for publication of guarantees, frequencies or algorithms. Consult the technical terms of the contracting."
+     ],
+     "title": "Is there encryption and automatic backup?"
+    },
+    {
+     "paragraphs": [
+      "This depends on the region and services actually contracted and configured. There may be international processing or transfer subject to the LGPD."
+     ],
+     "title": "Is the data located in Brazil?"
+    },
+    {
+     "paragraphs": [
+      "Access must be restricted to authorized users, administrators according to their duties and professionals/services strictly necessary for operation, support and legal obligations. Control also depends on your company's configuration."
+     ],
+     "title": "Who sees my information?"
+    },
+    {
+     "paragraphs": [
+      "For customer and employee data maintained by the organization, first contact that controlling organization. For data processed directly by ATR Studio, use the official channel provided during contracting."
+     ],
+     "title": "How do I exercise LGPD rights?"
+    },
+    {
+     "paragraphs": [
+      "No. Reports, automations and indicators are support tools and require review by responsible persons and qualified professionals whenever necessary."
+     ],
+     "title": "Does the system replace an accountant or lawyer?"
+    },
+    {
+     "paragraphs": [
+      "Change credentials, stop suspicious access where possible, preserve evidence and immediately notify the contracted support service for analysis and containment."
+     ],
+     "title": "What should I do if I suspect an intrusion?"
+    },
+    {
+     "paragraphs": [
+      "Possibilities and formats depend on the modules, permissions and implemented features. Consult support before termination or if migration is needed."
+     ],
+     "title": "Can I export my data?"
+    },
+    {
+     "paragraphs": [
+      "Consult the Policy Center to access the Terms of Use, License, Subscriptions, Privacy and LGPD, Security and Legal Notice."
+     ],
+     "title": "Where are all the terms?"
+    }
+   ],
+   "title": "Frequently Asked Questions — FAQ",
+   "warning": "General information subject to legal review and validation of the commercial and technical conditions actually applied. Non-waivable legal rights are preserved."
+  },
+  "legalNotice": {
+   "description": "Important caveats regarding business decisions, content provided by the client and responsible use of the platform.",
+   "eyebrow": "ATR SaaS Pro · Policy Center",
+   "sections": [
+    {
+     "paragraphs": [
+      "ATR SaaS Pro is a management support tool. Reports and indicators do not replace official accounting records, legal opinions, independent auditing, professional advice or compliance with regulatory obligations."
+     ],
+     "title": "Purpose of the system"
+    },
+    {
+     "paragraphs": [
+      "The user company must review amounts, inventories, permissions, registrations, prices, taxes, contracts, receipts and entries before making decisions or sending them to third parties. Calculations and integrations require human review proportionate to the risk."
+     ],
+     "title": "Review of information"
+    },
+    {
+     "paragraphs": [
+      "The contracting party is responsible for the origin, legality, accuracy and rights of use of the information, images, documents and contacts entered by its users, to the extent that the supplier has not contributed to any irregularities."
+     ],
+     "title": "Client content"
+    },
+    {
+     "paragraphs": [
+      "Adoption of the platform does not, by itself, constitute tax, labor, sanitary, professional, consumer or financial compliance. The contracting party must consult the technical persons in charge and comply with the rules of its activity."
+     ],
+     "title": "Tax and sector obligations"
+    },
+    {
+     "paragraphs": [
+      "External tools, payment methods, messaging, cloud services and networks may change conditions or experience failures. Each provider has its own terms and specific legal responsibilities."
+     ],
+     "title": "Third-party integrations"
+    },
+    {
+     "paragraphs": [
+      "Uninterrupted service and absolute absence of risk are not promised. Maintenance and incidents must be handled diligently, including with regard to contractual and legal duties of communication and remediation."
+     ],
+     "title": "Availability and data"
+    },
+    {
+     "paragraphs": [
+      "ATR Studio does not assume responsibility for exclusively business decisions or unlawful acts of the contracting party that are not attributable to it. This clause does not exclude the supplier's liability for its own failures, acts of its agents or non-waivable obligations."
+     ],
+     "title": "Disclaimer within legal limits"
+    },
+    {
+     "paragraphs": [
+      "Mentions of Supabase, Vercel, Asaas, React and other technologies are informational in nature. Their trademarks belong to their owners; no commercial partnership or certification arising from the mention is presumed."
+     ],
+     "title": "Trademarks and intellectual property"
+    },
+    {
+     "paragraphs": [
+      "Information and policies may be updated with communication when necessary, respecting the conditions in force and the rights of data subjects and contracting parties."
+     ],
+     "title": "Review and updates"
+    }
+   ],
+   "title": "Legal Notice and Limits of Use",
+   "warning": "General information subject to legal review and validation of the commercial and technical conditions actually applied. Non-waivable legal rights are preserved."
+  },
+  "license": {
+   "description": "Rules governing the grant, limits and termination of the license to access the software.",
+   "eyebrow": "ATR SaaS Pro · Policy Center",
+   "sections": [
+    {
+     "paragraphs": [
+      "Access to ATR SaaS Pro constitutes a limited, non-exclusive, non-transferable license conditioned on the contract in force, and does not imply a sale, assignment of the source code or transfer of intellectual property rights."
+     ],
+     "title": "Nature of the license"
+    },
+    {
+     "paragraphs": [
+      "The license covers only users, organizations, modules and features authorized under the contracted plan. The contracting party must prevent unauthorized sharing of accounts."
+     ],
+     "title": "Scope"
+    },
+    {
+     "paragraphs": [
+      "Software, trademarks, interface elements and documentation remain with their respective owners. Ownership of legitimate data registered by the client is not transferred to ATR Studio by virtue of the license."
+     ],
+     "title": "Intellectual property"
+    },
+    {
+     "paragraphs": [
+      "Unauthorized resale or sublicensing, reverse engineering beyond the cases permitted by law, unlicensed copying, attempts to circumvent access barriers or unlawful exploitation are not permitted."
+     ],
+     "title": "Restrictions"
+    },
+    {
+     "paragraphs": [
+      "Updates, security fixes and interface changes may occur. Material changes to scope or commercial conditions require compliance with the contract and applicable legal rights."
+     ],
+     "title": "Updates and compatibility"
+    },
+    {
+     "paragraphs": [
+      "Serious breach, security risk or non-payment may give rise to proportionate measures provided for in the contract, with prior notice where appropriate and preservation of legal rights. The end of the license does not dispense with data processing obligations."
+     ],
+     "title": "Suspension and termination"
+    },
+    {
+     "paragraphs": [
+      "The client remains responsible for the content it registers and for its operational decisions. ATR Studio remains responsible for the obligations legally incumbent upon it as a supplier and, as applicable, as a data processing agent."
+     ],
+     "title": "Data and responsibility"
+    },
+    {
+     "paragraphs": [
+      "No contractual restriction may override non-waivable rights, legal warranties, security duties or liability in cases where its exclusion is prohibited."
+     ],
+     "title": "Mandatory rights"
+    }
+   ],
+   "title": "License Terms of Use",
+   "warning": "General information subject to legal review and validation of the commercial and technical conditions actually applied. Non-waivable legal rights are preserved."
+  },
+  "subscriptions": {
+   "description": "General information on contracting, plan, billing, renewal and termination.",
+   "eyebrow": "ATR SaaS Pro · Policy Center",
+   "sections": [
+    {
+     "paragraphs": [
+      "Amounts, billing period, features, user limits, any allowances, implementation and promotional conditions are those presented at the time of contracting or in a specific instrument. This page does not establish new prices, penalties or deadlines."
+     ],
+     "title": "Subscription and contracting"
+    },
+    {
+     "paragraphs": [
+      "The plans and billing module uses an integration with Asaas for checkout and payment reconciliation. Payments, methods and confirmation are subject to the provider's availability and rules."
+     ],
+     "title": "Payment gateway"
+    },
+    {
+     "paragraphs": [
+      "Release of features may depend on payment confirmation and provisioning of the plan and permissions. Settlement delays may occur depending on the chosen method and the services involved."
+     ],
+     "title": "Activation"
+    },
+    {
+     "paragraphs": [
+      "Recurrence and term are those contracted and must be stated clearly before purchase. Automatic renewal, pro-rated billing or a minimum period is not presumed without specific commercial information."
+     ],
+     "title": "Renewal"
+    },
+    {
+     "paragraphs": [
+      "In the event of non-payment, the subscription status may become pending and access may be subject to restrictions provided for in the accepted conditions. Interest, penalties, protests or extraordinary measures do not apply without a contractual and legal basis."
+     ],
+     "title": "Non-payment"
+    },
+    {
+     "paragraphs": [
+      "The client may request cancellation through the channel provided for in the contracting process and must receive guidance on financial effects, termination date and access to data. The right of withdrawal and protective rules will be observed where applicable."
+     ],
+     "title": "Cancellation"
+    },
+    {
+     "paragraphs": [
+      "Any reversals, undue charges and disputes will be analyzed in light of the legislation and the conditions expressly agreed; there is no declaration of universal automatic refund."
+     ],
+     "title": "Refunds and disputes"
+    },
+    {
+     "paragraphs": [
+      "Upgrades, downgrades and customizations depend on offer, eligibility, confirmation of scope and accepted conditions. No additional feature is presumed to be included."
+     ],
+     "title": "Plan changes"
+    },
+    {
+     "paragraphs": [
+      "Before termination, it is recommended to check data export possibilities and retention obligations. Processing after termination will follow the LGPD and relevant contractual conditions."
+     ],
+     "title": "Termination and information"
+    },
+    {
+     "paragraphs": [
+      "Charges and receipts may be consulted through the means provided at checkout and official channels. The client must verify the beneficiary's identification before completing transactions."
+     ],
+     "title": "Receipts and support"
+    }
+   ],
+   "title": "Subscription and Billing Policy",
+   "warning": "General information subject to legal review and validation of the commercial and technical conditions actually applied. Non-waivable legal rights are preserved."
+  }
+ },
+ "es": {
+  "agency": {
+   "badge1": "Módulo premium",
+   "badge2": "En homologación",
+   "intro": "De la previsión comercial a la revisión de la propuesta. Conozca el alcance en validación para equipos que quieren fijar precios con claridad.",
+   "items": [
+    {
+     "description": "Compare escenarios del embudo con valores separados por moneda.",
+     "title": "Previsión comercial"
+    },
+    {
+     "description": "Simule costos, tasas y margen antes de revisar un borrador de propuesta.",
+     "title": "Fijación de precios"
+    },
+    {
+     "description": "Explore prioridades de la agencia, simuladores y materiales de apoyo.",
+     "title": "Diagnóstico y aprendizaje"
+    }
+   ],
+   "note": "Aún no disponible para contratación. La modalidad de acceso y las condiciones comerciales se informarán después de la homologación. Ningún plan actual se modifica.",
+   "seePlans": "Ver planes disponibles hoy",
+   "title": "Gestión de la Agencia"
+  },
+  "consent": {
+   "allow": "Permitir medición",
+   "deny": "No permitir",
+   "preferences": "Preferencias de medición",
+   "privacy": "Privacidad",
+   "text": "La medición con Google Analytics es opcional. La negativa no afecta el uso del sistema."
+  },
+  "features": {
+   "cta": "Empiece ahora",
+   "eyebrow": "PLATAFORMA COMPLETA",
+   "h1": "De la oportunidad al resultado financiero.",
+   "intro": "Centralice datos, procesos y decisiones en módulos conectados, manteniendo permisos adecuados para cada equipo.",
+   "items": [
+    "Dashboard ejecutivo",
+    "CRM y oportunidades",
+    "Propuestas y contratos",
+    "Proyectos y tareas",
+    "Producción y kanban",
+    "Inventario y movimientos",
+    "Compras y aprobaciones",
+    "Financiero y rentabilidad",
+    "Documentos",
+    "Clientes y portal",
+    "Equipo y permisos",
+    "Automatizaciones y WhatsApp"
+   ]
+  },
+  "legalLayout": {
+   "allPolicies": "Todas las políticas",
+   "detailedFaq": "FAQ detallado",
+   "onThisPage": "En esta página",
+   "policies": [
+    {
+     "description": "Reglas de utilización, obligaciones y limitaciones legales.",
+     "label": "Términos de Uso"
+    },
+    {
+     "description": "Permiso de acceso, propiedad intelectual y restricciones.",
+     "label": "Licencia de Uso"
+    },
+    {
+     "description": "Cobro, renovación, morosidad y cancelación.",
+     "label": "Política de Suscripciones"
+    },
+    {
+     "description": "Tratamiento de datos, derechos y responsabilidades.",
+     "label": "Privacidad y LGPD"
+    },
+    {
+     "description": "Arquitectura, controles y buenas prácticas.",
+     "label": "Seguridad de la Información"
+    },
+    {
+     "description": "Información, salvedades y responsabilidad.",
+     "label": "Aviso Legal"
+    },
+    {
+     "description": "Preguntas y respuestas sobre uso, seguridad y cobro.",
+     "label": "FAQ detallado"
+    }
+   ],
+   "policiesCenter": "Centro de políticas",
+   "policyIndex": {
+    "consult": "Consultar",
+    "eyebrow": "Transparencia",
+    "intro": "Consulte las reglas de uso, licencia, condiciones comerciales, protección de datos e información sobre seguridad de la plataforma. Lea también las condiciones particulares presentadas durante la contratación.",
+    "note": "Este centro presenta información general. Es necesaria una revisión jurídica y operativa antes de tratar las cláusulas como instrumento contractual definitivo.",
+    "title": "Centro de políticas"
+   },
+   "updatedNote": "Versión informativa actualizada el {date}. Las condiciones particulares de la contratación prevalecen cuando sean legalmente válidas."
+  },
+  "meta": {
+   "/assinaturas": {
+    "description": "Consulte las reglas de contratación, pago y acceso relacionadas con las suscripciones de ATR SaaS Pro.",
+    "title": "Política de suscripciones | ATR SaaS Pro"
+   },
+   "/aviso-legal": {
+    "description": "Conozca los avisos legales y las responsabilidades relacionados con la plataforma ATR SaaS Pro.",
+    "title": "Aviso legal | ATR SaaS Pro"
+   },
+   "/faq": {
+    "description": "Resuelva dudas sobre acceso, módulos, contratación y uso de ATR SaaS Pro.",
+    "title": "Preguntas frecuentes | ATR SaaS Pro"
+   },
+   "/funcionalidades": {
+    "description": "Conozca los módulos de CRM, propuestas, contratos, proyectos, tareas, inventario, compras, financiero y portal del cliente de ATR SaaS Pro.",
+    "title": "Funcionalidades de gestión empresarial | ATR SaaS Pro"
+   },
+   "/licenca": {
+    "description": "Consulte las condiciones para el licenciamiento y uso de la plataforma de gestión ATR SaaS Pro.",
+    "title": "Licencia de uso | ATR SaaS Pro"
+   },
+   "/multiempresas": {
+    "description": "Entienda cómo organizar múltiples empresas, equipos y permisos en contextos empresariales separados en ATR SaaS Pro.",
+    "title": "Gestión multiempresa | ATR SaaS Pro"
+   },
+   "/planos": {
+    "description": "Compare los planes mensuales de ATR SaaS Pro, los módulos disponibles y los límites de usuarios y empresas de cada suscripción.",
+    "title": "Planes y suscripciones | ATR SaaS Pro"
+   },
+   "/politicas": {
+    "description": "Consulte en un solo lugar la documentación de privacidad, seguridad, licencia, uso y suscripción de ATR SaaS Pro.",
+    "title": "Centro de políticas | ATR SaaS Pro"
+   },
+   "/privacidade": {
+    "description": "Sepa cómo ATR SaaS Pro trata datos personales y cómo consultar sus derechos y preferencias de privacidad.",
+    "title": "Política de privacidad | ATR SaaS Pro"
+   },
+   "/seguranca": {
+    "description": "Conozca los controles de acceso, los permisos por equipo y la organización de datos por empresa en ATR SaaS Pro.",
+    "title": "Seguridad, acceso y permisos | ATR SaaS Pro"
+   },
+   "/solucoes": {
+    "description": "Vea cómo empresas de diferentes sectores pueden conectar ventas, proyectos, producción, inventario y financiero en ATR SaaS Pro.",
+    "title": "Soluciones de gestión por sector | ATR SaaS Pro"
+   },
+   "/termos": {
+    "description": "Consulte las reglas de uso, las condiciones y las responsabilidades aplicables al acceso a ATR SaaS Pro.",
+    "title": "Términos de uso | ATR SaaS Pro"
+   }
+  },
+  "multi": {
+   "cards": [
+    [
+     "Organizaciones separadas",
+     "Cada empresa opera en su propio contexto de datos."
+    ],
+    [
+     "Usuarios y roles",
+     "Los permisos definen qué módulos y acciones puede utilizar cada persona."
+    ],
+    [
+     "Visión administrativa",
+     "Gestión central para quien tiene autorización, sin convertir el acceso administrativo en acceso público."
+    ]
+   ],
+   "cta": "Crear mi cuenta",
+   "eyebrow": "MULTIEMPRESAS",
+   "h1": "Gestión centralizada sin mezclar datos.",
+   "intro": "Estructure organizaciones, equipos, clientes y operaciones por separado, manteniendo una experiencia única de gestión y controles de acceso por empresa."
+  },
+  "pricing": {
+   "conditions": "El cobro es mensual y se procesa mediante integración con Asaas, según los métodos de pago disponibles en el checkout. La liberación de las funciones depende de la confirmación de la suscripción, del nicho de la empresa y de los permisos asignados. Los servicios de terceros, WhatsApp y las personalizaciones pueden requerir contratación o configuración adicional; no están incluidos automáticamente. La cancelación, el atraso, el reembolso y el tratamiento de datos siguen las condiciones contratadas y las leyes aplicables.",
+   "conditionsTitle": "Condiciones comerciales y acceso",
+   "createAccount": "Crear cuenta",
+   "eyebrow": "Suscripción mensual",
+   "footnote": "* Las cantidades mostradas son los límites registrados en el catálogo de planes; la aplicación efectiva de todas las cuotas depende de la validación técnica de la implementación. Ningún plan garantiza funciones no disponibles para el nicho contratado.",
+   "h1": "Un plan para cada etapa de la empresa.",
+   "intro": "Precios mensuales en reales. Las funciones efectivas dependen del nicho elegido, de la configuración de cada organización y de los permisos de usuario.",
+   "links": {
+    "lgpd": "LGPD →",
+    "subscriptions": "Política de suscripciones →",
+    "terms": "Términos de uso →"
+   },
+   "perMonth": "/ mes",
+   "plans": [
+    {
+     "items": [
+      "CRM y relacionamiento",
+      "Proyectos y tareas",
+      "Financiero",
+      "Atención",
+      "Hasta 2 usuarios y 1 empresa*"
+     ],
+     "summary": "Para organizar la operación inicial.",
+     "title": "Esencial"
+    },
+    {
+     "items": [
+      "Todos los módulos del Esencial",
+      "Compras e inventario",
+      "WhatsApp integrado, cuando esté configurado",
+      "Automatizaciones, cuando estén habilitadas",
+      "Hasta 5 usuarios y 3 empresas*"
+     ],
+     "summary": "Para equipos que necesitan integrar procesos.",
+     "title": "Profesional"
+    },
+    {
+     "items": [
+      "Módulos del nicho habilitados en el sistema",
+      "Recursos avanzados de automatización",
+      "Portal del cliente, cuando esté disponible",
+      "Atención prioritaria según la contratación",
+      "Hasta 10 usuarios y 10 empresas*"
+     ],
+     "summary": "Para operaciones con mayor amplitud.",
+     "title": "Completo"
+    }
+   ],
+   "secureNote": "El pago debe confirmarse en un entorno de checkout seguro, nunca mediante transferencia solicitada fuera de los canales oficiales."
+  },
+  "solutions": {
+   "configure": "Configurar mi operación",
+   "cta": "Empiece ahora →",
+   "eyebrow": "Soluciones por sector",
+   "finalText": "Un flujo conectado, adaptado al sector y al contexto autorizado de cada empresa.",
+   "finalTitle": "CRM → Propuesta → Proyecto → Producción → Costos → Financiero → Ganancia",
+   "flowLabel": "Flujo recomendado",
+   "h1": "Funcionalidades robustas para cada tipo de operación.",
+   "intro": "El núcleo es único, pero cada sector combina CRM, propuestas, proyectos, producción, inventario, compras, financiero, documentos, equipo, atención y automatizaciones según su flujo real.",
+   "navFeatures": "Funcionalidades",
+   "resourcesLabel": "Recursos del sector",
+   "sectors": [
+    {
+     "features": [
+      "CRM y embudo comercial",
+      "Briefings e historial del cliente",
+      "Propuestas y contratos",
+      "Proyectos, jobs, tareas y responsables",
+      "Calendario de entregas y aprobaciones",
+      "Costos, horas y rentabilidad por proyecto",
+      "Portal del cliente y documentos",
+      "Automatizaciones de follow-up y atención"
+     ],
+     "flow": "Lead → briefing → propuesta → aprobación → proyecto → producción → entrega → cobro → margen",
+     "intro": "De la prospección al margen por cliente, campaña y proyecto.",
+     "title": "Agencias y marketing"
+    },
+    {
+     "features": [
+      "CRM y presupuesto técnico",
+      "Agenda, visitas y responsables",
+      "Checklist de ejecución",
+      "Materiales e inventario",
+      "Compras y proveedores",
+      "Documentos y evidencias",
+      "Costos y margen por servicio",
+      "Historial completo del cliente"
+     ],
+     "flow": "Oportunidad → presupuesto → aprobación → agenda → ejecución → materiales → evidencias → cobro",
+     "intro": "Control comercial, ejecución en campo, materiales, equipo y financiero.",
+     "title": "Servicios técnicos"
+    },
+    {
+     "features": [
+      "Registro de clientes y unidades",
+      "Equipos, capacidades y ubicación",
+      "Contratos y recurrencias",
+      "Visitas y cronograma preventivo",
+      "PMOC y documentación",
+      "Equipo técnico y tareas",
+      "Piezas, inventario y compras",
+      "Costos, cobro y rentabilidad"
+     ],
+     "flow": "Lead → inspección → propuesta → contrato → instalación/PMOC → visitas → inventario → facturación",
+     "intro": "Instalaciones, contratos recurrentes, visitas, equipos y mantenimiento.",
+     "title": "Climatización y mantenimiento"
+    },
+    {
+     "features": [
+      "CRM por unidad",
+      "Leads y origen de adquisición",
+      "Clientes e historial",
+      "Tareas y follow-ups",
+      "Documentos y archivos",
+      "Equipo y permisos por tienda",
+      "Indicadores por operación",
+      "Gestión multiunidad sin cruzar datos"
+     ],
+     "flow": "Lead → atención → oportunidad → venta → seguimiento → relacionamiento",
+     "intro": "Relacionamiento, oportunidades, unidades, equipo e indicadores en un solo entorno.",
+     "title": "Ópticas y comercio minorista"
+    },
+    {
+     "features": [
+      "CRM y cartera de clientes",
+      "Proyectos y demandas comerciales",
+      "Catálogo e ítems",
+      "Inventario y movimientos",
+      "Compras y proveedores",
+      "Costos operativos",
+      "Financiero y seguimiento",
+      "Permisos por equipo y empresa"
+     ],
+     "flow": "Cliente → oportunidad → pedido/proyecto → compra → inventario → ejecución → costo → financiero",
+     "intro": "Comercial, clientes, inventario, compras, proyectos y costos conectados.",
+     "title": "Alimentos y distribución"
+    },
+    {
+     "features": [
+      "Propuestas y contratos",
+      "Proyectos y cronogramas",
+      "Tareas, responsables y plazos",
+      "Materiales y requisiciones",
+      "Compras y recepciones",
+      "Documentación de la ejecución",
+      "Costos y rentabilidad",
+      "Seguimiento del cliente"
+     ],
+     "flow": "Lead → propuesta → contrato → proyecto → cronograma → compras → producción → entrega → resultado",
+     "intro": "De la propuesta al cronograma, materiales, ejecución, medición y margen.",
+     "title": "Construcción e instalación"
+    },
+    {
+     "features": [
+      "CRM y oportunidades",
+      "Propuestas y contratos",
+      "Proyectos y tareas",
+      "Agenda y atención",
+      "Archivos y documentos",
+      "Portal del cliente",
+      "Financiero y cobro",
+      "Automatización de procesos"
+     ],
+     "flow": "Lead → diagnóstico → propuesta → contrato → proyecto → tareas → entrega → cobro",
+     "intro": "CRM, contratos, proyectos, atención, documentos y cobro.",
+     "title": "Servicios profesionales"
+    },
+    {
+     "features": [
+      "Organizaciones y tenants separados",
+      "Contexto de empresa activa",
+      "Roles y permisos granulares",
+      "RLS en el acceso a los datos",
+      "Equipo por empresa/unidad",
+      "Indicadores por contexto autorizado",
+      "Registro de auditoría",
+      "Administración central controlada"
+     ],
+     "flow": "Grupo → empresa → unidad → usuario → rol → permiso → operación → auditoría",
+     "intro": "Gobernanza central con empresas, unidades, usuarios y permisos aislados.",
+     "title": "Grupos y operaciones multiempresa"
+    }
+   ]
+  },
+  "privacy": {
+   "description": "Cómo pueden tratarse los datos personales en la operación, el soporte y la puesta a disposición de ATR SaaS Pro.",
+   "eyebrow": "ATR SaaS Pro · Transparencia",
+   "sections": [
+    {
+     "paragraphs": [
+      "La empresa contratante normalmente define la finalidad y los medios esenciales de los datos introducidos en sus procesos, actuando como responsable del tratamiento; ATR Studio puede actuar como encargada del tratamiento al prestar el servicio. Para el registro comercial, la facturación, la seguridad de la propia plataforma y la atención, podrá actuar como responsable independiente según cada operación.",
+      "Estos roles dependen del tratamiento concreto y deben constar en el instrumento contractual o documento de protección de datos."
+     ],
+     "title": "Roles en la protección de datos"
+    },
+    {
+     "paragraphs": [
+      "Puede haber información de registro, contactos de clientes y colaboradores, propuestas, documentos, movimientos de inventario, registros financieros, permisos, registros técnicos, identificadores y datos necesarios para las integraciones habilitadas.",
+      "La contratante debe evitar la recopilación excesiva y verificar la base legal antes de registrar datos sensibles, incluidos datos de salud, que exigen cuidados adicionales."
+     ],
+     "title": "Categorías de datos"
+    },
+    {
+     "paragraphs": [
+      "Los datos se tratan para la autenticación, ejecución de servicios, funcionamiento de los módulos, facturación, seguridad, soporte, observancia de obligaciones legales y ejercicio regular de derechos, conforme a las bases legales aplicables a la finalidad.",
+      "No se presume el consentimiento para todo tratamiento: el consentimiento es solo una de las bases previstas en la LGPD y exige condiciones específicas cuando se utiliza."
+     ],
+     "title": "Finalidades y bases legales"
+    },
+    {
+     "paragraphs": [
+      "El proyecto utiliza integración con Supabase para servicios de base de datos y backend, Vercel para la publicación de la aplicación y Asaas en flujos de facturación. Podrán activarse otras integraciones conforme a las configuraciones de la organización.",
+      "Las cesiones necesarias deben limitarse a la finalidad legítima y documentarse; los términos, ubicación, subencargados y configuraciones de cada proveedor necesitan evaluarse en el contexto contratado."
+     ],
+     "title": "Terceros y proveedores"
+    },
+    {
+     "paragraphs": [
+      "La ubicación física del tratamiento y las eventuales transferencias internacionales dependen de la infraestructura y de las configuraciones de los servicios utilizados. En esta página no hay declaración de que todos los datos permanezcan en Brasil.",
+      "Cuando exista transferencia internacional de datos personales, deberán observarse los supuestos y garantías legales pertinentes."
+     ],
+     "title": "Transferencia internacional"
+    },
+    {
+     "paragraphs": [
+      "La arquitectura incluye autenticación, controles de acceso en la aplicación y organización por contexto empresarial. La efectividad de las políticas de aislamiento y permisos necesita pruebas y revisiones continuas.",
+      "No se garantiza riesgo cero. Los incidentes se evaluarán conforme a sus características, con comunicación a los involucrados y a la ANPD cuando sea legalmente exigible."
+     ],
+     "title": "Seguridad y segregación"
+    },
+    {
+     "paragraphs": [
+      "Conforme a la LGPD, los titulares podrán ejercer derechos de confirmación, acceso, corrección, anonimización, bloqueo, eliminación, portabilidad cuando esté regulada, información sobre cesiones y demás derechos aplicables.",
+      "Las solicitudes referentes a información controlada por la empresa contratante deben dirigirse prioritariamente a la propia contratante; ATR Studio cooperará conforme a su función y obligaciones legales."
+     ],
+     "title": "Derechos de los titulares"
+    },
+    {
+     "paragraphs": [
+      "Los períodos de conservación varían según la finalidad, la relación contractual, la seguridad, las obligaciones legales y la necesidad de defensa en procesos. No se promete la eliminación instantánea de copias de seguridad ni una conservación única sin una política operativa confirmada.",
+      "En la terminación, el tratamiento, la exportación y la eliminación se evaluarán conforme al contrato, las obligaciones de conservación, la viabilidad técnica y los derechos involucrados."
+     ],
+     "title": "Conservación y eliminación"
+    },
+    {
+     "paragraphs": [
+      "La plataforma puede utilizar almacenamiento de sesión, registros necesarios para la seguridad y la operación, además de recursos de medición habilitados. Las cookies no esenciales deberán observar el consentimiento u otra base legal pertinente, cuando se exija.",
+      "Las tecnologías efectivamente implantadas deben detallarse y revisarse periódicamente para mantener actualizada esta política."
+     ],
+     "title": "Cookies y registros"
+    },
+    {
+     "paragraphs": [
+      "Las solicitudes deben enviarse por los canales oficiales puestos a disposición en la contratación o en la atención de ATR Studio. Los datos completos del responsable, del encargado de protección de datos cuando sea aplicable y del canal dedicado deberán introducirse tras confirmación formal.",
+      "La publicación de esta política no sustituye la identificación obligatoria de los agentes de tratamiento ni la gestión de solicitudes en los plazos legales."
+     ],
+     "title": "Canal de privacidad"
+    }
+   ],
+   "title": "Política de Privacidad y LGPD",
+   "warning": "Información general sujeta a revisión jurídica y a la validación de las configuraciones operativas. Ninguna disposición excluye derechos y responsabilidades legales obligatorios."
+  },
+  "security": {
+   "description": "Visión técnica y responsabilidades compartidas para la protección de las cuentas y registros empresariales en ATR SaaS Pro.",
+   "eyebrow": "ATR SaaS Pro · Transparencia",
+   "sections": [
+    {
+     "paragraphs": [
+      "El código de la plataforma evidencia un frontend React e integraciones de backend y de base de datos asociadas a Supabase, además de la publicación del frontend en Vercel. Los flujos de facturación identificados utilizan Asaas.",
+      "La mera utilización de estos proveedores no representa certificación de la aplicación, garantía de ausencia de fallas ni comprobación de una configuración específica de infraestructura."
+     ],
+     "title": "Arquitectura identificada"
+    },
+    {
+     "paragraphs": [
+      "El sistema emplea conceptos de organizaciones, perfiles y permisos y una estructura de acceso por contexto empresarial. La arquitectura fue planificada para limitar el acceso de los usuarios a los recursos y registros autorizados.",
+      "La efectividad de esta separación, incluidas las reglas de acceso a datos en todas las tablas y funciones, depende de auditorías, pruebas de autorización y gestión correcta de las configuraciones."
+     ],
+     "title": "Aislamiento por empresa"
+    },
+    {
+     "paragraphs": [
+      "Existen rutas privadas, sesiones autenticadas y verificaciones de autorización por roles y módulos. La administración del cliente define los accesos internos, mientras que la operadora debe mantener los controles bajo su gestión.",
+      "Evitar credenciales compartidas, adoptar contraseñas seguras y revocar accesos innecesarios son prácticas recomendadas."
+     ],
+     "title": "Autenticación y autorización"
+    },
+    {
+     "paragraphs": [
+      "La seguridad de los datos depende de las configuraciones concretas de los proveedores y del código de la aplicación. Aquí no se afirma un algoritmo, clave, estándar de cifrado o protección de copias de seguridad sin evidencia de una configuración verificada.",
+      "Las revisiones técnicas deben evaluar TLS, políticas de base de datos, gestión de secretos, aislamiento y exposición de endpoints conforme al entorno efectivo."
+     ],
+     "title": "Transporte, almacenamiento y cifrado"
+    },
+    {
+     "paragraphs": [
+      "Los registros técnicos pueden ser necesarios para la operación, el soporte, el análisis de abusos y la investigación de incidentes. Las funcionalidades de auditoría del sistema no deben interpretarse como prueba de una trazabilidad completa de todos los eventos.",
+      "La disponibilidad, integridad y plazos de conservación de los registros dependen de las configuraciones aplicadas y necesitan ser probados."
+     ],
+     "title": "Registros, auditoría y monitoreo"
+    },
+    {
+     "paragraphs": [
+      "El cliente debe contar con medidas propias proporcionales para la continuidad del negocio, incluida la comprobación y exportación de información relevante cuando estén disponibles.",
+      "La frecuencia, retención, pruebas de restauración, RPO y RTO no se prometen en esta página sin verificación y contratación específicas."
+     ],
+     "title": "Copias de seguridad y continuidad"
+    },
+    {
+     "paragraphs": [
+      "La contratante administra la información que introduce, los perfiles internos, las integraciones autorizadas y los procedimientos operativos. ATR Studio y los proveedores responden por sus respectivas actividades y obligaciones contractuales y legales.",
+      "La responsabilidad del cliente no excluye las obligaciones de seguridad, privacidad, diligencia o reparación legalmente atribuibles a ATR Studio."
+     ],
+     "title": "Responsabilidad compartida"
+    },
+    {
+     "paragraphs": [
+      "Las sospechas de filtración, cuenta comprometida o acceso indebido deben informarse rápidamente por el canal de atención indicado en la contratación, con una descripción suficiente para la investigación.",
+      "El análisis de los hechos orientará las medidas de contención, recuperación y comunicaciones legalmente aplicables a los responsables, titulares y autoridades."
+     ],
+     "title": "Incidentes y respuestas"
+    },
+    {
+     "paragraphs": [
+      "React se utiliza en la interfaz web; Supabase aparece en la capa de servicios y datos; Vercel aloja la publicación web; Asaas integra el proceso de facturación. La configuración y el alcance de cada tecnología pueden cambiar por evolución técnica.",
+      "Las marcas y logotipos de terceros pertenecen a sus titulares y su presencia no implica respaldo, certificación ni garantía conjunta."
+     ],
+     "title": "Tecnologías utilizadas"
+    }
+   ],
+   "title": "Seguridad de la Información y de la Base de Datos",
+   "warning": "Información general sujeta a revisión jurídica y a la validación de las configuraciones operativas. Ninguna disposición excluye derechos y responsabilidades legales obligatorios."
+  },
+  "terms": {
+   "description": "Condiciones generales para el acceso y la utilización de la plataforma ATR SaaS Pro.",
+   "eyebrow": "ATR SaaS Pro · Transparencia",
+   "sections": [
+    {
+     "paragraphs": [
+      "ATR SaaS Pro pone a disposición funcionalidades de gestión empresarial sujetas a contratación y a los permisos aplicables. Estos términos no sustituyen la propuesta comercial, el pedido, el contrato específico, las condiciones del plan ni las normas legales obligatorias.",
+      "Al crear cuentas y permitir el acceso de usuarios, la empresa contratante debe comunicar las reglas internas de uso. Los cambios materiales de las condiciones exigen una comunicación adecuada y el respeto de los derechos aplicables."
+     ],
+     "title": "Objeto y alcance"
+    },
+    {
+     "paragraphs": [
+      "La contratante responde por la veracidad, legalidad y actualización de los datos que registra; por la elección de administradores, asignación de permisos, comprobación de asientos, registros fiscales, contratos, información laboral y decisiones comerciales.",
+      "Corresponde a la empresa definir procedimientos de comprobación, conciliación y continuidad operativa adecuados a los riesgos de su actividad. Los informes y automatizaciones apoyan la gestión y no sustituyen el análisis humano ni a un profesional contable o jurídico."
+     ],
+     "title": "Responsabilidades de la empresa usuaria"
+    },
+    {
+     "paragraphs": [
+      "Es necesario mantener protegidas las contraseñas y los dispositivos, impedir el uso compartido indebido de accesos y revocar permisos cuando las personas dejan el equipo. Las actividades realizadas mediante cuentas autorizadas deben investigarse y corregirse cuando exista sospecha de uso indebido.",
+      "El proveedor sigue siendo responsable de los controles de seguridad que le competen, sin que la obligación de cuidado del usuario sea una exoneración general."
+     ],
+     "title": "Credenciales y usuarios"
+    },
+    {
+     "paragraphs": [
+      "Están prohibidos el acceso sin autorización, la recopilación indebida de datos personales, los intentos de explotar vulnerabilidades, la distribución de malware, la violación de derechos de terceros, el envío ilícito de mensajes y las actividades que contravengan la legislación.",
+      "Podrán adoptarse medidas proporcionales de contención, bloqueo y suspensión ante un riesgo comprobado, observando las reglas de contratación y la legislación."
+     ],
+     "title": "Conductas prohibidas"
+    },
+    {
+     "paragraphs": [
+      "El servicio depende de redes, infraestructura de alojamiento, base de datos e integraciones con proveedores. Las fallas externas, el mantenimiento y los eventos de fuerza mayor pueden afectar la disponibilidad, sin excluir los deberes legales de diligencia y reparación cuando sean aplicables.",
+      "No se garantiza disponibilidad ininterrumpida, ausencia total de vulnerabilidades ni adecuación automática a toda obligación sectorial específica."
+     ],
+     "title": "Dependencias técnicas y continuidad"
+    },
+    {
+     "paragraphs": [
+      "ATR Studio no responde por la legitimidad de las decisiones comerciales, tributarias y operativas tomadas exclusivamente por la contratante, ni por datos incorrectos facilitados por ella, en la medida en que no haya contribuido al daño.",
+      "Ninguna cláusula excluye la responsabilidad por dolo, culpa cuando sea legalmente aplicable, fallas imputables al proveedor, derechos del consumidor, obligaciones de protección de datos u otros derechos irrenunciables."
+     ],
+     "title": "Limitación de responsabilidad dentro de la ley"
+    },
+    {
+     "paragraphs": [
+      "Los cargos, la renovación, suspensión, cancelación y eventual exportación de datos siguen la política de suscripciones y las condiciones específicas presentadas a la contratante, sin contravenir la legislación.",
+      "La empresa debe planificar la retirada de datos y solicitar información sobre las posibilidades de exportación antes de la terminación, pues los formatos y plazos dependen del contrato y de la capacidad técnica disponible."
+     ],
+     "title": "Suscripciones y terminación"
+    },
+    {
+     "paragraphs": [
+      "Se aplican las leyes brasileñas, incluida la LGPD, el Marco Civil da Internet y el Código de Defensa del Consumidor cuando sean pertinentes. Las eventuales disputas observarán los foros legalmente competentes, sin elección abusiva de foro.",
+      "La aceptación electrónica y los registros de versión pueden ayudar a comprobar las condiciones mostradas, pero no sustituyen la información obligatoria durante la contratación."
+     ],
+     "title": "Ley y solución de conflictos"
+    }
+   ],
+   "title": "Términos de Uso",
+   "warning": "Información general sujeta a revisión jurídica y a la validación de las configuraciones operativas. Ninguna disposición excluye derechos y responsabilidades legales obligatorios."
+  },
+  "faq": {
+   "description": "Respuestas detalladas sobre acceso, módulos, protección de datos, pagos y responsabilidades.",
+   "eyebrow": "ATR SaaS Pro · Centro de Políticas",
+   "sections": [
+    {
+     "paragraphs": [
+      "Es una plataforma web de gestión empresarial con recursos de CRM, propuestas, proyectos, tareas, documentos, inventario, compras, finanzas y administración de equipos, según el alcance y los permisos contratados."
+     ],
+     "title": "¿Qué es ATR SaaS Pro?"
+    },
+    {
+     "paragraphs": [
+      "Se accede a la interfaz mediante un navegador compatible. Las aplicaciones instalables o plataformas futuras solo deben considerarse disponibles cuando sean anunciadas y homologadas formalmente."
+     ],
+     "title": "¿Necesito instalar un programa?"
+    },
+    {
+     "paragraphs": [
+      "La aplicación tiene una presentación web responsiva. La adecuación de tareas y pantallas debe verificarse en el dispositivo y navegador utilizados."
+     ],
+     "title": "¿Funciona en celular y tableta?"
+    },
+    {
+     "paragraphs": [
+      "Los perfiles y permisos definen qué módulos puede ver u operar un usuario. Los administradores de la contratante deben configurar y revisar los accesos de su organización."
+     ],
+     "title": "¿Cómo funcionan los usuarios y las empresas?"
+    },
+    {
+     "paragraphs": [
+      "No necesariamente. Los recursos efectivamente disponibles dependen del plan, la configuración, el estado de la suscripción y los permisos del usuario."
+     ],
+     "title": "¿Todos los módulos forman parte del plan?"
+    },
+    {
+     "paragraphs": [
+      "Las solicitudes específicas requieren evaluación de alcance, viabilidad, plazo y propuesta comercial. No están incluidas automáticamente en el servicio estándar."
+     ],
+     "title": "¿Puedo solicitar personalización?"
+    },
+    {
+     "paragraphs": [
+      "El código del proyecto indica checkout y conciliación de cobros por Asaas. Los métodos y la confirmación siguen la configuración vigente y los términos del proveedor."
+     ],
+     "title": "¿Cómo se procesan los pagos?"
+    },
+    {
+     "paragraphs": [
+      "Depende de las condiciones expresamente informadas durante la contratación. Esta página no sustituye la oferta, la aceptación ni el contrato."
+     ],
+     "title": "¿La suscripción se renueva automáticamente?"
+    },
+    {
+     "paragraphs": [
+      "La suscripción puede aparecer como pendiente, con posibles restricciones proporcionales previstas en las condiciones aceptadas, resguardados los derechos legales."
+     ],
+     "title": "¿Qué ocurre en caso de atraso?"
+    },
+    {
+     "paragraphs": [
+      "Utilice los canales oficiales de contratación para recibir la confirmación de las consecuencias, los valores eventualmente adeudados y orientación sobre terminación y datos."
+     ],
+     "title": "¿Cómo solicitar la cancelación?"
+    },
+    {
+     "paragraphs": [
+      "La empresa determina las finalidades y la legitimidad de los datos de sus procesos. ATR Studio responde por sus propios tratamientos y por obligaciones como proveedora y eventual operadora; las responsabilidades se comparten según cada actividad."
+     ],
+     "title": "¿Quién es responsable de los datos registrados?"
+    },
+    {
+     "paragraphs": [
+      "La aplicación tiene una arquitectura con autenticación, perfiles, contextos de organizaciones y Supabase en los servicios de datos. Ningún sistema garantiza riesgo cero. Las políticas de base de datos, copias de seguridad y permisos exigen auditoría operativa continua."
+     ],
+     "title": "¿La base de datos es segura?"
+    },
+    {
+     "paragraphs": [
+      "La configuración específica de estos controles no fue verificada íntegramente para publicar garantías, frecuencias o algoritmos. Consulte los términos técnicos de la contratación."
+     ],
+     "title": "¿Hay cifrado y copia de seguridad automática?"
+    },
+    {
+     "paragraphs": [
+      "Eso depende de la región y de los servicios efectivamente contratados y configurados. Puede haber procesamiento o transferencia internacional sujeto a la LGPD."
+     ],
+     "title": "¿Los datos están en Brasil?"
+    },
+    {
+     "paragraphs": [
+      "El acceso debe restringirse a usuarios autorizados, administradores según sus atribuciones y profesionales/servicios estrictamente necesarios para la operación, el soporte y las obligaciones legales. El control depende también de la configuración de su empresa."
+     ],
+     "title": "¿Quién ve mi información?"
+    },
+    {
+     "paragraphs": [
+      "Para datos de clientes y empleados mantenidos por la organización, acuda inicialmente a esa organización controladora. Para datos tratados directamente por ATR Studio, utilice el canal oficial informado en la contratación."
+     ],
+     "title": "¿Cómo ejercer los derechos de la LGPD?"
+    },
+    {
+     "paragraphs": [
+      "No. Los informes, automatizaciones e indicadores son herramientas de apoyo y exigen revisión por responsables y profesionales habilitados siempre que sea necesario."
+     ],
+     "title": "¿El sistema sustituye al contador o al abogado?"
+    },
+    {
+     "paragraphs": [
+      "Cambie las credenciales, interrumpa los accesos sospechosos cuando sea posible, preserve las evidencias y comunique inmediatamente al soporte contratado para análisis y contención."
+     ],
+     "title": "¿Qué hago si sospecho una intrusión?"
+    },
+    {
+     "paragraphs": [
+      "Las posibilidades y formatos dependen de los módulos, permisos y funcionalidades implementadas. Consulte al soporte antes de la terminación o de una necesidad de migración."
+     ],
+     "title": "¿Puedo exportar mis datos?"
+    },
+    {
+     "paragraphs": [
+      "Consulte el Centro de Políticas para acceder a los Términos de Uso, Licencia, Suscripciones, Privacidad y LGPD, Seguridad y Aviso Legal."
+     ],
+     "title": "¿Dónde están todos los términos?"
+    }
+   ],
+   "title": "Preguntas Frecuentes — FAQ",
+   "warning": "Información general sujeta a revisión jurídica y a la validación de las condiciones comerciales y técnicas efectivamente aplicadas. Se preservan los derechos legales irrenunciables."
+  },
+  "legalNotice": {
+   "description": "Advertencias importantes sobre decisiones empresariales, contenido informado por el cliente y uso responsable de la plataforma.",
+   "eyebrow": "ATR SaaS Pro · Centro de Políticas",
+   "sections": [
+    {
+     "paragraphs": [
+      "ATR SaaS Pro es una herramienta de apoyo a la gestión. Los informes e indicadores no sustituyen la contabilidad oficial, el dictamen jurídico, la auditoría independiente, el asesoramiento profesional ni el cumplimiento de obligaciones reglamentarias."
+     ],
+     "title": "Finalidad del sistema"
+    },
+    {
+     "paragraphs": [
+      "La empresa usuaria debe revisar valores, inventarios, permisos, registros, precios, tributos, contratos, comprobantes y asientos antes de tomar decisiones o enviarlos a terceros. Los cálculos e integraciones exigen una revisión humana proporcional al riesgo."
+     ],
+     "title": "Revisión de la información"
+    },
+    {
+     "paragraphs": [
+      "La contratante responde por el origen, la legalidad, la exactitud y los derechos de uso de la información, imágenes, documentos y contactos ingresados por sus usuarios, en la medida en que el proveedor no haya contribuido a eventuales irregularidades."
+     ],
+     "title": "Contenido del cliente"
+    },
+    {
+     "paragraphs": [
+      "La adopción de la plataforma no representa, por sí sola, conformidad tributaria, laboral, sanitaria, profesional, del consumidor ni financiera. La contratante debe consultar a los responsables técnicos y cumplir las normas de su actividad."
+     ],
+     "title": "Obligaciones fiscales y sectoriales"
+    },
+    {
+     "paragraphs": [
+      "Las herramientas externas, medios de pago, mensajes, servicios en la nube y redes pueden cambiar sus condiciones o sufrir fallas. Cada proveedor tiene términos propios y responsabilidades legales específicas."
+     ],
+     "title": "Integraciones de terceros"
+    },
+    {
+     "paragraphs": [
+      "No se promete un servicio sin interrupciones ni la ausencia absoluta de riesgo. El mantenimiento y los incidentes deben tratarse diligentemente, incluso en cuanto a los deberes contractuales y legales de comunicación y reparación."
+     ],
+     "title": "Disponibilidad y datos"
+    },
+    {
+     "paragraphs": [
+      "ATR Studio no asume responsabilidad por decisiones exclusivamente empresariales ni por actos ilícitos de la contratante que no le sean imputables. La cláusula no excluye la responsabilidad de la proveedora por fallas propias, actos de sus representantes ni obligaciones irrenunciables."
+     ],
+     "title": "Exención dentro de los límites legales"
+    },
+    {
+     "paragraphs": [
+      "Las menciones a Supabase, Vercel, Asaas, React y otras tecnologías tienen naturaleza informativa. Sus marcas pertenecen a sus titulares; no se presume una asociación comercial ni una certificación derivada de la mención."
+     ],
+     "title": "Marcas y propiedad intelectual"
+    },
+    {
+     "paragraphs": [
+      "La información y las políticas podrán actualizarse con comunicación cuando sea necesaria, respetando las condiciones vigentes y los derechos de los titulares y contratantes."
+     ],
+     "title": "Revisión y actualizaciones"
+    }
+   ],
+   "title": "Aviso Legal y Límites de Uso",
+   "warning": "Información general sujeta a revisión jurídica y a la validación de las condiciones comerciales y técnicas efectivamente aplicadas. Se preservan los derechos legales irrenunciables."
+  },
+  "license": {
+   "description": "Normas de concesión, límites y terminación de la licencia de acceso al software.",
+   "eyebrow": "ATR SaaS Pro · Centro de Políticas",
+   "sections": [
+    {
+     "paragraphs": [
+      "El acceso a ATR SaaS Pro constituye una licencia limitada, no exclusiva, intransferible y condicionada al contrato vigente, y no implica venta, cesión del código fuente ni transferencia de derechos de propiedad intelectual."
+     ],
+     "title": "Naturaleza de la licencia"
+    },
+    {
+     "paragraphs": [
+      "La licencia abarca solo a los usuarios, organizaciones, módulos y recursos autorizados en el plan contratado. La contratante debe impedir el uso compartido no autorizado de cuentas."
+     ],
+     "title": "Alcance"
+    },
+    {
+     "paragraphs": [
+      "El software, las marcas, los elementos de interfaz y la documentación permanecen con sus respectivos titulares. La titularidad de los datos legítimos registrados por el cliente no se transfiere a ATR Studio en virtud de la licencia."
+     ],
+     "title": "Propiedad intelectual"
+    },
+    {
+     "paragraphs": [
+      "No están permitidos la reventa o el sublicenciamiento no autorizados, la ingeniería inversa más allá de los supuestos legalmente permitidos, la copia sin licencia, los intentos de eludir barreras de acceso ni la explotación ilícita."
+     ],
+     "title": "Restricciones"
+    },
+    {
+     "paragraphs": [
+      "Pueden producirse actualizaciones, correcciones de seguridad y cambios de interfaz. Los cambios materiales de alcance o de condiciones comerciales exigen el cumplimiento del contrato y de los derechos legales aplicables."
+     ],
+     "title": "Actualizaciones y compatibilidad"
+    },
+    {
+     "paragraphs": [
+      "Una infracción grave, un riesgo de seguridad o la falta de pago pueden dar lugar a medidas proporcionales previstas en el contrato, con comunicación previa cuando corresponda y preservación de los derechos legales. El fin de la licencia no exime de las obligaciones de tratamiento de datos."
+     ],
+     "title": "Suspensión y terminación"
+    },
+    {
+     "paragraphs": [
+      "El cliente mantiene la responsabilidad por el contenido que registre y por las decisiones de su operación. ATR Studio sigue siendo responsable de las obligaciones que legalmente le corresponden como proveedora y, según el caso, como agente de tratamiento de datos."
+     ],
+     "title": "Datos y responsabilidad"
+    },
+    {
+     "paragraphs": [
+      "Ninguna restricción contractual podrá apartar derechos irrenunciables, garantías legales, deberes de seguridad ni la responsabilidad en supuestos en los que su exclusión esté prohibida."
+     ],
+     "title": "Derechos obligatorios"
+    }
+   ],
+   "title": "Términos de Licencia de Uso",
+   "warning": "Información general sujeta a revisión jurídica y a la validación de las condiciones comerciales y técnicas efectivamente aplicadas. Se preservan los derechos legales irrenunciables."
+  },
+  "subscriptions": {
+   "description": "Información general sobre contratación, plan, facturación, renovación y terminación.",
+   "eyebrow": "ATR SaaS Pro · Centro de Políticas",
+   "sections": [
+    {
+     "paragraphs": [
+      "Los valores, el período de cobro, las funcionalidades, los límites de usuarios, las eventuales franquicias, la implementación y las condiciones promocionales son los presentados en el momento de la contratación o en un instrumento específico. Esta página no establece precios, multas ni plazos nuevos."
+     ],
+     "title": "Adhesión y contratación"
+    },
+    {
+     "paragraphs": [
+      "El módulo de planes y cobro utiliza la integración con Asaas para el checkout y la conciliación de pagos. Los pagos, métodos y confirmación están sujetos a la disponibilidad y normas del proveedor."
+     ],
+     "title": "Pasarela de pago"
+    },
+    {
+     "paragraphs": [
+      "La habilitación de recursos puede depender de la confirmación del pago y del aprovisionamiento del plan y los permisos. Pueden producirse demoras de compensación según el método elegido y los servicios involucrados."
+     ],
+     "title": "Activación"
+    },
+    {
+     "paragraphs": [
+      "La recurrencia y el plazo son los contratados y deben constar de forma clara antes de la compra. No se presume renovación automática, cobro proporcional ni período mínimo sin información comercial específica."
+     ],
+     "title": "Renovación"
+    },
+    {
+     "paragraphs": [
+      "Ante la falta de pago, el estado de la suscripción podrá quedar pendiente y el acceso podrá sufrir las restricciones previstas en las condiciones aceptadas. No se aplican intereses, multas, protestos ni medidas extraordinarias sin base contractual y legal."
+     ],
+     "title": "Falta de pago"
+    },
+    {
+     "paragraphs": [
+      "El cliente podrá solicitar la cancelación por el canal previsto en la contratación y deberá recibir orientación sobre los efectos financieros, la fecha de terminación y el acceso a los datos. El derecho de desistimiento y las normas protectoras se observarán cuando sean aplicables."
+     ],
+     "title": "Cancelación"
+    },
+    {
+     "paragraphs": [
+      "Los eventuales estornos, cobros indebidos y reclamaciones se analizarán a la luz de la legislación y de las condiciones expresamente pactadas; no existe una declaración de reembolso automático universal."
+     ],
+     "title": "Reembolso e impugnación"
+    },
+    {
+     "paragraphs": [
+      "Los upgrades, downgrades y personalizaciones dependen de la oferta, la elegibilidad, la confirmación del alcance y las condiciones aceptadas. Ningún recurso adicional se presume incluido."
+     ],
+     "title": "Cambio de plan"
+    },
+    {
+     "paragraphs": [
+      "Antes de la terminación, se recomienda verificar las posibilidades de exportación de datos y las obligaciones de retención. El tratamiento posterior a la terminación seguirá la LGPD y las condiciones contractuales pertinentes."
+     ],
+     "title": "Terminación e información"
+    },
+    {
+     "paragraphs": [
+      "Los cobros y recibos pueden consultarse en los medios proporcionados en el checkout y en los canales oficiales. El cliente debe verificar la identificación del beneficiario antes de concluir transacciones."
+     ],
+     "title": "Comprobantes y soporte"
+    }
+   ],
+   "title": "Política de Suscripciones y Cobros",
+   "warning": "Información general sujeta a revisión jurídica y a la validación de las condiciones comerciales y técnicas efectivamente aplicadas. Se preservan los derechos legales irrenunciables."
+  }
+ }
+}
