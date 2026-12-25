@@ -79,9 +79,9 @@ export function editableSite(body:any){
  if('client_id' in out)out.client_id=out.client_id||null;
  return out;
 }
-import { centralSite, centralOs, ATR_EVENTS, OS_EVENTS, OS_START, parseEventReport } from "./acquisition-model.mjs";
+import { centralSite, centralOs, ATR_EVENTS, OS_EVENTS, OS_START, OS_STREAM, parseEventReport } from "./acquisition-model.mjs";
 
-export async function googleAudit(svc:any,tenant:string,site:any,monitor=false){
+export async function googleAudit(svc:any,tenant:string,site:any,monitor:boolean|"os-realtime"=false){
  const checked_at=new Date().toISOString(),target=siteUrl(site.domain),host=target.hostname;
  const {data:integ}=await svc.from('tenant_integrations').select('status,secret_refs').eq('tenant_id',tenant).eq('provider','google').maybeSingle();
  const pending=(message:string)=>monitor&&centralOs(tenant,site)?{checked_at,property:site.gsc_property,sources:{events:{status:"needs_connection",message}}}:({checked_at,sources:{search_console:{status:'needs_connection',message},analytics:{status:'needs_connection',message},indexation:{status:'needs_connection',message}}});
@@ -101,15 +101,30 @@ export async function googleAudit(svc:any,tenant:string,site:any,monitor=false){
  const safe=async(name:string,run:()=>Promise<any>)=>{try{sources[name]={status:'ok',...await run()};}catch(e){sources[name]={status:'error',message:(e as Error).message};}};
  const jobs:Promise<void>[]=[];
  // ATR OS is an independent GA4 source. Only filtered event aggregates, no identities/CRM/revenue.
+ if(monitor==="os-realtime"&&!centralOs(tenant,site))return pending("Propriedade ATR OS inválida.");
  if(monitor&&centralOs(tenant,site)){
   const endOs=new Date().toLocaleDateString("sv-SE",{timeZone:"America/Sao_Paulo"});
   const startOs=new Date(Math.max(Date.parse(OS_START),Date.parse(endOs)-29*86400000)).toISOString().slice(0,10);
   const endpoint="https://analyticsdata.googleapis.com/v1beta/properties/"+ga4+":runReport";
   const hostFilter={filter:{fieldName:"hostName",stringFilter:{matchType:"EXACT",value:host,caseSensitive:false}}};
+  if(monitor==="os-realtime"){
+   await safe("events",async()=>{
+    const report=await call("https://analyticsdata.googleapis.com/v1beta/properties/"+ga4+":runRealtimeReport",{
+     dimensions:[{name:"eventName"}],metrics:[{name:"eventCount"}],
+     minuteRanges:[{startMinutesAgo:29,endMinutesAgo:0}],dimensionFilter:{andGroup:{expressions:[
+      {filter:{fieldName:"streamId",stringFilter:{matchType:"EXACT",value:OS_STREAM}}},
+      {filter:{fieldName:"eventName",inListFilter:{values:OS_EVENTS,caseSensitive:true}}}
+     ]}}
+    });
+    const counts=parseEventReport(report,OS_EVENTS);
+    return {status:counts?"ok":"pending",property:ga4,stream:OS_STREAM,counts,window_minutes:30};
+   });
+   return {checked_at,property,sources};
+  }
   await safe("events",async()=>{
    const report=await call(endpoint,{dateRanges:[{startDate:startOs,endDate:endOs}],dimensions:[{name:"eventName"}],metrics:[{name:"eventCount"}],dimensionFilter:{andGroup:{expressions:[hostFilter,{filter:{fieldName:"eventName",inListFilter:{values:OS_EVENTS,caseSensitive:true}}}]}}});
-   const counts=parseEventReport(report,OS_EVENTS);if(!counts)throw Error("Eventos GA4 não confirmados.");
-   return {property:ga4,host,period:{start:startOs,end:endOs},counts};
+   const counts=parseEventReport(report,OS_EVENTS);
+   return {status:counts?"ok":"pending",property:ga4,host,period:{start:startOs,end:endOs},counts};
   });
   return {checked_at,property,sources};
  }
