@@ -49,3 +49,11 @@ test("OS is isolated from Studio, Bella, other tenants and pre-cutover dates",()
  assert.equal(buildOsSummary(os,{...monitor,collected_at:"2026-12-24T07:30:00Z"},now).stale,true);
  assert.deepEqual(parseEventReport({rows:[{dimensionValues:[{value:"begin_signup"}],metricValues:[{value:"1"}]}]},OS_EVENTS),{page_view:null,whatsapp_open:null,trial_cta_click:null,begin_signup:1,sign_up:null,generate_lead:null});
 });
+
+import {OS_STREAM,buildOsRealtime} from "../supabase/functions/growth-admin-api/acquisition-model.mjs";
+test("live window is scoped to exact OS stream, no totals invented",()=>{
+ const result={checked_at:"2026-12-25T07:45:00Z",sources:{events:{status:"ok",property:OS_GA4,stream:OS_STREAM,window_minutes:30,counts:{page_view:4,sign_up:null,secret:100}}}};
+ const r=buildOsRealtime(os,result);assert.equal(r.events.page_view,4);assert.equal(r.events.sign_up,null);assert.equal(r.events.secret,undefined);
+ for(const extra of [{property:ATR_GA4},{stream:"wrong"},{window_minutes:60}])assert.equal(buildOsRealtime(os,{...result,sources:{events:{...result.sources.events,...extra}}}).events,null);
+ assert.equal(buildOsRealtime({...os,tenant_id:"other"},result),null);
+});
