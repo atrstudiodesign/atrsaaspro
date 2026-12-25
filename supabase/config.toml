@@ -41,3 +41,7 @@ verify_jwt = true
 
 [functions.agency-academy-video]
 verify_jwt = true
+
+# Cron-only worker authenticates a dedicated Vault credential before reading website leads.
+[functions.site-lead-sync]
+verify_jwt = false

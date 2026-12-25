@@ -40,6 +40,7 @@ function CentralScope(){
  },[refresh]);
  if(state.status==="forbidden")return null;
  const d=state.data,search=d?.search,ga=d?.analytics,idx=d?.indexation,audit=d?.audit,crm=d?.crm;
+ const bridgeLabel=({active:"Importação automática ativa",error:"Falha de importação",waiting:"Aguardando primeira execução",stale:"Última importação atrasada",not_verified:"Importação ainda não homologada"})[crm?.bridge_status]||"Não confirmada";
  const alertCount=audit?.checked_pages>0?fmt(audit.alerts):"—";
  const verdict=idx?.verdict==="PASS"?"Indexação confirmada":idx?.verdict==="FAIL"?"Não aprovada pelo Google":idx?.verdict==="NEUTRAL"?"A verificar":"Não confirmada";
  return <section className="atr-ops-box" aria-label="Central de aquisição ATR Studio">
@@ -52,12 +53,12 @@ function CentralScope(){
    <Tile title="Cliques orgânicos" value={fmt(search?.clicks)} detail={fmt(search?.impressions)+" impressões · "+range(search?.from,search?.through)+(search?.stale?" · coleta atrasada":"")} icon={Globe2} to="/app/seo"/>
    <Tile title="Sessões do site (GA4)" value={fmt(ga?.sessions)} detail={fmt(ga?.views)+" visualizações · "+range(ga?.from,ga?.through)+(ga?.automatic?" · coleta diária":" · automação ainda não confirmada")} icon={Activity} to="/app/conta-google"/>
    <Tile title="Eventos de contato (GA4)" value={fmt(ga?.events?.whatsapp_open)} detail={"Cliques WhatsApp · "+fmt(ga?.events?.generate_lead)+" generate_lead · "+range(ga?.events_from,ga?.events_through)+". Eventos não são clientes fechados."} icon={MousePointerClick} to="/app/conta-google"/>
-   <Tile title="Leads Site no CRM" value={fmt(crm?.site_records)} detail="Últimos 30 dias · registros com origem Site. Sincronização do formulário ainda não homologada." icon={Users} to="/app/crm"/>
+   <Tile title="Leads Site no CRM" value={fmt(crm?.site_records)} detail={"Últimos 30 dias · origem Site. "+bridgeLabel+". "+fmt(crm?.received_events)+" entradas do conector; "+fmt(crm?.review)+" para revisão."} icon={Users} to="/app/crm"/>
   </div>
   <div className="mt-3 grid gap-3 sm:grid-cols-2">
    <Tile title="Auditoria técnica" value={alertCount} detail={(audit?.scheduled?"Monitor ativo":"Monitor não confirmado")+" · "+fmt(audit?.checked_pages)+" URLs observadas · "+(audit?.status==="complete"?"última execução concluída":audit?.status||"sem execução confirmada")+" · "+date(audit?.last_run)} icon={ShieldCheck} to="/app/seo"/>
    <Tile title="Indexação da página inicial" value={verdict} detail={"Consultada: "+date(idx?.checked_at)+" · último rastreio: "+date(idx?.last_crawl)+". Não representa o total de páginas indexadas."} icon={Globe2} to="/app/seo"/>
   </div>
-  <p className="mt-3 text-xs text-muted-foreground">Última coleta Search Console: {date(search?.collected_at)} · GA4: {date(ga?.collected_at)}. Dados atrasados ou indisponíveis permanecem identificados, sem virar zero.</p>
+  <p className="mt-3 text-xs text-muted-foreground">Última importação CRM: {date(crm?.last_success)}. Última coleta Search Console: {date(search?.collected_at)} · GA4: {date(ga?.collected_at)}. Dados atrasados ou indisponíveis permanecem identificados, sem virar zero.</p>
  </section>;
 }

@@ -68,16 +68,19 @@ Deno.serve(async(req)=>{
      const {data:site,error:siteError}=await svc.from("seo_sites").select("id,tenant_id,domain,status,gsc_property,ga4_property,monitor_config,google_data").eq("tenant_id",a.tenant_id).eq("domain",ATR_SITE).maybeSingle();
      if(siteError||!site||!centralSite(a.tenant_id,site))return json({error:"Confirme as propriedades de SEO da ATR Studio."},409);
      const scope={site_id:site.id,tenant_id:a.tenant_id,site_domain:ATR_SITE};
-     const [monitor,run,observations,crm]=await Promise.all([
+     const [monitor,run,observations,crm,bridge,receipts,reviews]=await Promise.all([
        svc.from("seo_monitor_metrics").select("property,site_domain,collected_at,channels").match({...scope,property:ATR_GSC}).maybeSingle(),
        svc.from("seo_monitor_runs").select("status,created_at").match(scope).order("created_at",{ascending:false}).limit(1).maybeSingle(),
        svc.rpc("seo_monitor_latest_pages",{target_site:site.id,target_tenant:a.tenant_id,target_domain:ATR_SITE}).select("alerts,observed_at").eq("source","site").limit(240),
-       user.from("leads").select("id",{count:"exact",head:true}).eq("tenant_id",a.tenant_id).ilike("source","site").gte("created_at",new Date(Date.now()-30*86400000).toISOString())
+       user.from("leads").select("id",{count:"exact",head:true}).eq("tenant_id",a.tenant_id).ilike("source","site").gte("created_at",new Date(Date.now()-30*86400000).toISOString()),
+       svc.from("atr_site_lead_sync_state").select("enabled,last_success_at,last_error").eq("tenant_id",a.tenant_id).maybeSingle(),
+       svc.from("atr_site_lead_receipts").select("event_id",{count:"exact",head:true}).eq("tenant_id",a.tenant_id),
+       svc.from("atr_site_lead_receipts").select("event_id",{count:"exact",head:true}).eq("tenant_id",a.tenant_id).eq("outcome","review")
      ]);
-     if(monitor.error||run.error||observations.error||crm.error)return json({error:"Não foi possível confirmar todas as fontes. Tente novamente."},503);
+     if(monitor.error||run.error||observations.error||crm.error||bridge.error||receipts.error||reviews.error)return json({error:"Não foi possível confirmar todas as fontes. Tente novamente."},503);
      const current=await user.rpc("current_tenant_id");
      if(current.error||current.data!==a.tenant_id)return json({error:"Empresa ativa alterada."},409);
-     const summary=buildAcquisitionSummary({site,monitor:monitor.data,run:run.data,observations:Array.isArray(observations.data)?observations.data:[],crmCount:crm.count});
+     const summary=buildAcquisitionSummary({site,monitor:monitor.data,run:run.data,observations:Array.isArray(observations.data)?observations.data:[],crmCount:crm.count,bridge:bridge.data,receiptCount:receipts.count,reviewCount:reviews.count});
      return new Response(JSON.stringify(summary),{headers:{...cors,"Content-Type":"application/json","Cache-Control":"no-store"}});
    }
 

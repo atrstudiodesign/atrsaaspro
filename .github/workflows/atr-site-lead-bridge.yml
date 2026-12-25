@@ -1,0 +1,42 @@
+name: ATR Site Lead Bridge
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'supabase/migrations/*atr_site_lead_bridge*'
+      - 'supabase/functions/site-lead-sync/**'
+      - 'tests/sql/atr_site_lead_bridge*'
+      - '.github/workflows/atr-site-lead-bridge.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'supabase/migrations/*atr_site_lead_bridge*'
+      - 'supabase/functions/site-lead-sync/**'
+      - 'tests/sql/atr_site_lead_bridge*'
+      - '.github/workflows/atr-site-lead-bridge.yml'
+jobs:
+  postgres:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: fixture
+          POSTGRES_DB: fixture
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 10s --health-timeout 5s --health-retries 5
+    env:
+      PGPASSWORD: fixture
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply migration and validate idempotency, scope, rollback
+        run: |
+          psql -h localhost -U postgres -d fixture -v ON_ERROR_STOP=1 -f tests/sql/atr_site_lead_bridge_fixture.sql
+          psql -h localhost -U postgres -d fixture -v ON_ERROR_STOP=1 -f supabase/migrations/20261225031324_atr_site_lead_bridge.sql
+          psql -h localhost -U postgres -d fixture -v ON_ERROR_STOP=1 -f tests/sql/atr_site_lead_bridge_test.sql
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - run: deno check supabase/functions/site-lead-sync/index.ts
