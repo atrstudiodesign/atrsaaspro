@@ -30,8 +30,8 @@ export function parseEventReport(report) {
   return Object.fromEntries(ATR_EVENTS.map(name=>[name,events[name] ?? null]));
 }
 
-/** @param {{site:any,monitor?:any,run?:any,observations?:any[],crmCount?:number|null,now?:number}} input */
-export function buildAcquisitionSummary({site,monitor,run,observations=[],crmCount,now=Date.now()}) {
+/** @param {{site:any,monitor?:any,run?:any,observations?:any[],crmCount?:number|null,bridge?:any,receiptCount?:number|null,reviewCount?:number|null,now?:number}} input */
+export function buildAcquisitionSummary({site,monitor,run,observations=[],crmCount,bridge,receiptCount,reviewCount,now=Date.now()}) {
   if(!centralSite(site?.tenant_id,site)) return null;
   const validMonitor = monitor?.property===ATR_GSC && monitor?.site_domain===ATR_SITE;
   const channels = validMonitor ? monitor.channels || {} : {};
@@ -59,6 +59,7 @@ export function buildAcquisitionSummary({site,monitor,run,observations=[],crmCou
     analytics:{sessions:finite(analytics?.sessions),views:finite(analytics?.views),users:finite(analytics?.users),from:date(analytics?.period?.start),through:date(analytics?.period?.end),collected_at:autoAnalytics?collectedAt:manualAnalytics?iso(site.google_data?.checked_at):null,automatic:Boolean(autoAnalytics),status:channels.analytics?.status||"pending",events,events_from:events?date(eventSource.period?.start):null,events_through:events?date(eventSource.period?.end):null},
     indexation:{verdict:ix&&["PASS","FAIL","NEUTRAL","VERDICT_UNSPECIFIED"].includes(ix.verdict)?ix.verdict:null,checked_at:indexAt,last_crawl:iso(ix?.last_crawl)},
     audit:{scheduled:site.monitor_config?.scheduled===true,last_run:lastRun,status:["complete","partial","failed","running"].includes(run?.status)?run.status:null,checked_pages:observations.length,alerts:observations.filter(o=>Array.isArray(o.alerts)&&o.alerts.length>0).length},
-    crm:{site_records:finite(crmCount),bridge_status:"not_verified"}
+    crm:{site_records:finite(crmCount),bridge_status:!bridge?.enabled?"not_verified":bridge.last_error?"error":!iso(bridge.last_success_at)?"waiting":now-Date.parse(bridge.last_success_at)>20*60000?"stale":"active",
+      last_success:iso(bridge?.last_success_at),received_events:finite(receiptCount),review:finite(reviewCount)}
   };
 }

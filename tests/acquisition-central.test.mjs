@@ -34,3 +34,5 @@ test("manual fallback is marked and stale state is honest",()=>{
  const result=buildAcquisitionSummary({site:{...site,google_data:{checked_at:"2026-12-20T01:00:00Z",sources:{analytics:{status:"ok",property:ATR_GA4,host:"atrstudio.com.br",sessions:10}}}},now});
  assert.equal(result.analytics.sessions,10);assert.equal(result.analytics.automatic,false);assert.equal(result.analytics.events,null);assert.equal(result.search.stale,true);assert.equal(result.crm.site_records,null);
 });
+
+test("bridge must have fresh successful execution and review totals",()=>{const r=buildAcquisitionSummary({site,bridge:{enabled:true,last_success_at:"2026-12-25T07:55:00Z"},receiptCount:2,reviewCount:1,now});assert.equal(r.crm.bridge_status,"active");assert.equal(r.crm.review,1);assert.equal(buildAcquisitionSummary({site,bridge:{enabled:true,last_success_at:"2026-12-24T00:00:00Z"},now}).crm.bridge_status,"stale");assert.equal(buildAcquisitionSummary({site,bridge:{enabled:true,last_error:"not shown"},now}).crm.bridge_status,"error");});
