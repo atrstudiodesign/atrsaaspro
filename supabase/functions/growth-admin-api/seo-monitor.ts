@@ -124,8 +124,8 @@ export async function runMonitor(svc:any, site:any, priorityOnly=false){
 export async function syncMetrics(svc:any,site:any){
   const result=await googleAudit(svc,site.tenant_id,site,true);
   if(!site.gsc_property||!("property" in result))return {ok:false,message:"Conecte e confirme a propriedade do Search Console deste domínio."};
-  const current=await svc.from("seo_sites").select("domain,gsc_property").eq("id",site.id).single();
-  if(current.error||current.data.domain!==site.domain||current.data.gsc_property!==site.gsc_property)return {ok:false,message:"O cadastro foi alterado durante a sincronização."};
+  const current=await svc.from("seo_sites").select("domain,gsc_property,ga4_property,status").eq("id",site.id).eq("tenant_id",site.tenant_id).single();
+  if(current.error||current.data.domain!==site.domain||current.data.gsc_property!==site.gsc_property||current.data.ga4_property!==site.ga4_property||current.data.status!==site.status)return {ok:false,message:"O cadastro foi alterado durante a sincronização."};
   const saved=await svc.from("seo_monitor_metrics").upsert({site_id:site.id,tenant_id:site.tenant_id,site_domain:site.domain,property:site.gsc_property,collected_at:new Date().toISOString(),channels:result.sources});
   if(saved.error)throw saved.error;
   return {ok:Object.values(result.sources).some(source=>source.status==="ok"),message:Object.values(result.sources).filter(source=>source.status!=="ok").map(source=>source.message).join(" · ")};

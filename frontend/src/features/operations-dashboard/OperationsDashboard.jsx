@@ -1,4 +1,5 @@
 import ModuleDigest from "./ModuleDigest";
+import AcquisitionCentral from "./AcquisitionCentral";
 import { AnalyticsIndicators, AnalyticsSearch, AnalyticsSync } from "./AnalyticsOverview";
 import "./analytics.css";
 import "./dashboard-colorido.css";
@@ -204,6 +205,7 @@ export default function OperationsDashboard(){
       </div>}
     </section>
     <DashboardLauncher />
+    {marketing && <AcquisitionCentral />}
     {marketing && <div className="atr-dashboard-columns">
       {smallChart(ga4, "sessions", "Sessões no período")}
       <Box className="atr-marketing-panel"><h2>Marketing</h2><small>Indicadores de desempenho dos canais</small>{periodControls}<AnalyticsIndicators analytics={ga4} ads={ads} search={search}/></Box>
