@@ -1,0 +1,63 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Link } from "react-router-dom";
+import { Activity, ArrowRight, Globe2, RefreshCw, ShieldCheck, Users, MousePointerClick } from "lucide-react";
+import { http } from "@/lib/api";
+import { useAuth } from "@/context/AuthContext";
+const ATR_TENANT="d400a7f3-caa7-49f8-821d-0ead9302612b";
+const fmt=v=>typeof v==="number"&&Number.isFinite(v)?v.toLocaleString("pt-BR"):"—";
+const date=v=>v&&Number.isFinite(Date.parse(v))?new Date(v).toLocaleString("pt-BR",{timeZone:"America/Sao_Paulo"}):"Não confirmada";
+const day=v=>typeof v==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(v)?v.split("-").reverse().join("/"):"—";
+const range=(start,end)=>start&&end?day(start)+" a "+day(end):"Período ainda não confirmado";
+function Tile({title,value,detail,icon:Icon,to}) {
+ return <article className="rounded-xl border border-border bg-background/60 p-4 min-w-0">
+  <div className="flex items-start justify-between gap-2"><p className="text-xs text-muted-foreground">{title}</p><Icon size={17} className="shrink-0 text-primary" aria-hidden="true"/></div>
+  <p className="mt-2 text-2xl font-bold break-words">{value}</p><p className="mt-2 text-xs leading-relaxed text-muted-foreground break-words">{detail}</p>
+  <Link className="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-primary" to={to}>Abrir detalhes <ArrowRight size={13}/></Link>
+ </article>;
+}
+export default function AcquisitionCentral(){
+ const {user,accessToken}=useAuth();
+ const tenant=user?.tenant_id||user?.tenant?.id;
+ if(tenant!==ATR_TENANT||!accessToken)return null;
+ return <CentralScope key={tenant+":"+user.id}/>;
+}
+function CentralScope(){
+ const [state,setState]=useState({status:"loading",data:null});
+ const active=useRef(null);
+ const refresh=useCallback(async()=>{
+  if(document.hidden||navigator.onLine===false||active.current)return;
+  const controller=new AbortController();active.current=controller;
+  try{
+   const {data}=await http.get("/growth/acquisition-summary",{signal:controller.signal,timeout:12000});
+   if(!controller.signal.aborted)setState(data?.tenant_id===ATR_TENANT&&data?.site==="https://atrstudio.com.br/"?{status:"ready",data}:{status:"error",data:null});
+  }catch(error){if(!controller.signal.aborted)setState({status:error?.response?.status===403?"forbidden":"error",data:null});}
+  finally{if(active.current===controller)active.current=null;}
+ },[]);
+ useEffect(()=>{
+  void refresh();const timer=setInterval(refresh,300000);
+  window.addEventListener("focus",refresh);window.addEventListener("online",refresh);document.addEventListener("visibilitychange",refresh);
+  return()=>{clearInterval(timer);active.current?.abort();active.current=null;window.removeEventListener("focus",refresh);window.removeEventListener("online",refresh);document.removeEventListener("visibilitychange",refresh);};
+ },[refresh]);
+ if(state.status==="forbidden")return null;
+ const d=state.data,search=d?.search,ga=d?.analytics,idx=d?.indexation,audit=d?.audit,crm=d?.crm;
+ const alertCount=audit?.checked_pages>0?fmt(audit.alerts):"—";
+ const verdict=idx?.verdict==="PASS"?"Indexação confirmada":idx?.verdict==="FAIL"?"Não aprovada pelo Google":idx?.verdict==="NEUTRAL"?"A verificar":"Não confirmada";
+ return <section className="atr-ops-box" aria-label="Central de aquisição ATR Studio">
+  <header className="flex flex-wrap items-center justify-between gap-3">
+   <div><span className="text-xs font-semibold uppercase tracking-wider text-primary">Aquisição · Site institucional</span><h2 className="font-display text-xl font-bold">ATR Studio | SEO, conversões e leads</h2><p className="text-xs text-muted-foreground">atrstudio.com.br · atualização do painel a cada 5 minutos</p></div>
+   <button type="button" onClick={refresh} className="atr-ops-command-link"><RefreshCw size={15}/> Atualizar painel</button>
+  </header>
+  {state.status!=="ready"&&<p role="status" className="mt-3 text-xs text-muted-foreground">{state.status==="loading"?"Consultando fontes reais…":"Não foi possível confirmar as fontes. Tente atualizar."}</p>}
+  <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+   <Tile title="Cliques orgânicos" value={fmt(search?.clicks)} detail={fmt(search?.impressions)+" impressões · "+range(search?.from,search?.through)+(search?.stale?" · coleta atrasada":"")} icon={Globe2} to="/app/seo"/>
+   <Tile title="Sessões do site (GA4)" value={fmt(ga?.sessions)} detail={fmt(ga?.views)+" visualizações · "+range(ga?.from,ga?.through)+(ga?.automatic?" · coleta diária":" · automação ainda não confirmada")} icon={Activity} to="/app/conta-google"/>
+   <Tile title="Eventos de contato (GA4)" value={fmt(ga?.events?.whatsapp_open)} detail={"Cliques WhatsApp · "+fmt(ga?.events?.generate_lead)+" generate_lead · "+range(ga?.events_from,ga?.events_through)+". Eventos não são clientes fechados."} icon={MousePointerClick} to="/app/conta-google"/>
+   <Tile title="Leads Site no CRM" value={fmt(crm?.site_records)} detail="Últimos 30 dias · registros com origem Site. Sincronização do formulário ainda não homologada." icon={Users} to="/app/crm"/>
+  </div>
+  <div className="mt-3 grid gap-3 sm:grid-cols-2">
+   <Tile title="Auditoria técnica" value={alertCount} detail={(audit?.scheduled?"Monitor ativo":"Monitor não confirmado")+" · "+fmt(audit?.checked_pages)+" URLs observadas · "+(audit?.status==="complete"?"última execução concluída":audit?.status||"sem execução confirmada")+" · "+date(audit?.last_run)} icon={ShieldCheck} to="/app/seo"/>
+   <Tile title="Indexação da página inicial" value={verdict} detail={"Consultada: "+date(idx?.checked_at)+" · último rastreio: "+date(idx?.last_crawl)+". Não representa o total de páginas indexadas."} icon={Globe2} to="/app/seo"/>
+  </div>
+  <p className="mt-3 text-xs text-muted-foreground">Última coleta Search Console: {date(search?.collected_at)} · GA4: {date(ga?.collected_at)}. Dados atrasados ou indisponíveis permanecem identificados, sem virar zero.</p>
+ </section>;
+}

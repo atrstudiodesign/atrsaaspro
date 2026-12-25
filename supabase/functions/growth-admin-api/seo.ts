@@ -79,6 +79,8 @@ export function editableSite(body:any){
  if('client_id' in out)out.client_id=out.client_id||null;
  return out;
 }
+import { centralSite, ATR_EVENTS, parseEventReport } from "./acquisition-model.mjs";
+
 export async function googleAudit(svc:any,tenant:string,site:any,monitor=false){
  const checked_at=new Date().toISOString(),target=siteUrl(site.domain),host=target.hostname;
  const {data:integ}=await svc.from('tenant_integrations').select('status,secret_refs').eq('tenant_id',tenant).eq('provider','google').maybeSingle();
@@ -113,6 +115,28 @@ export async function googleAudit(svc:any,tenant:string,site:any,monitor=false){
      const points=(pages.rows||[]).map((r:any)=>({channel,date:r.keys[0],url:r.keys[1],clicks:r.clicks}));
      const daily=(days.rows||[]).map((r:any)=>({date:r.keys[0],clicks:r.clicks,impressions:r.impressions,position:r.position}));
      return {daily,points,truncated:points.length===25000,completeThrough:daily.at(-1)?.date||null};
+    }));
+   }
+   if(centralSite(tenant,site)){
+    const endpoint="https://analyticsdata.googleapis.com/v1beta/properties/"+ga4+":runReport";
+    const hostFilter={filter:{fieldName:"hostName",stringFilter:{matchType:"EXACT",value:host,caseSensitive:false}}};
+    const range=[{startDate:start,endDate:end}];
+    jobs.push(safe("analytics",async()=>{
+      const report=await call(endpoint,{dateRanges:range,dimensionFilter:hostFilter,metrics:[{name:"activeUsers"},{name:"sessions"},{name:"screenPageViews"}]});
+      const v=report.rows?.[0]?.metricValues;
+      if(!v||v.length!==3||v.some((m:any)=>!/^\d+$/.test(String(m.value))))throw Error("Métricas GA4 sem evidência suficiente.");
+      return {property:ga4,host,period:{start,end},users:Number(v[0].value),sessions:Number(v[1].value),views:Number(v[2].value)};
+    }));
+    jobs.push(safe("events",async()=>{
+      const report=await call(endpoint,{dateRanges:range,dimensions:[{name:"eventName"}],metrics:[{name:"eventCount"}],dimensionFilter:{andGroup:{expressions:[hostFilter,{filter:{fieldName:"eventName",inListFilter:{values:ATR_EVENTS,caseSensitive:true}}}]}}});
+      const counts=parseEventReport(report);if(!counts)throw Error("Eventos GA4 não confirmados.");
+      return {property:ga4,host,period:{start,end},counts};
+    }));
+    jobs.push(safe("indexation",async()=>{
+      const result=await call("https://searchconsole.googleapis.com/v1/urlInspection/index:inspect",{inspectionUrl:target.href,siteUrl:property,languageCode:"pt-BR"});
+      const r=result.inspectionResult?.indexStatusResult;
+      if(!r)throw Error("Indexação não confirmada pelo Google.");
+      return {url:target.href,verdict:r.verdict,last_crawl:r.lastCrawlTime};
     }));
    }
    await Promise.all(jobs);

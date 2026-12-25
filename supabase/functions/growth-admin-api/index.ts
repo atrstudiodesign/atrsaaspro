@@ -1,6 +1,7 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { monitorConfig, monitorOverview, runMonitor, sendMonitorUpdate, syncMetrics } from "./seo-monitor.ts";
 import { technicalAudit, googleAudit, editableSite } from "./seo.ts";
+import { ATR_TENANT, ATR_SITE, ATR_GSC, centralSite, buildAcquisitionSummary } from "./acquisition-model.mjs";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const cors={"Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"authorization,content-type","Access-Control-Allow-Methods":"GET,POST,PUT,DELETE,OPTIONS"};
@@ -56,6 +57,29 @@ Deno.serve(async(req)=>{
    }
    const a=await actor(req);if(!a)return json({error:"Sessão inválida ou acesso não autorizado."},401);
    const svc=admin(),raw=pathOf(req),parts=raw.split("/").filter(Boolean),root=parts[0]||"",id=parts[1]||"";
+
+   if(root==="acquisition-summary"&&parts.length===1&&req.method==="GET"){
+     if(a.tenant_id!==ATR_TENANT||!["owner","admin"].includes(a.role))return json({error:"Painel indisponível para esta empresa."},403);
+     const user=createClient(url,anon,{global:{headers:{Authorization:"Bearer "+a.token}},auth:{persistSession:false,autoRefreshToken:false}});
+     const permission=await user.rpc("tenant_has_permission",{target_tenant:a.tenant_id,permission_key:"crm.read"});
+     if(permission.error||permission.data!==true)return json({error:"Acesso ao CRM obrigatório."},403);
+     const rate=await svc.rpc("api_rate_allow",{p_bucket_key:"acquisition:"+a.tenant_id+":"+a.id,p_max_hits:20,p_window_seconds:60});
+     if(rate.error||rate.data!==true)return json({error:"Aguarde antes de atualizar."},rate.error?503:429);
+     const {data:site,error:siteError}=await svc.from("seo_sites").select("id,tenant_id,domain,status,gsc_property,ga4_property,monitor_config,google_data").eq("tenant_id",a.tenant_id).eq("domain",ATR_SITE).maybeSingle();
+     if(siteError||!centralSite(a.tenant_id,site))return json({error:"Confirme as propriedades de SEO da ATR Studio."},409);
+     const scope={site_id:site.id,tenant_id:a.tenant_id,site_domain:ATR_SITE};
+     const [monitor,run,observations,crm]=await Promise.all([
+       svc.from("seo_monitor_metrics").select("property,site_domain,collected_at,channels").match({...scope,property:ATR_GSC}).maybeSingle(),
+       svc.from("seo_monitor_runs").select("status,created_at").match(scope).order("created_at",{ascending:false}).limit(1).maybeSingle(),
+       svc.rpc("seo_monitor_latest_pages",{target_site:site.id,target_tenant:a.tenant_id,target_domain:ATR_SITE}).select("alerts,observed_at").eq("source","site").limit(240),
+       user.from("leads").select("id",{count:"exact",head:true}).eq("tenant_id",a.tenant_id).ilike("source","site").gte("created_at",new Date(Date.now()-30*86400000).toISOString())
+     ]);
+     if(monitor.error||run.error||observations.error||crm.error)return json({error:"Não foi possível confirmar todas as fontes. Tente novamente."},503);
+     const current=await user.rpc("current_tenant_id");
+     if(current.error||current.data!==a.tenant_id)return json({error:"Empresa ativa alterada."},409);
+     const summary=buildAcquisitionSummary({site,monitor:monitor.data,run:run.data,observations:observations.data||[],crmCount:crm.count});
+     return new Response(JSON.stringify(summary),{headers:{...cors,"Content-Type":"application/json","Cache-Control":"no-store"}});
+   }
 
    if(root==="seo-sites"&&id==="portfolio"&&parts.length===2&&req.method==="GET"){
      const {data,error}=await svc.rpc("seo_monitor_portfolio",{target_tenant:a.tenant_id});

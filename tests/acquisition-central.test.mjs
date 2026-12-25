@@ -1,0 +1,36 @@
+import {test} from "node:test";
+import assert from "node:assert/strict";
+import {ATR_TENANT,ATR_SITE,ATR_GSC,ATR_GA4,centralSite,parseEventReport,buildAcquisitionSummary} from "../supabase/functions/growth-admin-api/acquisition-model.mjs";
+const site={tenant_id:ATR_TENANT,domain:ATR_SITE,status:"active",gsc_property:ATR_GSC,ga4_property:ATR_GA4,monitor_config:{scheduled:true}};
+const now=Date.parse("2026-12-25T08:00:00Z");
+test("strict tenant, domain and property scope",()=>{
+ assert.equal(centralSite(ATR_TENANT,site),true);
+ assert.equal(centralSite("other",site),false);
+ for(const changed of [{domain:"https://example.com/"},{ga4_property:"1"},{gsc_property:"sc-domain:example.com"},{status:"paused"}])assert.equal(centralSite(ATR_TENANT,{...site,...changed}),false);
+ assert.equal(buildAcquisitionSummary({site:{...site,tenant_id:"other"}}),null);
+});
+test("actual event rows separated, absent or suppressed values never invented",()=>{
+ assert.deepEqual(parseEventReport({rows:[{dimensionValues:[{value:"whatsapp_open"}],metricValues:[{value:"2"}]}]}),{generate_lead:null,lead_saved:null,whatsapp_open:2});
+ assert.equal(parseEventReport({rows:[],metadata:{subjectToThresholding:true}}),null);
+ assert.equal(parseEventReport({rows:[{dimensionValues:[{value:"other"}],metricValues:[{value:"1"}]}]}),null);
+});
+test("respects actual collection periods, no duplicate aggregation, no PII",()=>{
+ const monitor={property:ATR_GSC,site_domain:ATR_SITE,collected_at:"2026-12-24T06:00:00Z",channels:{
+  web:{status:"ok",completeThrough:"2026-12-22",daily:[{date:"2026-11-01",clicks:100,impressions:100},{date:"2026-12-21",clicks:3,impressions:20},{date:"2026-12-22",clicks:0,impressions:2}]},
+  analytics:{status:"ok",property:ATR_GA4,host:"atrstudio.com.br",period:{start:"2026-11-23",end:"2026-12-22"},sessions:20,views:30,users:15},
+  events:{status:"ok",property:ATR_GA4,host:"atrstudio.com.br",period:{start:"2026-11-23",end:"2026-12-22"},counts:{whatsapp_open:2,generate_lead:1,lead_saved:1}},
+  indexation:{status:"ok",url:ATR_SITE,verdict:"PASS",last_crawl:"2026-12-23T00:00:00Z"}
+ }};
+ const result=buildAcquisitionSummary({site,monitor,run:{status:"complete",created_at:"2026-12-25T07:00:00Z"},observations:[{alerts:["404"],other:"secret"},{alerts:[]}],crmCount:0,now});
+ assert.equal(result.search.clicks,3);assert.equal(result.search.impressions,22);assert.equal(result.analytics.sessions,20);
+ assert.equal(result.analytics.events.generate_lead,1);assert.equal(result.analytics.events.whatsapp_open,2);assert.equal(result.crm.site_records,0);assert.equal(result.crm.bridge_status,"not_verified");
+ assert.equal(result.audit.alerts,1);assert.equal(result.indexation.verdict,"PASS");assert(!JSON.stringify(result).includes("secret"));
+ const other=buildAcquisitionSummary({site,monitor:{...monitor,property:"wrong"},now});
+ assert.equal(other.search.clicks,null);assert.equal(other.analytics.sessions,null);assert.equal(other.audit.checked_pages,0);
+ const duplicate=buildAcquisitionSummary({site,monitor:{...monitor,channels:{...monitor.channels,web:{...monitor.channels.web,daily:[...monitor.channels.web.daily,monitor.channels.web.daily[1]]}}},now});
+ assert.equal(duplicate.search.clicks,null);
+});
+test("manual fallback is marked and stale state is honest",()=>{
+ const result=buildAcquisitionSummary({site:{...site,google_data:{checked_at:"2026-12-20T01:00:00Z",sources:{analytics:{status:"ok",property:ATR_GA4,host:"atrstudio.com.br",sessions:10}}}},now});
+ assert.equal(result.analytics.sessions,10);assert.equal(result.analytics.automatic,false);assert.equal(result.analytics.events,null);assert.equal(result.search.stale,true);assert.equal(result.crm.site_records,null);
+});

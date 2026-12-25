@@ -1,0 +1,63 @@
+export const ATR_TENANT = "d400a7f3-caa7-49f8-821d-0ead9302612b";
+export const ATR_SITE = "https://atrstudio.com.br/";
+export const ATR_GSC = "sc-domain:atrstudio.com.br";
+export const ATR_GA4 = "516065546";
+export const ATR_EVENTS = ["generate_lead", "lead_saved", "whatsapp_open"];
+
+export const centralSite = (tenant,site) => tenant === ATR_TENANT &&
+  site?.domain === ATR_SITE && site?.status === "active" &&
+  site?.gsc_property === ATR_GSC && String(site?.ga4_property || "") === ATR_GA4;
+
+const finite = v => typeof v === "number" && Number.isFinite(v) && v >= 0 ? v : null;
+const date = value => typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value) ? value : null;
+const iso = value => typeof value === "string" && Number.isFinite(Date.parse(value)) ? value : null;
+const daysBefore = (day,n) => new Date(Date.parse(day+"T00:00:00Z")-n*86400000).toISOString().slice(0,10);
+const aggregate = (rows,field) => rows.length && rows.every(r=>finite(r[field])!==null) ? rows.reduce((a,r)=>a+r[field],0) : null;
+
+export function parseEventReport(report) {
+  if (!Array.isArray(report?.rows) || report?.metadata?.subjectToThresholding === true ||
+      report?.metadata?.dataLossFromOtherRow === true) return null;
+  const events = {};
+  for (const row of report.rows) {
+    const name = row?.dimensionValues?.[0]?.value;
+    const raw = row?.metricValues?.[0]?.value;
+    if (!ATR_EVENTS.includes(name) || !/^\d+$/.test(String(raw ?? "")) || name in events) return null;
+    const value = Number(raw);
+    if (!Number.isSafeInteger(value)) return null;
+    events[name] = value;
+  }
+  // Missing events are not confirmed counts; GA4 can omit suppressed rows.
+  return Object.fromEntries(ATR_EVENTS.map(name=>[name,events[name] ?? null]));
+}
+
+export function buildAcquisitionSummary({site,monitor,run,observations=[],crmCount,now=Date.now()}) {
+  if(!centralSite(site?.tenant_id,site)) return null;
+  const validMonitor = monitor?.property===ATR_GSC && monitor?.site_domain===ATR_SITE;
+  const channels = validMonitor ? monitor.channels || {} : {};
+  const collectedAt = validMonitor ? iso(monitor.collected_at) : null;
+  const old = collectedAt===null || Date.parse(collectedAt)>now || now-Date.parse(collectedAt)>36*3600000;
+  const web = channels.web;
+  const through = web?.status==="ok" && date(web.completeThrough);
+  const rows = through && Array.isArray(web.daily) ? web.daily.filter(r=>date(r.date)&&r.date>=daysBefore(through,29)&&r.date<=through) : [];
+  const webDays = new Set(rows.map(r=>r.date)).size;
+  const consistent=rows.length===webDays;
+  const autoAnalytics = channels.analytics?.status==="ok" && channels.analytics.property===ATR_GA4 && channels.analytics.host==="atrstudio.com.br" ? channels.analytics : null;
+  const manual = site.google_data?.sources?.analytics;
+  const manualAnalytics = manual?.status==="ok" && manual.property===ATR_GA4 && manual.host==="atrstudio.com.br" ? manual : null;
+  const analytics = autoAnalytics || manualAnalytics;
+  const ix=channels.indexation?.status==="ok" && channels.indexation.url===ATR_SITE?channels.indexation:
+    site.google_data?.sources?.indexation?.status==="ok"&&site.google_data.sources.indexation.url===ATR_SITE?site.google_data.sources.indexation:null;
+  const indexAt=ix===channels.indexation?collectedAt:iso(site.google_data?.checked_at);
+  const lastRun=iso(run?.created_at);
+  const eventSource=channels.events;
+  const events=eventSource?.status==="ok"&&eventSource.property===ATR_GA4&&eventSource.host==="atrstudio.com.br"
+    ? Object.fromEntries(ATR_EVENTS.map(key=>[key,finite(eventSource.counts?.[key])])) : null;
+  return {
+    tenant_id:ATR_TENANT,site:ATR_SITE,
+    search:{clicks:consistent?aggregate(rows,"clicks"):null,impressions:consistent?aggregate(rows,"impressions"):null,days:webDays,through:through||null,from:through?daysBefore(through,29):null,collected_at:collectedAt,stale:old},
+    analytics:{sessions:finite(analytics?.sessions),views:finite(analytics?.views),users:finite(analytics?.users),from:date(analytics?.period?.start),through:date(analytics?.period?.end),collected_at:autoAnalytics?collectedAt:manualAnalytics?iso(site.google_data?.checked_at):null,automatic:Boolean(autoAnalytics),status:channels.analytics?.status||"pending",events,events_from:events?date(eventSource.period?.start):null,events_through:events?date(eventSource.period?.end):null},
+    indexation:{verdict:ix&&["PASS","FAIL","NEUTRAL","VERDICT_UNSPECIFIED"].includes(ix.verdict)?ix.verdict:null,checked_at:indexAt,last_crawl:iso(ix?.last_crawl)},
+    audit:{scheduled:site.monitor_config?.scheduled===true,last_run:lastRun,status:["complete","partial","failed","running"].includes(run?.status)?run.status:null,checked_pages:observations.length,alerts:observations.filter(o=>Array.isArray(o.alerts)&&o.alerts.length>0).length},
+    crm:{site_records:finite(crmCount),bridge_status:"not_verified"}
+  };
+}
