@@ -6,6 +6,7 @@ export const ATR_EVENTS = ["generate_lead", "lead_saved", "whatsapp_open"];
 export const OS_SITE = "https://os.atrstudio.com.br/";
 export const OS_GA4 = "554686218";
 export const OS_HOST = "os.atrstudio.com.br";
+export const OS_STREAM = "15792839477";
 export const OS_START = "2026-12-25";
 export const OS_EVENTS = ["page_view","whatsapp_open","trial_cta_click","begin_signup","sign_up","generate_lead"];
 export const centralOs = (tenant,site) => tenant === ATR_TENANT &&
@@ -85,4 +86,13 @@ export function buildOsSummary(site,monitor,now=Date.now()){
  return {site:OS_SITE,property:OS_GA4,scheduled:site.monitor_config?.scheduled===true,
    collected_at:checked,stale:!fresh,status:scoped&&v.status==="ok"?"ok":v?.status==="error"?"error":v?.status==="needs_connection"?"needs_connection":"pending",
    events,from:scoped?period.start:null,through:scoped?period.end:null};
+}
+
+export function buildOsRealtime(site,result){
+ if(!centralOs(site?.tenant_id,site))return null;
+ const v=result?.sources?.events,checked=iso(result?.checked_at);
+ const valid=v?.property===OS_GA4&&v?.stream===OS_STREAM&&v?.window_minutes===30&&checked!==null;
+ const events=valid&&v.status==="ok"?Object.fromEntries(OS_EVENTS.map(key=>[key,finite(v.counts?.[key])])):null;
+ return {site:OS_SITE,property:OS_GA4,window_minutes:30,collected_at:checked,
+  status:valid&&v.status==="ok"?"ok":v?.status==="error"?"error":v?.status==="needs_connection"?"needs_connection":"pending",events};
 }
