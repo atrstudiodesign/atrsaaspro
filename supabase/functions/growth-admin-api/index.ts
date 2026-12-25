@@ -66,7 +66,7 @@ Deno.serve(async(req)=>{
      const rate=await svc.rpc("api_rate_allow",{p_bucket_key:"acquisition:"+a.tenant_id+":"+a.id,p_max_hits:20,p_window_seconds:60});
      if(rate.error||rate.data!==true)return json({error:"Aguarde antes de atualizar."},rate.error?503:429);
      const {data:site,error:siteError}=await svc.from("seo_sites").select("id,tenant_id,domain,status,gsc_property,ga4_property,monitor_config,google_data").eq("tenant_id",a.tenant_id).eq("domain",ATR_SITE).maybeSingle();
-     if(siteError||!centralSite(a.tenant_id,site))return json({error:"Confirme as propriedades de SEO da ATR Studio."},409);
+     if(siteError||!site||!centralSite(a.tenant_id,site))return json({error:"Confirme as propriedades de SEO da ATR Studio."},409);
      const scope={site_id:site.id,tenant_id:a.tenant_id,site_domain:ATR_SITE};
      const [monitor,run,observations,crm]=await Promise.all([
        svc.from("seo_monitor_metrics").select("property,site_domain,collected_at,channels").match({...scope,property:ATR_GSC}).maybeSingle(),
@@ -77,7 +77,7 @@ Deno.serve(async(req)=>{
      if(monitor.error||run.error||observations.error||crm.error)return json({error:"Não foi possível confirmar todas as fontes. Tente novamente."},503);
      const current=await user.rpc("current_tenant_id");
      if(current.error||current.data!==a.tenant_id)return json({error:"Empresa ativa alterada."},409);
-     const summary=buildAcquisitionSummary({site,monitor:monitor.data,run:run.data,observations:observations.data||[],crmCount:crm.count});
+     const summary=buildAcquisitionSummary({site,monitor:monitor.data,run:run.data,observations:Array.isArray(observations.data)?observations.data:[],crmCount:crm.count});
      return new Response(JSON.stringify(summary),{headers:{...cors,"Content-Type":"application/json","Cache-Control":"no-store"}});
    }
 

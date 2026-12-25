@@ -30,6 +30,7 @@ export function parseEventReport(report) {
   return Object.fromEntries(ATR_EVENTS.map(name=>[name,events[name] ?? null]));
 }
 
+/** @param {{site:any,monitor?:any,run?:any,observations?:any[],crmCount?:number|null,now?:number}} input */
 export function buildAcquisitionSummary({site,monitor,run,observations=[],crmCount,now=Date.now()}) {
   if(!centralSite(site?.tenant_id,site)) return null;
   const validMonitor = monitor?.property===ATR_GSC && monitor?.site_domain===ATR_SITE;
