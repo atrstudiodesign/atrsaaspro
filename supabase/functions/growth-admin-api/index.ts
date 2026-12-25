@@ -80,7 +80,7 @@ Deno.serve(async(req)=>{
      if(monitor.error||run.error||observations.error||crm.error||bridge.error||receipts.error||reviews.error)return json({error:"Não foi possível confirmar todas as fontes. Tente novamente."},503);
      const {data:osSite,error:osError}=await svc.from("seo_sites").select("id,tenant_id,domain,status,gsc_property,ga4_property,monitor_config").eq("tenant_id",a.tenant_id).eq("domain",OS_SITE).maybeSingle();
      let os=null;
-     if(!osError&&centralOs(a.tenant_id,osSite)){
+     if(!osError&&osSite&&centralOs(a.tenant_id,osSite)){
        const osMonitor=await svc.from("seo_monitor_metrics").select("property,site_domain,collected_at,channels").match({site_id:osSite.id,tenant_id:a.tenant_id,site_domain:OS_SITE,property:ATR_GSC}).maybeSingle();
        if(!osMonitor.error)os=buildOsSummary(osSite,osMonitor.data);
      }
