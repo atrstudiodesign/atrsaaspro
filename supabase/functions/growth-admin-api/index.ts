@@ -1,7 +1,7 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { monitorConfig, monitorOverview, runMonitor, sendMonitorUpdate, syncMetrics } from "./seo-monitor.ts";
 import { technicalAudit, googleAudit, editableSite } from "./seo.ts";
-import { ATR_TENANT, ATR_SITE, ATR_GSC, centralSite, buildAcquisitionSummary } from "./acquisition-model.mjs";
+import { ATR_TENANT, ATR_SITE, ATR_GSC, centralSite, centralOs, OS_SITE, buildOsSummary, buildAcquisitionSummary } from "./acquisition-model.mjs";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const cors={"Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"authorization,content-type","Access-Control-Allow-Methods":"GET,POST,PUT,DELETE,OPTIONS"};
@@ -49,7 +49,7 @@ Deno.serve(async(req)=>{
      const hour=new Date().getUTCHours();
      const results=await Promise.allSettled((data||[]).map(async(site:any)=>{
        const result=await runMonitor(svc,site,hour!==6);
-       if(result&&hour===6&&site.gsc_property)await syncMetrics(svc,site);
+       if(result&&site.gsc_property&&(hour===6||centralOs(site.tenant_id,site)))await syncMetrics(svc,site);
        if(result&&result.collected)await sendMonitorUpdate(svc,site,hour===6);
        return result;
      }));
@@ -78,10 +78,16 @@ Deno.serve(async(req)=>{
        svc.from("atr_site_lead_receipts").select("event_id",{count:"exact",head:true}).eq("tenant_id",a.tenant_id).eq("outcome","review")
      ]);
      if(monitor.error||run.error||observations.error||crm.error||bridge.error||receipts.error||reviews.error)return json({error:"Não foi possível confirmar todas as fontes. Tente novamente."},503);
+     const {data:osSite,error:osError}=await svc.from("seo_sites").select("id,tenant_id,domain,status,gsc_property,ga4_property,monitor_config").eq("tenant_id",a.tenant_id).eq("domain",OS_SITE).maybeSingle();
+     let os=null;
+     if(!osError&&centralOs(a.tenant_id,osSite)){
+       const osMonitor=await svc.from("seo_monitor_metrics").select("property,site_domain,collected_at,channels").match({site_id:osSite.id,tenant_id:a.tenant_id,site_domain:OS_SITE,property:ATR_GSC}).maybeSingle();
+       if(!osMonitor.error)os=buildOsSummary(osSite,osMonitor.data);
+     }
      const current=await user.rpc("current_tenant_id");
      if(current.error||current.data!==a.tenant_id)return json({error:"Empresa ativa alterada."},409);
      const summary=buildAcquisitionSummary({site,monitor:monitor.data,run:run.data,observations:Array.isArray(observations.data)?observations.data:[],crmCount:crm.count,bridge:bridge.data,receiptCount:receipts.count,reviewCount:reviews.count});
-     return new Response(JSON.stringify(summary),{headers:{...cors,"Content-Type":"application/json","Cache-Control":"no-store"}});
+     return new Response(JSON.stringify({...summary,atr_os:os}),{headers:{...cors,"Content-Type":"application/json","Cache-Control":"no-store"}});
    }
 
    if(root==="seo-sites"&&id==="portfolio"&&parts.length===2&&req.method==="GET"){
