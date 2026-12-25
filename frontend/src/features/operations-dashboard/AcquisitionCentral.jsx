@@ -77,7 +77,39 @@ function CentralScope(){
      ["Leads gerados","generate_lead","Evento de cadastro novo; não somar novamente ao cadastro.",Users]
     ].map(([title,key,detail,icon])=><Tile key={key} title={title} value={fmt(os?.events?.[key])} detail={detail} icon={icon} to="/app/seo"/>)}
    </div>
+   {os&&<OsRealtime/>}
    <p className="mt-3 text-xs text-muted-foreground">Dados desde 25/12/2026 (até 30 dias, incluindo hoje, sujeitos ao atraso de processamento do Google). Incluem eventos de homologação quando presentes; não representam receita nem clientes fechados. Não são somados ao site ATR Studio nem ao Bella. — = dado ainda não confirmado.</p>
   </div>
  </section>;
+}
+
+const realtimeLabels=[["Visualizações","page_view"],["WhatsApp","whatsapp_open"],["Teste grátis","trial_cta_click"],["Início cadastro","begin_signup"],["Cadastro","sign_up"],["Leads","generate_lead"]];
+function OsRealtime(){
+ const [live,setLive]=useState({status:"loading",data:null});
+ const active=useRef(null);
+ const refresh=useCallback(async()=>{
+  if(document.hidden||navigator.onLine===false||active.current)return;
+  const controller=new AbortController();active.current=controller;
+  try{
+   const {data}=await http.get("/growth/acquisition-os-realtime",{signal:controller.signal,timeout:22000});
+   if(!controller.signal.aborted)setLive(data?.site==="https://os.atrstudio.com.br/"&&data?.property==="554686218"&&data?.window_minutes===30?{status:data.status,data}:{status:"error",data:null});
+  }catch(error){if(!controller.signal.aborted)setLive({status:error?.response?.status===429?"waiting":"error",data:null});}
+  finally{if(active.current===controller)active.current=null;}
+ },[]);
+ useEffect(()=>{
+  void refresh();const timer=setInterval(refresh,300000);
+  window.addEventListener("focus",refresh);window.addEventListener("online",refresh);document.addEventListener("visibilitychange",refresh);
+  return()=>{clearInterval(timer);active.current?.abort();active.current=null;window.removeEventListener("focus",refresh);window.removeEventListener("online",refresh);document.removeEventListener("visibilitychange",refresh);};
+ },[refresh]);
+ return <article className="mt-4 rounded-xl border border-border bg-background/60 p-4">
+  <div className="flex flex-wrap items-center justify-between gap-2">
+   <div><p className="font-semibold">Últimos 30 minutos · GA4</p><p className="text-xs text-muted-foreground">Leitura do fluxo exclusivo ATR OS · atualização a cada 5 minutos com painel aberto.</p></div>
+   <button type="button" className="atr-ops-command-link" onClick={refresh}><RefreshCw size={15}/> Atualizar agora</button>
+  </div>
+  <p role="status" className="mt-2 text-xs text-muted-foreground">{live.status==="ok"?"Consulta confirmada":live.status==="loading"?"Consultando Google…":live.status==="needs_connection"?"Conexão Google precisa ser revalidada":live.status==="waiting"?"Aguarde o limite de atualização":live.status==="pending"?"Sem eventos confirmados neste intervalo":"Consulta indisponível"} · {date(live.data?.collected_at)}</p>
+  <dl className="mt-3 grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-6">
+   {realtimeLabels.map(([title,key])=><div key={key} className="rounded-lg border border-border p-3"><dt className="text-xs text-muted-foreground">{title}</dt><dd className="mt-1 text-xl font-bold">{fmt(live.data?.events?.[key])}</dd></div>)}
+  </dl>
+  <p className="mt-3 text-xs text-muted-foreground">Esta janela não é somada ao histórico acima; inclui testes de homologação quando presentes.</p>
+ </article>;
 }
