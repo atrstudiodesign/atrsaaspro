@@ -79,12 +79,12 @@ export function editableSite(body:any){
  if('client_id' in out)out.client_id=out.client_id||null;
  return out;
 }
-import { centralSite, ATR_EVENTS, parseEventReport } from "./acquisition-model.mjs";
+import { centralSite, centralOs, ATR_EVENTS, OS_EVENTS, OS_START, parseEventReport } from "./acquisition-model.mjs";
 
 export async function googleAudit(svc:any,tenant:string,site:any,monitor=false){
  const checked_at=new Date().toISOString(),target=siteUrl(site.domain),host=target.hostname;
  const {data:integ}=await svc.from('tenant_integrations').select('status,secret_refs').eq('tenant_id',tenant).eq('provider','google').maybeSingle();
- const pending=(message:string)=>({checked_at,sources:{search_console:{status:'needs_connection',message},analytics:{status:'needs_connection',message},indexation:{status:'needs_connection',message}}});
+ const pending=(message:string)=>monitor&&centralOs(tenant,site)?{checked_at,property:site.gsc_property,sources:{events:{status:"needs_connection",message}}}:({checked_at,sources:{search_console:{status:'needs_connection',message},analytics:{status:'needs_connection',message},indexation:{status:'needs_connection',message}}});
  if(integ?.status!=='connected'||!integ.secret_refs?.refresh_token)return pending('Conecte a Conta Google desta empresa com autorização offline.');
  const {data:platform}=await svc.from('platform_integrations').select('config,secret_refs').eq('provider','google_oauth').maybeSingle();
  async function secret(name:string){const {data,error}=await svc.rpc('read_integration_secret',{secret_name:name});if(error)throw error;return String(data||'');}
@@ -100,6 +100,19 @@ export async function googleAudit(svc:any,tenant:string,site:any,monitor=false){
  try{propertyMatches=property.startsWith('sc-domain:')?(host===property.slice(10)||host.endsWith('.'+property.slice(10))):target.href.startsWith(new URL(property).href);}catch{}
  const safe=async(name:string,run:()=>Promise<any>)=>{try{sources[name]={status:'ok',...await run()};}catch(e){sources[name]={status:'error',message:(e as Error).message};}};
  const jobs:Promise<void>[]=[];
+ // ATR OS is an independent GA4 source. Only filtered event aggregates, no identities/CRM/revenue.
+ if(monitor&&centralOs(tenant,site)){
+  const endOs=new Date().toLocaleDateString("sv-SE",{timeZone:"America/Sao_Paulo"});
+  const startOs=new Date(Math.max(Date.parse(OS_START),Date.parse(endOs)-29*86400000)).toISOString().slice(0,10);
+  const endpoint="https://analyticsdata.googleapis.com/v1beta/properties/"+ga4+":runReport";
+  const hostFilter={filter:{fieldName:"hostName",stringFilter:{matchType:"EXACT",value:host,caseSensitive:false}}};
+  await safe("events",async()=>{
+   const report=await call(endpoint,{dateRanges:[{startDate:startOs,endDate:endOs}],dimensions:[{name:"eventName"}],metrics:[{name:"eventCount"}],dimensionFilter:{andGroup:{expressions:[hostFilter,{filter:{fieldName:"eventName",inListFilter:{values:OS_EVENTS,caseSensitive:true}}}]}}});
+   const counts=parseEventReport(report,OS_EVENTS);if(!counts)throw Error("Eventos GA4 não confirmados.");
+   return {property:ga4,host,period:{start:startOs,end:endOs},counts};
+  });
+  return {checked_at,property,sources};
+ }
  if(property&&propertyMatches){
   if(monitor){
    const begin=new Date(Date.now()-92*86400000).toISOString().slice(0,10);
