@@ -1,7 +1,7 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { monitorConfig, monitorOverview, runMonitor, sendMonitorUpdate, syncMetrics } from "./seo-monitor.ts";
 import { technicalAudit, googleAudit, editableSite } from "./seo.ts";
-import { ATR_TENANT, ATR_SITE, ATR_GSC, centralSite, centralOs, OS_SITE, buildOsSummary, buildAcquisitionSummary } from "./acquisition-model.mjs";
+import { ATR_TENANT, ATR_SITE, ATR_GSC, centralSite, centralOs, OS_SITE, buildOsRealtime, buildOsSummary, buildAcquisitionSummary } from "./acquisition-model.mjs";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const cors={"Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"authorization,content-type","Access-Control-Allow-Methods":"GET,POST,PUT,DELETE,OPTIONS"};
@@ -58,13 +58,23 @@ Deno.serve(async(req)=>{
    const a=await actor(req);if(!a)return json({error:"Sessão inválida ou acesso não autorizado."},401);
    const svc=admin(),raw=pathOf(req),parts=raw.split("/").filter(Boolean),root=parts[0]||"",id=parts[1]||"";
 
-   if(root==="acquisition-summary"&&parts.length===1&&req.method==="GET"){
+   if(["acquisition-summary","acquisition-os-realtime"].includes(root)&&parts.length===1&&req.method==="GET"){
      if(a.tenant_id!==ATR_TENANT||!["owner","admin"].includes(a.role))return json({error:"Painel indisponível para esta empresa."},403);
      const user=createClient(url,anon,{global:{headers:{Authorization:"Bearer "+a.token}},auth:{persistSession:false,autoRefreshToken:false}});
      const permission=await user.rpc("tenant_has_permission",{target_tenant:a.tenant_id,permission_key:"crm.read"});
      if(permission.error||permission.data!==true)return json({error:"Acesso ao CRM obrigatório."},403);
      const rate=await svc.rpc("api_rate_allow",{p_bucket_key:"acquisition:"+a.tenant_id+":"+a.id,p_max_hits:20,p_window_seconds:60});
      if(rate.error||rate.data!==true)return json({error:"Aguarde antes de atualizar."},rate.error?503:429);
+     if(root==="acquisition-os-realtime"){
+       const rateOs=await svc.rpc("api_rate_allow",{p_bucket_key:"acquisition-os-realtime:"+a.tenant_id,p_max_hits:2,p_window_seconds:60});
+       if(rateOs.error||rateOs.data!==true)return json({error:"Aguarde antes de atualizar."},rateOs.error?503:429);
+       const {data:osSite,error:osError}=await svc.from("seo_sites").select("id,tenant_id,domain,status,gsc_property,ga4_property,monitor_config").eq("tenant_id",a.tenant_id).eq("domain",OS_SITE).maybeSingle();
+       if(osError||!osSite||!centralOs(a.tenant_id,osSite))return json({error:"Propriedade ATR OS ainda não confirmada."},409);
+       const report=await googleAudit(svc,a.tenant_id,osSite,"os-realtime");
+       const current=await user.rpc("current_tenant_id");
+       if(current.error||current.data!==a.tenant_id)return json({error:"Empresa ativa alterada."},409);
+       return new Response(JSON.stringify(buildOsRealtime(osSite,report)),{headers:{...cors,"Content-Type":"application/json","Cache-Control":"no-store"}});
+     }
      const {data:site,error:siteError}=await svc.from("seo_sites").select("id,tenant_id,domain,status,gsc_property,ga4_property,monitor_config,google_data").eq("tenant_id",a.tenant_id).eq("domain",ATR_SITE).maybeSingle();
      if(siteError||!site||!centralSite(a.tenant_id,site))return json({error:"Confirme as propriedades de SEO da ATR Studio."},409);
      const scope={site_id:site.id,tenant_id:a.tenant_id,site_domain:ATR_SITE};
