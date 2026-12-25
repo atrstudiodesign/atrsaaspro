@@ -3,6 +3,14 @@ export const ATR_SITE = "https://atrstudio.com.br/";
 export const ATR_GSC = "sc-domain:atrstudio.com.br";
 export const ATR_GA4 = "516065546";
 export const ATR_EVENTS = ["generate_lead", "lead_saved", "whatsapp_open"];
+export const OS_SITE = "https://os.atrstudio.com.br/";
+export const OS_GA4 = "554686218";
+export const OS_HOST = "os.atrstudio.com.br";
+export const OS_START = "2026-12-25";
+export const OS_EVENTS = ["page_view","whatsapp_open","trial_cta_click","begin_signup","sign_up","generate_lead"];
+export const centralOs = (tenant,site) => tenant === ATR_TENANT &&
+  site?.tenant_id === ATR_TENANT && site?.domain === OS_SITE && site?.status === "active" &&
+  site?.gsc_property === ATR_GSC && String(site?.ga4_property || "") === OS_GA4;
 
 export const centralSite = (tenant,site) => tenant === ATR_TENANT &&
   site?.domain === ATR_SITE && site?.status === "active" &&
@@ -14,20 +22,20 @@ const iso = value => typeof value === "string" && Number.isFinite(Date.parse(val
 const daysBefore = (day,n) => new Date(Date.parse(day+"T00:00:00Z")-n*86400000).toISOString().slice(0,10);
 const aggregate = (rows,field) => rows.length && rows.every(r=>finite(r[field])!==null) ? rows.reduce((a,r)=>a+r[field],0) : null;
 
-export function parseEventReport(report) {
+export function parseEventReport(report, allowed=ATR_EVENTS) {
   if (!Array.isArray(report?.rows) || report?.metadata?.subjectToThresholding === true ||
       report?.metadata?.dataLossFromOtherRow === true) return null;
   const events = {};
   for (const row of report.rows) {
     const name = row?.dimensionValues?.[0]?.value;
     const raw = row?.metricValues?.[0]?.value;
-    if (!ATR_EVENTS.includes(name) || !/^\d+$/.test(String(raw ?? "")) || name in events) return null;
+    if (!allowed.includes(name) || !/^\d+$/.test(String(raw ?? "")) || name in events) return null;
     const value = Number(raw);
     if (!Number.isSafeInteger(value)) return null;
     events[name] = value;
   }
   // Missing events are not confirmed counts; GA4 can omit suppressed rows.
-  return Object.fromEntries(ATR_EVENTS.map(name=>[name,events[name] ?? null]));
+  return Object.fromEntries(allowed.map(name=>[name,events[name] ?? null]));
 }
 
 /** @param {{site:any,monitor?:any,run?:any,observations?:any[],crmCount?:number|null,bridge?:any,receiptCount?:number|null,reviewCount?:number|null,now?:number}} input */
@@ -62,4 +70,19 @@ export function buildAcquisitionSummary({site,monitor,run,observations=[],crmCou
     crm:{site_records:finite(crmCount),bridge_status:!bridge?.enabled?"not_verified":bridge.last_error?"error":!iso(bridge.last_success_at)?"waiting":now-Date.parse(bridge.last_success_at)>20*60000?"stale":"active",
       last_success:iso(bridge?.last_success_at),received_events:finite(receiptCount),review:finite(reviewCount)}
   };
+}
+
+/** Only return confirmed aggregate counts from the exact ATR OS property and hostname. */
+export function buildOsSummary(site,monitor,now=Date.now()){
+ if(!centralOs(site?.tenant_id,site))return null;
+ const valid=monitor?.property===ATR_GSC&&monitor?.site_domain===OS_SITE;
+ const channels=valid?monitor.channels||{}:{};
+ const checked=valid?iso(monitor.collected_at):null;
+ const fresh=checked!==null&&Date.parse(checked)<=now&&now-Date.parse(checked)<=2*3600000;
+ const v=channels.events, period=v?.period;
+ const scoped=v?.property===OS_GA4&&v?.host===OS_HOST&&date(period?.start)&&date(period?.end)&&period.start>=OS_START&&period.end>=period.start;
+ const events=scoped&&v.status==="ok"?Object.fromEntries(OS_EVENTS.map(key=>[key,finite(v.counts?.[key])])):null;
+ return {site:OS_SITE,property:OS_GA4,scheduled:site.monitor_config?.scheduled===true,
+   collected_at:checked,stale:!fresh,status:scoped&&v.status==="ok"?"ok":v?.status==="error"?"error":v?.status==="needs_connection"?"needs_connection":"pending",
+   events,from:scoped?period.start:null,through:scoped?period.end:null};
 }

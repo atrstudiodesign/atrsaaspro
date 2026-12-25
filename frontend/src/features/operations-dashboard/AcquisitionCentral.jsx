@@ -40,6 +40,7 @@ function CentralScope(){
  },[refresh]);
  if(state.status==="forbidden")return null;
  const d=state.data,search=d?.search,ga=d?.analytics,idx=d?.indexation,audit=d?.audit,crm=d?.crm;
+ const os=d?.atr_os?.site==="https://os.atrstudio.com.br/"&&d.atr_os.property==="554686218"?d.atr_os:null;
  const bridgeLabel=({active:"Importação automática ativa",error:"Falha de importação",waiting:"Aguardando primeira execução",stale:"Última importação atrasada",not_verified:"Importação ainda não homologada"})[crm?.bridge_status]||"Não confirmada";
  const alertCount=audit?.checked_pages>0?fmt(audit.alerts):"—";
  const verdict=idx?.verdict==="PASS"?"Indexação confirmada":idx?.verdict==="FAIL"?"Não aprovada pelo Google":idx?.verdict==="NEUTRAL"?"A verificar":"Não confirmada";
@@ -60,5 +61,23 @@ function CentralScope(){
    <Tile title="Indexação da página inicial" value={verdict} detail={"Consultada: "+date(idx?.checked_at)+" · último rastreio: "+date(idx?.last_crawl)+". Não representa o total de páginas indexadas."} icon={Globe2} to="/app/seo"/>
   </div>
   <p className="mt-3 text-xs text-muted-foreground">Última importação CRM: {date(crm?.last_success)}. Última coleta Search Console: {date(search?.collected_at)} · GA4: {date(ga?.collected_at)}. Dados atrasados ou indisponíveis permanecem identificados, sem virar zero.</p>
+  <div className="mt-6 border-t border-border pt-5" aria-label="ATR OS | Funil de aquisição">
+   <div className="flex flex-wrap items-center justify-between gap-3">
+    <div><span className="text-xs font-semibold uppercase tracking-wider text-primary">Aquisição · Produto ATR OS</span><h3 className="font-display text-lg font-bold">ATR OS | Funil de aquisição</h3><p className="text-xs text-muted-foreground">os.atrstudio.com.br · GA4 exclusivo 554686218 · coleta horária</p></div>
+    <a href="https://analytics.google.com/analytics/web/#/p554686218/realtime/overview" target="_blank" rel="noopener noreferrer" className="atr-ops-command-link"><Activity size={15}/> GA4 em tempo real</a>
+   </div>
+   <p role="status" className="mt-3 text-xs text-muted-foreground">{os?.status==="ok"?(os.stale?"Coleta atrasada":"Coleta confirmada")+(Object.values(os.events||{}).every(v=>v===null)?" · aguardando processamento dos eventos":"") : os?.status==="needs_connection"?"Conexão Google precisa ser revalidada":os?.status==="error"?"Google não confirmou a coleta":"Aguardando primeira coleta"} · Última consulta: {date(os?.collected_at)} · {range(os?.from,os?.through)}</p>
+   <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+    {[
+     ["Visualizações","page_view","Visitas medidas, não pessoas únicas.",Globe2],
+     ["Cliques no WhatsApp","whatsapp_open","Intenção de contato, não lead confirmado.",MousePointerClick],
+     ["Cliques em teste grátis","trial_cta_click","Interesse em testar por 30 dias.",Activity],
+     ["Inícios de cadastro","begin_signup","Abertura da tela de cadastro.",Users],
+     ["Cadastros confirmados","sign_up","Novas contas confirmadas.",ShieldCheck],
+     ["Leads gerados","generate_lead","Evento de cadastro novo; não somar novamente ao cadastro.",Users]
+    ].map(([title,key,detail,icon])=><Tile key={key} title={title} value={fmt(os?.events?.[key])} detail={detail} icon={icon} to="/app/seo"/>)}
+   </div>
+   <p className="mt-3 text-xs text-muted-foreground">Dados desde 25/12/2026 (até 30 dias, incluindo hoje, sujeitos ao atraso de processamento do Google). Incluem eventos de homologação quando presentes; não representam receita nem clientes fechados. Não são somados ao site ATR Studio nem ao Bella. — = dado ainda não confirmado.</p>
+  </div>
  </section>;
 }
