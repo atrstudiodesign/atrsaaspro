@@ -36,3 +36,16 @@ test("manual fallback is marked and stale state is honest",()=>{
 });
 
 test("bridge must have fresh successful execution and review totals",()=>{const r=buildAcquisitionSummary({site,bridge:{enabled:true,last_success_at:"2026-12-25T07:55:00Z"},receiptCount:2,reviewCount:1,now});assert.equal(r.crm.bridge_status,"active");assert.equal(r.crm.review,1);assert.equal(buildAcquisitionSummary({site,bridge:{enabled:true,last_success_at:"2026-12-24T00:00:00Z"},now}).crm.bridge_status,"stale");assert.equal(buildAcquisitionSummary({site,bridge:{enabled:true,last_error:"not shown"},now}).crm.bridge_status,"error");});
+import {OS_SITE,OS_GA4,OS_HOST,OS_EVENTS,centralOs,buildOsSummary} from "../supabase/functions/growth-admin-api/acquisition-model.mjs";
+const os={...site,domain:OS_SITE,ga4_property:OS_GA4};
+test("OS is isolated from Studio, Bella, other tenants and pre-cutover dates",()=>{
+ assert(centralOs(ATR_TENANT,os));assert(!centralSite(ATR_TENANT,os));
+ for(const changed of [{tenant_id:"other"},{domain:"https://bellapdvpro.vercel.app/"},{ga4_property:ATR_GA4},{status:"paused"},{gsc_property:"wrong"}])assert.equal(buildOsSummary({...os,...changed},null,now),null);
+ const monitor={property:ATR_GSC,site_domain:OS_SITE,collected_at:"2026-12-25T07:30:00Z",channels:{events:{status:"ok",property:OS_GA4,host:OS_HOST,period:{start:"2026-12-25",end:"2026-12-25"},counts:{page_view:4,whatsapp_open:1,generate_lead:null,sign_up:null,other:20}}}};
+ const r=buildOsSummary(os,monitor,now);
+ assert.equal(r.events.page_view,4);assert.equal(r.events.whatsapp_open,1);assert.equal(r.events.generate_lead,null);assert.equal(r.stale,false);assert.equal(r.events.other,undefined);
+ for(const extra of [{property:ATR_GA4},{host:"atrstudio.com.br"},{period:{start:"2026-12-24",end:"2026-12-25"}}])assert.equal(buildOsSummary(os,{...monitor,channels:{events:{...monitor.channels.events,...extra}}},now).events,null);
+ assert.equal(buildOsSummary(os,{...monitor,site_domain:ATR_SITE},now).events,null);
+ assert.equal(buildOsSummary(os,{...monitor,collected_at:"2026-12-24T07:30:00Z"},now).stale,true);
+ assert.deepEqual(parseEventReport({rows:[{dimensionValues:[{value:"begin_signup"}],metricValues:[{value:"1"}]}]},OS_EVENTS),{page_view:null,whatsapp_open:null,trial_cta_click:null,begin_signup:1,sign_up:null,generate_lead:null});
+});
