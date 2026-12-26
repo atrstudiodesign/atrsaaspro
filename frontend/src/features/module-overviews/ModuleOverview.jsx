@@ -13,7 +13,7 @@ export function ModuleOverview({ cards, loading = false, title = "Visão geral d
   return (
     <section className="atr-ops atr-module-overview" aria-label={title} aria-busy={loading || undefined} data-testid="module-overview">
       <header className="atr-ops-paneltitle">
-        <div><h2>{title}</h2><small>{description}</small></div>
+        <div><span className="atr-evidence-eyebrow">Indicadores</span><h2>{title}</h2><small>{description}</small></div>
         {target && <a className="atr-ops-link" href={"#" + target} onClick={(event) => {
           const section = document.getElementById(target);
           if (!section) return;
@@ -27,9 +27,10 @@ export function ModuleOverview({ cards, loading = false, title = "Visão geral d
           const Icon = icons[index % icons.length];
           const displayValue = loading ? "…" : value ?? "—";
           const motionKey = typeof displayValue === "string" || typeof displayValue === "number" ? displayValue : undefined;
-          return <article className={`atr-ops-box atr-ops-kpi tone-${index % 3}`} key={label}>
-            <span className="atr-ops-kpiico" aria-hidden="true"><Icon size={18}/></span>
-            <div><small>{label}</small><strong className="atr-motion-value" key={motionKey}>{displayValue}</strong>{detail && <small>{detail}</small>}</div>
+          return <article className="atr-evidence-kpi" data-unavailable={value==null||loading} key={label}>
+            <div className="kpi-label"><span>{label}</span><span className="kpi-icon" aria-hidden="true"><Icon size={17}/></span></div>
+            <strong className="atr-motion-value" key={motionKey}>{displayValue}</strong>
+            <div className="kpi-detail">{loading?"Consultando registros…":value==null?"Dado não confirmado":detail||"Registros da tela · recorte atual"}</div>
           </article>;
         })}
       </div>
