@@ -9,7 +9,7 @@ import { localDay } from "@/features/work-views/model";
 import { activeAssigneeNames, assignmentPatch, capacityByAssignee, mayAssign } from "@/features/work-views/capacity.mjs";
 
 function Stat({icon:Icon,label,value,detail}) {
-  return <article className="rounded-xl border border-border bg-card p-4">
+  return <article className="atr-module-kpi rounded-xl border border-border bg-card p-4">
     <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground">{label}<Icon size={16} className="text-primary"/></div>
     <p className="mt-2 font-display text-2xl font-bold">{value}</p>
     <p className="mt-1 text-xs text-muted-foreground">{detail}</p>
