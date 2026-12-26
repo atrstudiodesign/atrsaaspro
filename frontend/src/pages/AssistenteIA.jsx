@@ -34,6 +34,8 @@ function Bubble({item}){
 
 export default function AssistenteIA(){
  const {user}=useAuth();
+ const ownerAi=user?.id==="3137dca3-ea84-4ef8-a78e-f8390800a843"&&user?.tenant_id==="d400a7f3-caa7-49f8-821d-0ead9302612b"&&user?.is_super_admin===true;
+ const [useGemini,setUseGemini]=useState(false);
  const [threads,setThreads]=useState([]),[threadId,setThreadId]=useState(""),[messages,setMessages]=useState([]),[input,setInput]=useState("");
  const [historyState,setHistoryState]=useState("loading"),[messageState,setMessageState]=useState("idle"),[briefingState,setBriefingState]=useState("loading");
  const [briefing,setBriefing]=useState(null),[sending,setSending]=useState(false),[sendError,setSendError]=useState("");
@@ -101,9 +103,9 @@ export default function AssistenteIA(){
   guards.current.sending=true;
   const stamp=++guards.current.message;
   const optimistic={id:"local-"+Date.now(),role:"user",content:text,created_at:new Date().toISOString()};
-  setSending(true);setInput("");setSendError("");setMessages(current=>current.concat(optimistic));
+  setSending(true);setInput("");setUseGemini(false);setSendError("");setMessages(current=>current.concat(optimistic));
   try{
-   const {data}=await http.post("/ai/chat",{thread_id:threadId||null,message:text});
+   const {data}=await http.post("/ai/chat",{thread_id:threadId||null,message:text,...(ownerAi?{use_ai:useGemini}:{})});
    if(stamp!==guards.current.message)return;
    if(!data?.thread_id||!data?.message?.id||typeof data.message.content!=="string")throw new Error("Resposta não confirmada.");
    setMessages(current=>replaceOptimistic(current,optimistic,data.message));
@@ -159,6 +161,7 @@ export default function AssistenteIA(){
      {sendError&&<p role="alert" className="mb-2 text-xs text-destructive">{sendError} O rascunho foi preservado. Se era um comando, confira se já foi executado antes de enviar de novo.</p>}
      <div className="flex min-w-0 items-end gap-2 rounded-lg border border-border p-2 focus-within:border-primary/50"><textarea ref={composer} aria-label="Mensagem para o Assistente" data-testid="assistant-composer" value={input} maxLength={4000} disabled={sending} onChange={event=>{guards.current.selection=true;setInput(event.target.value);}} onKeyDown={event=>{if(event.key==="Enter"&&!event.shiftKey&&!event.nativeEvent.isComposing){event.preventDefault();send();}}} rows={2} placeholder="Escreva sua pergunta ou revise o atalho antes de enviar." className="min-w-0 flex-1 resize-y bg-transparent px-2 py-1 text-sm outline-none"/>
       <button type="submit" aria-label="Enviar mensagem" disabled={!input.trim()||sending||messageState==="loading"} className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-primary text-primary-foreground disabled:opacity-40"><Send size={16} aria-hidden="true"/></button></div>
+     {ownerAi&&<label className="mt-2 flex items-start gap-2 text-xs text-muted-foreground"><input type="checkbox" className="mt-0.5" checked={useGemini} onChange={event=>setUseGemini(event.target.checked)} disabled={sending}/><span>Consultar Gemini 3.5 Flash-Lite nesta mensagem (opcional). Envia somente tema e contagens, sem dados identificáveis. Limites: 1/minuto, 5/hora; sujeito à cobrança do provedor.</span></label>}
      <details className="mt-3 rounded-lg border border-border px-3 py-2 text-xs"><summary className="cursor-pointer font-semibold">Ver comandos disponíveis</summary><p className="my-2 text-muted-foreground">Esses comandos podem gravar dados se seu usuário tiver permissão. Revise antes de enviar.</p><ul className="grid gap-2">{COMMANDS.map(command=><li key={command}><code className="break-words">{command}</code></li>)}</ul></details>
     </form>
    </div>
