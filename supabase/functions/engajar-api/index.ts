@@ -132,15 +132,15 @@ Deno.serve(async req=>{
   const allowed=await auth(db,req);if(allowed!==200)return json({error:"Acesso exclusivo do Super Admin ATR."},allowed);
   if(!await limited(db,"engajar-owner:"+OWNER_ID,40))return json({error:"Limite de requisições."},429);
   if(req.method==="GET"){
-   const [mailboxes,templates,sequences,enrollments,suppression,metrics,sequence_metrics,capacity,ab,tasks]=await Promise.all([
+   const [mailboxes,templates,sequences,enrollments,suppression,metrics,sequence_metrics,capacity,ab,tasks,attempts,aiSettings]=await Promise.all([
     db.from("engajar_mailboxes").select("*").order("created_at",{ascending:false}).limit(20),
     db.from("engajar_templates").select("*").order("created_at",{ascending:false}).limit(100),
     db.from("engajar_sequences").select("*").order("created_at",{ascending:false}).limit(100),
     db.from("engajar_enrollments").select("id,sequence_id,email,name,company,consent_source,consent_at,tracking_consent,status,step_index,due_at,stop_reason,channels,phone,linkedin").order("created_at",{ascending:false}).limit(200),
     db.from("engajar_suppression").select("email,reason,created_at").order("created_at",{ascending:false}).limit(200),
-    Promise.all(["accepted","delivered","opened","clicked","replied","bounced","opted_out","complaint","review","task_created","task_done","call_completed","call_connected","meeting"].map(async kind=>{const r=await db.from("engajar_events").select("id",{count:"exact",head:true}).eq("kind",kind);if(r.error)throw Error("Métricas indisponíveis.");return [kind,r.count];})),db.rpc("engajar_sequence_metrics"),db.rpc("engajar_capacity"),db.rpc("engajar_ab_metrics"),db.from("engajar_tasks").select("*,engajar_enrollments!inner(token)").order("due_at",{ascending:true}).limit(200)
+    Promise.all(["accepted","delivered","opened","clicked","replied","bounced","opted_out","complaint","review","task_created","task_done","call_completed","call_connected","meeting"].map(async kind=>{const r=await db.from("engajar_events").select("id",{count:"exact",head:true}).eq("kind",kind);if(r.error)throw Error("Métricas indisponíveis.");return [kind,r.count];})),db.rpc("engajar_sequence_metrics"),db.rpc("engajar_capacity"),db.rpc("engajar_ab_metrics"),db.from("engajar_tasks").select("*,engajar_enrollments!inner(token)").order("due_at",{ascending:true}).limit(200),db.from("engajar_attempts").select("id,enrollment_id,mailbox_id,step_index,variant,status,created_at,engajar_events(kind,created_at)").order("created_at",{ascending:false}).limit(200),db.from("engajar_ai_settings").select("model,enabled,updated_at").eq("singleton",true).maybeSingle()
    ]);
-   return json({mailboxes:value(mailboxes).map((m:any)=>({...m,webhook_url:BASE+"?action=webhook&mailbox="+m.id,test_address:"engajar-test-"+m.test_token+"@"+m.inbound_domain})),templates:value(templates),sequences:value(sequences),enrollments:value(enrollments),suppression:value(suppression),metrics:Object.fromEntries(metrics),sequence_metrics:value(sequence_metrics),capacity:value(capacity),ab:value(ab),tasks:value(tasks).map((t:any)=>{const {engajar_enrollments,...safe}=t;return {...safe,manual_optout_url:t.channel==="manual_email"?BASE+"?action=optout&token="+engajar_enrollments.token:null};})});
+   return json({mailboxes:value(mailboxes).map((m:any)=>({...m,webhook_url:BASE+"?action=webhook&mailbox="+m.id,test_address:"engajar-test-"+m.test_token+"@"+m.inbound_domain})),templates:value(templates),sequences:value(sequences),enrollments:value(enrollments),suppression:value(suppression),metrics:Object.fromEntries(metrics),sequence_metrics:value(sequence_metrics),capacity:value(capacity),ab:value(ab),attempts:value(attempts),ai_settings:value(aiSettings),tasks:value(tasks).map((t:any)=>{const {engajar_enrollments,...safe}=t;return {...safe,manual_optout_url:t.channel==="manual_email"?BASE+"?action=optout&token="+engajar_enrollments.token:null};})});
   }
   if(req.method!=="POST")return json({error:"Método inválido."},405);
   if((Number(req.headers.get("content-length"))||0)>32768)return json({error:"Tamanho inválido."},413);
@@ -201,11 +201,21 @@ Deno.serve(async req=>{
    if(!uuid(b.id)||!["done","no_answer","connected","responded","meeting","not_interested","opt_out"].includes(b.outcome)||String(b.notes||"").length>1000||!Number.isInteger(b.duration_seconds)||b.duration_seconds<0||b.duration_seconds>14400)return json({error:"Resultado inválido."},400);
    return value(await db.rpc("engajar_complete_task",{p_id:b.id,p_outcome:b.outcome,p_notes:String(b.notes||""),p_duration:b.duration_seconds}))===true?json({ok:true}):json({error:"Tarefa pausada, cancelada ou já concluída."},409);
   }
+  if(action==="ai-config"){
+   if(b.confirm!==true)return json({error:"Confirme a configuração de IA."},400);
+   if(b.enabled===false){value(await db.from("engajar_ai_settings").update({enabled:false}).eq("singleton",true));return json({ok:true});}
+   const model=String(b.model||"").trim(),credential=String(b.credential||"").trim();
+   if(!/^gemini-[a-z0-9.-]{1,55}$/.test(model)||credential.length<20||credential.length>512)return json({error:"Modelo e credencial Gemini inválidos."},400);
+   await store(db,"engajar_gemini_api_key",credential);
+   value(await db.from("engajar_ai_settings").upsert({singleton:true,model,enabled:true,updated_at:new Date().toISOString()},{onConflict:"singleton"}));return json({ok:true});
+  }
   if(action==="ai"){
    const spec=aiRequest(b);if(!spec)return json({error:"Selecione objetivo e confirme a consulta opcional."},400);
    const row=value(await db.from("platform_integrations").select("config,secret_refs").eq("provider","lead_hunter").maybeSingle());
-   const ref=row?.secret_refs?.gemini_api_key,model=String(row?.config?.model||"");
-   if(!ref||!/^gemini-[a-z0-9.-]{1,55}$/i.test(model))return json({error:"Conexão Gemini do Caçador não configurada. Use a análise local sem IA."},409);
+   const own=value(await db.from("engajar_ai_settings").select("model,enabled").eq("singleton",true).maybeSingle());
+   if(own&&own.enabled!==true)return json({error:"IA do Engajar desligada."},409);
+   const ref=own?.enabled?"engajar_gemini_api_key":row?.secret_refs?.gemini_api_key,model=String(own?.enabled?own.model:row?.config?.model||"");
+   if(!ref||!/^gemini-[a-z0-9.-]{1,55}$/i.test(model))return json({error:"Conexão Gemini não configurada. Configure em Engajar ou use a análise local sem IA."},409);
    const key=await read(db,ref);if(!key)return json({error:"Conexão Gemini indisponível."},409);
    if(!await limited(db,"engajar-ai-owner",1)||value(await db.rpc("engajar_reserve_ai"))!==true)return json({error:"Limite de IA: 3 consultas/dia."},429);
    let prompt:string;

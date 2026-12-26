@@ -178,3 +178,7 @@ begin
 end $$;
 revoke all on function public.engajar_create_task(uuid,text,text,timestamptz,text),public.engajar_reserve_ai() from public,anon,authenticated;
 grant execute on function public.engajar_create_task(uuid,text,text,timestamptz,text),public.engajar_reserve_ai() to service_role;
+create table public.engajar_ai_settings(singleton boolean primary key default true check(singleton),model text not null check(model ~ '^gemini-[a-z0-9.-]{1,55}$'),enabled boolean not null default false,updated_at timestamptz not null default now());
+alter table public.engajar_ai_settings enable row level security;
+revoke all on public.engajar_ai_settings from public,anon,authenticated;
+grant select,insert,update on public.engajar_ai_settings to service_role;
