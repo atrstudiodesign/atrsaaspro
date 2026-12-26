@@ -40,7 +40,8 @@ with sync_playwright() as pw:
    p=c.new_page();errs=[];p.on('pageerror',lambda e:errs.append(str(e)))
    p.goto(base+route)
    p.locator('[data-workspace-design="premium"]').wait_for(timeout=25000)
-   p.wait_for_timeout(1800)
+   p.wait_for_timeout(4200)
+   assert p.locator('.topbar').evaluate('(e)=>getComputedStyle(e).backgroundColor') not in ('rgb(245, 246, 254)','rgb(255, 255, 255)'), 'legacy white header'
    assert not errs, (label, width, errs)
    assert p.locator('body').evaluate('(e)=>e.scrollWidth <= window.innerWidth + 1'),(label,width)
    assert p.get_by_text('Não foi possível carregar esta tela',exact=True).count()==0,(label,width)
@@ -48,8 +49,17 @@ with sync_playwright() as pw:
    if label=='dashboard':
     central=p.locator('#central-aquisicao')
     if central.count():
-     central.scroll_into_view_if_needed()
+     central.evaluate('(e)=>e.scrollIntoView({block:"start"})')
+     p.wait_for_timeout(300)
      p.screenshot(path=str(out/f'central-aquisicao-{width}.png'))
+   if label=='financeiro':
+    graph=p.get_by_role('button',name='Ver gráficos do período')
+    if graph.count(): graph.click();p.wait_for_timeout(300)
+    evidence=p.get_by_role('region',name='Composição por vencimento')
+    if evidence.count(): evidence.evaluate('(e)=>e.scrollIntoView({block:"center"})');p.screenshot(path=str(out/f'financeiro-graficos-{width}.png'))
+   if label=='command':
+    cc=p.locator('#command-center')
+    if cc.count(): cc.evaluate('(e)=>e.scrollIntoView({block:"start"})');p.wait_for_timeout(250);p.screenshot(path=str(out/f'command-center-{width}.png'))
    print('viewport/render:',label,width,flush=True)
    c.close()
  # Existing permission guard: ordinary account redirected from Engajar; no visible entry.
