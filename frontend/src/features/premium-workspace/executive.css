@@ -41,3 +41,18 @@
 @media(min-width:1300px){.exec-panel{height:238px}.exec-kpi{min-height:100px}}
 @media(max-width:1000px){.exec-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.exec-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}.exec-filters{grid-template-columns:repeat(3,minmax(0,1fr))}.exec-filter-heading{align-self:end;min-height:27px}.exec-trend{grid-template-columns:repeat(3,minmax(0,1fr))}.exec-insights{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:560px){.atr-executive{padding:5px;gap:7px}.exec-hero{padding:11px;flex-wrap:wrap;gap:8px;min-height:98px}.exec-brand-title{gap:8px}.exec-brand-title>svg{width:25px}.exec-brand-title h1{font-size:23px}.exec-brand-title p{font-size:11px}.exec-period strong{font-size:11px}.exec-period svg{width:17px}.exec-period small{font-size:9px}.exec-filters{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.exec-filter-heading{grid-column:1/-1;min-height:19px}.exec-refresh{justify-self:end}.exec-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.exec-kpi{grid-template-columns:22px minmax(0,1fr);padding:9px 7px;gap:5px;min-height:88px}.exec-kpi>svg{width:21px}.exec-grid{grid-template-columns:minmax(0,1fr)}.exec-panel{height:230px}.exec-trend{grid-template-columns:minmax(0,1fr)}.exec-trend>div{min-height:40px}.exec-insights{grid-template-columns:minmax(0,1fr)}.exec-insight-label{min-height:45px}.exec-insight-label br{display:none}.exec-insights article p{font-size:11px}}
+
+/* Match the unequal reference panel widths: row 1 ≈ 42/30/28, row 2 ≈ 35/37/28. */
+@media(min-width:1001px){
+ .exec-grid{grid-template-columns:repeat(24,minmax(0,1fr))}
+ .exec-grid>.exec-panel:nth-child(1){grid-column:span 10}
+ .exec-grid>.exec-panel:nth-child(2),.exec-grid>.exec-panel:nth-child(3),.exec-grid>.exec-panel:nth-child(6){grid-column:span 7}
+ .exec-grid>.exec-panel:nth-child(4){grid-column:span 8}
+ .exec-grid>.exec-panel:nth-child(5){grid-column:span 9}
+ .exec-panel>header h2{font-size:15px}
+ .exec-panel>header p{font-size:11px}
+ .exec-kpi h2{font-size:13px}
+ .exec-filters label{font-size:11px}
+ .exec-insights article h3{font-size:11px}
+ .exec-insights article p{font-size:10px}
+}
