@@ -1,0 +1,23 @@
+name: Engajar isolation
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'supabase/functions/engajar-api/**'
+      - 'supabase/migrations/*engajar*'
+      - 'frontend/src/features/engajar/**'
+      - 'frontend/src/pages/Engajar.jsx'
+      - 'tests/engajar*'
+      - '.github/workflows/engajar.yml'
+  workflow_dispatch:
+jobs:
+  isolated:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --package-lock=false @electric-sql/pglite@0.3.14
+      - run: node --test tests/engajar.test.mjs
+      - run: node tests/engajar-db.integration.mjs
