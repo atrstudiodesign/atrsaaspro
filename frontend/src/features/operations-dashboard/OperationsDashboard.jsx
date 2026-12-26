@@ -193,7 +193,7 @@ export default function OperationsDashboard(){
   const [analyticsOpen,setAnalyticsOpen]=useState(false);
   const [trackingOpen,setTrackingOpen]=useState(false),[categoriesOpen,setCategoriesOpen]=useState(false);
   return <div className="atr-ops atr-analytics" data-testid="operations-dashboard">
-    <header className="atr-premium-hero"><div><span className="atr-evidence-eyebrow">Central de operações</span><h1>Dashboard de desempenho</h1><p>Acompanhe o trabalho, a aquisição e os pontos de atenção da empresa ativa. Escopos e fontes permanecem separados.</p></div><div className="hero-action">{marketing&&isAtr&&<a href="#central-aquisicao"><LayoutDashboard size={15} aria-hidden="true"/> Indicadores de aquisição</a>}<Link to="/app?painel=gestao"><LayoutDashboard size={15} aria-hidden="true"/> Visão de gestão</Link></div></header>
+    <header className="atr-premium-hero"><div><span className="atr-evidence-eyebrow">Central de operações</span><h1>Dashboard</h1><p>Acompanhe o trabalho, a aquisição e os pontos de atenção da empresa ativa. Escopos e fontes permanecem separados.</p></div><div className="hero-action">{marketing&&isAtr&&<a href="#central-aquisicao"><LayoutDashboard size={15} aria-hidden="true"/> Indicadores de aquisição</a>}<Link to="/app?painel=gestao"><LayoutDashboard size={15} aria-hidden="true"/> Visão de gestão</Link></div></header>
     <div className="atr-ops-command">
       {liveLabel && (
         <div className="atr-ops-live" data-live-mode={liveMode}>
