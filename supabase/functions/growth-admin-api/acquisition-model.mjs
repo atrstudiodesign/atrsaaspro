@@ -101,3 +101,35 @@ export function buildOsRealtime(site,result){
  return {site:OS_SITE,property:OS_GA4,window_minutes:30,collected_at:checked,
   status:valid&&v.status==="ok"?"ok":v?.status==="error"?"error":v?.status==="needs_connection"?"needs_connection":"pending",events};
 }
+
+export const PRODUCT_DOMAINS={saas:"https://saas.atrstudio.com.br/",adega:"https://adegapro.vercel.app/",bella:"https://bellapdvpro.vercel.app/"};
+const INTERNAL_HOSTS=new Set([ATR_SITE,OS_SITE,...Object.values(PRODUCT_DOMAINS)].map(v=>new URL(v).hostname));
+const clientHostAllowed=value=>{try{const host=new URL(value).hostname;return !INTERNAL_HOSTS.has(host)&&!INTERNAL_HOSTS.has(host.replace(/^www\./,""));}catch{return false;}};
+const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+export const canReadAssetContext=(actor,crmPermission)=>actor?.tenant_id===ATR_TENANT&&["owner","admin"].includes(actor.role)&&crmPermission===true;
+export function assetSiteScope(asset,clientId=""){
+ if(asset==="client"&&UUID.test(clientId))return {asset,client_id:clientId};
+ if(Object.hasOwn(PRODUCT_DOMAINS,asset)&&!clientId)return {asset,domain:PRODUCT_DOMAINS[asset]};
+ return null;
+}
+export function buildScopedAssetSites(tenant,scope,rows){
+ if(tenant!==ATR_TENANT||!scope)return [];
+ return (Array.isArray(rows)?rows:[]).filter(site=>site?.tenant_id===tenant&&(scope.asset==="client"?
+   site.client_id===scope.client_id&&clientHostAllowed(site.domain):site.domain===scope.domain&&!site.client_id)).map(site=>{
+   let host;try{host=new URL(site.domain).hostname;}catch{return null;}
+   const data=site.google_data||{},sources={};
+   if(site.status==="active"&&data.host===host){
+     for(const [kind,property,keys] of [
+       ["analytics",site.ga4_property,["users","sessions","views"]],
+       ["search_console",site.gsc_property,["clicks","impressions"]]
+     ]){
+       const source=data.sources?.[kind],period=source?.period??data.period;
+       if(source?.status!=="ok"||!property||String(source.property)!==String(property)||source.host!==host||
+         !date(period?.start)||!date(period?.end)||period.start>period.end)continue;
+       sources[kind]={status:"ok",property:String(property),host,period:{start:period.start,end:period.end},...Object.fromEntries(keys.map(key=>[key,finite(source[key])]))};
+     }
+   }
+   return {id:site.id,tenant_id:tenant,client_id:site.client_id??null,domain:site.domain,status:site.status,ga4_property:site.ga4_property||null,gsc_property:site.gsc_property||null,
+     google_data:{host,checked_at:iso(data.checked_at),sources}};
+ }).filter(Boolean);
+}
