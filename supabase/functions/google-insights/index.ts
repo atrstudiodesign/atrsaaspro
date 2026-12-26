@@ -2,7 +2,7 @@ import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import {createClient} from "https://esm.sh/@supabase/supabase-js@2";
 import {businessProvider,locationPattern,businessMetricsUrl,readBusinessMetrics,businessApiFailure} from "./business-profile.mjs";
 import {collectAds,discoverAds,validAdsId} from "./google-ads.mjs";
-import {collectionStamp} from "./collection-status.mjs";
+import {collectionStamp,dailyRunStatus} from "./collection-status.mjs";
 import {agencyAccessError,enforceAgencyAccess} from "../_shared/agency-access.ts";
 import {agencyStatusTenant} from "../_shared/agency-pilot-rollout.mjs";
 import {googleTargets,marketingSnapshot,monthBounds} from "./agency-marketing.mjs";
@@ -188,7 +188,7 @@ Deno.serve(async(req)=>{
    const [targetResult,connectionResult,runResult,business,worker]=await Promise.all([
     db.from("google_sync_targets").select("enabled,gsc_property,ga4_property,ads_customer_id,last_sync_at,last_error").eq("tenant_id",tenant).maybeSingle(),
     db.from("tenant_integrations").select("status,secret_refs,updated_at").eq("tenant_id",tenant).eq("provider","google").maybeSingle(),
-    db.from("google_sync_runs").select("run_date,status,message").eq("tenant_id",tenant).order("run_date",{ascending:false}).limit(1).maybeSingle(),
+    db.from("google_sync_runs").select("run_date,status,message,completed_at").eq("tenant_id",tenant).order("run_date",{ascending:false}).limit(1).maybeSingle(),
     businessConnection(tenant),db.rpc("atr_google_worker_active",{p_tenant:tenant})
    ]);
    if(targetResult.error||connectionResult.error||runResult.error)return json({error:"Não foi possível confirmar o estado da integração."},503);
@@ -206,7 +206,7 @@ Deno.serve(async(req)=>{
    const [current,latestTarget,latestConnection]=await Promise.all([usr.rpc("current_tenant_id"),db.from("google_sync_targets").select("enabled,gsc_property,ga4_property,ads_customer_id").eq("tenant_id",tenant).maybeSingle(),db.from("tenant_integrations").select("status,updated_at").eq("tenant_id",tenant).eq("provider","google").maybeSingle()]);
    if(current.error||current.data!==tenant||latestTarget.error||latestConnection.error||["enabled","gsc_property","ga4_property","ads_customer_id"].some(k=>(latestTarget.data as any)?.[k]!==(target as any)?.[k])||latestConnection.data?.status!==connected?.status||latestConnection.data?.updated_at!==connected?.updated_at)return json({error:"A conexão ou empresa mudou; consulte novamente."},409);
    return json({connected:connected?.status==="connected",offline_authorized:oauth,enabled:target?.enabled===true,
-    sources:{business_profile:{authorized:business?.status==="connected"&&Boolean(business.secret_refs?.refresh_token),configured:Boolean(businessLocation),location_id:businessLocation||null},search_console:{configured:gsc,ready:oauth&&gsc,property_id:target?.gsc_property||null,last_collection:gs},analytics:{configured:ga4,ready:oauth&&ga4,property_id:target?.ga4_property||null,last_collection:ga},ads:{configured:ads,ready:oauth&&ads,property_id:target?.ads_customer_id||null,last_collection:ad}},
+    sources:{business_profile:{authorized:business?.status==="connected"&&Boolean(business.secret_refs?.refresh_token),configured:Boolean(businessLocation),location_id:businessLocation||null},search_console:{configured:gsc,ready:oauth&&gsc,property_id:target?.gsc_property||null,last_collection:gs,last_attempt:dailyRunStatus("search_console",lastRun)},analytics:{configured:ga4,ready:oauth&&ga4,property_id:target?.ga4_property||null,last_collection:ga,last_attempt:dailyRunStatus("analytics",lastRun)},ads:{configured:ads,ready:oauth&&ads,property_id:target?.ads_customer_id||null,last_collection:ad,last_attempt:dailyRunStatus("ads",lastRun)}},
     last_sync_at:target?.last_sync_at||null,last_error:target?.last_error||null,last_run:lastRun||null,
     automatic_collection_active:automatic,message:automatic?"Executor diário privado agendado para 03h20 e 03h35 (Brasília); confira o resultado e a data da última coleta.":"A fila diária existe, mas não há executor habilitado para esta empresa e propriedades."});
   }
