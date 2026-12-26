@@ -57,3 +57,9 @@
 }
 .atr-operator-window > * + * { margin-top: .75rem; }
 .atr-action-dialog:has(.atr-operator-window) { width: min(72rem, calc(100% - 1.5rem)); }
+
+/* Deep links remain visible below the sticky workspace chrome. */
+[data-atr-workspace] :is(#central-aquisicao,#command-center) { scroll-margin-top: 9rem; }
+[data-atr-workspace] .workspace-search-dialog { width:min(42rem,calc(100% - 1.5rem)); max-height:calc(100dvh - 2rem); margin: min(8vh,3rem) auto auto; overflow:hidden; }
+[data-atr-workspace] .workspace-search-dialog::backdrop { background:rgba(0,0,0,.68); }
+[data-atr-workspace] .workspace-search-dialog input { min-width:0; }
