@@ -2,6 +2,7 @@ import {useState} from "react";
 import { Bar,BarChart,CartesianGrid,Cell,Pie,PieChart,ResponsiveContainer,Tooltip,XAxis,YAxis } from "recharts";
 import {BarChart3,PieChart as PieIcon} from "lucide-react";
 import {confirmedBreakdown,totalBreakdown} from "./metrics.mjs";
+export function countCategories(rows, category){const counts=new Map();for(const row of Array.isArray(rows)?rows:[]){const name=String(category(row)||"Não informado");counts.set(name,(counts.get(name)||0)+1);}return [...counts];}
 const tones=["#0b9560","#59bd8b","#357cba","#d5a13d","#947ad9","#647b72","#ab6c51","#90a39a"];
 const fmt=n=>new Intl.NumberFormat("pt-BR",{maximumFractionDigits:1}).format(n);
 export default function EvidenceBreakdown({title,description,source,values,confirmed,allowDonut=false,format=fmt,initialView="bar"}){
