@@ -1,3 +1,4 @@
+import EvidenceBreakdown from "@/features/premium-workspace/EvidenceBreakdown";
 import { ActionDialog } from "@/features/google-actions/ActionDialog";
 import { useLocation } from "react-router-dom";
 import { MoneyBars } from "@/features/finance-overview/FinancePanels";
@@ -195,8 +196,9 @@ export default function Financeiro() {
       </section>
 
       <ModuleOverview title="Painel financeiro" target="finance-ledger" description="Valores por vencimento, não por data de pagamento. Os cards incluem todos os status do período; o filtro de status vale para a lista." loading={loadState==="loading"} actionLabel="Ir para lançamentos"
-        cards={[[tab==="receber"?"Total a receber":"Total a pagar",money(stats.total)],[ "Liquidado",money(stats.paid)],["Em aberto",money(stats.open)],["Vencido",money(stats.late)]]}>
+        cards={[[tab==="receber"?"Total a receber":"Total a pagar",money(stats.total),loadState==="ready"&&comparison&&period?`${delta===0?"Sem variação":delta>0?"+"+brlFull(delta):"-"+brlFull(Math.abs(delta))} vs período anterior equivalente`:"Sem comparação confirmada"],[ "Liquidado",money(stats.paid)],["Em aberto",money(stats.open)],["Vencido",money(stats.late)]]}>
         <button type="button" aria-haspopup="dialog" className="rounded-md border border-border px-3 py-2 text-sm" onClick={()=>setChartsOpen(true)}>Ver gráficos do período</button>
+        <div className="atr-evidence-grid equal"><EvidenceBreakdown title="Composição por vencimento" description="Liquidado, em aberto a vencer e vencido; categorias exclusivas do recorte selecionado." source="Financeiro · lançamentos por vencimento (não é conciliação Asaas)" values={[["Liquidado",stats.paid],["Em aberto sem atraso",stats.open-stats.late],["Vencido",stats.late]]} confirmed={loadState==="ready"&&Boolean(period)} allowDonut initialView="donut" format={brlFull}/><EvidenceBreakdown title="Comparação dos períodos" description="Valores totais respectivos; não devem ser somados." source="Financeiro · vencimento · períodos equivalentes" values={comparison?[["Período atual",stats.total],["Período anterior",comparison.total]]:[]} confirmed={loadState==="ready"&&Boolean(period&&comparison)} format={brlFull}/></div>
       </ModuleOverview>
       {chartsOpen&&<ActionDialog wide title="Gráficos do período" description="Valores agrupados por vencimento." onDismiss={()=>setChartsOpen(false)}>
         <div className="atr-finance-charts">
