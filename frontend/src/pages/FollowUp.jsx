@@ -13,7 +13,7 @@ const fmt=v=>v?new Date(day(v)+"T12:00:00").toLocaleDateString("pt-BR"):"—";
 const emptyAction={kind:"contato",channel:"whatsapp",assignee:"",due_date:"",priority:"media",description:""};
 const labels={contato:"Contato inicial",retorno:"Retorno comercial",negociacao:"Negociação",pos_venda:"Pós-venda",cobranca:"Conferir pendência",outro:"Outra ação"};
 const sources=[["all","Todas as origens"],["hunter","Caçador ATR Studio"],["lead","Leads"],["opportunity","Oportunidades"],["proposal","Propostas"],["service_order","Ordens de serviço"]];
-function Card({icon:Icon,label,value,detail}){return <div className="rounded-xl border border-border bg-card p-4"><div className="flex items-start justify-between"><div><p className="text-xs text-muted-foreground">{label}</p><p className="mt-2 font-display text-2xl font-bold">{value}</p><p className="mt-1 text-[11px] text-muted-foreground">{detail}</p></div><Icon size={17} className="text-primary"/></div></div>}
+function Card({icon:Icon,label,value,detail}){return <div className="atr-module-kpi rounded-xl border border-border bg-card p-4"><div className="flex items-start justify-between"><div><p className="text-xs text-muted-foreground">{label}</p><p className="mt-2 font-display text-2xl font-bold">{value}</p><p className="mt-1 text-[11px] text-muted-foreground">{detail}</p></div><Icon size={17} className="text-primary"/></div></div>}
 export default function FollowUp(){
  const {user}=useAuth();
  return <FollowUpWorkspace key={user?.tenant_id} user={user}/>;
