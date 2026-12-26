@@ -1,0 +1,38 @@
+name: ATR Workspace Navigation Browser
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "frontend/src/components/AppLayout.jsx"
+      - "frontend/src/components/GlobalCommand.jsx"
+      - "frontend/src/lib/workspace-navigation.mjs"
+      - "tests/workspace-navigation-browser.py"
+      - ".github/workflows/workspace-navigation-browser.yml"
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Compile isolated workspace
+        working-directory: frontend
+        env:
+          REACT_APP_SUPABASE_FUNCTIONS_URL: /mock
+          GENERATE_SOURCEMAP: "false"
+        run: |
+          npx --yes yarn@1.22.19 install --frozen-lockfile --non-interactive
+          npx craco build
+      - name: Install test browser
+        run: |
+          python -m pip install playwright==1.51.0
+          python -m playwright install --with-deps chromium
+      - name: Verify access, direct navigation and mobile UI
+        run: python tests/workspace-navigation-browser.py
