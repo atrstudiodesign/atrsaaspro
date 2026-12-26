@@ -14,7 +14,7 @@ import { matchesLedger, moveDay, spToday } from "@/features/finance-overview/mod
 import { originLink } from "@/features/follow-up/model.mjs";
 import { proposalState } from "@/features/proposal-overview/model.mjs";
 import { ActionDialog } from "@/features/google-actions/ActionDialog";
-import { amount, findSnapshot, meanDailyActiveUsers, periodDays, providers, snapshotMetrics, inPeriod, snapshotCoverage, fullPeriod, collectedLabel, periodLabel, acquisitionAssets, acquisitionScope, ATR_TENANT } from "./model";
+import { amount, findSnapshot, meanDailyActiveUsers, periodDays, providers, snapshotMetrics, inPeriod, snapshotCoverage, fullPeriod, collectedLabel, periodLabel, acquisitionAssets, acquisitionScope, ownAcquisitionContext } from "./model";
 import { useOperations } from "./useOperations";
 import { DashboardLauncher } from "@/features/dashboard-workspace/DashboardWorkspace";
 import { quickTaskInput } from "./task-form";
@@ -93,8 +93,8 @@ export default function OperationsDashboard(){
   const [appsOpen,setAppsOpen]=useState(false);
   const period=periodDays(days);
   const tenant=user?.tenant_id||user?.tenant?.id;
-  const isAtr=tenant===ATR_TENANT;
-  const scope=acquisitionScope(tenant,asset,allowed("clients.read"));
+  const isAtr=ownAcquisitionContext(user);
+  const scope=acquisitionScope(isAtr?tenant:null,asset,allowed("clients.read"));
   const googleScope=scope==="google";
   const clients=list(sources.clients?.data),tasks=list(sources.tasks?.data),projects=list(sources.projects?.data);
   const history=list(sources.history?.data?.history),target=sources.targets?.data?.target;
