@@ -6,7 +6,9 @@ const dashboard = readFileSync(new URL("../frontend/src/features/operations-dash
 
 test("operations dashboard renders its scoped summary, own-asset selector and separate Google account charts", () => {
   const initialView = dashboard.slice(dashboard.indexOf('data-testid="operations-dashboard"'), dashboard.indexOf("{categoriesOpen &&"));
-  assert.match(initialView, /<h1[^>]*>Dashboard<\/h1>/);
+  assert.match(initialView, /<ExecutiveDashboard /);
+  const executive = readFileSync(new URL("../frontend/src/features/premium-workspace/ExecutiveDashboard.jsx", import.meta.url), "utf8");
+  assert.match(executive, /<h1>Dashboard<\/h1>/);
   assert.match(initialView, /Resumo da operação/);
   assert.match(initialView, /<AnalyticsIndicators analytics=\{ga4\}/);
   assert.match(initialView, /smallChart\(ga4, "sessions", "Sessões no período"\)/);
