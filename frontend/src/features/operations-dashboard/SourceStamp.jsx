@@ -1,0 +1,17 @@
+import { collectedLabel, periodLabel } from "./model";
+
+export default function SourceStamp({feed,source,property,actual,requested,collectedAt,note,windowLabel}) {
+  const range=actual??feed?.coverage;
+  const wanted=requested??feed?.requested;
+  const time=collectedAt??feed?.snap?.synced_at;
+  const scope=property??feed?.property;
+  const name=source??feed?.name;
+  return <div className="mt-2 text-[11px] leading-relaxed text-muted-foreground break-words" data-testid="source-stamp">
+    <p>Fonte: {name||"Não confirmada"}{scope&&<> · {scope}</>}</p>
+    {wanted&&<p>Filtro: {periodLabel(wanted)}</p>}
+    <p>Janela disponível: {windowLabel||periodLabel(range)}</p>
+    <p>Coleta: {collectedLabel(time)}</p>
+    {feed?.metric?.daily?.length>0&&<p>{feed.metric.daily.length} dias com série reportada.</p>}
+    {note&&<p>{note}</p>}
+  </div>;
+}
