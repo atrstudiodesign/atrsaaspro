@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { MapPin } from "lucide-react";
 import { http, apiError } from "@/lib/api";
+import {businessLocationInput} from "./sync-health.mjs";
 
 const button = "rounded-md border border-border px-3 py-2 text-xs font-semibold hover:bg-muted disabled:opacity-50";
 
@@ -8,6 +9,7 @@ export default function BusinessProfileSection({onUpdated}) {
   const [status,setStatus]=useState(null);
   const [properties,setProperties]=useState(null);
   const [selected,setSelected]=useState("");
+  const [manual,setManual]=useState("");
   const [busy,setBusy]=useState("");
   const [notice,setNotice]=useState(null);
   const lock=useRef(false);
@@ -72,6 +74,7 @@ export default function BusinessProfileSection({onUpdated}) {
         {properties.map(item=><option key={item.id} value={item.id}>{item.label} ({item.id.split("/").pop()})</option>)}
       </select>
     </label>}
+    {status?.authorized&&status?.can_manage&&<div className="rounded-md border border-border p-3 space-y-2"><p className="text-xs text-muted-foreground">Se a descoberta de fichas não estiver disponível, use o ID do Perfil da Empresa que você administra (Google → Configurações do Perfil → Configurações avançadas). O SaaS só grava após a API Google confirmar a ficha e a consulta de métricas.</p><div className="flex flex-wrap items-end gap-3"><label className="text-xs font-semibold">ID oficial do Perfil<input className="mt-1 block rounded-md border border-border bg-background p-2" value={manual} onChange={e=>setManual(e.target.value)} maxLength={40} placeholder="ID numérico do Perfil" disabled={Boolean(busy)}/></label><button type="button" className={button} disabled={Boolean(busy)||!businessLocationInput(manual)} onClick={()=>run("Validando ficha informada no Google…",async()=>{const id=businessLocationInput(manual);const {data}=await http.post("/google-insights?mode=business-sync",{location_id:id},{timeout:65000});if(data?.location?.id!==id)throw Error("O Google não confirmou a ficha.");await refresh();onUpdated?.();setManual("");setNotice({kind:"info",text:data.days_with_data?"Ficha validada e métricas disponíveis no Dashboard.":"Ficha validada; Google ainda não retornou métricas."});})}>Validar ID e vincular</button></div><p className="text-xs text-muted-foreground">Se o Google informar cota zero, <a href="https://developers.google.com/my-business/content/prereqs#request-access" target="_blank" rel="noopener noreferrer" className="underline">solicite acesso básico às APIs do Perfil</a> no projeto OAuth; não é aumento de cota.</p></div>}
     {busy&&<p role="status" className="text-xs text-muted-foreground">{busy}</p>}
     {notice&&<p role={notice.kind==="error"?"alert":"status"} className={notice.kind==="error"?"text-xs text-destructive":"text-xs text-muted-foreground"}>{notice.text}</p>}
     {!status&&!busy&&<button className={button} type="button" onClick={()=>run("Verificando autorização…",refresh)}>Tentar novamente</button>}
