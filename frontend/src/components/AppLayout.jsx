@@ -118,7 +118,7 @@ export default function AppLayout(){
    const permission=NAV_PERMISSIONS[item.id],permissionAllows=workspacePermissionAllows(user,item.to,permission,effectivePermissions);
    return nicheAllows&&permissionAllows;
   }).map(item=>({...item,label:nicheLabel(niche,item.id,item.label)}))})).filter(group=>group.items.length);
- },[allowed,canUseShop,effectivePermissions,isClient,niche,subscriptionLocked,user?.is_super_admin,user?.demo_active,user?.tenant_id,user]);
+ },[allowed,canUseShop,effectivePermissions,isClient,niche,subscriptionLocked,user]);
  const sections=useMemo(()=>workspaceSections({user,agencyShell,ownAcquisition:ownAcquisitionContext(user),hunterAllowed:hunterAccess.allowed,engajarAllowed:engajarAccess(user)}, {BarChart3,ShieldCheck,Search,Mail,Megaphone}),[user,agencyShell,hunterAccess.allowed]);
  const launcherGroups=useMemo(()=>{
   if(isClient||subscriptionLocked)return [];
