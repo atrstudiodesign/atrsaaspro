@@ -2,7 +2,7 @@ import { Link, useLocation } from "react-router-dom";
 import { tenantRows, projectClientFields } from "@/features/clients/identity.mjs";
 import {projectPortfolio} from "@/features/work-views/model";
 import { DirectorySummary } from "@/components/DirectorySummary";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { Plus, LayoutGrid, List, GanttChartSquare, Search, FolderKanban, CalendarDays, Ruler, FileText, CheckCircle2, Receipt } from "lucide-react";
 import { http, brl, brlFull, apiError } from "@/lib/api";
@@ -24,8 +24,8 @@ export default function Projetos(){
 function ProjectDirectory({user}){
   const {state}=useLocation();
   const [clientRows,setClientRows]=useState([]),[clientSource,setClientSource]=useState("loading"),[selectedClientId,setSelectedClientId]=useState(""),[originalClientId,setOriginalClientId]=useState(null),[savingProject,setSavingProject]=useState(false);
-  const loadClients=async()=>{setClientSource("loading");try{const {data}=await http.get("/clients");if(!Array.isArray(data)||data.some(row=>row.tenant_id!==user?.tenant_id))throw new Error("Cadastros não confirmados");setClientRows(tenantRows(data,user?.tenant_id));setClientSource("ready")}catch(_){setClientRows([]);setClientSource("unavailable")}};
-  useEffect(()=>{loadClients()},[]);
+  const loadClients=useCallback(async()=>{setClientSource("loading");try{const {data}=await http.get("/clients");if(!Array.isArray(data)||data.some(row=>row.tenant_id!==user?.tenant_id))throw new Error("Cadastros não confirmados");setClientRows(tenantRows(data,user?.tenant_id));setClientSource("ready")}catch(_){setClientRows([]);setClientSource("unavailable")}},[user?.tenant_id]);
+  useEffect(()=>{loadClients()},[loadClients]);
   const [view,setView]=useState("portfolio"),[items,setItems]=useState([]),[open,setOpen]=useState(false),[query,setQuery]=useState(() => typeof state?.dashboardSearch === "string" ? state.dashboardSearch : ""),[editingId,setEditingId]=useState(null);
   useEffect(()=>{if(typeof state?.dashboardSearch==="string")setQuery(state.dashboardSearch);},[state?.searchToken,state?.dashboardSearch]);
   const [stage,setStage]=useState("all"),[order,setOrder]=useState("due"),[visible,setVisible]=useState(8),[loadState,setLoadState]=useState("loading");
@@ -34,8 +34,8 @@ function ProjectDirectory({user}){
   const f=useForm({name:"",client:"",status:"planejamento",budget:"",material_cost:"",labor_cost:"",expenses:"",start_date:"",end_date:"",niche_data:{}});
   const mf=useForm({reference_start:"",reference_end:"",notes:"",description:"Serviço executado",quantity:"1",unit:"un",unit_price:"0"});
   const itemForm=useForm({description:"",quantity:"1",unit:"un",unit_price:"0"});
-  const load=async()=>{setLoadState("loading");try{const {data}=await http.get("/projects");if(!Array.isArray(data)||data.some(row=>row.tenant_id!==user?.tenant_id))throw new Error("Projetos indisponíveis");setItems(tenantRows(data,user?.tenant_id));setLoadState("ready");}catch(_){setLoadState("error");}};
-  useEffect(()=>{load()},[]);
+  const load=useCallback(async()=>{setLoadState("loading");try{const {data}=await http.get("/projects");if(!Array.isArray(data)||data.some(row=>row.tenant_id!==user?.tenant_id))throw new Error("Projetos indisponíveis");setItems(tenantRows(data,user?.tenant_id));setLoadState("ready");}catch(_){setLoadState("error");}},[user?.tenant_id]);
+  useEffect(()=>{load()},[load]);
   const filtered=useMemo(()=>projectPortfolio(items,{query,stage,sort:order}),[items,query,stage,order]);
   const verified=value=>loadState==="ready"?value:"—";
   const revenue=items.reduce((s,p)=>s+Number(p.budget||0),0),totalProfit=items.reduce((s,p)=>s+profit(p),0),active=items.filter(p=>p.status!=="concluido").length;
