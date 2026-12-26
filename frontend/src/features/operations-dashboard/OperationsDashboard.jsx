@@ -2,6 +2,7 @@ import ModuleDigest from "./ModuleDigest";
 import AcquisitionCentral from "./AcquisitionCentral";
 import AssetDetails from "./AssetDetails";
 import SourceStamp from "./SourceStamp";
+import { collectionHealth, freshness } from "../google-actions/sync-health.mjs";
 import { AnalyticsIndicators, AnalyticsSearch, AnalyticsSync } from "./AnalyticsOverview";
 import "./analytics.css";
 import "./dashboard-colorido.css";
@@ -36,11 +37,16 @@ function statusText(data, snap, id, history) {
     if(!source?.authorized)return ["Autorização pendente","warn"];
     if(!source.configured)return ["Selecione uma ficha","warn"];
     if(!history)return ["Consultando o Google","muted"];
-    return snap?.metrics?.daily?.length?["Sincronizado","ok"]:["Sem dados no período","muted"];
+    return snap?.metrics?.daily?.length?(freshness(snap.synced_at)==="fresh"?["Sincronizado","ok"]:["Coleta atrasada ou não confirmada","warn"]):["Sem dados no período","muted"];
   }
   if(!data.data?.connected) return ["Não conectado","warn"];
   if(id!=="business_profile"&&!data.data?.sources?.[id]?.ready) return ["Configuração pendente","warn"];
+  const current=collectionHealth(id,data.data?.sources?.[id]);
+  if(current.state==="warning")return [current.label,"warn"];
   if(!snap) return ["Sem dados no período","muted"];
+  if(Array.isArray(snap.metrics?.daily)&&snap.metrics.daily.length===0)return ["API sem linhas confirmadas","warn"];
+  if(id==="ads"&&!snap.metrics?.currency)return ["Moeda não confirmada","warn"];
+  if(freshness(snap.synced_at)!=="fresh")return ["Coleta atrasada ou não confirmada","warn"];
   return ["Sincronizado","ok"];
 }
 function sourceProblem(source){return source?.state==="forbidden"?"Sem permissão para consultar":source?.state==="error"?"Não foi possível consultar":!source?"Carregando…":null;}
