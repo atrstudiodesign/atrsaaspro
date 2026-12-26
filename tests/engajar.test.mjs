@@ -35,3 +35,23 @@ test('Svix signatures validate raw body and reject tamper, stale and invalid sec
  assert.equal(await verifyWebhook(raw,headers,secret,Date.now()+600000),false);assert.equal(await verifyWebhook(raw,headers,'invalid'),false);
  assert.equal(signalType('email.bounced'),'bounced');assert.equal(signalType('email.complained'),'complaint');assert.equal(signalType('email.opened'),null);
 });
+import {phoneNumber,linkedinUrl,aiRequest,aiOutput} from '../supabase/functions/engajar-api/model.mjs';
+test('channel contact validation blocks arbitrary links and invalid numbers',()=>{
+ assert.equal(phoneNumber('+5511999999999'),'+5511999999999');
+ assert.equal(phoneNumber('javascript:alert(1)'),null);
+ assert.equal(linkedinUrl('https://www.linkedin.com/in/test?tracking=abc'),'https://www.linkedin.com/in/test');
+ assert.equal(linkedinUrl('https://linkedin.com.evil.test/in/test'),null);
+ assert.equal(linkedinUrl('https://www.linkedin.com/login'),null);
+});
+test('AI explicit request and fixed fields only; draft validated, no contact PII',()=>{
+ assert.equal(aiRequest({mode:'draft',product:'ATR OS',purpose:'Apresentação autorizada'}),null);
+ assert.deepEqual(aiRequest({confirm:true,mode:'audit',email:'private@example.com'}),{mode:'audit'});
+ assert.equal(aiRequest({confirm:true,mode:'draft',product:'other',purpose:'Apresentação autorizada'}),null);
+ assert.equal(aiOutput('{"subject":"Oi","body":"{{private}}"}','draft'),null);
+ assert.ok(aiOutput('{"subject":"Olá {{nome}}","body":"Podemos conversar?"}','draft'));
+ assert.deepEqual(aiOutput('{"recommendations":["Revise a reputação"]}','audit'),{recommendations:['Revise a reputação']});
+});
+test('new reply routing links a reply to a specific attempt / variant',()=>{
+ const e={name:'Test',company:'Test',token:'enrollment',email:'test@example.com'},m={sender_name:'ATR',sender:'x@atrstudio.com.br',inbound_domain:'example.resend.app'},a={token:'attempt',variant:'B',tracking_consent:false},s={subject:'Olá',body:'Texto'};
+ assert.equal(makeMessage(e,m,a,s,'https://example.test').reply_to,'engajar-a-attempt@example.resend.app');
+});
