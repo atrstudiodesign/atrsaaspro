@@ -185,3 +185,18 @@ continua sendo a entrada de respostas e pedidos reais do contato.
 - O endpoint do mapa retorna apenas os campos necessários para os pins e mantém o mesmo isolamento do Caçador.
 - O envio de e-mail exige lead encaminhado, permissão de contato `granted`, e-mail existente e conexão Resend válida; o evento só é registrado depois de o provedor devolver um identificador.
 - O WhatsApp segue o mesmo princípio: registro apenas após confirmação da integração oficial, sem popup simulado marcado como “enviado”.
+
+
+### IA sob demanda sem troca automática de provedor
+
+A busca OpenStreetMap pode continuar selecionada com Gemini explícito e `auto_ai=false`.
+A auditoria técnica continua determinística, e o botão de IA só consome a cota/créditos
+existentes do provedor selecionado quando solicitado. Nenhum fallback automático para
+Vercel AI Gateway é executado se Gemini falhar no teste ou na auditoria. Erros preservam
+os dados e não confirmam um resultado de IA inexistente. Use um modelo confirmado no
+catálogo da conta, como `gemini-3.5-flash-lite`.
+
+O relatório completo permanece no SaaS; a análise por IA usa somente IDs de evidências,
+estados dos checks e sinais técnicos resumidos. Não transmite nomes, e-mails, telefones,
+CNPJ, URLs completas ou trechos brutos das páginas. Não há compra de créditos, habilitação
+de cobrança ou envio de mensagens associado à ativação da IA.
