@@ -13,8 +13,9 @@ export default function AssetDetails({tenant,asset,clients,clientState,period}){
     if(asset==="client"&&!selectedClient){setResult({status:"idle",rows:[]});return;}
     const controller=new AbortController();
     setResult({status:"loading",rows:[]});
-    http.get("/growth/seo-sites",{signal:controller.signal,timeout:12000}).then(({data})=>{
-      if(!controller.signal.aborted)setResult({status:"ready",rows:assetSites(data,tenant,asset,selectedClient),asset,clientId:selectedClient});
+    http.get("/growth/acquisition-asset-sites/"+asset+(selectedClient?"/"+encodeURIComponent(selectedClient):""),{signal:controller.signal,timeout:12000}).then(({data})=>{
+      if(data?.tenant_id!==tenant||data?.asset!==asset||data?.client_id!==selectedClient||!Array.isArray(data.sites))throw Error("Escopo não confirmado.");
+      if(!controller.signal.aborted)setResult({status:"ready",rows:assetSites(data.sites,tenant,asset,selectedClient),asset,clientId:selectedClient});
     }).catch(error=>{
       if(!controller.signal.aborted)setResult({status:error?.response?.status===403?"forbidden":"error",rows:[]});
     });
