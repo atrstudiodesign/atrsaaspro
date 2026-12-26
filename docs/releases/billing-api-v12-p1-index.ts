@@ -39,14 +39,14 @@ async function financeReconciliationPreview(user:Actor,req:Request){
   a.from("finance").select(FINANCE_COLUMNS,{count:"exact"}).limit(1000),
   a.from("subscriptions").select(SUBSCRIPTION_COLUMNS,{count:"exact"}).eq("provider","asaas").limit(1000),
   // Projection strips all personal billing fields and invoice URLs before they enter review memory.
-  a.from("billing_events").select("id,provider,event_type,tenant_id,provider_created_at,processed_at,provider_event_date:payload->>dateCreated,payment_id:payload->payment->>id,payment_status:payload->payment->>status,payment_subscription:payload->payment->>subscription,payment_customer:payload->payment->>customer,payment_ref:payload->payment->>externalReference,payment_value:payload->payment->>value,payment_net:payload->payment->>netValue,credit_date:payload->payment->>creditDate",{count:"exact"}).eq("provider","asaas").like("event_type","PAYMENT_%").limit(1000),
+  a.from("billing_events").select("id,provider,event_type,tenant_id,provider_created_at,processed_at,provider_event_date:payload->>dateCreated,payment_id:payload->payment->>id,payment_status:payload->payment->>status,payment_subscription:payload->payment->>subscription,payment_customer:payload->payment->>customer,payment_ref:payload->payment->>externalReference,payment_value:payload->payment->>value,payment_net:payload->payment->>netValue,billing_type:payload->payment->>billingType,deleted:payload->payment->>deleted,credit_date:payload->payment->>creditDate",{count:"exact"}).eq("provider","asaas").like("event_type","PAYMENT_%").limit(1000),
   a.from("platform_integrations").select("status,config").eq("provider","asaas").maybeSingle(),
   a.from("profiles").select("email,is_super_admin").eq("id",user.id).maybeSingle(),
   a.from("tenants").select("status").eq("id",user.tenant_id).maybeSingle()
  ]);
  if(c.error||r.error||t.error||t.data?.status!=="active"||!r.data?.is_super_admin||String(r.data.email||"").trim().toLowerCase()!=="tramposshop@gmail.com")return json({error:"Não foi possível confirmar a conta proprietária."},403);
  const current=await own.rpc("current_tenant_id");if(current.error||current.data!==user.tenant_id)return json({error:"Empresa ativa alterada."},409);
- const finance=checkedRows(f),subscriptions=checkedRows(s),events=checkedRows(e).map((x:any)=>({id:x.id,provider:x.provider,event_type:x.event_type,tenant_id:x.tenant_id,provider_created_at:validProviderTime({dateCreated:x.provider_event_date})?x.provider_created_at:null,processed_at:x.processed_at,payment:{id:x.payment_id,status:x.payment_status,subscription:x.payment_subscription,customer:x.payment_customer,externalReference:x.payment_ref,value:x.payment_value,netValue:x.payment_net,creditDate:x.credit_date}}));
+ const finance=checkedRows(f),subscriptions=checkedRows(s),events=checkedRows(e).map((x:any)=>({id:x.id,provider:x.provider,event_type:x.event_type,tenant_id:x.tenant_id,provider_created_at:validProviderTime({dateCreated:x.provider_event_date})?x.provider_created_at:null,processed_at:x.processed_at,payment:{id:x.payment_id,status:x.payment_status,subscription:x.payment_subscription,customer:x.payment_customer,externalReference:x.payment_ref,value:x.payment_value,netValue:x.payment_net,billingType:x.billing_type,deleted:x.deleted==="true",creditDate:x.credit_date}}));
  const preview=summarizeReconciliation({tenant:user.tenant_id,finance,subscriptions,events,today:spToday(),configured:c.data?.status==="configured"&&c.data?.config?.environment==="production"});
  return new Response(JSON.stringify({...preview,checked_at:new Date().toISOString()}),{headers:{...cors,"Content-Type":"application/json","Cache-Control":"no-store","Referrer-Policy":"no-referrer"}});
 }
@@ -54,7 +54,13 @@ async function safeHostingSync(user:Actor,req:Request,link:boolean){
  if(!user.can_write&&!user.is_super_admin)return json({error:"Sem permissão de cobrança."},403);
  const b=await req.json().catch(()=>({})),financeId=String(b.finance_id||"");
  if(!/^[0-9a-f-]{36}$/i.test(financeId))return json({error:"Identificador inválido."},400);
- const a=admin(),f=await a.from("finance").select(FINANCE_COLUMNS).eq("id",financeId).eq("tenant_id",user.tenant_id).maybeSingle();
+ const a=admin(),token=(req.headers.get("Authorization")||"").replace(/^Bearer /,"");
+ const own=createClient(base,anonKey,{global:{headers:{Authorization:"Bearer "+token}},auth:{persistSession:false,autoRefreshToken:false}});
+ const permission=await own.rpc("tenant_has_permission",{target_tenant:user.tenant_id,permission_key:"finance.write"});
+ if(permission.error||permission.data!==true)return json({error:"Sem permissão financeira."},403);
+ const rate=await a.rpc("api_rate_allow",{p_bucket_key:"asaas-verified-link:"+user.id,p_max_hits:8,p_window_seconds:60});
+ if(rate.error||rate.data!==true)return json({error:"Tente mais tarde."},429);
+ const f=await a.from("finance").select(FINANCE_COLUMNS).eq("id",financeId).eq("tenant_id",user.tenant_id).maybeSingle();
  if(f.error)throw f.error;
  const entry=f.data,paymentId=link?String(b.asaas_payment_id||"").trim():String(entry?.asaas_payment_id||"");
  if(!entry||entry.kind!=="receber")return json({error:"Conta a receber não encontrada."},404);
@@ -63,8 +69,10 @@ async function safeHostingSync(user:Actor,req:Request,link:boolean){
  const existing=await a.from("finance").select("id").eq("asaas_payment_id",paymentId).limit(2);
  if(existing.error)throw existing.error;
  if((existing.data||[]).some((x:any)=>x.id!==entry.id))return json({error:"A cobrança já possui vínculo. Revise manualmente."},409);
- const remote=await asaasRequest("/payments/"+encodeURIComponent(paymentId));
+ const remote=await asaasRequest("/payments/"+encodeURIComponent(paymentId)).catch(()=>null);
+ if(!remote)return json({error:"Não foi possível comprovar esta cobrança no Asaas."},409);
  if(!financeIdentity(remote,entry,paymentId))return json({error:"Vínculo não comprovado no Asaas. É necessária referência externa exata do lançamento, do cliente e da empresa; valor igual não comprova identidade."},409);
+ const current=await own.rpc("current_tenant_id");if(current.error||current.data!==user.tenant_id)return json({error:"Empresa ativa alterada."},409);
  const today=spToday(),state=providerState(remote,"MANUAL_SYNC",today),patch={...ledgerPatch(entry,remote,state,today),asaas_payment_id:paymentId,asaas_synced_at:new Date().toISOString()};
  // Do not change amount, client, project or invoice URL; optimistic checks prevent concurrent reassignment.
  let query=a.from("finance").update(patch).eq("id",entry.id).eq("tenant_id",entry.tenant_id).eq("client_id",entry.client_id).eq("amount",entry.amount);
