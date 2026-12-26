@@ -57,3 +57,15 @@ test("live window is scoped to exact OS stream, no totals invented",()=>{
  for(const extra of [{property:ATR_GA4},{stream:"wrong"},{window_minutes:60}])assert.equal(buildOsRealtime(os,{...result,sources:{events:{...result.sources.events,...extra}}}).events,null);
  assert.equal(buildOsRealtime({...os,tenant_id:"other"},result),null);
 });
+
+test("exact-host Search Console series is chronological, aggregate only and rejects foreign scope",()=>{
+ const monitor={property:ATR_GSC,site_domain:ATR_SITE,collected_at:"2026-12-25T06:00:00Z",channels:{web:{status:"ok",completeThrough:"2026-12-20",daily:[{date:"2026-12-23",clicks:3,impressions:9,private_field:"secret"},{date:"2026-12-20",clicks:0,impressions:2}]}}};
+ const r=buildAcquisitionSummary({site,monitor,now});
+ assert.deepEqual(r.search.daily,[{date:"2026-12-20",clicks:0,impressions:2},{date:"2026-12-23",clicks:3,impressions:9}]);
+ assert.equal(r.search.daily_through,"2026-12-23");
+ assert.equal(r.search.clicks,3);
+ assert(!JSON.stringify(r.search).includes("secret"));
+ assert.deepEqual(buildAcquisitionSummary({site,monitor:{...monitor,site_domain:OS_SITE},now}).search.daily,[]);
+ const bad={...monitor,channels:{web:{...monitor.channels.web,daily:[...monitor.channels.web.daily,monitor.channels.web.daily[0]]}}};
+ assert.deepEqual(buildAcquisitionSummary({site,monitor:bad,now}).search.daily,[]);
+});
