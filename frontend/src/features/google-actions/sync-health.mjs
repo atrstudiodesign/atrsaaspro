@@ -11,7 +11,8 @@ export function collectionHealth(source,details,now=Date.now()){
  if(!details.configured)return {state:"warning",label:source==="business_profile"?"Ficha não vinculada":"Propriedade não vinculada"};
  if(source==="business_profile")return {state:"info",label:"Ficha vinculada; consulta ao vivo separada"};
  if(!details.ready)return {state:"warning",label:"Autorização offline pendente"};
- const c=details.last_collection;
+ const c=details.last_collection,attempt=details.last_attempt;
+ if(["error","oauth_error"].includes(attempt?.status)&&(!c?.synced_at||Date.parse(attempt.completed_at)>=Date.parse(c.synced_at)))return {state:"warning",label:attempt.status==="oauth_error"?"Última tentativa: OAuth indisponível":"Última tentativa de coleta não confirmada"};
  if(!c)return {state:"warning",label:"Primeira coleta ainda não confirmada"};
  if(c.status==="error")return {state:"warning",label:"Não foi possível consultar o histórico desta fonte"};
  if(c.status!=="ok")return {state:"warning",label:"Coleta ainda não confirmada"};
