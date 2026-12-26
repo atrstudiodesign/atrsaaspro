@@ -1,3 +1,4 @@
+import EvidenceBreakdown,{countCategories} from "@/features/premium-workspace/EvidenceBreakdown";
 import {filterTasks,isTaskLate,localDay} from "@/features/work-views/model";
 import { useLocation } from "react-router-dom";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -50,6 +51,7 @@ export default function Tarefas(){
  return <div data-testid="tarefas-page" className="rise space-y-6"><PageHeader title={taskTitle} subtitle={`${profile.tagline}. Prioridades, responsáveis, prazos e campos operacionais do seu nicho no mesmo fluxo.`} action={<button onClick={openCreate} data-testid="new-task-button" className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground hover:opacity-90"><Plus size={15}/> Novo registro</button>}/>
   <div id="module-details" className="atr-module-details-anchor" tabIndex={-1} aria-label="Detalhes do módulo"/>
 <section aria-label="Resumo da fila" className="grid gap-2 grid-cols-2 xl:grid-cols-4"><Kpi icon={Clock3} label="Em andamento" value={confirmed(inProgress.length)} detail={loadState==="ready"?`${totalHours.toFixed(1)}h em aberto`:"Aguardando dados"}/><Kpi icon={AlertTriangle} label="Atrasadas" value={confirmed(overdue.length)} detail="Fora do prazo" tone={overdue.length?"text-destructive":""}/><Kpi icon={CheckCircle2} label="Concluídas" value={confirmed(done.length)} detail="Registros fechados"/><Kpi icon={Users2} label="Responsáveis" value={confirmed(assignees)} detail="Pessoas com atribuições"/></section>
+<EvidenceBreakdown title="Prioridades da fila" description="Tarefas por prioridade, considerando os filtros aplicados." source="Tarefas · seleção atual" confirmed={loadState==="ready"} values={countCategories(filtered,x=>({alta:"Alta",urgente:"Urgente",media:"Média",baixa:"Baixa"})[x.priority]||"Não informada")}/>
 {loadState==="error"&&<p role="alert" className="text-sm text-destructive">A fila não carregou. <button type="button" className="underline" onClick={load}>Tentar de novo</button></p>}
 {projectsFailed&&loadState==="ready"&&<p role="status" className="text-xs text-muted-foreground">Tarefas carregadas. Os nomes dos projetos não puderam ser consultados.</p>}
 <div className="flex flex-wrap gap-2 rounded-xl border border-border bg-card p-3">

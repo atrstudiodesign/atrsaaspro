@@ -75,6 +75,7 @@ export function PageHeader({ title, subtitle, action }) {
   return (
     <div className="auma-page-heading flex min-w-0 flex-col gap-4 sm:flex-row sm:flex-wrap sm:items-end sm:justify-between">
       <div className="min-w-0 flex-1">
+        <span className="atr-evidence-eyebrow">Espaço de trabalho</span>
         <h1 className="font-display text-2xl font-bold tracking-tight sm:text-3xl">{title}</h1>
         <p className="mt-1.5 max-w-5xl text-sm leading-relaxed text-muted-foreground">{subtitle}</p>
       </div>

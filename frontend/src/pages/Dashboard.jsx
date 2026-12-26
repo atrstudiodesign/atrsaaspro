@@ -525,7 +525,7 @@ function LegacyDashboard() {
       {data.excludedSources?.length > 0 && <p className="text-xs text-muted-foreground">Módulos não habilitados para este acesso: {data.excludedSources.join(", ")}. Indicadores dessas áreas não se aplicam à empresa ativa.</p>}
       {data.failedSources?.length > 0 && <div className="rounded-xl border border-amber-500/30 bg-amber-500/5 p-4 text-sm"><div className="flex items-start gap-3"><AlertTriangle size={17} className="mt-0.5 shrink-0 text-amber-500"/><div><p className="font-semibold text-amber-500">Dashboard com dados parciais</p><p className="mt-1 text-xs text-muted-foreground">Falha ao carregar: {data.failedSources.join(", ")}. Valores dependentes dessas fontes podem aparecer como zero e não devem ser tratados como confirmados.</p></div></div></div>}
 
-      <header className="dashboard-cockpit-header">
+      <header className="atr-reference-heading dashboard-cockpit-header">
         <div>
           <h1 className="font-display text-lg font-semibold">Visão de gestão</h1>
           <p className="text-xs text-muted-foreground">{user?.tenant_name || "Empresa ativa"}</p>

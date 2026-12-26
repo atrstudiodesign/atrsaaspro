@@ -1,3 +1,4 @@
+import EvidenceBreakdown,{countCategories} from "@/features/premium-workspace/EvidenceBreakdown";
 import { ModuleOverview } from "@/features/module-overviews/ModuleOverview";
 import "@/features/clients/portfolio.css";
 import { clientKind, clientTags, hasClientContact, matchesClientRecord, paginateClients, selectClients, summarizeClients } from "@/features/clients/portfolio.mjs";
@@ -9,7 +10,7 @@ import { Link, useLocation } from "react-router-dom";
 import { Plus, Search, Building2, UserRound, RefreshCw, MapPin, SlidersHorizontal, X, Target, FileSignature, FolderKanban, Wallet } from "lucide-react";
 import { toast } from "sonner";
 import { http, apiError } from "@/lib/api";
-import { Field, Modal, inputCls, useForm } from "@/components/ui-kit";
+import { PageHeader, Field, Modal, inputCls, useForm } from "@/components/ui-kit";
 import { useAuth } from "@/context/AuthContext";
 import RecordActions from "@/components/RecordActions";
 import { documentIssuerFromUser } from "@/lib/documents";
@@ -294,8 +295,8 @@ function ClientDirectory({user}) {
 
   return (
     <div className="rise customers-management-page min-w-0 space-y-6" data-testid="clientes-page">
-      <ModuleOverview title="Carteira de clientes" description="Indicadores da empresa ativa. A busca e os filtros atualizam apenas a seleção." actionLabel="Ir para os clientes" loading={source==="loading"}
-        cards={[["Clientes cadastrados",metric(metrics.count)],["Com WhatsApp",metric(metrics.whatsapp)],["Sem contato cadastrado",metric(metrics.noContact)],["Resultados da seleção",metric(filtered.length)]]}/>
+      <PageHeader title="Clientes" subtitle="Carteira de clientes da empresa ativa. Cadastros, contatos e vínculos no mesmo espaço."/><ModuleOverview title="Carteira de clientes" description="Indicadores da empresa ativa. A busca e os filtros atualizam apenas a seleção." actionLabel="Ir para os clientes" loading={source==="loading"}
+        cards={[["Clientes cadastrados",metric(metrics.count)],["Com WhatsApp",metric(metrics.whatsapp)],["Sem contato cadastrado",metric(metrics.noContact)],["Resultados da seleção",metric(filtered.length)]]}><EvidenceBreakdown title="Perfil da carteira" description="Tipos de clientes no resultado dos filtros." source="Cadastro de clientes · seleção atual" confirmed={source==="ready"} allowDonut initialView="donut" values={countCategories(filtered,x=>({company:"Pessoa jurídica",person:"Pessoa física",unknown:"Não informado"})[clientKind(x)])}/></ModuleOverview>
 
       {source==="error"&&<div role="alert" className="rounded-xl border border-destructive/30 p-3 text-sm">Não foi possível confirmar a carteira. <button type="button" onClick={reload} className="text-primary underline">Tentar novamente</button></div>}
       <div className="atr-clients-workspace">

@@ -1,4 +1,5 @@
 import ModuleDigest from "./ModuleDigest";
+import ExecutiveDashboard from "@/features/premium-workspace/ExecutiveDashboard";
 import AcquisitionCentral from "./AcquisitionCentral";
 import AssetDetails from "./AssetDetails";
 import SourceStamp from "./SourceStamp";
@@ -95,7 +96,7 @@ export default function OperationsDashboard(){
   const [asset,setAsset]=useState("studio");
   const [days,setDays]=useState(30),[queueFilter,setQueueFilter]=useState("open"),[activityFilter,setActivityFilter]=useState("all"),[newTask,setNewTask]=useState(false),[googleOpen,setGoogleOpen]=useState(false);
   const [metricKey,setMetricKey]=useState("conversions");
-  const [chartView,setChartView]=useState("area");
+  const [chartView,setChartView]=useState("line");
   const [attentionKey,setAttentionKey]=useState(null);
   const [appsOpen,setAppsOpen]=useState(false);
   const period=periodDays(days);
@@ -193,7 +194,7 @@ export default function OperationsDashboard(){
   const [analyticsOpen,setAnalyticsOpen]=useState(false);
   const [trackingOpen,setTrackingOpen]=useState(false),[categoriesOpen,setCategoriesOpen]=useState(false);
   return <div className="atr-ops atr-analytics" data-testid="operations-dashboard">
-    <h1 className="atr-dashboard-heading">Dashboard</h1>
+    <ExecutiveDashboard sources={sources} period={period} periodLabel={periodLabel(period)} days={days} setDays={setDays} reload={reload}/>
     <div className="atr-ops-command">
       {liveLabel && (
         <div className="atr-ops-live" data-live-mode={liveMode}>
@@ -287,7 +288,7 @@ export default function OperationsDashboard(){
               {series.map(metric => <option key={metric.key} value={metric.key}>{metric.name}</option>)}
             </select>
             <select aria-label="Visualização do gráfico" value={chartView} onChange={event => setChartView(event.target.value)}>
-              <option value="area">Área</option>
+              <option value="line">Linha</option><option value="area">Área</option>
               <option value="bar">Barras</option>
             </select>
           </div>

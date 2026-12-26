@@ -1,3 +1,4 @@
+import {dailyComparison} from "@/features/premium-workspace/metrics.mjs";
 import { Activity, Eye, MousePointer2, Target, Wallet } from "lucide-react";
 import { amount, orderedDaily } from "./model";
 import SourceStamp from "./SourceStamp";
@@ -29,6 +30,7 @@ export function AnalyticsIndicators({ analytics, ads, search }) {
   return <section className="atr-analytics-indicators" aria-label="Indicadores de marketing">
     {cards.map(({label,icon:Icon,feed,field}) => {
       const value = feed?.metric?.[field];
+      const comparison=field==="cost"?null:dailyComparison(feed?.metric?.daily,field,7);
       const displayValue = Number.isFinite(value) && field !== "cost"
         ? compactNumber.format(value) : amount(value, feed?.metric?.currency);
       return <article key={field} className="atr-ops-box atr-analytics-indicator">
@@ -37,6 +39,7 @@ export function AnalyticsIndicators({ analytics, ads, search }) {
           {displayValue}
         </strong>
         <Sparkline daily={feed?.metric?.daily} metric={field} />
+        <p className="text-xs text-muted-foreground">{comparison?`7 dias reportados vs 7 anteriores: ${comparison.percent===null?new Intl.NumberFormat("pt-BR").format(comparison.delta)+" (base zero)":(comparison.percent>0?"+":"")+comparison.percent.toLocaleString("pt-BR",{maximumFractionDigits:1})+"%"}`:"Comparação indisponível no recorte"}</p>
         <SourceStamp feed={feed}/>
       </article>;
     })}

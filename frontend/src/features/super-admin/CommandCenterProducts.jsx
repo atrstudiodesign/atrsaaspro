@@ -24,8 +24,7 @@ function NotConnected({product}) {
 export default function CommandCenterProducts({ heading, saasOverview }) {
   const [selected, setSelected] = useState("adega");
   return <Tabs value={selected} onValueChange={setSelected} className="min-w-0">
-    <div className="flex flex-wrap items-center justify-between gap-3">
-      {heading}
+    <div className="atr-evidence-panel-heading"><div><span className="atr-evidence-eyebrow">Portfólio de produtos</span>{heading}<p className="mt-1">Selecione um ativo para consultar exclusivamente sua própria fonte de dados.</p></div>
     <TabsList aria-label="Sistemas monitorados pelo Command Center" className="h-auto w-full flex-wrap justify-start sm:w-auto">
       <TabsTrigger value="adega" aria-label="Adega Pro" className={tabs}><span className="rounded-md bg-neutral-950 px-2 py-1"><img src="/brands/adega-pro.svg" alt="" width="760" height="170" className="h-6 w-auto max-w-28 object-contain"/></span></TabsTrigger>
       <TabsTrigger value="bella" aria-label="Bella PDV Pro" className={tabs}><BellaMark/></TabsTrigger>

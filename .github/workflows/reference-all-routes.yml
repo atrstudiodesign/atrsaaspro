@@ -1,0 +1,43 @@
+name: ATR Reference All Routes
+on:
+  pull_request:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  routes:
+    if: github.head_ref == 'preview/premium-workspace-20261226'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Build the actual workspace with isolated sources
+        working-directory: frontend
+        env:
+          REACT_APP_SUPABASE_FUNCTIONS_URL: /mock
+          REACT_APP_AGENCY_PREMIUM: 'true'
+          REACT_APP_AGENCY_PREMIUM_TENANT_ID: d400a7f3-caa7-49f8-821d-0ead9302612b
+          GENERATE_SOURCEMAP: 'false'
+        run: |
+          npx --yes yarn@1.22.19 install --frozen-lockfile --non-interactive
+          npx craco build
+      - name: Install Chromium
+        run: |
+          python -m pip install playwright==1.51.0
+          python -m playwright install --with-deps chromium
+      - name: Audit 44 private routes in desktop and mobile
+        run: python tests/reference-all-routes-browser.py
+      - name: Preserve route-by-route visual evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: 44-private-route-visual-audit
+          path: /tmp/reference-all-routes/*.png
+          retention-days: 5
+          if-no-files-found: warn
