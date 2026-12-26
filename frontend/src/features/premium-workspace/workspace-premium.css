@@ -131,3 +131,13 @@
 .light [data-workspace-design="premium"] :is(.atr-ops-box,.archive-card,.dashboard-cockpit-metric,.auma-workspace-form){border-radius:8px}
 .light [data-workspace-design="premium"] .atr-evidence-empty{background:#f6f9f7}
 .light [data-workspace-design="premium"] .app-main:has(.atr-executive){padding:10px!important;background:#f8faf9!important}
+
+/* Use the same banner as the reference for module headings, without changing their actions. */
+.light [data-workspace-design="premium"].auma-system .auma-page-heading{
+ background:#07513b!important;color:#fff!important;border:1px solid #07513b!important;border-radius:8px
+}
+.light [data-workspace-design="premium"].auma-system .auma-page-heading :is(h1,p,.atr-evidence-eyebrow){color:#fff!important}
+.light [data-workspace-design="premium"].auma-system .auma-page-heading .atr-evidence-eyebrow{color:#ccebdd!important}
+.light [data-workspace-design="premium"].auma-system .auma-page-heading :is(button,a):not([class~="bg-primary"]){color:#fff;border-color:#a1caba;background:#ffffff13}
+.light [data-workspace-design="premium"].auma-system .auma-page-heading :is(button,a):not([class~="bg-primary"]):hover{background:#ffffff22}
+.light [data-workspace-design="premium"].auma-system .auma-page-heading :is(button,a)[class~="bg-primary"]{background:#d6f3df;color:#08412e;border-color:#d6f3df}
