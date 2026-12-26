@@ -27,7 +27,10 @@ export function projectClientFields({editingId,existingClientId,selectedClientId
   if(matches.length!==1) throw new Error("Cadastro de cliente não confirmado; atualize a lista.");
   return {client_id:matches[0].id,client:matches[0].name};
 }
-export function linkCounts(rows,tenantId) {
-  if(!Array.isArray(rows)||!tenantId||rows.some(row=>row?.tenant_id!==tenantId)) return null;
-  return {total:rows.length,linked:rows.filter(row=>Boolean(row.client_id)).length,unlinked:rows.filter(row=>!row.client_id).length};
+export function linkCounts(rows,tenantId,clients) {
+  if(!Array.isArray(rows)||!tenantId||rows.some(row=>row?.tenant_id!==tenantId)||!Array.isArray(clients)||clients.some(row=>row?.tenant_id!==tenantId)) return null;
+  const confirmed=new Set(clients.map(row=>row.id));
+  const linked=rows.filter(row=>row.client_id&&confirmed.has(row.client_id)).length;
+  const invalid=rows.filter(row=>row.client_id&&!confirmed.has(row.client_id)).length;
+  return {total:rows.length,linked,unlinked:rows.length-linked,invalid};
 }
