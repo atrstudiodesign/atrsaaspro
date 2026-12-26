@@ -3,6 +3,7 @@ import { verifyProspect, auditFingerprint } from './verification.mjs';
 import { sourceSearch, osmSearch, placesSearch, inspectPlace, auditWithAi, intelligenceError } from './intelligence.mjs';
 import { connectionState, connectionSecrets, connectionPayload, testConnection } from './connections.mjs';
 import { createHmac, createHash, randomBytes, timingSafeEqual } from 'node:crypto';
+import { engajarEventKind, forwardEngajarWebhook } from './engajar-webhook.mjs';
 
 export function verifyResendWebhook(raw,headers,secret){
   const id=String(headers['svix-id']||''),timestamp=String(headers['svix-timestamp']||''),signature=String(headers['svix-signature']||'');
@@ -186,10 +187,23 @@ export function createHandler({ env = process.env, fetchImpl = fetch, verify = v
         if(!verifyResendWebhook(raw,req.headers,webhookSecret)) fail('Assinatura Resend inválida.',401);
         const eventType=text(body.type,80),emailId=text(body?.data?.email_id,300),svixId=text(req.headers['svix-id'],200);
         if(!eventType.startsWith('email.')||!emailId||!svixId) return res.status(200).json({ok:true,ignored:true});
+        const engajarKind=engajarEventKind(body);
+        // Replies are scoped to the dedicated Engajar reply aliases. The same signed
+        // Resend payload reaches the independently verified Edge Function unchanged.
+        if(engajarKind==='inbound'){
+          if(!await forwardEngajarWebhook(raw,req.headers,fetchImpl)) fail('Recebimento Engajar temporariamente indisponível.',503);
+          return res.status(200).json({ok:true,engajar:true});
+        }
         let origin=await db(`/rest/v1/atr_hunter_events?external_event_id=eq.${enc(`resend:${emailId}`)}&select=tenant_id,prospect_id,details&limit=1`);
         if(!origin?.[0]) origin=await db(`/rest/v1/atr_hunter_events?external_event_id=eq.${enc(`resend-test:${emailId}`)}&select=tenant_id,prospect_id,details&limit=1`);
         const base=origin?.[0];
-        if(!base?.tenant_id) return res.status(200).json({ok:true,ignored:true});
+        if(!base?.tenant_id){
+          if(engajarKind==='outbound'){
+            if(!await forwardEngajarWebhook(raw,req.headers,fetchImpl)) fail('Recebimento Engajar temporariamente indisponível.',503);
+            return res.status(200).json({ok:true,engajar:true});
+          }
+          return res.status(200).json({ok:true,ignored:true});
+        }
         let leadId=text(base.details?.lead_id,80);
         if(!leadId && base.prospect_id){
           const linked=await db(`/rest/v1/atr_hunter_prospects?id=eq.${enc(base.prospect_id)}&tenant_id=eq.${enc(base.tenant_id)}&select=lead_id`);
