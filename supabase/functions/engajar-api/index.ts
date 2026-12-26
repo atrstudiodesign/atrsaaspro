@@ -1,5 +1,6 @@
 import {createClient} from "npm:@supabase/supabase-js@2.49.4";
 import {OWNER,OWNER_ID,TENANT,uuid,email,normalized,domain,ownerAllowed,allowedLink,template,makeMessage,extractAddress,signalType,verifyWebhook,CHANNELS,CONTACT_CHANNELS,phoneNumber,linkedinUrl,aiRequest,aiOutput} from "./model.mjs";
+import {SCOPED_KEY,ATTESTATION,scopedAudit} from "./scoped-audit.mjs";
 const BASE="https://yieztrbgvkzfcghaqfcs.supabase.co/functions/v1/engajar-api";
 const headers={"Access-Control-Allow-Origin":"https://saas.atrstudio.com.br","Access-Control-Allow-Headers":"authorization,apikey,content-type,x-client-info","Access-Control-Allow-Methods":"GET,POST,OPTIONS","Cache-Control":"private, no-store","Referrer-Policy":"no-referrer","X-Content-Type-Options":"nosniff","Vary":"Origin, Authorization"};
 const json=(body:unknown,status=200)=>new Response(JSON.stringify(body),{status,headers:{...headers,"Content-Type":"application/json"}});
@@ -30,7 +31,18 @@ async function txt(name:string){
  if(!r.ok)throw Error("Não foi possível consultar DNS.");const body=await r.json();
  return Array.isArray(body.Answer)?body.Answer.filter((x:any)=>x.type===16).map((x:any)=>String(x.data).replace(/"/g,"")):[];
 }
-async function auditSender(key:string,sender:string){
+async function lookupDNS(name:string,type:string){
+ const r=await fetch("https://dns.google/resolve?type="+type+"&name="+encodeURIComponent(name),{signal:AbortSignal.timeout(5000),redirect:"error"});
+ if(!r.ok)throw Error("Não foi possível consultar DNS.");const body=await r.json();
+ return Array.isArray(body.Answer)?body.Answer.filter((x:any)=>x.type===(type==="TXT"?16:5)).map((x:any)=>String(x.data).replace(/"/g,"")):[];
+}
+async function auditSender(db:DB,key:string,sender:string){
+ const dedicated=await read(db,SCOPED_KEY).catch(()=>"");
+ if(dedicated&&eq(key,dedicated)){
+  let proof=null;try{proof=JSON.parse(await read(db,ATTESTATION));}catch{}
+  return scopedAudit(proof,sender,lookupDNS);
+ }
+
  const host=sender.split("@")[1],list=await provider(key,"/domains?limit=100");
  const match=(list.data||[]).find((d:any)=>d.name===host);
  if(!match||!uuid(match.id))throw Error("Domínio remetente não encontrado na conta Resend.");
@@ -54,7 +66,7 @@ async function worker(db:DB,req:Request){
  const finish=async(accepted:boolean,id:string|null)=>value(await db.rpc("engajar_finish",{p_attempt:a.id,p_provider:id,p_accepted:accepted}));
  try{
   const key=await read(db,secretName(m.id,"send"));
-  const check=await auditSender(key,m.sender);
+  const check=await auditSender(db,key,m.sender);
   if(!ready(check)){value(await db.from("engajar_mailboxes").update({enabled:false,dns:check,verified_at:null,health_reason:"DNS ou configuração de tracking mudou",health_blocked_at:new Date().toISOString()}).eq("id",m.id));await finish(false,null);return json({status:"review"});}
   if(!await read(db,secretName(m.id,"webhook"))||value(await db.rpc("engajar_can_send",{p_attempt:a.id}))!==true){await finish(false,null);return json({status:"review"});}
   const sent=await provider(key,"/emails",{method:"POST",headers:{"Idempotency-Key":"atr-engajar/"+a.id},body:JSON.stringify(makeMessage(e,m,a,s,BASE))});
@@ -155,7 +167,7 @@ Deno.serve(async req=>{
     key=await read(db,existing.secret_refs.resend_api_key);
    }
    if(!/^re_[A-Za-z0-9_-]{12,200}$/.test(key))return json({error:"Credencial de envio inválida."},400);
-   const id=crypto.randomUUID(),dns=await auditSender(key,sender);
+   const id=crypto.randomUUID(),dns=await auditSender(db,key,sender);
    await store(db,secretName(id,"send"),key);
    value(await db.from("engajar_mailboxes").insert({id,sender,sender_name:name,inbound_domain:inbound,daily_limit:limit,dns,verified_at:ready(dns)?new Date().toISOString():null}));
    return json({ok:true});
@@ -238,12 +250,12 @@ Deno.serve(async req=>{
    await store(db,secretName(b.id,"webhook"),b.signing_secret);return json({ok:true});
   }
   if(action==="mailbox-audit"){
-   const m=value(await db.from("engajar_mailboxes").select("sender").eq("id",b.id).single());const key=await read(db,secretName(b.id,"send")),dns=await auditSender(key,m.sender);
+   const m=value(await db.from("engajar_mailboxes").select("sender").eq("id",b.id).single());const key=await read(db,secretName(b.id,"send")),dns=await auditSender(db,key,m.sender);
    value(await db.from("engajar_mailboxes").update({dns,verified_at:ready(dns)?new Date().toISOString():null,...(!ready(dns)?{enabled:false}:{})}).eq("id",b.id));return json({ok:true});
   }
   if(action==="mailbox-recover"){
    if(b.confirm!==true)return json({error:"Confirme revisão de reputação."},400);
-   const m=value(await db.from("engajar_mailboxes").select("sender").eq("id",b.id).single());const key=await read(db,secretName(b.id,"send")),dns=await auditSender(key,m.sender);
+   const m=value(await db.from("engajar_mailboxes").select("sender").eq("id",b.id).single());const key=await read(db,secretName(b.id,"send")),dns=await auditSender(db,key,m.sender);
    if(!ready(dns))return json({error:"DNS ainda não confirmado."},409);
    value(await db.from("engajar_mailboxes").update({enabled:false,dns,verified_at:new Date().toISOString(),health_reason:null,health_blocked_at:null,ramp_started_at:null}).eq("id",b.id));return json({ok:true});
   }
