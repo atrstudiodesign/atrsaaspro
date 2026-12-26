@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {EventEmitter} from 'node:events';
 import {publicAddress,publicTarget,readPublicPage,pageFacts,nameSupported,validNumericCnpj,verifyProspect,auditFingerprint} from '../lead-hunter/verification.mjs';
 import {supportedAiReport,sourceSearch,placesSearch,inspectPlace,auditWithAi,intelligenceError,geminiOptions} from '../lead-hunter/intelligence.mjs';
-import {connectionState,connectionPayload,connectionSecrets} from '../lead-hunter/connections.mjs';
+import {connectionState,connectionPayload,connectionSecrets,testConnection} from '../lead-hunter/connections.mjs';
 import {normalizeProspect} from '../lead-hunter/core.mjs';
 
 const prospect={id:'33333333-3333-4333-8333-333333333333',name:'Empresa Exemplo',source_url:'https://example.com/',website:'https://example.com/',city:'São Paulo',phone:'(11) 99999-1234',email:'',tax_id:'',product_codes:['adegapro']};
@@ -181,4 +181,37 @@ test('ZIP diagnostics distinguish observed tracking snippets from functioning in
  const absent=await verifyProspect(prospect,{readPage:async()=>page});
  assert.equal(absent.checks.find(c=>c.field==='meta_pixel').status,'unverified');
  assert.equal(absent.opportunities.some(o=>o.reason.includes('não tem Pixel')),false);
+});
+
+
+test('OSM and manual Gemini can coexist without free mode forcing AI off',async()=>{
+ const requested=connectionPayload({free_mode:false,search_provider:'osm',ai_provider:'gemini',model:'gemini-3.5-flash-lite',auto_validate:true,auto_ai:false});
+ assert.equal(requested.config.ai_provider,'gemini');assert.equal(requested.config.search_provider,'osm');assert.equal(requested.config.auto_ai,false);
+ const state=await connectionState({config:{daily_search_limit:30,daily_audit_limit:100}},async()=>[{config:requested.config,secret_refs:{gemini_api_key:'vault-reference'}}],{});
+ assert.equal(state.safe.ai_ready,true);assert.equal(state.safe.search_ready,true);assert.equal(state.safe.auto_ai,false);
+ const free=connectionPayload({free_mode:true,search_provider:'osm',ai_provider:'none',model:'none',auto_validate:true,auto_ai:false});
+ assert.equal(free.config.ai_provider,'none');
+});
+test('Gemini connection failure reports selected provider and never invokes Gateway fallback',async()=>{
+ let calls=0;
+ const state={aiProvider:'gemini',provider:'custom',model:'gemini-3.5-flash-lite',gemini_auth:true,gateway_auth:true};
+ const result=await testConnection(state,{geminiKey:'synthetic-key',gatewayKey:'synthetic-gateway'},{fetchImpl:async(url,opts)=>{
+  calls++;assert.match(url,/gemini-3\.5-flash-lite:generateContent/);assert.equal(JSON.parse(opts.body).generationConfig.thinkingConfig.thinkingLevel,'minimal');
+  return {ok:false,status:403,json:async()=>({error:{message:'PERMISSION_DENIED synthetic-secret'}})};
+ },generate:async()=>assert.fail('Gateway must not be called'),client});
+ assert.equal(calls,1);assert.equal(result.ai.status_code,403);assert.equal(result.ai.ok,false);assert.equal(JSON.stringify(result).includes('synthetic-secret'),false);
+});
+test('Gemini audit failure does not use the fallback provider',async()=>{
+ let calls=0;
+ await assert.rejects(auditWithAi(prospect,{checks:[],evidence:[]},{model:'gemini-3.5-flash-lite',aiProvider:'gemini',client,generate:async()=>{calls++;throw Object.assign(new Error('unavailable'),{statusCode:503});}}),/unavailable/);
+ assert.equal(calls,1);
+});
+test('AI receives only scoped technical signals, not lead identifiers or raw evidence',async()=>{
+ const raw={...prospect,name:'private-company-fixture',email:'private-email-fixture@example.com',phone:'private-phone-fixture',website:'https://private-website-fixture.example'};
+ const report={checks:[{field:'email_source',status:'supported',note:'private-note-fixture',evidence_ids:['e1']}],evidence:[{id:'e1',kind:'public_page',url:raw.website,value:{emails:[raw.email],phones:[raw.phone],tax_ids:['private-tax-id-fixture'],excerpt:'private-excerpt-fixture',gtm_observed:true}}]};
+ await auditWithAi(raw,report,{model:'gemini-3.5-flash-lite',aiProvider:'gemini',client,generate:async options=>{
+  assert.equal(options.prompt.includes('private-'),false);const prompt=JSON.parse(options.prompt);
+  assert.equal(prompt.evidence[0].signals.emails_count,1);assert.equal(prompt.evidence[0].signals.gtm_observed,true);assert.equal(prompt.checks[0].evidence_ids[0],'e1');
+  return{output:{summary:'Resumo',findings:[],recommendations:[],limitations:[]}};
+ }});
 });
