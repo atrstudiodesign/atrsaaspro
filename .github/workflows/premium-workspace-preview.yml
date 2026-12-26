@@ -40,3 +40,12 @@ jobs:
           path: /tmp/premium-workspace/*.png
           if-no-files-found: warn
           retention-days: 7
+
+      - name: Preserve isolated preview bundle for local visual QA
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: isolated-reference-bundle
+          path: frontend/build/
+          if-no-files-found: error
+          retention-days: 1
