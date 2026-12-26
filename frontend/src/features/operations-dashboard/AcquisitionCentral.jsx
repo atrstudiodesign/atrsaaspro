@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { Activity, ArrowRight, Globe2, RefreshCw, ShieldCheck, Users, MousePointerClick } from "lucide-react";
 import { http } from "@/lib/api";
 import { useAuth } from "@/context/AuthContext";
-import { ATR_TENANT, collectedLabel, fullPeriod, hostScopedSearch, periodDays } from "./model";
+import { ATR_TENANT, collectedLabel, fullPeriod, hostScopedSearch, periodDays, ownAcquisitionContext } from "./model";
 import SourceStamp from "./SourceStamp";
 const Charts=lazy(()=>import("./Charts"));
 const fmt=v=>typeof v==="number"&&Number.isFinite(v)?v.toLocaleString("pt-BR"):"—";
@@ -19,7 +19,7 @@ function Tile({title,value,detail,icon:Icon,to,stamp}) {
 export default function AcquisitionCentral({asset="studio",period=periodDays(30)}){
  const {user,accessToken}=useAuth();
  const tenant=user?.tenant_id||user?.tenant?.id;
- if(tenant!==ATR_TENANT||!accessToken||!["studio","os"].includes(asset))return null;
+ if(!ownAcquisitionContext(user)||!accessToken||!["studio","os"].includes(asset))return null;
  return <CentralScope key={tenant+":"+user.id+":"+asset} asset={asset} period={period}/>;
 }
 function CentralScope({asset,period}){
