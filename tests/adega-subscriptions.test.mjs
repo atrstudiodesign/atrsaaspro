@@ -36,6 +36,6 @@ test("the Command Center uses real Adega data and honest states on other system 
  assert.match(panel,/selected==="saas"&&saasOverview/);
  assert.match(page,/heading=\{<CommandCenterHeading\/>\} saasOverview=\{saasOverview\}/);
  assert.match(panel,/<NotConnected product="Bella PDV Pro"\/>/);
- assert.match(panel,/<NotConnected product="ATR OS"\/>/);
+ assert.match(panel,/selected==="atros"&&<OsCommandPanel\/>/);
  assert.match(page,/Command center[\s\S]*canManageVercel\s*\? <CommandCenterProducts/);
 });
