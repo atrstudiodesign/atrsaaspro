@@ -49,3 +49,7 @@ verify_jwt = false
 # Public tokenized opt-out and signed provider notifications; every route independently authenticates.
 [functions.engajar-api]
 verify_jwt = false
+
+# Private Google daily worker validates its own dedicated Vault bearer.
+[functions.google-sync-worker]
+verify_jwt = false
