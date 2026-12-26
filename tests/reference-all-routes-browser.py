@@ -35,9 +35,9 @@ def mock(route):
  if req.method not in ('GET','HEAD','OPTIONS'):
   writes.append((req.method,p))
   return route.fulfill(status=405,json={'error':'Nenhuma escrita nesta auditoria'})
- if module_fixture and u.path.endswith('/engajar'):
+ if module_fixture and u.path.endswith('/engajar-api'):
   return route.fulfill(status=200,json={'mailboxes':[],'templates':[],'sequences':[],'enrollments':[],'suppression':[],'tasks':[],'attempts':[],'ab':[],'sequence_metrics':[],'capacity':{'global_limit':30,'attempts_today':0,'queued':0,'overdue_tasks':0,'mailboxes':[]},'metrics':{'accepted':3,'delivered':2,'opened':1,'clicked':0,'replied':0,'bounced':0,'opted_out':0,'review':0}})
- if module_fixture and u.path.endswith('/social-studio'):
+ if module_fixture and u.path.endswith('/social-studio-api'):
   if q.get('resource',[''])[0]=='posts':return route.fulfill(status=200,json={'posts':[],'usage':[]})
   return route.fulfill(status=200,json={'items':[{'id':'fixture-only','client_name':'Cliente sintético · não real','deliverables':{}}]})
  if chart_fixture and u.path.endswith('/google-insights'):
