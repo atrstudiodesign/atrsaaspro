@@ -39,6 +39,9 @@ jobs:
             echo "::endgroup::"
           done
 
+      - name: Test Google daily worker contract
+        run: node --test supabase/functions/google-sync-worker/worker.test.mjs
+
   migration-sanity:
     runs-on: ubuntu-latest
     steps:
