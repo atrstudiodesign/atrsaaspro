@@ -1,4 +1,5 @@
 import { collectedLabel, periodLabel } from "./model";
+import { freshness } from "../google-actions/sync-health.mjs";
 
 export default function SourceStamp({feed,source,property,actual,requested,collectedAt,note,windowLabel}) {
   const range=actual??feed?.coverage;
@@ -11,6 +12,8 @@ export default function SourceStamp({feed,source,property,actual,requested,colle
     {wanted&&<p>Filtro: {periodLabel(wanted)}</p>}
     <p>Janela disponível: {windowLabel||periodLabel(range)}</p>
     <p>Coleta: {collectedLabel(time)}</p>
+    {time&&freshness(time)==="stale"&&!/atrasad/i.test(note||"")&&<p className="font-semibold text-amber-600 dark:text-amber-300">Atenção: coleta há mais de 36h.</p>}
+    {time&&freshness(time)==="unconfirmed"&&<p className="font-semibold text-amber-600 dark:text-amber-300">Horário de coleta não confirmado.</p>}
     {feed?.metric?.daily?.length>0&&<p>{feed.metric.daily.length} dias com série reportada.</p>}
     {note&&<p>{note}</p>}
   </div>;
