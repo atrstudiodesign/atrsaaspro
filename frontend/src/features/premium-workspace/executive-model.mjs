@@ -1,5 +1,6 @@
 import {moveDay} from "../finance-overview/model.mjs";
-const date=v=>typeof v==="string"&&/^\d{4}-\d{2}-\d{2}/.test(v)?v.slice(0,10):null;
+const calendar=new Intl.DateTimeFormat("sv-SE",{timeZone:"America/Sao_Paulo",year:"numeric",month:"2-digit",day:"2-digit"});
+const date=v=>{if(typeof v!=="string"||!/^\d{4}-\d{2}-\d{2}/.test(v))return null;if(/^\d{4}-\d{2}-\d{2}$/.test(v))return v;const timestamp=Date.parse(v);return Number.isFinite(timestamp)?calendar.format(new Date(timestamp)):null;};
 const ready=(sources,key)=>sources[key]?.state==="ready"&&Array.isArray(sources[key]?.data)?sources[key].data:null;
 const within=(r,field,period)=>{const day=date(r[field]);return day&&day>=period.start&&day<=period.end};
 const completed=r=>["done","concluido","completed"].includes(String(r.status||"").toLowerCase());
