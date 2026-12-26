@@ -5,13 +5,14 @@ import { http } from "@/lib/api";
 import { useAuth } from "@/context/AuthContext";
 import { ATR_TENANT, collectedLabel, fullPeriod, hostScopedSearch, periodDays, ownAcquisitionContext } from "./model";
 import SourceStamp from "./SourceStamp";
+import { dailyComparison, rankReportedDays } from "@/features/premium-workspace/metrics.mjs";
 const Charts=lazy(()=>import("./Charts"));
 const fmt=v=>typeof v==="number"&&Number.isFinite(v)?v.toLocaleString("pt-BR"):"—";
 const date=collectedLabel;
 function Tile({title,value,detail,icon:Icon,to,stamp}) {
- return <article className="rounded-xl border border-border bg-background/60 p-4 min-w-0">
-  <div className="flex items-start justify-between gap-2"><p className="text-xs text-muted-foreground">{title}</p><Icon size={17} className="shrink-0 text-primary" aria-hidden="true"/></div>
-  <p className="mt-2 text-2xl font-bold break-words">{value}</p><p className="mt-2 text-xs leading-relaxed text-muted-foreground break-words">{detail}</p>
+ return <article className="atr-evidence-kpi" data-unavailable={value==="—"}>
+  <div className="kpi-label"><span>{title}</span><span className="kpi-icon"><Icon size={17} aria-hidden="true"/></span></div>
+  <strong>{value}</strong><p className="kpi-detail">{detail}</p>
   {stamp&&<SourceStamp {...stamp}/>}
   <Link className="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-primary" to={to}>Abrir detalhes <ArrowRight size={13}/></Link>
  </article>;
@@ -24,6 +25,7 @@ export default function AcquisitionCentral({asset="studio",period=periodDays(30)
 }
 function CentralScope({asset,period}){
  const [state,setState]=useState({status:"loading",data:null});
+ const [chartView,setChartView]=useState("line"),[rankMetric,setRankMetric]=useState("impressions");
  const active=useRef(null);
  const refresh=useCallback(async()=>{
   if(document.hidden||navigator.onLine===false||active.current)return;
@@ -46,6 +48,7 @@ function CentralScope({asset,period}){
  const alertCount=audit?.checked_pages>0?fmt(audit.alerts):"—";
  const verdict=idx?.verdict==="PASS"?"Indexação confirmada":idx?.verdict==="FAIL"?"Não aprovada pelo Google":idx?.verdict==="NEUTRAL"?"A verificar":"Não confirmada";
  const searchCut=hostScopedSearch(search,period);
+ const trend=dailyComparison(searchCut.daily,"impressions",7),ranking=rankReportedDays(searchCut.daily,rankMetric);
  const gaWindow={start:ga?.from,end:ga?.through},eventWindow={start:ga?.events_from,end:ga?.events_through};
  const gaExact=fullPeriod(gaWindow,period),eventExact=fullPeriod(eventWindow,period);
  const searchStamp={source:"Search Console · pesquisa web final",property:"atrstudio.com.br (host exato)",requested:period,actual:searchCut.coverage,collectedAt:search?.collected_at,note:search?.stale?"Coleta atrasada; somente dias reportados, sem preencher ausências.":"Somente dias reportados; ausência de dia não equivale a zero."};
@@ -81,11 +84,15 @@ function CentralScope({asset,period}){
    <Tile title="Sessões do site no filtro" value={gaExact?fmt(ga?.sessions):"—"} detail={gaExact?fmt(ga?.views)+" visualizações":("Última janela: "+fmt(ga?.sessions)+" sessões · "+fmt(ga?.views)+" visualizações")} stamp={gaStamp} icon={Activity} to="/app/conta-google"/>
    <Tile title="Eventos de contato no filtro" value={eventExact?fmt(ga?.events?.whatsapp_open):"—"} detail={(eventExact?"Cliques WhatsApp · ":"Última janela: "+fmt(ga?.events?.whatsapp_open)+" cliques WhatsApp · ")+fmt(ga?.events?.generate_lead)+" generate_lead. Não somar a clientes fechados."} stamp={eventStamp} icon={MousePointerClick} to="/app/conta-google"/>
   </div>
-  <article className="mt-4 rounded-xl border border-border bg-background/60 p-4">
-    <h3 className="font-semibold">Desempenho orgânico diário</h3>
+  <div className="atr-evidence-grid"><article className="atr-evidence-panel">
+    <header className="atr-evidence-panel-heading"><div><span className="atr-evidence-eyebrow">Desempenho</span><h3>Pesquisa orgânica · evolução diária</h3><p>Somente dias reportados pelo Search Console.</p></div><div className="atr-evidence-segment" role="group" aria-label="Gráfico de aquisição">{[["line","Linha"],["bar","Barras"]].map(([v,label])=><button key={v} type="button" aria-pressed={chartView===v} onClick={()=>setChartView(v)}>{label}</button>)}</div></header>
+    <Suspense fallback={<p role="status">Carregando gráfico…</p>}><Charts daily={searchCut.daily} view={chartView} series={[{key:"clicks",name:"Cliques",color:"#0b9560"},{key:"impressions",name:"Impressões",color:"#357cba"}]}/></Suspense>
     <SourceStamp {...searchStamp}/>
-    <Suspense fallback={<p role="status">Carregando gráfico…</p>}><Charts daily={searchCut.daily} series={[{key:"clicks",name:"Cliques",color:"#28c85c"},{key:"impressions",name:"Impressões",color:"#8ea3fb"}]}/></Suspense>
-  </article>
+  </article><aside className="atr-evidence-panel" aria-label="Ranking e tendência orgânica"><header className="atr-evidence-panel-heading"><div><span className="atr-evidence-eyebrow">Ranking</span><h3>Melhores dias reportados</h3></div><label className="text-xs font-semibold">Indicador <select value={rankMetric} onChange={e=>setRankMetric(e.target.value)} className="ml-1 rounded border border-border bg-background p-2"><option value="impressions">Impressões</option><option value="clicks">Cliques</option></select></label></header>
+   {ranking.length?<div className="atr-evidence-ranking"><ol>{ranking.map((x,i)=><li key={x.date}><span className="text-xs font-bold text-primary">{i+1}</span><span>{x.date.split("-").reverse().join("/")}</span><strong>{fmt(x.value)}</strong></li>)}</ol></div>:<div className="atr-evidence-empty" role="status"><Activity size={23}/><strong>Sem dias confirmados</strong><span>O ranking será exibido após a coleta.</span></div>}
+   <div className="atr-evidence-insight"><Activity size={17} aria-hidden="true"/><div><strong>Tendência verificável · impressões</strong>{trend?<>Últimos 7 dias reportados consecutivos: {fmt(trend.current)}; 7 anteriores: {fmt(trend.previous)}. Variação {trend.percent===null?fmt(trend.delta)+" (base anterior zero)":(trend.percent>0?"+":"")+trend.percent.toLocaleString("pt-BR",{maximumFractionDigits:1})+"%"}. De {trend.previousFrom.split("-").reverse().join("/")} a {trend.to.split("-").reverse().join("/")}.</>:"Comparação indisponível: é necessário ter 14 dias consecutivos confirmados dentro do filtro."}</div></div>
+   <p className="atr-evidence-footnote">Fonte: Search Console · host institucional exato. Não estima dias ausentes.</p>
+  </aside></div>
   <div className="mt-5 border-t border-border pt-4">
     <h3 className="font-semibold">Operação e última verificação</h3>
     <p className="text-xs text-muted-foreground">Contagens móveis e verificações pontuais são independentes do filtro de dias completos.</p>
