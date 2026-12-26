@@ -33,8 +33,11 @@ test("project counts require full matching tenant and confirmed client ID; no na
  assert.equal(confirmedClientLink(linked,a,"t1"),true);
  assert.equal(confirmedClientLink(legacy,a,"t1"),false);
  assert.equal(confirmedClientLink({...linked,tenant_id:"t2"},a,"t1"),false);
- assert.deepEqual(linkCounts([linked,legacy],"t1"),{total:2,linked:1,unlinked:1});
- assert.equal(linkCounts([linked,b],"t1"),null);
- assert.equal(linkCounts(null,"t1"),null);
- assert.deepEqual(linkCounts([],"t1"),{total:0,linked:0,unlinked:0});
+ assert.deepEqual(linkCounts([linked,legacy],"t1",[a]),{total:2,linked:1,unlinked:1,invalid:0});
+ assert.equal(linkCounts([linked,b],"t1",[a]),null);
+ assert.equal(linkCounts([linked],"t1",[b]),null);
+ assert.equal(linkCounts(null,"t1",[a]),null);
+ assert.equal(linkCounts([],"t1",null),null);
+ assert.deepEqual(linkCounts([{...linked,client_id:"outside"}],"t1",[a]),{total:1,linked:0,unlinked:1,invalid:1});
+ assert.deepEqual(linkCounts([],"t1",[a]),{total:0,linked:0,unlinked:0,invalid:0});
 });
