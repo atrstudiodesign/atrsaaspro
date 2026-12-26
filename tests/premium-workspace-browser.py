@@ -47,6 +47,15 @@ with sync_playwright() as pw:
    assert p.get_by_text('Não foi possível carregar esta tela',exact=True).count()==0,(label,width)
    p.screenshot(path=str(out/f'{label}-{width}.png'),full_page=False)
    if label=='dashboard':
+    executive=p.locator('.atr-executive')
+    executive.wait_for(timeout=10000)
+    assert executive.locator('.exec-kpi').count()==5 and executive.locator('.exec-panel').count()==6
+    assert executive.evaluate('(e)=>e.scrollWidth<=e.clientWidth+1')
+    p.get_by_label('Período do painel executivo').select_option('7')
+    assert p.get_by_label('Período do painel executivo').input_value()=='7'
+    p.get_by_role('button',name='Limpar filtros').click()
+    assert p.get_by_label('Período do painel executivo').input_value()=='30'
+    executive.screenshot(path=str(out/f'executivo-{width}.png'))
     central=p.locator('#central-aquisicao')
     if central.count():
      central.evaluate('(e)=>e.scrollIntoView({block:"start"})')
