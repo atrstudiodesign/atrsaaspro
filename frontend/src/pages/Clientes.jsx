@@ -50,14 +50,14 @@ function ClientDirectory({user}) {
   const [source,setSource]=useState("loading");
   const [linkReviewRows,setLinkReviewRows]=useState({projects:null,seo:null,hosting:null}),[linkReviewLoading,setLinkReviewLoading]=useState(true);
   const linkReviewRequest=useRef(0);
-  const refreshLinkReview=async()=>{
+  const refreshLinkReview=useCallback(async()=>{
     const token=++linkReviewRequest.current;setLinkReviewLoading(true);
     const result=await Promise.allSettled([http.get("/projects"),http.get("/growth/seo-sites"),http.get("/hosting")]);
     if(token!==linkReviewRequest.current)return;
     const rows=result.map(entry=>entry.status==="fulfilled"&&Array.isArray(entry.value?.data)?entry.value.data.map(row=>({tenant_id:row?.tenant_id,client_id:row?.client_id})):null);
     setLinkReviewRows({projects:rows[0],seo:rows[1],hosting:rows[2]});setLinkReviewLoading(false);
-  };
-  useEffect(()=>{refreshLinkReview();return()=>{linkReviewRequest.current++}},[]);
+  },[]);
+  useEffect(()=>{const guard=linkReviewRequest;refreshLinkReview();return()=>{guard.current++}},[refreshLinkReview]);
   const [page,setPage]=useState(1);
   const resultsHeading=useRef(null);
   const [kindFilter,setKindFilter]=useState(""),[contactFilter,setContactFilter]=useState(""),[sort,setSort]=useState("name");
@@ -85,7 +85,7 @@ function ClientDirectory({user}) {
     address: { street: "", number: "", district: "", city: "", state: "", zip: "", country: "Brasil" }, niche_data: {},
   });
 
-  const reload = async () => {
+  const reload = useCallback(async () => {
     const version=++requests.current.clients;
     setSource("loading");
     try {
@@ -97,14 +97,14 @@ function ClientDirectory({user}) {
       setItems([]);setSource("error");
       toast.error(apiError(err.response?.data?.error,"Não foi possível carregar os clientes."));
     }
-  };
+  },[user?.tenant_id]);
   useEffect(()=>{
     let active=true;
     const guard=requests.current;
     reload();
     http.get("/niches").then(({data})=>{if(active&&Array.isArray(data))setNiches(data);}).catch(()=>{});
     return ()=>{active=false;guard.clients++;guard.detail++;};
-  },[]);
+  },[reload]);
   useEffect(()=>{if(typeof state?.dashboardSearch==="string"){setQuery(state.dashboardSearch);setPage(1);}},[state?.dashboardSearch]);
   const nicheConfig = useMemo(() => niches.find((item) => item.code === niche), [niches, niche]);
   const configuredFields = nicheConfig?.field_schema?.client_fields;
