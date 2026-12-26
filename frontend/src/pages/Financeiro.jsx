@@ -11,6 +11,7 @@ import { http, brlFull, apiError } from "@/lib/api";
 import { Modal, Field, inputCls, PageHeader, useForm } from "@/components/ui-kit";
 import RecordActions from "@/components/RecordActions";
 import HostingManager from "@/components/HostingManager";
+import AsaasReconciliationPanel, { canReviewAsaas } from "@/features/finance-overview/AsaasReconciliationPanel";
 import { useAuth } from "@/context/AuthContext";
 import { documentIssuerFromUser } from "@/lib/documents";
 
@@ -167,6 +168,7 @@ export default function Financeiro() {
           ["automaticas","Cobranças automáticas"],
           ["hospedagens","Hospedagens"],
           ["sistemas","Vendas de sistemas"],
+          ...(canReviewAsaas(user)?[["asaas","Conciliação Asaas"]]:[]),
         ].map(([id,label])=>(
           <button key={id} type="button" onClick={()=>setSection(id)} aria-pressed={section===id}
             className={`rounded-md px-3 py-2 text-xs font-semibold ${section===id?"bg-primary text-primary-foreground":"text-muted-foreground hover:bg-secondary hover:text-foreground"}`}>
@@ -175,6 +177,7 @@ export default function Financeiro() {
         ))}
       </div>
 
+      {section==="asaas"&&canReviewAsaas(user)&&<AsaasReconciliationPanel key={user.id+":"+user.tenant_id} user={user}/>}
       {section==="lancamentos" && <>
       <section id="module-details" tabIndex={-1} className="atr-module-details-anchor rounded-xl border border-border bg-card p-4 space-y-3" aria-labelledby="finance-filter-title">
         <h2 id="finance-filter-title" className="font-display text-sm font-semibold">Filtrar lançamentos</h2>
