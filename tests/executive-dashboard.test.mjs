@@ -9,3 +9,5 @@ assert.deepEqual(m.metrics.map(x=>x.value),[100,1,2,0,50]);assert.equal(m.byProj
 const f=executiveModel({...rows,finance:data([{kind:"receber",currency:"EUR",amount:10,status:"pago",due_date:"2026-12-03"}])},period);assert.equal(f.metrics[0].value,null);
 });
 test("missing record dates make the respective metric unavailable",()=>{const m=executiveModel({tasks:data([{status:"done"}])},period);assert.equal(m.taskDays,null);assert.equal(m.metrics[2].value,null);});
+
+test("timestamps after midnight UTC are grouped by Brasília calendar date",()=>{const m=executiveModel({tasks:data([{status:"done",created_at:"2026-12-01T01:00:00Z"},{status:"done",created_at:"2026-12-01T04:00:00Z"}])},period);assert.equal(m.metrics[2].value,1);assert.equal(m.metrics[2].previous,1);});
