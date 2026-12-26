@@ -142,7 +142,7 @@ function SocialWorkspace(){
  const tabs=[["overview","Visão geral"],["board","Quadro"],["calendar","Calendário"],["production","Produção"],["context","Contexto do cliente"]];
  const calendar=posts.filter(post=>post.scheduled_at&&post.status!=="cancelled").sort((a,b)=>a.scheduled_at.localeCompare(b.scheduled_at));
  return <div className="social-studio-motion space-y-3" data-testid="social-studio-page">
-  <header className="flex flex-wrap items-end justify-between gap-3">
+  <header className="atr-reference-heading flex flex-wrap items-end justify-between gap-3">
    <div><h1 className="text-2xl font-bold">Social Studio</h1><p className="text-xs text-muted-foreground">Central editorial · planejamento, produção e revisão por cliente</p></div>
    <div className="flex flex-wrap items-end gap-2">
     <label className="text-xs text-muted-foreground">Cliente
