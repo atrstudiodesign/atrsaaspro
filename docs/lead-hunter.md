@@ -141,16 +141,16 @@ conectados. Os testes de contrato usam fixtures; elas não são inseridas na ope
 ## Conexão direta Gemini + Google Places
 
 No caçador, abrir **Busca e IA · conexões**, selecionar **Google Places + Gemini**,
-preencher as duas chaves existentes em campos protegidos, salvar e testar a conexão salva.
+manter as chaves existentes no cofre e usar **Testar Google Maps sem trocar a fonte**. O teste faz uma consulta isolada, conta no limite e não envolve IA. Só altere a fonte para Google após o teste responder.
 Os segredos ficam no Vault já utilizado pelo SaaS, por meio das RPCs service_role existentes.
 O navegador recebe apenas indicadores de configuração, nunca valores ou referências dos segredos.
 Alternativa de servidor: `GEMINI_API_KEY`, `GOOGLE_PLACES_API_KEY` e `GEMINI_MODEL`.
-Modelo inicial `gemini-3.8-flash`, configurável; o teste verifica disponibilidade com a conta real.
+Modelo configurável; use o Gemini 3.5 Flash-Lite validado se já estiver selecionado.
 Places API (New) deve estar habilitada no projeto Google da chave. O sistema não altera
 restrições de chaves, faturamento, planos ou créditos.
 
-A busca utiliza Text Search (New), até cinco resultados por página, com field mask explícita. Para 5/10/25/50 km, o centro retornado na primeira consulta é reutilizado na paginação e o backend aplica filtro Haversine antes de devolver os candidatos. “Cidade toda” não aplica círculo.
-Resultados Google e atribuições são mostrados temporariamente na tela e não são enviados
+A busca utiliza Text Search (New), até vinte resultados por página, com field mask explícita. O centro do raio é localizado por uma consulta adicional na própria Places API (New), com a chave somente em cabeçalho; o centro retornado na primeira página é reutilizado. Cada chamada ao Google é reservada atomicamente no limite existente antes da execução, incluindo pesquisa, centro e detalhe individual; falhas consomem a reserva. Com 30 chamadas/dia, o teto estimado da aplicação é US$ 1,05/dia usando a maior tarifa aplicável (US$ 0,035 por Text Search Enterprise), antes de franquias, câmbio e impostos e sem incluir outros produtos ou projetos. Não é uma garantia de faturamento da conta. Nenhuma troca automática para outra busca paga ou geração de IA ocorre.
+Resultados Google e atribuições são mostrados temporariamente na ordem retornada, sem classificação derivada, autoimportação, detalhes ou auditorias automáticas, e não são enviados
 à IA nem gravados como contatos no CRM. “Validar site e cadastrar” consulta a URL de site
 informada no Places e extrai dados publicados nessa fonte independente. Nomes, contatos,
 endereços e resumos do Maps não entram no prompt nem no cadastro permanente. A ficha conserva
@@ -159,6 +159,7 @@ fornecer uma fonte empresarial independente; essa ausência não comprova que a 
 
 Referências: https://developers.google.com/maps/documentation/places/web-service/policies
 https://developers.google.com/maps/documentation/places/web-service/text-search
+https://developers.google.com/maps/billing-and-pricing/pricing
 https://ai.google.dev/gemini-api/docs/models
 
 ## Validação e auditoria
