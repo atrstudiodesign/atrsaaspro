@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import AdegaSubscriptionPanel from "@/features/super-admin/AdegaSubscriptionPanel";
+import OsCommandPanel from "@/features/super-admin/OsCommandPanel";
 
 const tabs = "min-h-11 gap-2 px-3 data-[state=active]:ring-1 data-[state=active]:ring-primary";
 function BellaMark() {
@@ -16,7 +17,7 @@ function BellaMark() {
 function NotConnected({product}) {
   return <div className="rounded-lg border border-border bg-background p-4" role="status">
     <p className="text-sm font-semibold">{product} · Ainda não conectado</p>
-    <p className="mt-1 text-xs text-muted-foreground">Não há dados disponíveis no ATR SaaS para este sistema. Nenhuma receita ou assinatura foi estimada.</p>
+    <p className="mt-1 text-xs text-muted-foreground">Fonte operacional Firebase / Firestore (projeto bellapdv-15ae0). A conta atual não tem acesso confirmado ao projeto; o Supabase Bella separado não é comprovado como fonte da operação ativa. Nenhuma receita ou assinatura foi estimada.</p>
   </div>;
 }
 
@@ -34,7 +35,7 @@ export default function CommandCenterProducts({ heading, saasOverview }) {
     </div>
     <TabsContent value="adega" className="mt-3">{selected==="adega"&&<AdegaSubscriptionPanel/>}</TabsContent>
     <TabsContent value="bella" className="mt-3"><NotConnected product="Bella PDV Pro"/></TabsContent>
-    <TabsContent value="atros" className="mt-3"><NotConnected product="ATR OS"/></TabsContent>
+    <TabsContent value="atros" className="mt-3">{selected==="atros"&&<OsCommandPanel/>}</TabsContent>
     <TabsContent value="saas" className="mt-3">{selected==="saas"&&saasOverview}</TabsContent>
   </Tabs>;
 }
