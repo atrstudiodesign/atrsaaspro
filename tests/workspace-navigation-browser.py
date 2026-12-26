@@ -67,7 +67,7 @@ with sync_playwright() as pw:
             calls.clear()
             page.get_by_role("button",name="Busca global",exact=True).click()
             page.locator("dialog[open]").wait_for()
-            page.get_by_label("Busca global no espaço de trabalho").fill("Projeto sintético")
+            page.get_by_role("textbox",name="Busca global no espaço de trabalho").fill("Projeto sintético")
             page.locator("dialog[open]").get_by_role("button",name="Projeto sintético",exact=False).wait_for()
             if profile is member:
                 assert "/finance" not in calls and "/clients" not in calls and "/proposals" not in calls and "/tasks" not in calls,calls
