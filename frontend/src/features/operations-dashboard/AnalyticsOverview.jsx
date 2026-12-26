@@ -1,10 +1,12 @@
 import { Activity, Eye, MousePointer2, Target, Wallet } from "lucide-react";
-import { amount } from "./model";
+import { amount, orderedDaily } from "./model";
+import SourceStamp from "./SourceStamp";
 
 const compactNumber = new Intl.NumberFormat("pt-BR", { notation:"compact", maximumFractionDigits:1 });
 
 function Sparkline({ daily, metric }) {
-  const values = (daily || []).map(row => row[metric]).filter(Number.isFinite);
+  const values = orderedDaily(daily).map(row => row[metric]);
+  if(values.some(value=>!Number.isFinite(value)))return null;
   if (values.length < 2) return null;
   const min = Math.min(...values);
   const range = Math.max(1, Math.max(...values) - min);
@@ -35,6 +37,7 @@ export function AnalyticsIndicators({ analytics, ads, search }) {
           {displayValue}
         </strong>
         <Sparkline daily={feed?.metric?.daily} metric={field} />
+        <SourceStamp feed={feed}/>
       </article>;
     })}
   </section>;
@@ -50,7 +53,7 @@ export function AnalyticsSync({ feeds, synchronized }) {
       <strong>{available}/{feeds.length}</strong>
     </div>
     <small>{synchronized} completas · {partial} parciais · {feeds.length-available} sem dados confirmados</small>
-    <ul>{feeds.map(feed => <li key={feed.id}><span>{feed.name}</span><small className={feed.status[1]}>{feed.status[0]}</small></li>)}</ul>
+    <ul>{feeds.map(feed => <li key={feed.id}><div><span>{feed.name}</span><SourceStamp feed={feed}/></div><small className={feed.status[1]}>{feed.status[0]}</small></li>)}</ul>
   </section>;
 }
 
@@ -60,7 +63,7 @@ export function AnalyticsSearch({ feed }) {
     ? metric.clicks / metric.impressions * 100 : null;
   return <section className="atr-ops-box atr-analytics-search">
     <h2>Impressões e CTR</h2>
-    <small>Google Search Console</small>
+    <SourceStamp feed={feed}/>
     <strong>{Number.isFinite(metric?.impressions) ? compactNumber.format(metric.impressions) : "—"}</strong>
     <Sparkline daily={metric?.daily} metric="impressions" />
     <div className="atr-analytics-rate">
