@@ -16,9 +16,14 @@ function Status({label,state,detail,source,stamp,period,icon:Icon,to}) {
 }
 const api=async (path,signal)=>(await http.get(path,{timeout:8500,signal})).data;
 const httpJson=async (url,{allowUnhealthy=false,signal}={})=>{
- const r=await fetch(url,{signal:AbortSignal.any([signal,AbortSignal.timeout(8500)]),cache:"no-store"});
+ const controller=new AbortController(),abort=()=>controller.abort();
+ if(signal.aborted)abort(); else signal.addEventListener("abort",abort,{once:true});
+ const timer=setTimeout(abort,8500);
+ try{
+ const r=await fetch(url,{signal:controller.signal,cache:"no-store"});
  if(!r.ok&&!(allowUnhealthy&&r.status===503)) throw Object.assign(new Error("Respondeu com erro"),{status:r.status});
  const body=await r.json();return allowUnhealthy?{body}:body;
+ }finally{clearTimeout(timer);signal.removeEventListener("abort",abort);}
 };
 const checks=[
  ["health","Supabase",signal=>httpJson(FUNCTIONS_BASE+"/health-api",{allowUnhealthy:true,signal})],
@@ -40,7 +45,7 @@ function TenantHealth({user}){
  const activeRequest=useRef(null);
  const load=useCallback(async()=>{
   activeRequest.current?.abort();const controller=new AbortController();activeRequest.current=controller;
-  setResults(null);setLoading(true);
+  setResults(null);setCheckedAt(null);setLoading(true);
   const owner=user?.is_super_admin===true&&user?.email?.toLowerCase()==="tramposshop@gmail.com";
   const requested=owner?[...checks,["hunter","Caçador de Leads",signal=>api("/hunter/connections",signal)]]:checks;
   const batch=await Promise.all(requested.map(async ([id,label,request])=>{

@@ -38,7 +38,8 @@ export function googleHealth(key,source,now=Date.now()){
  else if(check.state==="ok")state="ok";
  else if(check.state==="info")state="partial";
  else state="warn";
- return {state,detail:check.label,stamp:hasRecentError?a?.completed_at:c?.synced_at,periodStart:c?.period_start,periodEnd:c?.period_end,reportedThrough:c?.reported_through};
+ const detail=state==="unknown"&&c?.status==="ok"&&(!Number.isInteger(c.daily_count)||c.daily_count<0)?"Número de linhas diárias não confirmado.":check.label;
+ return {state,detail,stamp:hasRecentError?a?.completed_at:c?.synced_at,periodStart:c?.period_start,periodEnd:c?.period_end,reportedThrough:c?.reported_through};
 }
 export function stampBrazil(value){
  const time=typeof value==="string"||value instanceof Date?new Date(value):null;
