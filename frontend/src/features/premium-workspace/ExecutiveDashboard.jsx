@@ -44,7 +44,7 @@ export default function ExecutiveDashboard({sources,period,periodLabel,days,setD
    <Panel icon={TrendingUp} title="Evolução de tarefas" subtitle="Tarefas cadastradas no período"><Chart data={model.taskDays} label="Tarefas cadastradas por dia"/></Panel>
    <Panel icon={BarChart3} title="Contribuição por projeto" subtitle="Quantidade por projeto e situação"><Chart data={model.byProject?.slice(0,6)} kind="stack" label="Tarefas por projeto e situação"/></Panel>
    <Panel icon={Target} title="Composição das tarefas" subtitle="Participação por situação"><Donut rows={model.taskMix}/></Panel>
-   <Panel icon={ChartNoAxesCombined} title="Realizado × planejado" subtitle="Concluídas × tarefas cadastradas da coorte, não meta comercial"><Chart data={model.taskDays} kind="columns" label="Tarefas cadastradas e concluídas por dia da criação"/></Panel>
+   <Panel icon={ChartNoAxesCombined} title="Concluídas × cadastradas" subtitle="Coorte de tarefas por data de criação; meta comercial não configurada"><Chart data={model.taskDays} kind="columns" label="Tarefas cadastradas e concluídas por dia da criação"/></Panel>
    <Panel icon={Users} title="Matriz de desempenho" subtitle="Cadastradas, concluídas e taxa por projeto"><Matrix rows={model.byProject?.slice(0,6)}/></Panel>
    <Panel icon={Trophy} title="Ranking de projetos" subtitle="Até 5 projetos por tarefas concluídas"><Ranking rows={model.byProject}/></Panel>
   </div>
