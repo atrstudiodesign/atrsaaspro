@@ -47,7 +47,7 @@ export function connectionPayload(body) {
   if (typeof body.auto_validate!=='boolean' || typeof body.auto_ai!=='boolean') fail('Configuração de auditoria inválida.');
   const resendFromEmail=text(body.resend_from_email,254), resendFromName=text(body.resend_from_name || 'ATR Studio',120);
   if (resendFromEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(resendFromEmail)) fail('E-mail remetente inválido.');
-  return {config:{free_mode:freeMode,search_provider:searchProvider,ai_provider:aiProvider,model,auto_validate:body.auto_validate,auto_ai:freeMode?false:body.auto_ai,resend_from_email:resendFromEmail,resend_from_name:resendFromName,resend_webhook_id:text(body.resend_webhook_id,160)},secrets};
+  return {config:{free_mode:freeMode,search_provider:searchProvider,ai_provider:aiProvider,model,auto_validate:body.auto_validate,auto_ai:aiProvider==='none'?false:body.auto_ai,resend_from_email:resendFromEmail,resend_from_name:resendFromName,resend_webhook_id:text(body.resend_webhook_id,160)},secrets};
 }
 export async function testConnection(state,secrets,{fetchImpl=fetch,generate=generateText,client=state.aiProvider==='gemini'?geminiClient(secrets.geminiKey):gatewayClient(secrets.gatewayKey)}={}) {
   if (state.aiProvider!=='none' && !(state.aiProvider==='gemini'?state.gemini_auth:state.gateway_auth)) fail('Configure a chave da IA selecionada no painel.',503);
@@ -58,7 +58,7 @@ export async function testConnection(state,secrets,{fetchImpl=fetch,generate=gen
         const response=await fetchImpl(`https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(model)}:generateContent`,{
           method:'POST',redirect:'error',signal:AbortSignal.timeout(timeoutMs),
           headers:{'Content-Type':'application/json','x-goog-api-key':secrets.geminiKey},
-          body:JSON.stringify({contents:[{role:'user',parts:[{text:'Responda apenas OK.'}]}],generationConfig:{maxOutputTokens:64}})
+          body:JSON.stringify({contents:[{role:'user',parts:[{text:'Responda apenas OK.'}]}],generationConfig:{maxOutputTokens:64,...(geminiOptions(model).google||{})}})
         });
         const payload=await response.json().catch(()=>({}));
         if(response.ok){
@@ -68,15 +68,8 @@ export async function testConnection(state,secrets,{fetchImpl=fetch,generate=gen
         const message=String(payload?.error?.message || payload?.message || 'Gemini REST request failed').slice(0,500);
         throw Object.assign(new Error(message),{statusCode:response.status || 502,providerMessage:message});
       };
-      let primaryError;
-      try{return (await callGemini(state.model,30000)).status;}
-      catch(error){primaryError=error;}
-      if(state.gateway_auth){
-        const gateway=gatewayClient(secrets.gatewayKey);
-        const result=await generate({model:gateway(FALLBACK_GATEWAY_MODEL),prompt:'Responda apenas OK.',maxOutputTokens:64,maxRetries:0,abortSignal:AbortSignal.timeout(20000)});
-        if(result.text?.trim())return 'fallback_responded';
-      }
-      throw primaryError;
+      // Never switch paid providers implicitly. Report the selected Gemini connection.
+      return (await callGemini(state.model,30000)).status;
     }
     const result=await generate({model:client(state.model),prompt:'Responda apenas OK.',maxOutputTokens:64,maxRetries:0,abortSignal:AbortSignal.timeout(12000)});
     if (!result.text?.trim()) throw Object.assign(new Error('Empty AI response'),{statusCode:502});
@@ -97,7 +90,7 @@ export async function testConnection(state,secrets,{fetchImpl=fetch,generate=gen
     return 'not_tested';
   })();
   const [aiResult,searchResult]=await Promise.allSettled([aiTest,searchTest]);
-  const ai=aiResult.status==='fulfilled'?{ok:true,status:aiResult.value}:{ok:false,error:(aiResult.reason?.statusCode===400?text(aiResult.reason?.message||'Requisição inválida do Gemini.',500):intelligenceError(aiResult.reason)),status_code:aiResult.reason?.statusCode || aiResult.reason?.status || null};
+  const ai=aiResult.status==='fulfilled'?{ok:true,status:aiResult.value}:{ok:false,error:intelligenceError(aiResult.reason),status_code:aiResult.reason?.statusCode || aiResult.reason?.status || null};
   const search=searchResult.status==='fulfilled'?{ok:true,status:searchResult.value}:{ok:false,error:intelligenceError(searchResult.reason),status_code:searchResult.reason?.statusCode || searchResult.reason?.status || null};
   if(!ai.ok || !search.ok) {
     const parts=[];
