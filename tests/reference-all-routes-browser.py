@@ -22,6 +22,7 @@ tenant='d400a7f3-caa7-49f8-821d-0ead9302612b'
 role='owner';admin=True;scope=tenant;profile_id='3137dca3-ea84-4ef8-a78e-f8390800a843';perms={'crm.read':True,'finance.read':True,'projects.read':True,'tasks.read':True,'clients.read':True,'reports.read':True,'services.read':True,'support.read':True,'inventory.read':True,'purchases.read':True,'rentals.read':True,'whatsapp.read':True,'automation.read':True}
 writes=[]
 chart_fixture=False
+module_fixture=False
 fixture_today=datetime.now(timezone(timedelta(hours=-3))).date()
 fixture_start=(fixture_today-timedelta(days=30)).isoformat();fixture_end=(fixture_today-timedelta(days=1)).isoformat()
 fixture_days=[(fixture_today-timedelta(days=30-i)).isoformat() for i in range(30) if i!=14]
@@ -34,6 +35,11 @@ def mock(route):
  if req.method not in ('GET','HEAD','OPTIONS'):
   writes.append((req.method,p))
   return route.fulfill(status=405,json={'error':'Nenhuma escrita nesta auditoria'})
+ if module_fixture and u.path.endswith('/engajar-api'):
+  return route.fulfill(status=200,json={'mailboxes':[],'templates':[],'sequences':[],'enrollments':[],'suppression':[],'tasks':[],'attempts':[],'ab':[],'sequence_metrics':[],'capacity':{'global_limit':30,'attempts_today':0,'queued':0,'overdue_tasks':0,'mailboxes':[]},'metrics':{'accepted':3,'delivered':2,'opened':1,'clicked':0,'replied':0,'bounced':0,'opted_out':0,'review':0}})
+ if module_fixture and u.path.endswith('/social-studio-api'):
+  if q.get('resource',[''])[0]=='posts':return route.fulfill(status=200,json={'posts':[],'usage':[]})
+  return route.fulfill(status=200,json={'items':[{'id':'fixture-only','client_name':'Cliente sintético · não real','deliverables':{}}]})
  if chart_fixture and u.path.endswith('/google-insights'):
   mode=q.get('mode',[''])[0]
   if mode=='targets':return route.fulfill(status=200,json={'target':{'ga4_property':'fixture-ga','gsc_property':'fixture-gsc'}})
@@ -67,6 +73,19 @@ with sync_playwright() as pw:
     current=urlparse(p.url).path
     assert current==route,(route,current)
     assert p.locator('#workspace-content').inner_text().strip(),'empty workspace'
+    family=p.locator('.app-page').get_attribute('data-module-family')
+    assert family in {'overview','commercial','operations','finance','marketing','intelligence','admin','portal'},(route,family)
+    assert (route=='/app')==(family=='overview'),(route,family)
+    if family!='overview':
+     expected={'commercial':'#2563b8','operations':'#087f89','finance':'#087a58','marketing':'#7951c8','intelligence':'#a76b13','admin':'#426a85','portal':'#177ca2'}
+     assert p.locator('.app-page').evaluate('(e)=>getComputedStyle(e).getPropertyValue("--module-accent").trim()')==expected[family],(route,family,'module accent')
+     head=p.locator('.app-page :is(.auma-page-heading,.atr-reference-heading,.project-directory-intro)').first
+     if head.count() and head.is_visible():assert 'gradient' in head.evaluate('(e)=>getComputedStyle(e).backgroundImage'),(route,'module heading')
+     kpi=p.locator('.atr-module-kpi').first
+     if kpi.count() and kpi.is_visible():assert 'gradient' in kpi.evaluate('(e)=>getComputedStyle(e).backgroundImage'),(route,'native KPI')
+     if p.locator('.atr-module-kpi').count()>1:
+      colors=p.locator('.atr-module-kpi').evaluate_all('(els)=>els.map(e=>getComputedStyle(e).borderTopColor)')
+      assert len(set(colors))>1,(route,'legacy KPI colors',colors)
     assert p.locator('body').evaluate('(e)=>e.scrollWidth<=innerWidth+1'), 'body overflow'
     assert p.locator('#workspace-content').evaluate('(e)=>e.scrollWidth<=e.clientWidth+2'),'main overflow'
     assert p.get_by_text('Não foi possível carregar esta tela',exact=True).count()==0,'error boundary'
@@ -99,6 +118,29 @@ with sync_playwright() as pw:
   assert not errs,errs
   google.screenshot(path=str(out/f'google-fixture-{width}.png'));c.close()
  chart_fixture=False
+ # Open every Engajar and Social Studio view with isolated fixture responses, without submitting actions.
+ write_count_before=len(writes)
+ module_fixture=True
+ for width in (1440,390):
+  c=context(width)
+  for route,nav_name,tabs in [('/app/engajar','Seções Engajar',11),('/app/social-studio','Seções do Social Studio',5)]:
+   p=c.new_page();errs=[];p.on('pageerror',lambda e:errs.append(str(e)))
+   p.goto(base+route);nav=p.get_by_role('navigation',name=nav_name);nav.wait_for(timeout=20000)
+   if route.endswith('engajar'):p.locator('.atr-evidence-kpi').first.wait_for(timeout=20000)
+   else:p.get_by_text('Cliente sintético · não real',exact=True).first.wait_for(state='attached',timeout=20000)
+   bs=nav.get_by_role('button');assert bs.count()==tabs
+   for i in range(tabs):
+    b=bs.nth(i);b.click();p.wait_for_timeout(350)
+    assert b.get_attribute('aria-current')=='page'
+    assert b.evaluate('(e)=>getComputedStyle(e).color')=='rgb(255, 255, 255)', (route,i)
+    assert p.locator('body').evaluate('(e)=>e.scrollWidth<=innerWidth+1'),(route,i,width)
+    assert p.get_by_text('Não foi possível carregar esta tela',exact=True).count()==0,(route,i)
+    assert not errs,errs
+    if width==1440:p.screenshot(path=str(out/f'{route.rsplit(chr(47),1)[-1]}-tab-{i}-fixture.png'))
+   p.close()
+  c.close()
+ module_fixture=False
+ assert len(writes)==write_count_before,writes[write_count_before:]
  # Route permissions: unauthenticated user, regular member, and a distinct tenant.
  for route in ['/app','/app/engajar','/app/super-admin']:
   c=context(390,False);p=c.new_page();p.goto(base+route);p.wait_for_url('**/login',timeout=15000);c.close()
@@ -111,5 +153,5 @@ with sync_playwright() as pw:
  # Client account must redirect to its portal, not commercial or admin screens.
  admin=False;role='client';perms={}
  c=context(390);p=c.new_page();p.goto(base+'/app/crm');p.wait_for_url('**/app/portal-cliente',timeout=15000);p.locator('#workspace-content').wait_for();assert p.get_by_role('link',name='Engajar',exact=True).count()==0;p.screenshot(path=str(out/'cliente-portal-390.png'));c.close();browser.close()
- print('ROUTES:',len(routes),'VIEWPORTS: 2','ISSUES:',issues,flush=True)
+ print('ROUTES:',len(routes),'VIEWPORTS: 2','MODULE TABS:',32,'ISSUES:',issues,flush=True)
  assert not issues,issues

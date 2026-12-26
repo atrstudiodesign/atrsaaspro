@@ -11,7 +11,7 @@ import { documentIssuerFromUser, printAtrDocument } from "@/lib/documents";
 const EQ_STATUS=[{id:"disponivel",label:"Disponível"},{id:"locado",label:"Locado"},{id:"manutencao",label:"Manutenção"}];
 const formatDate=value=>value?new Date(`${String(value).slice(0,10)}T12:00:00`).toLocaleDateString("pt-BR"):"—";
 const rentalDays=x=>{const start=new Date(`${x.start_date}T12:00:00`),end=new Date(`${x.end_date}T12:00:00`);return Math.max(1,Math.floor((end-start)/86400000)+1)};
-function Kpi({icon:Icon,label,value,detail,tone=""}){return <div className="rounded-xl border border-border bg-card p-4"><div className="flex items-start justify-between gap-3"><div><p className="text-xs font-medium text-muted-foreground">{label}</p><p className={`mt-2 font-display text-xl font-bold ${tone}`}>{value}</p><p className="mt-1 text-[11px] text-muted-foreground">{detail}</p></div><div className="flex h-9 w-9 items-center justify-center rounded-lg border border-primary/15 bg-primary/5 text-primary"><Icon size={16}/></div></div></div>}
+function Kpi({icon:Icon,label,value,detail,tone=""}){return <div className="atr-module-kpi rounded-xl border border-border bg-card p-4"><div className="flex items-start justify-between gap-3"><div><p className="text-xs font-medium text-muted-foreground">{label}</p><p className={`mt-2 font-display text-xl font-bold ${tone}`}>{value}</p><p className="mt-1 text-[11px] text-muted-foreground">{detail}</p></div><div className="flex h-9 w-9 items-center justify-center rounded-lg border border-primary/15 bg-primary/5 text-primary"><Icon size={16}/></div></div></div>}
 
 export default function Locacao(){
   const {user}=useAuth();
