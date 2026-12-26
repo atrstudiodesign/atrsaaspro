@@ -4,22 +4,63 @@ export const providers = [
   { id: "search_console", name: "Search Console", caption: "SEO, cliques e indexação", link: "/app/seo", action: "Ver desempenho", tone: "#009dff", stats: [["clicks", "Cliques"], ["impressions", "Impressões"]] },
   { id: "analytics", name: "Analytics 4", caption: "Visitantes, eventos e conversões", link: "/app/conta-google", action: "Acessar GA4", tone: "#75ed68", stats: [["sessions", "Sessões"], ["views", "Visualizações"]] },
 ];
-export const localDate = d => [d.getFullYear(), String(d.getMonth()+1).padStart(2,"0"), String(d.getDate()).padStart(2,"0")].join("-");
+const DAY_MS = 86400000;
+export const localDate = d => new Intl.DateTimeFormat("sv-SE",{timeZone:"America/Sao_Paulo",year:"numeric",month:"2-digit",day:"2-digit"}).format(d);
 export const periodDays = (days, now = new Date()) => {
-  const end = new Date(now.getFullYear(), now.getMonth(), now.getDate()-1);
-  const start = new Date(end.getFullYear(),end.getMonth(),end.getDate()-days+1);
-  return {start:localDate(start),end:localDate(end)};
+  const today = Date.parse(localDate(now)+"T00:00:00Z");
+  return {start:new Date(today-days*DAY_MS).toISOString().slice(0,10),end:new Date(today-DAY_MS).toISOString().slice(0,10)};
 };
 export const inPeriod = (value, period) => {
   const date = String(value ?? "").slice(0,10);
   return /^\d{4}-\d{2}-\d{2}$/.test(date) && date >= period.start && date <= period.end;
 };
-export const dailyDate = value => /^\d{8}$/.test(value ?? "") ? value.replace(/^(\d{4})(\d\d)(\d\d)$/,"$1-$2-$3") : value;
+export const dailyDate = value => /^\d{8}$/.test(value ?? "") ? String(value).replace(/^(\d{4})(\d\d)(\d\d)$/,"$1-$2-$3") : value;
+export const validDay = value => {
+  const day=dailyDate(value);
+  return typeof day==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(day)&&Number.isFinite(Date.parse(day+"T00:00:00Z"))&&new Date(day+"T00:00:00Z").toISOString().slice(0,10)===day ? day : null;
+};
+// Chart dates are ascending, canonical, and unique; inconsistent duplicates are not summed.
+export function orderedDaily(rows, period) {
+  const byDay=new Map(), conflicted=new Set();
+  for(const row of Array.isArray(rows)?rows:[]){
+    const day=validDay(row?.date);
+    if(!day||period&&!inPeriod(day,period)||conflicted.has(day))continue;
+    const normalized={...row,date:day};
+    if(byDay.has(day)){
+      const previous=byDay.get(day);
+      const keys=new Set([...Object.keys(previous),...Object.keys(normalized)]);
+      if([...keys].some(key=>previous[key]!==normalized[key])){byDay.delete(day);conflicted.add(day);}
+    } else byDay.set(day,normalized);
+  }
+  return [...byDay.values()].sort((a,b)=>a.date.localeCompare(b.date));
+}
+export const dayLabel = value => validDay(value)?.split("-").reverse().join("/") || "—";
+export const periodLabel = period => validDay(period?.start)&&validDay(period?.end)&&period.start<=period.end ? dayLabel(period.start)+" a "+dayLabel(period.end) : "Não confirmado";
+export const collectedLabel = value=>value&&Number.isFinite(Date.parse(value)) ? new Date(value).toLocaleString("pt-BR",{timeZone:"America/Sao_Paulo",dateStyle:"short",timeStyle:"short"})+" (Brasília)" : "Não confirmada";
+export function snapshotCoverage(record, period){
+  if(!record||!validDay(record.period_start)||!validDay(record.period_end))return null;
+  const start=record.period_start>period.start?record.period_start:period.start;
+  const end=record.period_end<period.end?record.period_end:period.end;
+  return start<=end?{start,end}:null;
+}
+export const fullPeriod = (actual,requested) => Boolean(actual&&requested&&actual.start===requested.start&&actual.end===requested.end);
+export const ATR_TENANT="d400a7f3-caa7-49f8-821d-0ead9302612b";
+export const acquisitionAssets=[
+  ["studio","ATR Studio"],["saas","ATR SaaS Pro"],["adega","Adega Pro"],["bella","Bella PDV Pro"],["os","ATR OS"],["client","Cliente"],["google","Conta Google vinculada"]
+];
+export const acquisitionScope = (tenant,selected,canReadClients) => tenant!==ATR_TENANT ? "google" :
+  acquisitionAssets.some(([key])=>key===selected)&&(selected!=="client"||canReadClients) ? selected : "studio";
+export const hostScopedSearch = (search,requested) => {
+  const coverage=requested&&search?.daily_from&&search?.daily_through?snapshotCoverage({period_start:search.daily_from,period_end:search.daily_through},requested):null;
+  const daily=coverage?orderedDaily(search?.daily,coverage):[];
+  const sum=key=>daily.length&&daily.every(row=>Number.isFinite(row[key])&&row[key]>=0)?daily.reduce((n,row)=>n+row[key],0):null;
+  return {daily,coverage,clicks:sum("clicks"),impressions:sum("impressions")};
+};
 export function findSnapshot(history, id, period, propertyId) {
   if (!propertyId) return null;
-  if (id === "business_profile") return history.find(s => s.source === id && s.property_id === propertyId &&
-    s.metrics?.status === "ok" && s.period_start <= period.end && s.period_end >= period.start) ?? null;
-  const eligible = history.filter(s => s.source === id && String(s.property_id) === String(propertyId) && s.metrics?.status === "ok");
+  const eligible = history.filter(s => s.source === id && String(s.property_id) === String(propertyId) && s.metrics?.status === "ok" && validDay(s.period_start)&&validDay(s.period_end)&&s.period_start<=s.period_end)
+    .sort((a,b)=>(Date.parse(b.synced_at)||0)-(Date.parse(a.synced_at)||0));
+  if (id === "business_profile") return eligible.find(s=>s.period_start<=period.end&&s.period_end>=period.start)??null;
   return eligible.find(s => s.period_start === period.start && s.period_end === period.end) ??
     eligible.find(s => s.period_start <= period.start && s.period_end >= period.end && Array.isArray(s.metrics.daily)) ??
     (["analytics","search_console"].includes(id) ? eligible.filter(s => s.period_start <= period.start &&
@@ -29,11 +70,10 @@ export function findSnapshot(history, id, period, propertyId) {
 }
 export function snapshotMetrics(record, period) {
   if (!record) return null;
-  if (record.period_start === period.start && record.period_end === period.end) return record.metrics;
+  if (record.period_start === period.start && record.period_end === period.end) return {...record.metrics,...(Array.isArray(record.metrics.daily)?{daily:orderedDaily(record.metrics.daily,period)}:{})};
   const covered = {start:record.period_start > period.start ? record.period_start : period.start,
     end:record.period_end < period.end ? record.period_end : period.end};
-  const daily = (Array.isArray(record.metrics.daily) ? record.metrics.daily : [])
-    .map(row=>({...row,date:dailyDate(row.date)})).filter(row=>inPeriod(row.date,covered));
+  const daily = orderedDaily(record.metrics.daily,covered);
   const sums = {};
   const hasRows = daily.length > 0;
   for (const key of ["clicks","impressions","sessions","views","conversions","cost"]) {
@@ -52,6 +92,23 @@ export const amount = (x, currency) => typeof x !== "number" || !Number.isFinite
   new Intl.NumberFormat("pt-BR",{maximumFractionDigits:1}).format(x);
 
 export function meanDailyActiveUsers(daily) {
- const byDate=new Map((daily??[]).filter(row=>row.date&&typeof row.users==="number"&&Number.isFinite(row.users)&&row.users>=0).map(row=>[dailyDate(row.date),row.users]));
+ const byDate=new Map(orderedDaily(daily).filter(row=>typeof row.users==="number"&&Number.isFinite(row.users)&&row.users>=0).map(row=>[row.date,row.users]));
  return byDate.size?{mean:[...byDate.values()].reduce((sum,n)=>sum+n,0)/byDate.size,days:byDate.size}:{mean:null,days:0};
+}
+
+export const productDomains={saas:"https://saas.atrstudio.com.br/",adega:"https://adegapro.vercel.app/",bella:"https://bellapdvpro.vercel.app/"};
+export function assetSites(rows,tenant,asset,clientId){
+  if(tenant!==ATR_TENANT||!Array.isArray(rows))return [];
+  return rows.filter(site=>site?.tenant_id===tenant&&(asset==="client"&&clientId?site.client_id===clientId:
+      Object.hasOwn(productDomains,asset)&&site.domain===productDomains[asset]&&!site.client_id));
+}
+export function verifiedSiteReport(site,kind){
+  const value=site?.google_data?.sources?.[kind];
+  const property=kind==="analytics"?site?.ga4_property:kind==="search_console"?site?.gsc_property:null;
+  let host="";
+  try{host=new URL(site?.domain).hostname;}catch{return null;}
+  const period=value?.period??site?.google_data?.period;
+  if(site?.status!=="active"||value?.status!=="ok"||!property||String(value.property)!==String(property)||value.host!==host||
+      site.google_data?.host!==host||!validDay(period?.start)||!validDay(period?.end)||period.start>period.end)return null;
+  return {value,period,property,host,collectedAt:site.google_data.checked_at};
 }
