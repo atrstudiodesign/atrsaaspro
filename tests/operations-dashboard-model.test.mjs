@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { amount, dailyDate, findSnapshot, inPeriod, meanDailyActiveUsers, periodDays, snapshotMetrics, orderedDaily, snapshotCoverage, hostScopedSearch, acquisitionScope, ownAcquisitionContext, assetSites, verifiedSiteReport, ATR_TENANT, fullPeriod, collectedLabel } from "../frontend/src/features/operations-dashboard/model.js";
+import { amount, dailyDate, findSnapshot, inPeriod, meanDailyActiveUsers, periodDays, snapshotMetrics, orderedDaily, snapshotCoverage, hostScopedSearch, acquisitionScope, ownAcquisitionContext, chartDaily, assetSites, verifiedSiteReport, ATR_TENANT, fullPeriod, collectedLabel } from "../frontend/src/features/operations-dashboard/model.js";
 
 const period = { start:"2026-11-24",end:"2026-11-30" };
 const analytics = {source:"analytics",property_id:"123",period_start:"2026-11-01",period_end:"2026-11-30",metrics:{status:"ok",sessions:300,users:50,daily:[{date:"20261123",sessions:30},{date:"20261129",sessions:4},{date:"20261130",sessions:0}]}};
@@ -90,4 +90,13 @@ test("scope only ATR own assets or explicitly linked clients; never infer from p
   assert.equal(verifiedSiteReport({...row,ga4_property:"516065546"},"analytics"),null);
   assert.equal(verifiedSiteReport({...row,domain:studio.domain},"analytics"),null);
   assert.equal(verifiedSiteReport({...row,status:"paused"},"analytics"),null);
+});
+
+test("executive Google chart uses canonical requested dates and leaves unreported days blank",()=>{
+ const input=[{date:"20261225",views:0,sessions:0},{date:"20261223",views:9,sessions:4},{date:"20261224",views:-1,sessions:"0"},{date:"20261222",views:999},{date:"20261225",views:0,sessions:0}];
+ const rows=chartDaily(input,{start:"2026-12-23",end:"2026-12-26"},["views","sessions"]);
+ assert.deepEqual(rows,[{date:"2026-12-23",views:9,sessions:4},{date:"2026-12-24",views:null,sessions:null},{date:"2026-12-25",views:0,sessions:0},{date:"2026-12-26",views:null,sessions:null}]);
+ assert.deepEqual(chartDaily([{date:"20261225",clicks:1},{date:"2026-12-25",clicks:4}],{start:"2026-12-25",end:"2026-12-25"},["clicks"]),[{date:"2026-12-25",clicks:null}]);
+ assert.equal(chartDaily(input,{start:"2026-02-30",end:"2026-12-26"},["views"]).length,0);
+ assert.equal(chartDaily(input,{start:"2026-01-01",end:"2026-12-26"},["views"]).length,0);
 });

@@ -121,3 +121,16 @@ export function verifiedSiteReport(site,kind){
       site.google_data?.host!==host||!validDay(period?.start)||!validDay(period?.end)||period.start>period.end)return null;
   return {value,period,property,host,collectedAt:site.google_data.checked_at};
 }
+
+/** Chart-only dates; an omitted or conflicted observation stays a null gap, never a measured zero. */
+export function chartDaily(rows,period,fields) {
+ const valid=period&&validDay(period.start)&&validDay(period.end)&&period.start<=period.end;
+ if(!valid||!Array.isArray(fields)||!fields.length)return [];
+ const start=Date.parse(period.start+"T00:00:00Z"),end=Date.parse(period.end+"T00:00:00Z");
+ if(!Number.isFinite(start)||!Number.isFinite(end)||end-start>99*DAY_MS)return [];
+ const source=new Map(orderedDaily(rows,period).map(row=>[row.date,row]));
+ return Array.from({length:Math.round((end-start)/DAY_MS)+1},(_,i)=>{
+  const date=new Date(start+i*DAY_MS).toISOString().slice(0,10),row=source.get(date);
+  return {date,...Object.fromEntries(fields.map(key=>[key,typeof row?.[key]==="number"&&Number.isFinite(row[key])&&row[key]>=0?row[key]:null]))};
+ });
+}

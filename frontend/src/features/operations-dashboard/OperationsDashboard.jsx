@@ -1,5 +1,6 @@
 import ModuleDigest from "./ModuleDigest";
 import ExecutiveDashboard from "@/features/premium-workspace/ExecutiveDashboard";
+import ExecutiveGoogleCharts from "./ExecutiveGoogleCharts";
 import AcquisitionCentral from "./AcquisitionCentral";
 import AssetDetails from "./AssetDetails";
 import SourceStamp from "./SourceStamp";
@@ -194,7 +195,7 @@ export default function OperationsDashboard(){
   const [analyticsOpen,setAnalyticsOpen]=useState(false);
   const [trackingOpen,setTrackingOpen]=useState(false),[categoriesOpen,setCategoriesOpen]=useState(false);
   return <div className="atr-ops atr-analytics" data-testid="operations-dashboard">
-    <ExecutiveDashboard sources={sources} period={period} periodLabel={periodLabel(period)} days={days} setDays={setDays} reload={reload}/>
+    <ExecutiveDashboard sources={sources} period={period} periodLabel={periodLabel(period)} days={days} setDays={setDays} reload={reload} googlePanel={marketing?<ExecutiveGoogleCharts analytics={ga4} search={search} period={period} loading={!secondary||!sources.history||!sources.targets}/>:null}/>
     <div className="atr-ops-command">
       {liveLabel && (
         <div className="atr-ops-live" data-live-mode={liveMode}>
@@ -233,9 +234,8 @@ export default function OperationsDashboard(){
     </Box>}
     {marketing && ["studio","os"].includes(scope) && <AcquisitionCentral asset={scope} period={period}/>}
     {marketing && ["saas","adega","bella","client"].includes(scope) && <AssetDetails key={tenant+":"+user?.id+":"+scope} tenant={tenant} asset={scope} clients={allowed("clients.read")?clients:[]} clientState={sources.clients?.state} period={period}/>}
-    {marketing && googleScope && <div className="atr-dashboard-columns">
+    {marketing && googleScope && <div className="min-w-0">
       <Box className="atr-marketing-panel"><h2>Marketing · conta Google</h2><small>Indicadores das propriedades vinculadas, sem atribuição por ativo.</small><AnalyticsIndicators analytics={ga4} ads={ads} search={search}/></Box>
-      {smallChart(ga4, "sessions", "Sessões no período")}
     </div>}
     <div className="atr-dashboard-actions-grid">
     <section className="atr-quick-access atr-ops-box" aria-label="Acessos rápidos">
@@ -254,8 +254,8 @@ export default function OperationsDashboard(){
       </Box>
     </div>
     {marketing && googleScope && <section className="atr-google-overview" aria-labelledby="atr-google-overview-title">
-      <header><div><h2 id="atr-google-overview-title">Desempenho da conta Google</h2><small>Fontes específicas da configuração da empresa ativa</small></div></header>
-      <div className="atr-google-overview-grid">{[ga4,search,ads,business].filter(Boolean).map(feed=><Box key={feed.id} className="atr-google-card">
+      <header><div><h2 id="atr-google-overview-title">Demais fontes da conta Google</h2><small>Analytics 4 e Search Console estão nos gráficos do topo. Ads e Perfil da Empresa permanecem aqui.</small></div></header>
+      <div className="atr-google-overview-grid">{[ads,business].filter(Boolean).map(feed=><Box key={feed.id} className="atr-google-card">
         <header><ProviderMark provider={feed}/><div><h2>{feed.name}</h2><small>{feed.status[0]}</small></div></header><SourceStamp feed={feed}/>
         <div className="atr-google-card-stats">{feed.stats.slice(0,2).map(([key,label])=><div key={key}><small>{label}</small><strong>{amount(feed.metric?.[key],key==="cost"?feed.metric?.currency:undefined)}</strong></div>)}</div>
         <Suspense fallback={<div className="atr-ops-chart"/>}>{feed.metric?.daily?.length ? <Charts daily={feed.metric.daily} series={feed.stats.slice(0,2).map(([key,name],i)=>({key,name,color:i?"#fd8a12":"#6924f5",currency:key==="cost"?feed.metric.currency:null}))}/> : <div className="atr-ops-plot-empty">{feed.status[0]==="Sincronizado"?"Sem série diária no período":feed.status[0]}</div>}</Suspense>

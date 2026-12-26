@@ -56,3 +56,37 @@
  .exec-insights article h3{font-size:11px}
  .exec-insights article p{font-size:10px}
 }
+
+/* Acquisition history restores the two Google charts inside the executive canvas.
+   White cards, forest green and blue preserve the approved executive theme. */
+.exec-google{display:grid;gap:8px;border:1px solid var(--exec-line);padding:11px;border-radius:8px;background:var(--exec-mint);min-width:0;color:var(--exec-ink)}
+.exec-google-intro{display:flex;align-items:end;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.exec-google-intro p{font-weight:800;letter-spacing:.07em;font-size:10px;color:var(--exec-green)}
+.exec-google-intro h2{margin:4px 0;font-size:17px;font-weight:800;color:var(--exec-ink)}
+.exec-google-intro small{font-size:11px;color:var(--exec-muted);line-height:1.4}
+.exec-google-controls{display:flex;gap:8px;flex-wrap:wrap;min-width:0}
+.exec-google-controls label{display:grid;gap:3px;color:var(--exec-muted);font-size:10px;font-weight:700;min-width:0}
+.exec-google-controls select{background:#fff;color:var(--exec-ink);border:1px solid #cbd9d1;border-radius:5px;padding:5px 7px;max-width:100%;font-size:11px;min-height:30px}
+.exec-google-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;min-width:0}
+.exec-google-panel{--ops-panel:#fff;--ops-border:#dce6df;--ops-text:#172520;--ops-muted:#53655d;min-width:0;display:grid;align-content:start;gap:7px;border:1px solid var(--exec-line);border-radius:8px;background:var(--exec-card);padding:12px 10px}
+.exec-google-panel>header{display:flex;align-items:center;gap:8px;min-width:0;flex-wrap:wrap}
+.exec-google-panel>header svg{color:var(--exec-green);flex:none}
+.exec-google-panel>header div{flex:1;min-width:130px}
+.exec-google-panel h3{font-size:15px;font-weight:800;margin:0;color:var(--exec-ink)}
+.exec-google-panel header p{font-size:11px;color:var(--exec-muted);line-height:1.4}
+.exec-google-panel .exec-google-link{display:inline-flex;gap:3px;align-items:center;color:var(--exec-green);font-weight:750;font-size:11px;min-height:27px}
+.exec-google-totals{display:grid;grid-template-columns:repeat(auto-fit,minmax(90px,1fr));gap:5px;align-items:stretch;min-width:0}
+.exec-google-totals>div{background:#f6f9f7;padding:8px;border:1px solid #edf1ed;border-radius:6px;min-width:0}
+.exec-google-totals small{display:block;color:var(--exec-muted);font-size:10px;line-height:1.3}
+.exec-google-totals strong{display:block;margin:2px 0;font-size:clamp(15px,1.8vw,21px);color:var(--exec-green);font-weight:800;overflow-wrap:anywhere}
+.exec-google-legend{display:flex;align-items:center;gap:8px;flex-wrap:wrap;color:var(--exec-muted);font-size:10px;min-height:19px}
+.exec-google-legend span{display:inline-flex;align-items:center;gap:4px}
+.exec-google-legend i{width:8px;height:8px;border-radius:50%;flex:none}
+.exec-google-panel .atr-ops-chart{height:205px;color:var(--exec-muted);min-width:0}
+.exec-google-panel [data-testid="source-stamp"]{color:var(--exec-muted);border-top:1px solid var(--exec-line);padding-top:7px;margin-top:0}
+.exec-google-panel .exec-google-empty{min-height:205px;background:repeating-linear-gradient(0deg,#f5f8f6 0px,#f5f8f6 1px,transparent 1px,transparent 30px);display:grid;place-items:center;text-align:center;font-size:11px;color:var(--exec-muted);border-bottom:1px solid var(--exec-line)}
+.exec-google-footnote{font-size:10px;color:var(--exec-muted);line-height:1.4}
+@media(max-width:720px){.exec-google-grid{grid-template-columns:minmax(0,1fr)}.exec-google{padding:7px}.exec-google-controls{width:100%}.exec-google-controls label:first-child{flex:1}.exec-google-panel{padding:9px}.exec-google-panel .atr-ops-chart{height:195px}}
+@media(prefers-reduced-motion:reduce){.exec-google-panel .atr-ops-plot-motion{animation:none!important}}
+
+.exec-google-source-state{display:block!important;color:var(--exec-muted);font-weight:650;font-size:10px!important;margin-top:2px}
