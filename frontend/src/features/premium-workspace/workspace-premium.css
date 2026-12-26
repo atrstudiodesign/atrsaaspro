@@ -120,3 +120,14 @@
  [data-workspace-design="premium"] .atr-analytics:not(.atr-operator-window) .atr-dashboard-totals .atr-dashboard-total{padding:10px;min-height:96px;grid-template-columns:25px minmax(0,1fr)}
  [data-workspace-design="premium"] .atr-dashboard-total>svg{height:25px;width:25px;padding:4px}
 }
+
+/* Shared reference palette on the light workspace: ice canvas, restrained cards, forest/teal emphasis. */
+.light [data-workspace-design="premium"]{--evidence-canvas:#f8faf9;--evidence-card:#fff;--evidence-ink:#172520;--evidence-line:#e1e8e3;--evidence-muted:#53655d;--evidence-soft:#eff6f1;--evidence-accent:#075940;--evidence-top:#07513b;--evidence-shadow:0 1px 5px #1539270c}
+.light [data-workspace-design="premium"].auma-system .auma-workspace{background:var(--evidence-canvas);color:var(--evidence-ink)}
+.light [data-workspace-design="premium"].auma-system .auma-page-heading{border-left:0!important;border-top:4px solid #075940!important;border-radius:8px;padding:14px 16px}
+.light [data-workspace-design="premium"] .atr-module-overview,.light [data-workspace-design="premium"] .atr-evidence-panel{border-radius:8px;padding:12px}
+.light [data-workspace-design="premium"] .atr-evidence-kpi{border-radius:7px;padding:10px;gap:5px}
+.light [data-workspace-design="premium"] .atr-evidence-kpi .kpi-icon{color:#075940;background:#eaf5ef;width:29px;height:29px;border-radius:5px}
+.light [data-workspace-design="premium"] :is(.atr-ops-box,.archive-card,.dashboard-cockpit-metric,.auma-workspace-form){border-radius:8px}
+.light [data-workspace-design="premium"] .atr-evidence-empty{background:#f6f9f7}
+.light [data-workspace-design="premium"] .app-main:has(.atr-executive){padding:10px!important;background:#f8faf9!important}
