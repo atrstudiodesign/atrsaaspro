@@ -5,6 +5,7 @@ from http.server import SimpleHTTPRequestHandler,ThreadingHTTPServer
 from threading import Thread
 from urllib.parse import urlparse,parse_qs
 import re,os,json
+from datetime import datetime,timedelta,timezone
 root=Path(__file__).resolve().parents[1];build=root/'frontend'/'build'
 class SPA(SimpleHTTPRequestHandler):
  def do_GET(self):
@@ -20,6 +21,12 @@ assert len(routes)==len(set(routes))==44,routes
 tenant='d400a7f3-caa7-49f8-821d-0ead9302612b'
 role='owner';admin=True;scope=tenant;profile_id='3137dca3-ea84-4ef8-a78e-f8390800a843';perms={'crm.read':True,'finance.read':True,'projects.read':True,'tasks.read':True,'clients.read':True,'reports.read':True,'services.read':True,'support.read':True,'inventory.read':True,'purchases.read':True,'rentals.read':True,'whatsapp.read':True,'automation.read':True}
 writes=[]
+chart_fixture=False
+fixture_today=datetime.now(timezone(timedelta(hours=-3))).date()
+fixture_start=(fixture_today-timedelta(days=30)).isoformat();fixture_end=(fixture_today-timedelta(days=1)).isoformat()
+fixture_days=[(fixture_today-timedelta(days=30-i)).isoformat() for i in range(30) if i!=14]
+fixture_ga=[{'date':day,'sessions':5+i%8,'views':11+i%12,'users':3+i%4} for i,day in enumerate(fixture_days)]
+fixture_gsc=[{'date':day,'clicks':i%5,'impressions':21+i%19} for i,day in enumerate(fixture_days)]
 def mock(route):
  req=route.request;u=urlparse(req.url);q=parse_qs(u.query);p=q.get('path',[''])[0]
  if u.path.endswith('/auth-profile'):
@@ -27,6 +34,13 @@ def mock(route):
  if req.method not in ('GET','HEAD','OPTIONS'):
   writes.append((req.method,p))
   return route.fulfill(status=405,json={'error':'Nenhuma escrita nesta auditoria'})
+ if chart_fixture and u.path.endswith('/google-insights'):
+  mode=q.get('mode',[''])[0]
+  if mode=='targets':return route.fulfill(status=200,json={'target':{'ga4_property':'fixture-ga','gsc_property':'fixture-gsc'}})
+  if mode=='diagnostics':return route.fulfill(status=200,json={'connected':True,'sources':{'analytics':{'ready':True},'search_console':{'ready':True}}})
+  if mode=='history':
+   def snap(source,prop,days,keys):return {'source':source,'property_id':prop,'period_start':fixture_start,'period_end':fixture_end,'synced_at':datetime.now(timezone.utc).isoformat(),'metrics':{'status':'ok','daily':days,**{k:sum(r[k] for r in days) for k in keys}}}
+   return route.fulfill(status=200,json={'history':[snap('analytics','fixture-ga',fixture_ga,['sessions','views']),snap('search_console','fixture-gsc',fixture_gsc,['clicks','impressions'])]})
  if u.path.endswith('/agency-access'):
   return route.fulfill(status=200 if admin else 403,json={'allowed':admin,'tenant_id':scope})
  if p=='/access' and u.path.endswith('/lead-hunter'):
@@ -64,6 +78,27 @@ with sync_playwright() as pw:
     issues.append((route,width,str(e)));p.screenshot(path=str(out/('issue-'+route.replace('/','_').strip('_')+'-'+str(width)+'.png')));print('ISSUE',route,width,str(e),flush=True)
    finally:p.close()
   c.close()
+ # Confirm rendered charts with isolated fixtures, including null gaps and reduced-motion.
+ chart_fixture=True
+ for width in (1440,390):
+  c=context(width);p=c.new_page();errs=[];p.on('pageerror',lambda e:errs.append(str(e)))
+  p.emulate_media(reduced_motion='reduce' if width==390 else 'no-preference')
+  p.goto(base+'/app');google=p.locator('.exec-google');google.wait_for(timeout=20000)
+  ga=google.locator('article[aria-label="Google Analytics 4"]');gsc=google.locator('article[aria-label="Google Search Console"]')
+  ga.locator('.recharts-line-curve').first.wait_for(timeout=20000);gsc.locator('.recharts-line-curve').first.wait_for(timeout=20000)
+  assert ga.locator('.recharts-line-curve').count()==2
+  assert gsc.locator('.recharts-line-curve').count()==2
+  assert ga.get_by_text('29 dias reportados',exact=False).count()==2
+  assert ga.locator('.exec-google-totals strong').first.inner_text()==str(sum(r['sessions'] for r in fixture_ga))
+  assert p.locator('.exec-kpi').nth(0).evaluate('(e)=>getComputedStyle(e).borderTopColor')!=p.locator('.exec-kpi').nth(1).evaluate('(e)=>getComputedStyle(e).borderTopColor')
+  if width==390:assert ga.locator('.recharts-surface').first.evaluate('(e)=>getComputedStyle(e).animationName')=='none'
+  for view,selector in [('bar','.recharts-rectangle'),('area','.recharts-area-area'),('line','.recharts-line-curve')]:
+   google.get_by_label('Visualização dos gráficos Google').select_option(view)
+   ga.locator(selector).first.wait_for(timeout=10000)
+   assert p.locator('body').evaluate('(e)=>e.scrollWidth<=innerWidth+1')
+  assert not errs,errs
+  google.screenshot(path=str(out/f'google-fixture-{width}.png'));c.close()
+ chart_fixture=False
  # Route permissions: unauthenticated user, regular member, and a distinct tenant.
  for route in ['/app','/app/engajar','/app/super-admin']:
   c=context(390,False);p=c.new_page();p.goto(base+route);p.wait_for_url('**/login',timeout=15000);c.close()
