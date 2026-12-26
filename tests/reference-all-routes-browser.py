@@ -77,10 +77,15 @@ with sync_playwright() as pw:
     assert family in {'overview','commercial','operations','finance','marketing','intelligence','admin','portal'},(route,family)
     assert (route=='/app')==(family=='overview'),(route,family)
     if family!='overview':
+     expected={'commercial':'#2563b8','operations':'#087f89','finance':'#087a58','marketing':'#7951c8','intelligence':'#a76b13','admin':'#426a85','portal':'#177ca2'}
+     assert p.locator('.app-page').evaluate('(e)=>getComputedStyle(e).getPropertyValue("--module-accent").trim()')==expected[family],(route,family,'module accent')
      head=p.locator('.app-page :is(.auma-page-heading,.atr-reference-heading,.project-directory-intro)').first
      if head.count() and head.is_visible():assert 'gradient' in head.evaluate('(e)=>getComputedStyle(e).backgroundImage'),(route,'module heading')
      kpi=p.locator('.atr-module-kpi').first
      if kpi.count() and kpi.is_visible():assert 'gradient' in kpi.evaluate('(e)=>getComputedStyle(e).backgroundImage'),(route,'native KPI')
+     if p.locator('.atr-module-kpi').count()>1:
+      colors=p.locator('.atr-module-kpi').evaluate_all('(els)=>els.map(e=>getComputedStyle(e).borderTopColor)')
+      assert len(set(colors))>1,(route,'legacy KPI colors',colors)
     assert p.locator('body').evaluate('(e)=>e.scrollWidth<=innerWidth+1'), 'body overflow'
     assert p.locator('#workspace-content').evaluate('(e)=>e.scrollWidth<=e.clientWidth+2'),'main overflow'
     assert p.get_by_text('Não foi possível carregar esta tela',exact=True).count()==0,'error boundary'
