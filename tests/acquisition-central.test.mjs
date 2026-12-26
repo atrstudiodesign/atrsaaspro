@@ -69,3 +69,22 @@ test("exact-host Search Console series is chronological, aggregate only and reje
  const bad={...monitor,channels:{web:{...monitor.channels.web,daily:[...monitor.channels.web.daily,monitor.channels.web.daily[0]]}}};
  assert.deepEqual(buildAcquisitionSummary({site,monitor:bad,now}).search.daily,[]);
 });
+
+import {canReadAssetContext,assetSiteScope,buildScopedAssetSites} from "../supabase/functions/growth-admin-api/acquisition-model.mjs";
+test("asset reports require ATR owner/admin plus CRM and exact asset/client link",()=>{
+ const owner={tenant_id:ATR_TENANT,role:"owner"};
+ assert(canReadAssetContext(owner,true));assert(!canReadAssetContext(owner,false));
+ assert(!canReadAssetContext({...owner,role:"client"},true));assert(!canReadAssetContext({...owner,tenant_id:"other"},true));
+ const clientId="11111111-1111-1111-1111-111111111111";
+ const otherId="22222222-2222-2222-2222-222222222222";
+ assert.equal(assetSiteScope("client","invalid"),null);assert.equal(assetSiteScope("studio"),null);assert.equal(assetSiteScope("saas",clientId),null);
+ const saas={...site,id:"site",client_id:null,domain:"https://saas.atrstudio.com.br/",ga4_property:"554571461",google_data:{host:"saas.atrstudio.com.br",checked_at:"2026-12-01T06:00:00Z",other:"secret",sources:{analytics:{status:"ok",property:"554571461",host:"saas.atrstudio.com.br",period:{start:"2026-11-01",end:"2026-11-30"},sessions:0,views:10,users:2,detail:"secret"}}}};
+ const client={...saas,id:"clientSite",domain:"https://client.test/",client_id:clientId};
+ const rows=[saas,site,client,{...client,id:"other",client_id:otherId},{...saas,id:"foreign",tenant_id:"other"},{...saas,id:"mislinked",client_id:clientId}];
+ const selected=buildScopedAssetSites(ATR_TENANT,assetSiteScope("saas"),rows);
+ assert.equal(selected.length,1);assert.equal(selected[0].id,"site");assert.equal(selected[0].google_data.sources.analytics.sessions,0);assert(!JSON.stringify(selected).includes("secret"));
+ const linked=buildScopedAssetSites(ATR_TENANT,assetSiteScope("client",clientId),rows);
+ assert.deepEqual(linked.map(r=>r.id),["clientSite"]);
+ assert.deepEqual(linked[0].google_data.sources,{}); // report belonged to SaaS, not client host
+ assert.deepEqual(buildScopedAssetSites("other",assetSiteScope("saas"),rows),[]);
+});
