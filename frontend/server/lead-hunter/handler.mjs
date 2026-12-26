@@ -292,6 +292,17 @@ export function createHandler({ env = process.env, fetchImpl = fetch, verify = v
         await rpc('atr_hunter_save_connections',{p_actor:ctx.user.id,p_config:{free_mode:state.safe.free_mode===true,search_provider:state.provider,ai_provider:state.aiProvider,model:state.model,auto_validate:state.safe.auto_validate,auto_ai:state.safe.auto_ai,resend_from_email:state.safe.resend_from_email,resend_from_name:state.safe.resend_from_name,resend_webhook_id:webhookId},p_secrets:{resend_webhook_secret:signingSecret}});
         return res.status(201).json({ok:true,webhook_id:webhookId,endpoint});
       }
+      if (path==='/connections/test-places' && req.method==='POST') {
+        if(body.confirm!==true)fail('Confirme uma consulta de teste do Google Places.',400);
+        await rpc('atr_hunter_claim_search',{p_actor:ctx.user.id,p_product:'connection-test',p_niche:'Teste Places API',p_region:'São Paulo'});
+        const secrets=await connectionSecrets(state,rpc,env);
+        try {
+          await placesSearch({key:secrets.placesKey,niche:'Museu de Arte de São Paulo MASP',region:'São Paulo, Brasil',limit:1,fetchImpl,timeoutMs:10000});
+          return res.status(200).json({ok:true,checked_at:new Date().toISOString(),provider:'places'});
+        } catch(error) {
+          return res.status(200).json({ok:false,provider:'places',status_code:error.statusCode||error.status||502,checked_at:new Date().toISOString(),message:'Confira Places API (New), faturamento e restrição da chave no projeto Google Cloud. A fonte atual foi preservada.'});
+        }
+      }
       if (path==='/connections/test' && req.method==='POST') {
         await rpc('atr_hunter_claim_search',{p_actor:ctx.user.id,p_product:'connection-test',p_niche:'Teste de integração',p_region:'ATR Studio'});
         const secrets=await connectionSecrets(state,rpc,env);
@@ -332,39 +343,22 @@ export function createHandler({ env = process.env, fetchImpl = fetch, verify = v
         if(state.provider==='places'){
           const secrets=await connectionSecrets(state,rpc,env);
           try{
-            result=await placesSearch({key:secrets.placesKey,niche,region,cursor:body.cursor,radiusKm,center,limit:20,fetchImpl});
+            result=await placesSearch({key:secrets.placesKey,niche,region,cursor:body.cursor,radiusKm,center,limit:20,fetchImpl,
+              reserveExtra:async()=>{
+                searchStage='quota';
+                await rpc('atr_hunter_claim_search',{p_actor:ctx.user.id,p_product:product.code,p_niche:niche,p_region:region});
+                searchStage='provider_unavailable';
+              }
+            });
           } catch(error) {
+            // Never silently substitute another paid search. Saved OSM is an explicit option.
+            if(searchStage==='quota')throw error;
             const message=String(error?.providerMessage || error?.message || '');
             const googleBlocked=[401,403].includes(Number(error.statusCode || error.status))
               || /billing|permission_denied|caller does not have permission|request_denied/i.test(message);
-            if(!googleBlocked || !state.safe.ai_ready || !state.gateway_auth) fail(intelligenceError(error),error.statusCode || error.status || 502);
-            try {
-              result=await nativeSearch({provider:'gateway',key:'',gatewayKey:secrets.gatewayKey,model:state.model,product,niche,region,limit:10,fetchImpl});
-              result={...result,fallback_reason:'google_places_unavailable',requested_radius_km:radiusKm};
-            } catch(fallbackError) {
-              fail(intelligenceError(fallbackError),fallbackError.statusCode || fallbackError.status || 502);
-            }
+            fail(googleBlocked?'Google Places recusou a chave (permissão ou faturamento). Confira a chave e Places API (New) no Google Cloud, ou selecione OpenStreetMap nas conexões. Nenhuma outra busca foi acionada.':intelligenceError(error),error.statusCode || error.status || 502);
           }
-          const ranked=[];
-          let analyzed=0,aiUsed=0;
-          for(const candidate of result.candidates || []){
-            let prospect=null,analysisError='';
-            if(candidate.website && candidate.business_status!=='CLOSED_PERMANENTLY' && analyzed<3){
-              analyzed++;
-              try{
-                const rows=await inspectPlace({placeId:candidate.place_id,key:secrets.placesKey,geminiKey:secrets.geminiKey,gatewayKey:secrets.gatewayKey,model:state.model,product,niche,region,fetchImpl});
-                const saved=await importSearchRows(rows);
-                if(saved?.[0]){
-                  const useAi=state.safe.auto_ai&&state.safe.ai_ready&&aiUsed<2;if(useAi)aiUsed++;
-                  prospect=state.safe.auto_validate?await auditRecord(ctx,saved[0],state,useAi):saved[0];
-                  autoImported.push(prospect);
-                  autoAudits.push({id:prospect.id,state:prospect.validation?.state || prospect.data_quality || 'unverified'});
-                }
-              }catch(error){analysisError=text(error.message,240);}
-            }
-            ranked.push({...candidate,...prospectingRank(candidate,prospect,product,niche),analysis_error:analysisError});
-          }
-          result.candidates=ranked.sort((a,b)=>(b.potential_score||0)-(a.potential_score||0));
+          // Google content remains a temporary list in native order; no derived scoring, automatic import, AI or details requests.
         }
         else if (state.provider==='osm') {
           try { result=await osmSearch({product,niche,region,radiusKm,limit:20,fetchImpl}); }
@@ -390,9 +384,9 @@ export function createHandler({ env = process.env, fetchImpl = fetch, verify = v
         if(!product || !product.niches.includes(niche) || !region)fail('Selecione produto, nicho e região.');
         await rpc('atr_hunter_claim_search',{p_actor:ctx.user.id,p_product:product.code,p_niche:niche,p_region:region});
         const secrets=await connectionSecrets(state,rpc,env);
-        let rows;try{rows=await inspectPlace({placeId:body.place_id,key:secrets.placesKey,geminiKey:secrets.geminiKey,gatewayKey:secrets.gatewayKey,model:state.model,product,niche,region,fetchImpl});}catch(error){if(error.status)throw error;fail(intelligenceError(error),502);}
+        let rows;try{rows=await inspectPlace({placeId:body.place_id,key:secrets.placesKey,product,niche,region,fetchImpl});}catch(error){if(error.status)throw error;fail(intelligenceError(error),502);}
         const imported=await rpc('atr_hunter_import',{p_actor:ctx.user.id,p_rows:rows});
-        const results=[];for(const p of imported){try{results.push(await auditRecord(ctx,p,state,state.safe.auto_ai));}catch{results.push({...p,audit_error:'Auditoria pendente. Abra a ficha para validar.'});}}
+        const results=[];for(const p of imported){try{results.push(await auditRecord(ctx,p,state,false));}catch{results.push({...p,audit_error:'Auditoria pendente. Abra a ficha para validar.'});}}
         return res.status(201).json({results});
       }
       if (path==='/audits/batch' && req.method==='POST') {
