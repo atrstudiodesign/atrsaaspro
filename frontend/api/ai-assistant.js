@@ -1,3 +1,4 @@
+const {isOwnerAccount,isAtrAiOwner,ownerAggregateInput}=require("../server/assistant-ai/safe-owner.cjs");
 const BASE = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || "";
 const ANON = process.env.SUPABASE_ANON_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "";
 const SERVICE = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SECRET_KEY || "";
@@ -81,9 +82,10 @@ async function adminInsert(tableName, payload) {
   return Array.isArray(rows) ? rows[0] : rows;
 }
 
-async function assistantAiConfig() {
+async function assistantAiConfig(strict=false) {
   const rows = await supa("/rest/v1/platform_integrations?provider=eq.lead_hunter&select=status,config,secret_refs&limit=1", SERVICE, { method: "GET" }, true);
   const row = rows?.[0] || {};
+  if (strict && (row?.config?.ai_provider!=="gemini" || row?.config?.model!=="gemini-3.5-flash-lite")) return {ready:false};
   const ref = row?.secret_refs?.gemini_api_key;
   if (!ref) return { ready: false, model: null, key: "" };
   const key = await supa("/rest/v1/rpc/read_integration_secret", SERVICE, {
@@ -134,6 +136,27 @@ async function generateAiAnswer(ctx, prompt, d) {
   if (!response.ok) throw Object.assign(new Error(payload?.error?.message || "Gemini não respondeu."), { status: response.status });
   const text = safe(payload?.candidates?.[0]?.content?.parts).map((part) => part?.text || "").join("\n").trim();
   return text || null;
+}
+
+async function generateOwnerAiAdvice(ctx,prompt,d) {
+  if (!isAtrAiOwner(ctx)) return null;
+  const input=ownerAggregateInput(prompt,d);
+  if(!input) return null;
+  const cfg=await assistantAiConfig(true);
+  if(!cfg.ready) return null;
+  for(const [suffix,limit,seconds] of [["minute",1,60],["hour",5,3600]]) {
+    const granted=await supa("/rest/v1/rpc/api_rate_allow",SERVICE,{method:"POST",body:JSON.stringify({p_bucket_key:"assistant-owner:"+ctx.tid+":"+ctx.user.id+":"+suffix,p_max_hits:limit,p_window_seconds:seconds})},true);
+    if(granted!==true) return null;
+  }
+  const response=await fetch("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent",{
+    method:"POST",redirect:"error",signal:AbortSignal.timeout(15000),
+    headers:{"Content-Type":"application/json","x-goog-api-key":cfg.key},
+    body:JSON.stringify({systemInstruction:{parts:[{text:"Responda em português com até três sugestões gerais operacionais baseadas apenas no tema e contagens fornecidos. Não infira dados, valores, riscos específicos ou eficácia. Não execute ações nem solicite dados pessoais."}]},contents:[{role:"user",parts:[{text:JSON.stringify(input)}]}],generationConfig:{temperature:0.2,maxOutputTokens:500,thinkingConfig:{thinkingLevel:"MINIMAL"}}})
+  });
+  if(!response.ok) throw new Error("IA indisponível");
+  const payload=await response.json();
+  const advice=safe(payload?.candidates?.[0]?.content?.parts).filter(x=>!x?.thought).map(x=>x?.text||"").join("\n").trim();
+  return advice?{advice,model:cfg.model}:null;
 }
 
 async function ensureThread(ctx, threadId, prompt) {
@@ -421,7 +444,7 @@ module.exports = async function handler(req,res){
     }
     if(req.method==="GET"&&path==="briefing"){
       const d=await contextData(ctx), attention=attentionCenter(d);
-      return json(res,200,{attention,summary:executiveSummary(ctx,d),generated_at:new Date().toISOString()});
+      return json(res,200,{attention,owner_ai_manual:isAtrAiOwner(ctx),summary:executiveSummary(ctx,d),generated_at:new Date().toISOString()});
     }
     if(req.method==="POST"&&path==="threads"){
       const body=req.body||{};
@@ -465,7 +488,18 @@ module.exports = async function handler(req,res){
         }else{
           const d=await contextData(ctx);
           const deterministic=answerPrompt(ctx,prompt,d);
-          try {
+          if(isOwnerAccount(ctx)){
+            responseText=deterministic;
+            let provider="deterministic";
+            if(body.use_ai===true && isAtrAiOwner(ctx)){
+              try {
+                const result=await generateOwnerAiAdvice(ctx,prompt,d);
+                if(result){responseText+= "\n\n**Gemini · sugestões gerais com dados agregados**\n"+result.advice; provider=result.model;}
+                else responseText+="\n\nIA opcional não utilizada: tema não suportado, configuração indisponível ou limite atingido.";
+              } catch {responseText+="\n\nIA opcional indisponível; a análise local foi preservada.";}
+            }
+            await audit(ctx,thread.id,"prompt","success",{prompt},{provider});
+          }else try {
             responseText=(await generateAiAnswer(ctx,prompt,d)) || deterministic;
             await audit(ctx,thread.id,"prompt","success",{prompt},{provider:responseText===deterministic?"deterministic":"gemini",modules:Object.entries(d).filter(([,v])=>Array.isArray(v)&&v.length).map(([k])=>k)});
           } catch (aiError) {
