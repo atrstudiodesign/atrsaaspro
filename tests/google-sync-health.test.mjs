@@ -1,7 +1,7 @@
 import {test} from "node:test";
 import assert from "node:assert/strict";
 import {freshness,collectionHealth,businessLocationInput,confirmedMetric} from "../frontend/src/features/google-actions/sync-health.mjs";
-import {collectionStamp} from "../supabase/functions/google-insights/collection-status.mjs";
+import {collectionStamp,dailyRunStatus} from "../supabase/functions/google-insights/collection-status.mjs";
 import {snapshotMetrics} from "../frontend/src/features/operations-dashboard/model.js";
 import {marketingSnapshot} from "../supabase/functions/google-insights/agency-marketing.mjs";
 const now=Date.parse("2026-12-26T16:45:00Z"),synced_at="2026-12-26T16:39:09Z";
@@ -37,4 +37,12 @@ test("only canonical business profile IDs are accepted, not Maps URLs or arbitra
  assert.equal(businessLocationInput("locations/123"),"locations/123");
  assert.equal(businessLocationInput("https://google.com/maps/123"),"");
  assert.equal(businessLocationInput("locations/123/../456"),"");
+});
+
+test("source-specific worker failures surface without classifying successful sources as failed",()=>{
+ const run={status:"failed",message:"Executor diário — search_console: ok; analytics: OAuth indisponível; ads: consulta não confirmada",completed_at:synced_at};
+ assert.deepEqual(dailyRunStatus("analytics",run),{status:"oauth_error",completed_at:synced_at});
+ assert.deepEqual(dailyRunStatus("search_console",run),{status:"ok",completed_at:synced_at});
+ assert.equal(dailyRunStatus("business_profile",run),null);
+ assert.equal(collectionHealth("ads",{configured:true,ready:true,last_attempt:dailyRunStatus("ads",run)},now).label,"Última tentativa de coleta não confirmada");
 });
