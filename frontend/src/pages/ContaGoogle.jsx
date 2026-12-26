@@ -146,6 +146,7 @@ function GoogleAccountScope({embedded=false,onUpdated}={}){
       return <article key={key} className="rounded-md border border-border p-3"><strong>{title}</strong>
        <p className={"mt-1 font-semibold "+(h.state==="warning"?"text-amber-600 dark:text-amber-300":h.state==="ok"?"text-primary":"text-muted-foreground")}>{h.label}</p>
        <p className="break-all mt-1 text-muted-foreground">Vínculo: {x?.property_id||x?.location_id||"Não confirmado"}</p>
+       {x?.last_attempt&&<p>Última tentativa do executor: {collectedLabel(x.last_attempt.completed_at)}</p>}
        {c&&<><p>Coleta: {collectedLabel(c.synced_at)}</p><p>Janela solicitada: {periodLabel({start:c.period_start,end:c.period_end})}</p><p>Último dia reportado: {dayLabel(c.reported_through)}</p>{Number.isInteger(c.daily_count)&&<p>{c.daily_count} dias com linhas reportadas.</p>}</>}
       </article>;
     })}</div>
