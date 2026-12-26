@@ -48,6 +48,7 @@ export const ATR_TENANT="d400a7f3-caa7-49f8-821d-0ead9302612b";
 export const acquisitionAssets=[
   ["studio","ATR Studio"],["saas","ATR SaaS Pro"],["adega","Adega Pro"],["bella","Bella PDV Pro"],["os","ATR OS"],["client","Cliente"],["google","Conta Google vinculada"]
 ];
+export const ownAcquisitionContext = user => (user?.tenant_id||user?.tenant?.id)===ATR_TENANT&&["owner","admin"].includes(user?.role)&&(user?.is_super_admin===true||user?.effective_permissions?.["crm.read"]===true);
 export const acquisitionScope = (tenant,selected,canReadClients) => tenant!==ATR_TENANT ? "google" :
   acquisitionAssets.some(([key])=>key===selected)&&(selected!=="client"||canReadClients) ? selected : "studio";
 export const hostScopedSearch = (search,requested) => {
@@ -97,9 +98,11 @@ export function meanDailyActiveUsers(daily) {
 }
 
 export const productDomains={saas:"https://saas.atrstudio.com.br/",adega:"https://adegapro.vercel.app/",bella:"https://bellapdvpro.vercel.app/"};
+const internalHosts=new Set([...Object.values(productDomains),"https://atrstudio.com.br/","https://os.atrstudio.com.br/"].map(v=>new URL(v).hostname));
+const clientHostAllowed=value=>{try{const host=new URL(value).hostname;return !internalHosts.has(host)&&!internalHosts.has(host.replace(/^www\./,""));}catch{return false;}};
 export function assetSites(rows,tenant,asset,clientId){
   if(tenant!==ATR_TENANT||!Array.isArray(rows))return [];
-  return rows.filter(site=>site?.tenant_id===tenant&&(asset==="client"&&clientId?site.client_id===clientId:
+  return rows.filter(site=>site?.tenant_id===tenant&&(asset==="client"&&clientId?site.client_id===clientId&&clientHostAllowed(site.domain):
       Object.hasOwn(productDomains,asset)&&site.domain===productDomains[asset]&&!site.client_id));
 }
 export function verifiedSiteReport(site,kind){
