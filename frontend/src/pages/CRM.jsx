@@ -1,3 +1,4 @@
+import EvidenceBreakdown from "@/features/premium-workspace/EvidenceBreakdown";
 import {AgencyWorkspace} from "@/features/agency-pilot/AgencyWorkspace";
 import {agencyPilotEnabled} from "@/features/agency-pilot/AgencyPilot";
 import { useSearchParams } from "react-router-dom";
@@ -76,9 +77,7 @@ function CRMForScope(){
     description="Resumo dos registros filtrados pela busca. Valor do pipeline não equivale a receita recebida."
     cards={[...(pilot?[]:[["Pipeline em aberto",sources.pipeline?brlFull(pipeline.open):null],["Vendas registradas",sources.pipeline?brlFull(pipeline.won):null]]),["Leads qualificados",sources.leads?filteredLeads.filter(l=>l.status==="qualificado").length:null],["Propostas formais",sources.propostas?filteredProposals.length:null]]}>
     <div className="atr-crm-overview" data-testid="crm-live-overview">
-      <section className="atr-ops-box" aria-label="Oportunidades por etapa"><h3>Oportunidades por etapa</h3><small>Quantidade no funil comercial, inclusive negócios perdidos.</small>
-        {loading||!sources.pipeline||!filteredOpps.length?<p className="mt-2">{panelEmpty("pipeline","Nenhuma oportunidade neste filtro.")}</p>:<ul>{pipeline.stages.map(x=><li key={x.id}><span>{x.label}</span><strong>{x.count}</strong><span className="atr-crm-track" aria-hidden="true"><span style={{width:(x.count/filteredOpps.length*100)+"%"}}/></span></li>)}</ul>}
-      </section>
+      <EvidenceBreakdown title="Oportunidades por etapa" description="Quantidade no funil comercial, inclusive negócios perdidos e etapas não classificadas." source="CRM · oportunidades filtradas pela busca" confirmed={!loading&&sources.pipeline===true} allowDonut initialView="donut" values={[...pipeline.stages.map(x=>[x.label,x.count]),...(filteredOpps.length>pipeline.stages.reduce((sum,x)=>sum+x.count,0)?[["Sem etapa reconhecida",filteredOpps.length-pipeline.stages.reduce((sum,x)=>sum+x.count,0)]]:[])]}/>
       <section className="atr-ops-box" aria-label="Próximas propostas"><h3>Propostas com validade próxima</h3><small>Propostas ainda abertas, ordenadas pelo vencimento.</small>
         {loading||!sources.propostas?<p className="mt-2">{panelEmpty("propostas","Sem propostas.")}</p>:<><ul>{upcoming.map(p=><li key={p.id}><span>{p.title}</span><time dateTime={p.valid_until}>{p.valid_until.split("-").reverse().join("/")}</time></li>)}</ul>{!upcoming.length&&<p>Nenhuma proposta com validade próxima neste filtro.</p>}<button type="button" onClick={()=>setTab("propostas")} className="atr-ops-link mt-3">Ver propostas</button></>}
       </section>
