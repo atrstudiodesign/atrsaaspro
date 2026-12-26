@@ -127,17 +127,17 @@ test('Places search is transient, bounded, paginated and uses header-only creden
  assert.deepEqual(result.rows,[]);assert.equal(result.candidates.length,1);assert.equal(result.next_cursor,'page2');assert.equal(result.candidates[0].attributions[0].provider,'Fornecedor');assert.equal(result.candidates[0].rating,4.6);assert.equal(result.candidates[0].review_count,123);assert.equal(result.candidates[0].phone,'+55 11 99999-9999');
 });
 test('Places radius reuses the city center and enforces the requested distance server-side',async()=>{
- let calls=0;
- const result=await placesSearch({key:'secret-places-fixture',niche:'Adegas',region:'São Paulo',radiusKm:10,fetchImpl:async(url,options={})=>{
+ let calls=0,reservations=0;
+ const result=await placesSearch({key:'secret-places-fixture',niche:'Adegas',region:'São Paulo',radiusKm:10,reserveExtra:async()=>{assert.equal(calls,1);reservations++;},fetchImpl:async(url,options={})=>{
   calls++;
-  if(calls===1){assert.equal(url.startsWith('https://maps.googleapis.com/maps/api/geocode/json?'),true);assert.equal(url.includes('secret-places-fixture'),true);return{ok:true,json:async()=>({status:'OK',results:[{geometry:{location:{lat:-23.55052,lng:-46.633308}}}]})};}
+  if(calls===1){assert.equal(url,'https://places.googleapis.com/v1/places:searchText');assert.equal(url.includes('secret-places-fixture'),false);assert.equal(options.headers['X-Goog-Api-Key'],'secret-places-fixture');assert.equal(options.headers['X-Goog-FieldMask'],'places.location');return{ok:true,json:async()=>({places:[{location:{latitude:-23.55052,longitude:-46.633308}}]})};}
   const body=JSON.parse(options.body);assert.equal(body.textQuery,'Adegas');assert.ok(body.locationRestriction?.rectangle?.low);assert.ok(body.locationRestriction?.rectangle?.high);assert.equal(body.locationBias,undefined);
   return{ok:true,json:async()=>({places:[
    {id:'inside',displayName:{text:'Dentro'},formattedAddress:'Centro',location:{latitude:-23.56,longitude:-46.64}},
    {id:'outside',displayName:{text:'Fora'},formattedAddress:'Longe',location:{latitude:-23.75,longitude:-46.85}}
   ]})};
  }});
- assert.equal(calls,2);assert.equal(result.radius_km,10);assert.deepEqual(result.center,{latitude:-23.55052,longitude:-46.633308});
+ assert.equal(calls,2);assert.equal(reservations,1);assert.equal(result.radius_km,10);assert.deepEqual(result.center,{latitude:-23.55052,longitude:-46.633308});
  assert.equal(result.candidates.length,1);assert.equal(result.candidates[0].place_id,'inside');assert.ok(result.candidates[0].distance_km<10);
 });
 test('structured business identity and geo are extracted for persistent leads',()=>{
@@ -214,4 +214,15 @@ test('AI receives only scoped technical signals, not lead identifiers or raw evi
   assert.equal(prompt.evidence[0].signals.emails_count,1);assert.equal(prompt.evidence[0].signals.gtm_observed,true);assert.equal(prompt.checks[0].evidence_ids[0],'e1');
   return{output:{summary:'Resumo',findings:[],recommendations:[],limitations:[]}};
  }});
+});
+
+test('radius does not issue second Places request when daily allowance is exhausted',async()=>{
+ let calls=0;
+ await assert.rejects(placesSearch({key:'fixture',niche:'Adegas',region:'Lisboa, Portugal',radiusKm:10,reserveExtra:async()=>{throw Object.assign(new Error('daily limit'),{status:429});},fetchImpl:async()=>{calls++;return{ok:true,json:async()=>({places:[{location:{latitude:38.7,longitude:-9.1}}]})};}}),{status:429});
+ assert.equal(calls,1);
+});
+test('place inspection with inconclusive website never invokes paid extraction or gateway',async()=>{
+ let generated=false;
+ await assert.rejects(inspectPlace({placeId:'ChIJfixture',key:'fixture',geminiKey:'gemini-fixture',gatewayKey:'gateway-fixture',model:'gemini-3.5-flash-lite',product:{code:'adegapro'},niche:'Adegas',region:'Lisboa',fetchImpl:async()=>({ok:true,json:async()=>({websiteUri:'https://example.com/'})}),readPage:async()=>({title:'Home',businessName:'',url:'https://example.com/'}),generate:async()=>{generated=true;throw Error('must not call');}}),/fonte independente/);
+ assert.equal(generated,false);
 });
