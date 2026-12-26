@@ -222,7 +222,7 @@ export default function OperationsDashboard(){
       </div>}
     </section>
     <DashboardLauncher />
-    {marketing && <Box aria-label="Contexto dos indicadores">
+    {marketing && <Box id="central-aquisicao" tabIndex={-1} aria-label="Contexto dos indicadores">
       <header className="flex flex-wrap items-center justify-between gap-3">
         <div><h2 className="font-display text-lg font-semibold">Contexto de aquisição</h2><p className="text-xs text-muted-foreground">O resumo operacional acima é da empresa ativa. Os indicadores abaixo têm fonte e escopo próprios.</p></div>
         {isAtr?<label className="text-xs font-medium">Ativo <select className="ml-2 rounded-md border border-border bg-background p-2 text-sm" aria-label="Ativo dos indicadores" value={scope} onChange={e=>setAsset(e.target.value)}>{acquisitionAssets.filter(([key])=>key!=="client"||allowed("clients.read")).map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label>:<span className="text-sm font-semibold">{user?.tenant?.name||user?.tenant_name||"Empresa ativa"} · Conta Google</span>}
