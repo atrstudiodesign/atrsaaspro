@@ -44,6 +44,7 @@ function statusText(data, snap, id, history) {
   const current=collectionHealth(id,data.data?.sources?.[id]);
   if(current.state==="warning")return [current.label,"warn"];
   if(!snap) return ["Sem dados no período","muted"];
+  if(current.state==="info")return ["Dados parciais","warn"];
   if(Array.isArray(snap.metrics?.daily)&&snap.metrics.daily.length===0)return ["API sem linhas confirmadas","warn"];
   if(id==="ads"&&!snap.metrics?.currency)return ["Moeda não confirmada","warn"];
   if(freshness(snap.synced_at)!=="fresh")return ["Coleta atrasada ou não confirmada","warn"];
