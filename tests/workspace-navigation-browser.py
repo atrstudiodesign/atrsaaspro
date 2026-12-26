@@ -37,7 +37,7 @@ with sync_playwright() as pw:
                 if url.path=="/api/lead-hunter" and path=="/access":
                     route.fulfill(json={"allowed":True}); return
                 if path=="/projects":
-                    route.fulfill(json=[{"id":"synthetic-project","name":"Projeto sintético"}]); return
+                    route.fulfill(json=[{"id":"synthetic-project","name":"Projeto sintético","tenant_id":profile["tenant_id"],"status":"planejamento"}]); return
                 route.fulfill(json=[])
             context=browser.new_context(viewport={"width":width,"height":844 if width==390 else 900},service_workers="block")
             context.add_init_script("sessionStorage.setItem('atr_saas_session',JSON.stringify({access_token:'synthetic-only',expires_at:4102444800}));")
@@ -63,11 +63,12 @@ with sync_playwright() as pw:
                 page.get_by_test_id("mobile-close-menu").click()
                 assert not page.get_by_test_id("app-sidebar").is_visible()
             assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+            page.get_by_text("Projeto sintético", exact=True).first.wait_for()
             calls.clear()
             page.get_by_role("button",name="Busca global",exact=True).click()
             page.locator("dialog[open]").wait_for()
             page.get_by_label("Busca global no espaço de trabalho").fill("Projeto sintético")
-            page.get_by_role("button",name="Projeto sintético",exact=False).wait_for()
+            page.locator("dialog[open]").get_by_role("button",name="Projeto sintético",exact=False).wait_for()
             if profile is member:
                 assert "/finance" not in calls and "/clients" not in calls and "/proposals" not in calls and "/tasks" not in calls,calls
             page.keyboard.press("Escape")
