@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { amount, dailyDate, findSnapshot, inPeriod, meanDailyActiveUsers, periodDays, snapshotMetrics, orderedDaily, snapshotCoverage, hostScopedSearch, acquisitionScope, assetSites, verifiedSiteReport, ATR_TENANT, fullPeriod, collectedLabel } from "../frontend/src/features/operations-dashboard/model.js";
+import { amount, dailyDate, findSnapshot, inPeriod, meanDailyActiveUsers, periodDays, snapshotMetrics, orderedDaily, snapshotCoverage, hostScopedSearch, acquisitionScope, ownAcquisitionContext, assetSites, verifiedSiteReport, ATR_TENANT, fullPeriod, collectedLabel } from "../frontend/src/features/operations-dashboard/model.js";
 
 const period = { start:"2026-11-24",end:"2026-11-30" };
 const analytics = {source:"analytics",property_id:"123",period_start:"2026-11-01",period_end:"2026-11-30",metrics:{status:"ok",sessions:300,users:50,daily:[{date:"20261123",sessions:30},{date:"20261129",sessions:4},{date:"20261130",sessions:0}]}};
@@ -76,9 +76,12 @@ test("scope only ATR own assets or explicitly linked clients; never infer from p
   const other={...client,tenant_id:"other"};
   const sites=[studio,saas,client,other,{...saas,client_id:"a"}];
   assert.equal(acquisitionScope("other","studio",true),"google");
+  assert.equal(ownAcquisitionContext({tenant_id:ATR_TENANT,role:"client",is_super_admin:false,effective_permissions:{"crm.read":true}}),false);
+  assert.equal(ownAcquisitionContext({tenant_id:"other",role:"admin",is_super_admin:true}),false);
+  assert.equal(ownAcquisitionContext({tenant_id:ATR_TENANT,role:"owner",effective_permissions:{"crm.read":true}}),true);
   assert.equal(acquisitionScope(ATR_TENANT,"client",false),"studio");
   assert.deepEqual(assetSites(sites,ATR_TENANT,"saas"),[saas]);
-  assert.deepEqual(assetSites(sites,ATR_TENANT,"client","a"),[client,sites[4]]);
+  assert.deepEqual(assetSites(sites,ATR_TENANT,"client","a"),[client]);
   assert.deepEqual(assetSites(sites,ATR_TENANT,"client","b"),[]);
   assert.deepEqual(assetSites(sites,"other","client","a"),[]);
   const report={property:"554571461",host:"saas.atrstudio.com.br",period,status:"ok",sessions:0};
