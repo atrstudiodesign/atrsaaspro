@@ -103,12 +103,12 @@ function mockServer(overrides = {}) {
     if (url.endsWith('/auth/v1/user')) return Response.json({ id: actor });
     if (url.includes('/profiles?')) return Response.json([overrides.profile || profile]);
     if (url.includes('/atr_hunter_config?')) return Response.json([config]);
-    if (url.includes('/platform_integrations?')) return Response.json([]);
+    if (url.includes('/platform_integrations?')) return Response.json(overrides.integrations || []);
     if (url.includes('/atr_hunter_prospects?')) return Response.json([]);
     if (overrides.fetchImpl) return overrides.fetchImpl(url, init);
     throw new Error(`Unexpected test request ${url}`);
   };
-  return { calls, handler: createHandler({ env: { SUPABASE_URL: 'https://database.example', SUPABASE_SERVICE_ROLE_KEY: 'test-service' }, fetchImpl }) };
+  return { calls, handler: createHandler({ env: { SUPABASE_URL: 'https://database.example', SUPABASE_SERVICE_ROLE_KEY: 'test-service', ...overrides.env }, fetchImpl, nativeSearch:overrides.nativeSearch }) };
 }
 test('anonymous API callers are denied before database configuration is consulted', async () => {
   const res = response(); await createHandler({ env: {}, fetchImpl: () => { throw new Error('Must not fetch'); } })({ method: 'GET', url: '/api/lead-hunter?path=/prospects', headers: {} }, res);
@@ -257,4 +257,25 @@ test('search distinguishes previously stored fichas using a tenant-scoped lookup
   assert.equal(res.code,200);
   assert.equal(res.data.previously_saved,1);
   assert.equal(res.data.results.length,1);
+});
+
+test('Google 403 fails explicitly without fallback or automatic import',async()=>{
+ let attempted=0, fallback=0;
+ const {handler,calls}=mockServer({env:{GOOGLE_PLACES_API_KEY:'fixture',GEMINI_API_KEY:'gemini-fixture',AI_GATEWAY_API_KEY:'gateway-fixture'},integrations:[{config:{search_provider:'places',ai_provider:'gemini',model:'gemini-3.5-flash-lite',auto_ai:false}}],nativeSearch:async()=>{fallback++;throw Error('must not invoke alternate provider');},fetchImpl:async(url)=>{
+  if(url.includes('/rpc/atr_hunter_claim_search'))return Response.json(null);
+  if(url==='https://places.googleapis.com/v1/places:searchText'){attempted++;return Response.json({error:{message:'The caller does not have permission'}},{status:403});}
+  throw Error('unexpected fixture request');
+ }});
+ const res=response();await handler({method:'POST',url:'/api/lead-hunter?path=/search',headers:{authorization:'Bearer test'},body:JSON.stringify({product_code:'adegapro',niche:'Adegas',region:'SP'})},res);
+ assert.equal(res.code,403);assert.equal(attempted,1);assert.equal(fallback,0);assert.match(res.data.error,/OpenStreetMap/);assert.equal(calls.some(x=>x.url.includes('/rpc/atr_hunter_import')),false);
+});
+test('Google results remain transient; no automatic details, import, or AI',async()=>{
+ let attempted=0;
+ const {handler,calls}=mockServer({env:{GOOGLE_PLACES_API_KEY:'fixture',GEMINI_API_KEY:'gemini-fixture'},integrations:[{config:{search_provider:'places',ai_provider:'gemini',model:'gemini-3.5-flash-lite',auto_validate:true,auto_ai:true}}],fetchImpl:async(url)=>{
+  if(url.includes('/rpc/atr_hunter_claim_search'))return Response.json(null);
+  if(url==='https://places.googleapis.com/v1/places:searchText'){attempted++;return Response.json({places:[{id:'fixture-abcd',displayName:{text:'Fixture'},websiteUri:'https://example.com',businessStatus:'OPERATIONAL'}]});}
+  throw Error('unexpected fixture request');
+ }});
+ const res=response();await handler({method:'POST',url:'/api/lead-hunter?path=/search',headers:{authorization:'Bearer test'},body:JSON.stringify({product_code:'adegapro',niche:'Adegas',region:'SP'})},res);
+ assert.equal(res.code,200);assert.equal(attempted,1);assert.deepEqual(res.data.results,[]);assert.equal(res.data.candidates.length,1);assert.equal(calls.some(x=>x.url.includes('/rpc/atr_hunter_import')),false);
 });

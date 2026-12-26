@@ -247,26 +247,28 @@ function radiusBounds(center,radiusKm){
   };
 }
 async function placesCenter({key,region,fetchImpl,timeoutMs}){
-  const endpoint='https://maps.googleapis.com/maps/api/geocode/json?address='+encodeURIComponent(region)+
-    '&language=pt-BR&region=br&key='+encodeURIComponent(key);
-  const response=await fetchImpl(endpoint,{redirect:'error',signal:AbortSignal.timeout(timeoutMs)});
-  if(!response.ok){throw Object.assign(new Error('Geocoding request failed'),{statusCode:response.status});}
-  const data=await response.json();
-  if(data.status!=='OK'){
-    const providerMessage=String(data.error_message||data.status||'Geocoding request failed').slice(0,500);
-    throw Object.assign(new Error(providerMessage),{statusCode:data.status==='REQUEST_DENIED'?403:422,providerMessage});
-  }
-  const loc=data.results?.[0]?.geometry?.location;
-  if(!Number.isFinite(loc?.lat)||!Number.isFinite(loc?.lng)) fail('Não foi possível localizar o centro da cidade informada.',422);
-  return {latitude:loc.lat,longitude:loc.lng};
+  const response=await fetchImpl('https://places.googleapis.com/v1/places:searchText',{
+    method:'POST',redirect:'error',signal:AbortSignal.timeout(timeoutMs),
+    headers:{'Content-Type':'application/json','X-Goog-Api-Key':key,'X-Goog-FieldMask':'places.location'},
+    body:JSON.stringify({textQuery:region,languageCode:'pt-BR',pageSize:1})
+  });
+  if(!response.ok)throw Object.assign(new Error('Places city center unavailable'),{statusCode:response.status});
+  const data=await response.json(), loc=data.places?.[0]?.location;
+  if(!Number.isFinite(loc?.latitude)||!Number.isFinite(loc?.longitude))fail('Não foi possível localizar o centro da cidade informada.',422);
+  return {latitude:loc.latitude,longitude:loc.longitude};
 }
 // Places results are transient UI data, never passed to atr_hunter_import or the model.
-export async function placesSearch({key,niche,region,cursor='',limit=20,radiusKm=0,center=null,fetchImpl=fetch,timeoutMs=20000}) {
+export async function placesSearch({key,niche,region,cursor='',limit=20,radiusKm=0,center=null,fetchImpl=fetch,timeoutMs=20000,reserveExtra=null}) {
   if(!key)fail('Configure sua chave do Google Maps Platform no painel de conexões.',503);
   const radius=[0,5,10,25,50].includes(Number(radiusKm))?Number(radiusKm):0;
-  const searchCenter=radius?(center&&Number.isFinite(center.latitude)&&Number.isFinite(center.longitude)?center:await placesCenter({key,region,fetchImpl,timeoutMs})):null;
+  const hasCenter=Boolean(center&&Number.isFinite(center.latitude)&&Number.isFinite(center.longitude));
+  const lookupCenter=radius>0&&!hasCenter;
+  if(lookupCenter&&typeof reserveExtra!=='function')fail('Controle de cota para busca por raio indisponível.',503);
+  // First lookup uses the caller's existing quota. Reserve the next paid request separately.
+  const searchCenter=radius?(hasCenter?center:await placesCenter({key,region,fetchImpl,timeoutMs})):null;
+  if(lookupCenter)await reserveExtra();
   const restriction=radius?{locationRestriction:{rectangle:radiusBounds(searchCenter,radius)}}:{};
-  const payload={textQuery:radius?niche:(niche+' em '+region),languageCode:'pt-BR',regionCode:'BR',pageSize:Math.min(20,Math.max(1,limit)),...(cursor?{pageToken:text(cursor,2048)}:{}),...restriction};
+  const payload={textQuery:radius?niche:(niche+' em '+region),languageCode:'pt-BR',pageSize:Math.min(20,Math.max(1,limit)),...(cursor?{pageToken:text(cursor,2048)}:{}),...restriction};
   const response=await fetchImpl('https://places.googleapis.com/v1/places:searchText',{
     method:'POST',redirect:'error',signal:AbortSignal.timeout(timeoutMs),
     headers:{'Content-Type':'application/json','X-Goog-Api-Key':key,'X-Goog-FieldMask':'places.id,places.displayName,places.formattedAddress,places.googleMapsUri,places.websiteUri,places.businessStatus,places.attributions,places.location,places.nationalPhoneNumber,places.internationalPhoneNumber,places.rating,places.userRatingCount,places.types,places.primaryType,nextPageToken'},
@@ -319,21 +321,7 @@ export async function inspectPlace({placeId,key,geminiKey,gatewayKey='',model,pr
         address:'',
         ...(page.geo?{latitude:page.geo.latitude,longitude:page.geo.longitude}:{})
       },product.code,niche,region,'company_website')];
-    }catch{/* fall through to AI extraction only when deterministic source facts are insufficient */}
+    }catch{/* request independent verification rather than paid automatic AI */}
   }
-  const sources=[{url:page.url,title:page.title,excerpts:[page.visible.slice(0,20000)]}];
-  const fakeFetch=async()=>({ok:true,json:async()=>({results:sources.map(s=>({url:s.url,title:s.title,content:s.excerpts.join(' ')}))})});
-  let result;
-  if(geminiKey){
-    try {
-      result=await sourceSearch({provider:'tavily',key:'independent-page',gatewayKey:'',model,product,niche,region,limit:1,client:geminiClient(geminiKey),generate,fetchImpl:fakeFetch});
-    } catch {
-      result=null;
-    }
-  }
-  if(!result?.rows?.length){
-    result=await sourceSearch({provider:'tavily',key:'independent-page',gatewayKey,model:FALLBACK_GATEWAY_MODEL,product,niche,region,limit:1,client:gatewayClient(gatewayKey),generate,fetchImpl:fakeFetch});
-  }
-  if(!result.rows.length)fail('O site não forneceu uma identidade empresarial verificável. Confira uma fonte independente.',422);
-  return result.rows.map(row=>({...row,provider:'company_website',...(page.geo?{latitude:page.geo.latitude,longitude:page.geo.longitude}:{})}));
+  fail('O site não forneceu uma identidade empresarial verificável. Confira uma fonte independente ou cadastre a ficha manualmente; a IA não foi acionada.',422);
 }
