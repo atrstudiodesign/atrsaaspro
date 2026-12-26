@@ -1,6 +1,7 @@
 import { ModuleOverview } from "@/features/module-overviews/ModuleOverview";
 import "@/features/clients/portfolio.css";
 import { clientKind, clientTags, hasClientContact, matchesClientRecord, paginateClients, selectClients, summarizeClients } from "@/features/clients/portfolio.mjs";
+import { confirmedClientLink, duplicateClientIdentity, linkCounts, tenantRows } from "@/features/clients/identity.mjs";
 import ClientBilling from "@/components/ClientBilling";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -47,6 +48,16 @@ function ClientDirectory({user}) {
   const { state } = useLocation();
   const [items, setItems] = useState([]);
   const [source,setSource]=useState("loading");
+  const [linkReview,setLinkReview]=useState({projects:null,seo:null,hosting:null}),[linkReviewLoading,setLinkReviewLoading]=useState(true);
+  const linkReviewRequest=useRef(0);
+  const refreshLinkReview=async()=>{
+    const token=++linkReviewRequest.current;setLinkReviewLoading(true);
+    const result=await Promise.allSettled([http.get("/projects"),http.get("/growth/seo-sites"),http.get("/hosting")]);
+    if(token!==linkReviewRequest.current)return;
+    const counts=result.map(entry=>entry.status==="fulfilled"?linkCounts(entry.value?.data,user?.tenant_id):null);
+    setLinkReview({projects:counts[0],seo:counts[1],hosting:counts[2]});setLinkReviewLoading(false);
+  };
+  useEffect(()=>{refreshLinkReview();return()=>{linkReviewRequest.current++}},[]);
   const [page,setPage]=useState(1);
   const resultsHeading=useRef(null);
   const [kindFilter,setKindFilter]=useState(""),[contactFilter,setContactFilter]=useState(""),[sort,setSort]=useState("name");
@@ -79,8 +90,8 @@ function ClientDirectory({user}) {
     setSource("loading");
     try {
       const {data}=await http.get("/clients");
-      if(!Array.isArray(data)) throw new Error("Resposta inválida");
-      if(version===requests.current.clients){setItems(data);setSource("ready");}
+      if(!Array.isArray(data)||data.some(row=>row.tenant_id!==user?.tenant_id)) throw new Error("Resposta inválida");
+      if(version===requests.current.clients){setItems(tenantRows(data,user?.tenant_id));setSource("ready");}
     }catch(err){
       if(version!==requests.current.clients)return;
       setItems([]);setSource("error");
@@ -103,6 +114,8 @@ function ClientDirectory({user}) {
   const changePage=next=>{setPage(next);resultsHeading.current?.focus();};
   const metrics=useMemo(()=>summarizeClients(items),[items]);
   const metric=value=>source==="ready"?value:null;
+  const duplicateMatches=useMemo(()=>duplicateClientIdentity(f.form,items,user?.tenant_id,editingId),[f.form,items,user?.tenant_id,editingId]);
+  const linkableVercel=(project)=>project.tenant_id===user?.tenant_id&&((!project.client_id&&project.assignment_status==="unassigned"&&!project.suspension_allowed)||(project.client_id===editingId&&project.assignment_status==="client_exclusive"));
   const clearFilters=()=>{setPage(1);setQuery("");setKindFilter("");setContactFilter("");setSort("name");};
   const kindLabels={company:"Empresa",person:"Pessoa física",unknown:"Tipo não informado"};
   const setNiche = (key) => (event) => f.setForm((state) => ({ ...state, niche_data: { ...(state.niche_data || {}), [key]: event.target.value } }));
@@ -118,14 +131,14 @@ function ClientDirectory({user}) {
   const openCreate = () => { setEditingId(null); f.reset(); setOpen(true); };
   const openEdit = (client) => {
     setEditingId(client.id);
-    f.setForm({kind: client.kind || "company", name: client.name || "", legal_name: client.legal_name || "", tax_id: client.tax_id || "", email: client.email || "", phone: client.phone || "", whatsapp: client.whatsapp || "", tags: normalizeClientTags(client.tags), notes: client.notes || "", address: {street:"",number:"",district:"",city:"",state:"",zip:"",country:"Brasil",...normalizeClientAddress(client.address)}, niche_data: client.niche_data || {}});
+    f.setForm({kind: client.kind || "company", name: client.name || "", legal_name: client.legal_name || "", tax_id: client.tax_id || "", email: client.email || "", phone: client.phone || "", whatsapp: client.whatsapp || "", tags: normalizeClientTags(client.tags), notes: client.notes || "", address: {street:"",number:"",district:"",city:"",state:"",zip:"",country:"",...normalizeClientAddress(client.address)}, niche_data: client.niche_data || {}});
     loadVercelProjects();
     setOpen(true);
   };
 
 
   const assignProject = async (project,assign) => {
-    if(!editingId)return;
+    if(!editingId||!linkableVercel(project)||project.suspension_allowed)return;
     if(assign && project.client_id && project.client_id!==editingId){toast.error("Projeto já vinculado a outro cliente. Desvincule-o primeiro.");return;}
     setLinkingProject(project.id);
     try {
@@ -139,6 +152,8 @@ function ClientDirectory({user}) {
   const save = async (event) => {
     event.preventDefault();
     if (saving) return;
+    if(source!=="ready"){toast.error("Atualize a lista de clientes antes de salvar.");return;}
+    if(duplicateMatches.length){toast.error("Já existe um cadastro com este documento e país. Reutilize o cadastro existente.");return;}
     setSaving(true);
     try {
       const payload = {
@@ -153,7 +168,9 @@ function ClientDirectory({user}) {
       await reload();
       toast.success(editingId ? "Cliente atualizado" : "Cliente cadastrado");
     } catch (err) {
-      toast.error(apiError(err.response?.data?.error, "Não foi possível salvar o cliente."));
+      const reason=apiError(err.response?.data?.error, "Não foi possível salvar o cliente.");
+      if(reason.includes("clients_declared_tax_identity_uq")){toast.error("Já existe um cliente com este documento e país. Atualize a lista e reutilize o cadastro.");await reload();}
+      else toast.error(reason);
     } finally { setSaving(false); }
   };
 
@@ -175,7 +192,7 @@ function ClientDirectory({user}) {
       setDetailData({
         opportunities: opportunities.filter(x => belongsToClient(x, "client")),
         proposals: proposals.filter(x => belongsToClient(x, "client_name")),
-        projects: projects.filter(x => belongsToClient(x, "client")),
+        projects: projects.filter(x => confirmedClientLink(x,client,user?.tenant_id)),
         finance: finance.filter(x => belongsToClient(x, "client")),
       });
     } catch (err) {
@@ -183,7 +200,7 @@ function ClientDirectory({user}) {
     } finally {
       if(version===requests.current.detail)setDetailLoading(false);
     }
-  },[items]);
+  },[items,user?.tenant_id]);
   const close360=()=>{requests.current.detail++;setDetail(null);};
   const openedSearch=useRef(null);
   useEffect(()=>{
@@ -329,7 +346,12 @@ function ClientDirectory({user}) {
           <section className="atr-ops-box" aria-label="Clientes por tipo"><h3 className="mb-1 text-sm font-semibold">Carteira por tipo</h3><small>Distribuição dos cadastros carregados, sem filtros.</small>
             {source==="loading"?<p className="mt-2 text-sm">Carregando carteira…</p>:source==="error"?<p className="mt-2 text-sm">Dados da carteira não confirmados.</p>:!metrics.count?<p className="mt-2 text-sm">Nenhum cliente cadastrado.</p>:<ul className="atr-client-chart">{Object.entries(kindLabels).filter(([key])=>key!=="unknown"||metrics.unknown>0).map(([key,label])=><li key={key}><span>{label}</span><strong>{metrics[key]}</strong><span className="atr-client-track" aria-hidden="true"><i style={{width:metrics[key]/metrics.count*100+"%"}}/></span></li>)}</ul>}
           </section>
-      <section className="atr-ops-box" data-testid="vercel-projects-summary"><div className="flex flex-wrap items-center justify-between gap-3"><div><h3 className="text-sm font-semibold">Projetos Vercel dos clientes</h3><p className="text-sm text-muted-foreground">{vercelLoading?"Consultando inventário…":vercelLoadError?"Inventário não confirmado.":vercelProjects.length+" projetos no inventário · "+vercelProjects.filter(p=>p.client_id).length+" vinculados."} {canEdit&&"Para vincular: escolha um cliente e clique em Editar."}</p></div><button type="button" onClick={loadVercelProjects} className="rounded-md border border-border px-3 py-2 text-sm font-semibold">Atualizar projetos</button></div>{vercelLoadError&&<p role="alert" className="mt-3 text-sm text-destructive">Erro ao consultar a Vercel: {vercelLoadError}</p>}</section>
+      <section className="atr-ops-box" data-testid="client-link-review"><div className="flex flex-wrap items-center justify-between gap-2"><div><h3 className="text-sm font-semibold">Integridade dos cadastros e vínculos</h3><p className="text-xs text-muted-foreground">Empresa ativa · sem fusões automáticas por nome, telefone ou e-mail.</p></div><button type="button" onClick={refreshLinkReview} disabled={linkReviewLoading} className="rounded-md border border-border px-2 py-1 text-xs">Atualizar vínculos</button></div>
+          <ul className="mt-3 space-y-2 text-sm">
+            <li>Cadastros sem documento: <strong>{source==="ready"?items.filter(row=>!String(row.tax_id??"").trim()).length:"—"}</strong></li>
+            {[["Projetos de execução","projects","/app/projetos"],["Sites SEO","seo","/app/seo"],["Hospedagens","hosting","/app/financeiro"]].map(([label,key,to])=><li key={key} className="flex flex-wrap justify-between gap-2"><span>{label} sem cliente confirmado</span><strong>{linkReviewLoading?"…":linkReview[key]?.unlinked??"—"}{!linkReviewLoading&&linkReview[key]&&<> / {linkReview[key].total}</>}</strong>{!linkReviewLoading&&linkReview[key]&&<Link to={to} className="text-xs text-primary underline">Revisar</Link>}</li>)}
+          </ul><p className="mt-2 text-xs text-muted-foreground">“—” = fonte indisponível ou não autorizada. Sites e hospedagens próprios podem permanecer sem cliente; não atribua sem confirmação.</p></section>
+      <section className="atr-ops-box" data-testid="vercel-projects-summary"><div className="flex flex-wrap items-center justify-between gap-3"><div><h3 className="text-sm font-semibold">Projetos Vercel dos clientes</h3><p className="text-sm text-muted-foreground">{vercelLoading?"Consultando inventário…":vercelLoadError?"Inventário não confirmado.":vercelProjects.length+" projetos no inventário · "+vercelProjects.filter(p=>p.client_id).length+" vinculados · "+vercelProjects.filter(p=>p.assignment_status==="unassigned"&&!p.client_id).length+" sem atribuição · "+vercelProjects.filter(p=>p.assignment_status==="internal").length+" internos."} {canEdit&&"Para vincular: escolha um cliente e clique em Editar."}</p></div><button type="button" onClick={loadVercelProjects} className="rounded-md border border-border px-3 py-2 text-sm font-semibold">Atualizar projetos</button></div>{vercelLoadError&&<p role="alert" className="mt-3 text-sm text-destructive">Erro ao consultar a Vercel: {vercelLoadError}</p>}</section>
       <section className="atr-ops-box"><h3 className="text-sm font-semibold">Perfil operacional</h3><small>{nicheConfig?.name||niche}. A visão 360° reúne os registros vinculados ao cliente que você pode acessar.</small></section>
       </aside>
       </div>
@@ -359,6 +381,7 @@ function ClientDirectory({user}) {
         <Field label="Nome / nome fantasia"><input required value={f.form.name} onChange={f.set("name")} className={inputCls} data-testid="client-name" /></Field>
         <Field label="Razão social"><input value={f.form.legal_name} onChange={f.set("legal_name")} className={inputCls} data-testid="client-legal-name" /></Field>
         <Field label="CPF / CNPJ / NIF"><input value={f.form.tax_id} onChange={f.set("tax_id")} className={inputCls} data-testid="client-tax-id" /></Field>
+        {duplicateMatches.length>0&&<div role="alert" className="sm:col-span-2 rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-xs"><p className="font-semibold">Documento já cadastrado no mesmo país.</p><p className="mt-1">Não crie outro cadastro; reutilize o existente.</p>{duplicateMatches.map(row=><button type="button" key={row.id} onClick={()=>{if(window.confirm("Abrir o cadastro existente? Os dados não salvos deste formulário serão descartados."))openEdit(row)}} className="mt-2 block rounded border border-border px-2 py-1 text-primary">{row.name} · Abrir cadastro</button>)}</div>}
         <Field label="E-mail"><input type="email" value={f.form.email} onChange={f.set("email")} className={inputCls} data-testid="client-email" /></Field>
         <Field label="Telefone"><input value={f.form.phone} onChange={f.set("phone")} className={inputCls} data-testid="client-phone" /></Field>
         <Field label="WhatsApp"><input value={f.form.whatsapp} onChange={f.set("whatsapp")} className={inputCls} data-testid="client-whatsapp" /></Field>
@@ -391,7 +414,7 @@ function ClientDirectory({user}) {
         <Field label="Palavras-chave prioritárias" span><textarea rows={2} className={inputCls} value={f.form.niche_data?.growth_keywords||""} onChange={setNiche("growth_keywords")} placeholder="Separe por vírgulas; até 10 palavras-chave recomendadas" /></Field>
         <Field label="Objetivo de negócio" span><textarea rows={2} className={inputCls} value={f.form.niche_data?.growth_goal||""} onChange={setNiche("growth_goal")} placeholder="Ex.: aumentar agendamentos orgânicos na cidade" /></Field>
         <div className="sm:col-span-2 rounded-lg border border-border p-3"><p className="text-xs font-semibold">Checklist de implantação · 10 etapas</p><p className="mt-1 text-[11px] text-muted-foreground">Marque somente etapas concluídas e verificadas. O progresso é salvo no cadastro do cliente.</p><div className="mt-3 grid gap-2 sm:grid-cols-2">{[["kickoff","Kick-off e coleta"],["access","Acessos e credenciais"],["audit","Auditoria inicial"],["tracking","Tracking e Analytics"],["business","Perfil da Empresa no Google"],["seo","SEO local"],["website","Site e conversão"],["dashboard","Dashboard e indicadores"],["qa","Testes e QA"],["handoff","Entrega e treinamento"]].map(([key,label])=><label key={key} className="flex items-center gap-2 text-xs"><input type="checkbox" checked={f.form.niche_data?.[`growth_setup_${key}`]===true} onChange={e=>f.setForm(state=>({...state,niche_data:{...(state.niche_data||{}),[`growth_setup_${key}`]:e.target.checked}}))}/><span>{label}</span></label>)}</div></div>
-        {editingId&&<div className="sm:col-span-2 rounded-lg border border-border p-3 space-y-3"><div><p className="text-sm font-semibold">Projetos Vercel vinculados</p><p className="text-xs text-muted-foreground">Selecione os projetos deste cliente. Nenhum site será suspenso e nenhuma cobrança será criada.</p></div><div className="max-h-56 space-y-2 overflow-y-auto">{vercelProjects.filter(p=>!p.client_id||p.client_id===editingId).map(p=><label key={p.id} className="flex items-center gap-3 rounded-md border border-border p-2 text-xs"><input type="checkbox" checked={p.client_id===editingId} disabled={!!linkingProject} onChange={e=>assignProject(p,e.target.checked)}/><span className="min-w-0 flex-1"><strong className="block truncate">{p.project_name}</strong><span className="text-muted-foreground">{p.vercel_project_id}</span></span></label>)}</div><p className="text-[11px] text-muted-foreground">Projetos já vinculados a outros clientes ficam ocultos. A classificação como exclusivo pode ser revisada antes de habilitar qualquer suspensão.</p></div>}
+        {editingId&&<div className="sm:col-span-2 rounded-lg border border-border p-3 space-y-3"><div><p className="text-sm font-semibold">Projetos Vercel vinculados</p><p className="text-xs text-muted-foreground">Associe somente projetos exclusivos do cliente. Projetos internos, compartilhados ou atribuídos a outros clientes não aparecem. Nenhuma suspensão ou cobrança será criada.</p></div><div className="max-h-56 space-y-2 overflow-y-auto">{vercelProjects.filter(linkableVercel).map(p=><label key={p.id} className="flex items-center gap-3 rounded-md border border-border p-2 text-xs"><input type="checkbox" checked={p.client_id===editingId} disabled={!!linkingProject||p.suspension_allowed} onChange={e=>assignProject(p,e.target.checked)}/><span className="min-w-0 flex-1"><strong className="block truncate">{p.project_name}</strong><span className="text-muted-foreground">{p.vercel_project_id}</span></span></label>)}</div><p className="text-[11px] text-muted-foreground">Projetos já vinculados a outros clientes ficam ocultos. A classificação como exclusivo pode ser revisada antes de habilitar qualquer suspensão.</p></div>}
         <Field label="Observações" span><textarea rows="4" value={f.form.notes} onChange={f.set("notes")} className={inputCls} data-testid="client-notes" /></Field>
       </Modal>
     </div>
