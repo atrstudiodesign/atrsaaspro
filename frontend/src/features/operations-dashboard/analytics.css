@@ -141,3 +141,10 @@
 .atr-digest-metrics > div { border: 1px solid hsl(var(--border)); padding: 8px 12px; border-radius: 8px; }
 .atr-digest-metrics dd { margin: 0; font-size: 1.3rem; font-weight: 700; font-variant-numeric: tabular-nums; }
 @media (min-width:1150px) { .atr-digest .atr-dashboard-totals { grid-template-columns: repeat(auto-fit,minmax(148px,1fr)); } }
+
+/* Metadata is part of the metric, not an absolute overlay behind the sparkline. */
+.atr-analytics-indicator [data-testid="source-stamp"] { position: relative; z-index: 1; margin-top: 9px; }
+.atr-analytics-indicator .atr-analytics-spark { top: 28px; bottom: auto; opacity: .7; }
+.atr-analytics:not(.atr-operator-window) .atr-analytics-indicator [data-testid="source-stamp"] { color: #fff !important; background:rgba(0,0,0,.63); padding:6px; border-radius:6px; }
+.atr-analytics-search .atr-analytics-spark { position: static; display: block; width: 65%; margin-left: auto; }
+.atr-analytics-sync li > div { min-width: 0; flex: 1; }

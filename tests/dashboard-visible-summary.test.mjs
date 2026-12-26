@@ -4,12 +4,16 @@ import { readFileSync } from "node:fs";
 
 const dashboard = readFileSync(new URL("../frontend/src/features/operations-dashboard/OperationsDashboard.jsx", import.meta.url), "utf8");
 
-test("operations dashboard renders the summary, marketing cards and session chart on entry", () => {
+test("operations dashboard renders its scoped summary, own-asset selector and separate Google account charts", () => {
   const initialView = dashboard.slice(dashboard.indexOf('data-testid="operations-dashboard"'), dashboard.indexOf("{categoriesOpen &&"));
   assert.match(initialView, /<h1[^>]*>Dashboard<\/h1>/);
   assert.match(initialView, /Resumo da operação/);
   assert.match(initialView, /<AnalyticsIndicators analytics=\{ga4\}/);
   assert.match(initialView, /smallChart\(ga4, "sessions", "Sessões no período"\)/);
+  assert.match(initialView, /Ativo dos indicadores/);
+  assert.match(initialView, /marketing && googleScope && <div className="atr-dashboard-columns">/);
+  assert.match(initialView, /<AcquisitionCentral asset=\{scope\} period=\{period\}/);
+  assert.match(initialView, /<AssetDetails key=\{tenant\+/);
   assert.match(initialView, /O que precisa de atenção agora/);
 });
 

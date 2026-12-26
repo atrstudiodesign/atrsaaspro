@@ -5,6 +5,7 @@ import { http } from "@/lib/api";
 import { ActionDialog } from "@/features/google-actions/ActionDialog";
 import { moduleStats, moduleTab, moduleTabs, readModuleStats } from "./module-summary.mjs";
 import { amount } from "./model";
+import SourceStamp from "./SourceStamp";
 
 export default function ModuleDigest({ user, sources, allowed, overview, today, ads, feeds, synchronized, days }) {
   const groups = useOutletContext();
@@ -53,10 +54,12 @@ export default function ModuleDigest({ user, sources, allowed, overview, today, 
         </button>;
       })}
     </section>}
-    {current&&<ActionDialog title={current.label} description={request?.special?`Dados dos últimos ${days} dias completos.`:"Resumo da empresa ativa."} onDismiss={()=>setSelected(null)}>
+    {current&&<ActionDialog title={current.label} description={request?.special?`Conta Google vinculada à empresa ativa · últimos ${days} dias completos, não atribuídos a ativos/clientes.`:"Resumo da empresa ativa."} onDismiss={()=>setSelected(null)}>
       <div className="atr-ops atr-digest-body">
         {metrics ? <>
           <dl className="atr-digest-metrics">{metrics.map(metric=><div key={metric.label}><dt>{metric.label}</dt><dd>{amount(metric.value,metric.currency)}</dd></div>)}</dl>
+          {request?.special&&request.key==="ads"&&<SourceStamp feed={ads}/>}
+          {request?.special&&request.key!=="ads"&&feeds.map(feed=><SourceStamp key={feed.id} feed={feed}/>)}
           {metrics.some(metric=>!Number.isFinite(metric.value))&&<p>Traço indica dado ainda não confirmado.</p>}
           </>
           : <p role="status">{!request ? "Sem indicador consolidado no Dashboard. Acesse a tela para consultar os dados."
