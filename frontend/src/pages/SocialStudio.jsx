@@ -36,7 +36,7 @@ export default function SocialStudio(){
 
 function SocialWorkspace(){
  const [items,setItems]=useState([]),[selected,setSelected]=useState(""),[form,setForm]=useState(empty()),[busy,setBusy]=useState(false),[loading,setLoading]=useState(true);
- const [generation,setGeneration]=useState({action:"planning",month:new Date().toISOString().slice(0,7),count:8,subject:""});
+ const [generation,setGeneration]=useState({action:"planning",month:new Date().toISOString().slice(0,7),count:4,subject:"educacao"});
  const [draft,setDraft]=useState(""),[generating,setGenerating]=useState(false),[draftAction,setDraftAction]=useState("");
  const [posts,setPosts]=useState([]),[usage,setUsage]=useState([]),[boardLoading,setBoardLoading]=useState(false);
  const [postForm,setPostForm]=useState(blankPost);
@@ -106,10 +106,11 @@ function SocialWorkspace(){
  },[editorOpen]);
 
  const draftOutputKey={planning:"planning",captions:"captions",profile:"planning",reels:"reels",cards:"cards"};
- const generate=async()=>{if(!selected)return toast.error("Cadastre e salve o cliente primeiro.");if(generating)return;setGenerating(true);setDraft("");try{const {data}=await http.post("/social-studio?id="+encodeURIComponent(selected)+"&action=generate",generation,{timeout:55000});if(!data?.draft)throw new Error("A IA não retornou conteúdo.");if(activeWorkspace.current!==selected)return;setDraft(data.draft);setDraftAction(generation.action);toast.success("Rascunho gerado. Revise antes de salvar.");}catch(e){toast.error(apiError(e.response?.data?.error||e.message,"Não foi possível gerar o conteúdo."));}finally{setGenerating(false);}};
+ const generate=async()=>{if(!selected)return toast.error("Cadastre e salve o cliente primeiro.");if(generating)return;if(!window.confirm("Consultar Gemini agora? Enviará somente tema, mês e quantidade, sem dados reais de clientes. O provedor pode cobrar por esta consulta."))return;setGenerating(true);setDraft("");try{const {data}=await http.post("/social-studio?id="+encodeURIComponent(selected)+"&action=generate",{...generation,confirm_ai:true},{timeout:55000});if(!data?.draft)throw new Error("A IA não retornou conteúdo.");if(activeWorkspace.current!==selected)return;setDraft(data.draft);setDraftAction(generation.action);toast.success("Rascunho gerado. Revise antes de salvar.");}catch(e){toast.error(apiError(e.response?.data?.error||e.message,"Não foi possível gerar o conteúdo."));}finally{setGenerating(false);}};
  const createEditorialBatch=async()=>{
   if(!selected||batchLock.current||generating||busy)return;
   if(!generation.month){toast.error("Selecione o mês do lote.");return;}
+  if(!window.confirm("Gerar ideias genéricas e inseri-las no quadro como rascunhos? Consulta ao Gemini pode gerar custo; nenhum dado de cliente será enviado."))return;
   const workspace=selected;
   const {month,count,subject}=generation;
   const signature=JSON.stringify([workspace,month,count,subject]);
@@ -119,7 +120,7 @@ function SocialWorkspace(){
   setCreatingBatch(true);
   try{
    const {data}=await http.post("/social-studio?id="+encodeURIComponent(workspace)+"&action=generate",
-    {action:"editorial_batch",month,count,subject,request_id:requestId},{timeout:55000});
+    {action:"editorial_batch",month,count,subject,request_id:requestId,confirm_ai:true},{timeout:55000});
    if(!Number.isInteger(data?.created_count)||data.created_count<1)throw new Error("O lote não foi confirmado.");
    batchRequests.current.delete(signature);
    if(activeWorkspace.current===workspace)await fetchBoard(workspace);
@@ -175,19 +176,19 @@ function SocialWorkspace(){
   </form>}
   {view==="production"&&<form onSubmit={save} className="social-studio-view social-studio-surface space-y-5 rounded-xl border bg-card p-5">
     <section className="rounded-2xl border border-primary/30 bg-primary/[0.04] p-5" aria-label="Gerador de conteúdo com IA">
-      <div className="mb-5 flex flex-wrap items-start justify-between gap-3"><div><p className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-primary"><WandSparkles size={15}/> IA real · Gemini</p><h2 className="mt-2 text-2xl font-bold">Modo de produção editorial</h2><p className="mt-2 max-w-2xl text-xs leading-5 text-muted-foreground">Gera conteúdo a partir do briefing, das notas e dos materiais descritos. Não importa automaticamente publicações do Instagram ou arquivos do Drive. A geração utiliza sua chave Gemini e pode gerar custos no provedor.</p></div><span className="rounded-lg border border-primary/30 px-3 py-1.5 text-xs text-primary">{selected?"Cliente selecionado":"Salve o cliente para habilitar"}</span></div>
+      <div className="mb-5 flex flex-wrap items-start justify-between gap-3"><div><p className="inline-flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-primary"><WandSparkles size={15}/> IA real · Gemini</p><h2 className="mt-2 text-2xl font-bold">Modo de produção editorial</h2><p className="mt-2 max-w-2xl text-xs leading-5 text-muted-foreground">Gemini 3.5 Flash-Lite gera modelos genéricos sem enviar briefing, nomes, notas, redes sociais ou arquivos de clientes. Personalize localmente. Limite de 1/minuto e 3/hora; pode gerar custos no provedor.</p></div><span className="rounded-lg border border-primary/30 px-3 py-1.5 text-xs text-primary">{selected?"Cliente selecionado":"Salve o cliente para habilitar"}</span></div>
       <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-        <label><span className="mb-1 block text-xs font-semibold">Operação</span><select className={fieldCls} value={generation.action} onChange={e=>setGeneration(g=>({...g,action:e.target.value}))}><option value="planning">Planejamento do mês</option><option value="profile">Análise do perfil informado</option><option value="captions">3 versões de legendas</option><option value="reels">Roteiros e carrosséis</option><option value="cards">Cards de execução</option></select></label>
+        <label><span className="mb-1 block text-xs font-semibold">Operação</span><select className={fieldCls} value={generation.action} onChange={e=>setGeneration(g=>({...g,action:e.target.value}))}><option value="planning">Planejamento do mês</option><option value="profile">Checklist de análise do perfil</option><option value="captions">3 versões de legendas</option><option value="reels">Roteiros e carrosséis</option><option value="cards">Cards de execução</option></select></label>
         <label><span className="mb-1 block text-xs font-semibold">Mês de referência</span><input className={fieldCls} type="month" value={generation.month} onChange={e=>setGeneration(g=>({...g,month:e.target.value}))}/></label>
-        <label><span className="mb-1 block text-xs font-semibold">Quantidade (planejamento)</span><select className={fieldCls} value={generation.count} onChange={e=>setGeneration(g=>({...g,count:Number(e.target.value)}))}>{[4,6,8,10,12].map(n=><option value={n} key={n}>{n} conteúdos</option>)}</select></label>
-        <label><span className="mb-1 block text-xs font-semibold">Tema / campanha (opcional)</span><input className={fieldCls} value={generation.subject} maxLength={1600} onChange={e=>setGeneration(g=>({...g,subject:e.target.value}))} placeholder="Ex.: lançamento, Black Friday"/></label>
+        <label><span className="mb-1 block text-xs font-semibold">Quantidade (planejamento)</span><select className={fieldCls} value={generation.count} onChange={e=>setGeneration(g=>({...g,count:Number(e.target.value)}))}>{[4,6].map(n=><option value={n} key={n}>{n} conteúdos</option>)}</select></label>
+        <label><span className="mb-1 block text-xs font-semibold">Tema genérico</span><select className={fieldCls} value={generation.subject} onChange={e=>setGeneration(g=>({...g,subject:e.target.value}))}>{[["educacao","Educação e dicas"],["beneficios","Benefícios e diferenciais"],["conversao","Conversão e CTA"],["organizacao","Organização e rotina"],["lancamento","Lançamento"],["sazonal","Campanha sazonal"]].map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label>
       </div>
       <div className="mt-4 flex flex-wrap items-center gap-3"><button type="button" disabled={!selected||generating||busy||creatingBatch} onClick={generate} className="inline-flex items-center gap-2 rounded-lg bg-primary px-5 py-3 text-sm font-bold text-primary-foreground disabled:opacity-40"><Sparkles size={17}/>{generating?"Gerando conteúdo…":"Gerar rascunho com IA"}</button><span className="text-xs text-muted-foreground">Sem publicação automática · conteúdo sujeito à aprovação</span></div>
       <div className="mt-4 flex flex-wrap items-center gap-3 border-t border-border pt-4">
         <button type="button" disabled={!selected||creatingBatch||generating||busy} onClick={createEditorialBatch} className="inline-flex items-center gap-2 rounded-lg border border-primary/40 px-4 py-2 text-sm font-semibold text-primary disabled:opacity-40">
           <Columns3 size={16} aria-hidden="true"/>{creatingBatch?"Criando ideias…":"Gerar lote de ideias no quadro"}
         </button>
-        <p className="text-xs text-muted-foreground">Usa o briefing salvo, o mês e a quantidade selecionados. As peças entram como ideias para revisão.</p>
+        <p className="text-xs text-muted-foreground">Usa tema genérico, mês e quantidade. As peças entram como ideias para revisão e personalização local.</p>
       </div>
       {draft&&<div className="mt-5 rounded-xl border border-primary/30 bg-card p-4"><div className="mb-3 flex items-center justify-between gap-3"><h3 className="flex items-center gap-2 text-sm font-semibold"><ClipboardList size={16}/> Prévia gerada — não salva</h3><span className="text-xs text-primary">Revisão obrigatória</span></div><textarea aria-label="Editar rascunho gerado" className={fieldCls} rows={15} value={draft} onChange={e=>setDraft(e.target.value)}/><div className="mt-3 flex flex-wrap gap-2"><button type="button" onClick={acceptDraft} className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-bold text-primary-foreground"><CheckCircle2 size={16}/> Aprovar para edição e salvamento</button><button type="button" onClick={()=>setDraft("")} className="rounded-lg border px-4 py-2 text-sm">Descartar rascunho</button></div></div>}
     </section>
