@@ -1,7 +1,8 @@
 import "jsr:@supabase/functions-js/edge-runtime.d.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { privateProjectFilePath,publicProposalStatuses } from "../_shared/portal-policy.mjs";
 const cors={"Access-Control-Allow-Origin":"*","Access-Control-Allow-Headers":"authorization,content-type","Access-Control-Allow-Methods":"GET,POST,PATCH,DELETE,OPTIONS"};
-const json=(value:unknown,status=200)=>new Response(JSON.stringify(value),{status,headers:{...cors,"Content-Type":"application/json"}});
+const json=(value:unknown,status=200)=>new Response(JSON.stringify(value),{status,headers:{...cors,"Content-Type":"application/json","Cache-Control":"private, no-store"}});
 const db=createClient(Deno.env.get("SUPABASE_URL")!,Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,{auth:{persistSession:false,autoRefreshToken:false}});
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 Deno.serve(async(req)=>{
@@ -24,6 +25,9 @@ Deno.serve(async(req)=>{
  const canEditTasks=(memberships||[]).some((m:any)=>["owner","admin","manager"].includes(m.role));
  const canReadTasks=!!member||(isClient&&(links||[]).some((link:any)=>link.permissions?.["portal.tasks.read"]===true));
  if(!member&&!isClient)return json({error:"Acesso negado ao projeto"},403);
+ const {data:clientRecord,error:clientError}=await db.from("clients").select("id").eq("id",project.client_id).eq("tenant_id",project.tenant_id).maybeSingle();
+ if(clientError)throw clientError;
+ if(!clientRecord)return json({error:"Vínculo ao cadastro não confirmado"},404);
  const scope={tenant_id:project.tenant_id,client_id:project.client_id,project_id:project.id};
  const kind=url.searchParams.get("kind")||"overview";
  const table=kind==="stages"?"project_portal_stages":kind==="messages"?"project_portal_messages":kind==="files"?"project_portal_files":"";
@@ -33,7 +37,7 @@ Deno.serve(async(req)=>{
    if(!canReadCommercial)return json({error:"Seu acesso não permite consultar documentos comerciais"},403);
    const commercialScope={tenant_id:project.tenant_id,client_id:project.client_id};
    const [proposals,contracts]=await Promise.all([
-    db.from("proposals").select("id,number,title,document_kind,status,valid_until,total,currency,installments,scope,approved_at,accepted_at,signed_at").match(commercialScope).is("archived_at",null).in("status",["sent","approved","accepted","signed"]).order("created_at",{ascending:false}),
+    db.from("proposals").select("id,number,title,document_kind,status,valid_until,total,currency,installments,scope,approved_at,accepted_at,signed_at").match(commercialScope).is("archived_at",null).in("status",publicProposalStatuses).order("created_at",{ascending:false}),
     db.from("commercial_contracts").select("id,proposal_id,contract_number,version,title,status,scope,items,total,effective_start,effective_end,signed_at,source_snapshot").match(commercialScope).is("archived_at",null).in("status",["active","signed"]).order("version",{ascending:false})
    ]);
    if(proposals.error||contracts.error)throw proposals.error||contracts.error;
@@ -68,8 +72,14 @@ Deno.serve(async(req)=>{
     db.from("project_portal_product_slots").select("id,completed").match(scope).order("slot")
    ]);
    if(stages.error||messages.error||files.error||tasks.error||products.error)throw stages.error||messages.error||files.error||tasks.error||products.error;
-   const signed=await Promise.all((files.data||[]).map(async(f:any)=>({...f,url:(await db.storage.from("project-portal-files").createSignedUrl(f.storage_path,300)).data?.signedUrl||null})));
-   return json({project,can_manage:!!member,can_edit_tasks:canEditTasks,stages:stages.data,messages:messages.data,files:signed,tasks:canReadTasks?tasks.data:[],products:products.data});
+   const ownsPath=(f:any)=>privateProjectFilePath(f.storage_path,scope.tenant_id,scope.client_id,scope.project_id);
+   const signed=await Promise.all((files.data||[]).filter((f:any)=>!!member||ownsPath(f)).map(async(f:any)=>{
+    const url=ownsPath(f)?(await db.storage.from("project-portal-files").createSignedUrl(f.storage_path,300)).data?.signedUrl||null:null;
+    return member?{...f,url}:{id:f.id,filename:f.filename,mime_type:f.mime_type,size_bytes:f.size_bytes,created_at:f.created_at,url};
+   }));
+   const publicStages=(stages.data||[]).map((s:any)=>({id:s.id,title:s.title,description:s.description,due_date:s.due_date,status:s.status,sort_order:s.sort_order}));
+   const publicMessages=(messages.data||[]).map((m:any)=>({id:m.id,body:m.body,channel:m.channel,created_at:m.created_at}));
+   return json({project,can_manage:!!member,can_edit_tasks:canEditTasks,stages:member?stages.data:publicStages,messages:member?messages.data:publicMessages,files:signed,tasks:canReadTasks?tasks.data:[],products:products.data});
   }
   return json({error:"Rota não encontrada"},404);
  }
@@ -78,7 +88,7 @@ Deno.serve(async(req)=>{
    const body=await req.json(),value=String(body.body||"").trim();
    const channel=String(body.channel||"geral");if(!["geral","cronograma","materiais","aprovacoes"].includes(channel))return json({error:"Canal inválido"},400);
    if(!value||value.length>4000)return json({error:"Mensagem deve ter entre 1 e 4000 caracteres"},400);
-   const {data,error}=await db.from(table).insert({...scope,user_id:user.id,body:value,channel}).select("*").single();if(error)throw error;return json(data,201);
+   const {data,error}=await db.from(table).insert({...scope,user_id:user.id,body:value,channel}).select("*").single();if(error)throw error;return json(member?data:{id:data.id,body:data.body,channel:data.channel,created_at:data.created_at},201);
   }
   if(kind==="stages"){
    if(!member)return json({error:"Somente a equipe pode alterar etapas"},403);
@@ -96,7 +106,7 @@ Deno.serve(async(req)=>{
    if(upload.error)throw upload.error;
    const {data,error}=await db.from(table).insert({...scope,user_id:user.id,storage_path:path,filename:name,mime_type:mime,size_bytes:bytes.length}).select("*").single();
    if(error){await db.storage.from("project-portal-files").remove([path]);throw error;}
-   return json(data,201);
+   return json(member?data:{id:data.id,filename:data.filename,mime_type:data.mime_type,size_bytes:data.size_bytes},201);
   }
  }
  if(req.method==="PATCH"&&kind==="tasks"){

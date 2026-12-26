@@ -1,0 +1,23 @@
+name: ATR Portal Approval Isolation
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'supabase/functions/portal-api/**'
+      - 'supabase/functions/project-collaboration-api/**'
+      - 'supabase/functions/_shared/portal-policy.mjs'
+      - 'supabase/migrations/*portal_client_approval_guard.sql'
+      - 'tests/portal-*'
+      - '.github/workflows/portal-approval.yml'
+  workflow_dispatch:
+jobs:
+  fixture:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --package-lock=false @electric-sql/pglite@0.3.14
+      - run: node --test tests/portal-policy.test.mjs
+      - run: node tests/portal-approval.integration.mjs

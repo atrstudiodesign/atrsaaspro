@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { http, apiError } from "@/lib/api";
 const channels=[{id:"geral",label:"Geral"},{id:"cronograma",label:"Cronograma"},{id:"materiais",label:"Materiais"},{id:"aprovacoes",label:"Aprovações"}];
@@ -6,11 +6,13 @@ const empty={project:null,stages:[],messages:[],files:[],can_manage:false};
 const fmt=d=>d?new Date(d).toLocaleString("pt-BR"):"";
 export default function ProjectCollaboration({projects=[],mode="all"}){
  const [channel,setChannel]=useState("geral");
- const [projectId,setProjectId]=useState(""),[data,setData]=useState(empty),[busy,setBusy]=useState(false),[error,setError]=useState("");
+ const [projectId,setProjectId]=useState(""),[rawData,setData]=useState(empty),[busy,setBusy]=useState(false),[error,setError]=useState("");
  const [message,setMessage]=useState(""),[title,setTitle]=useState(""),[date,setDate]=useState("");
- const load=useCallback(async(id,quiet=false)=>{if(!id)return;try{const {data:result}=await http.get("/project-collaboration",{params:{project_id:id}});setData(result);setError("");}catch(e){if(!quiet)setError(apiError(e.response?.data?.error,"Não foi possível carregar o acompanhamento."));}},[]);
+ const activeProject=useRef(""),sequence=useRef(0);
+ const data=rawData?.project?.id===projectId&&projects.some(p=>p.id===projectId)?rawData:empty;
+ const load=useCallback(async(id,quiet=false)=>{if(!id||activeProject.current!==id)return;const request=++sequence.current;try{const {data:result}=await http.get("/project-collaboration",{params:{project_id:id}});if(result?.project?.id!==id)throw new Error("Projeto divergente");if(request===sequence.current&&activeProject.current===id){setData(result);setError("");}}catch(e){if(!quiet&&request===sequence.current&&activeProject.current===id)setError(apiError(e.response?.data?.error,"Não foi possível carregar o acompanhamento."));}},[]);
  useEffect(()=>{setProjectId(current=>projects.some(p=>p.id===current)?current:(projects[0]?.id||""));},[projects]);
- useEffect(()=>{setData(empty);load(projectId);if(!projectId)return;const timer=setInterval(()=>{if(document.visibilityState==="visible")load(projectId,true);},6000);return()=>clearInterval(timer);},[projectId,load]);
+ useEffect(()=>{const active=activeProject,seq=sequence;active.current=projectId;seq.current++;setData(empty);setError("");load(projectId);if(!projectId)return;const timer=setInterval(()=>{if(document.visibilityState==="visible")load(projectId,true);},6000);return()=>{clearInterval(timer);active.current="";seq.current++;};},[projectId,load]);
  const send=async(e)=>{e.preventDefault();if(!message.trim())return;setBusy(true);try{await http.post("/project-collaboration",{body:message.trim(),channel},{params:{project_id:projectId,kind:"messages"}});setMessage("");await load(projectId);}catch(e){toast.error(apiError(e.response?.data?.error,"Erro ao enviar mensagem"));}finally{setBusy(false);}};
  const addStage=async(e)=>{e.preventDefault();if(!title.trim())return;setBusy(true);try{await http.post("/project-collaboration",{title:title.trim(),due_date:date||null,sort_order:data.stages.length},{params:{project_id:projectId,kind:"stages"}});setTitle("");setDate("");await load(projectId);}catch(e){toast.error(apiError(e.response?.data?.error,"Erro ao criar etapa"));}finally{setBusy(false);}};
  const changeStage=async(id,status)=>{setBusy(true);try{await http.patch("/project-collaboration",{id,status},{params:{project_id:projectId,kind:"stages"}});await load(projectId);}catch(e){toast.error(apiError(e.response?.data?.error,"Erro ao atualizar etapa"));}finally{setBusy(false);}};
