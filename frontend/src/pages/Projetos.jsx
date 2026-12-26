@@ -1,3 +1,4 @@
+import EvidenceBreakdown,{countCategories} from "@/features/premium-workspace/EvidenceBreakdown";
 import { Link, useLocation } from "react-router-dom";
 import { tenantRows, projectClientFields } from "@/features/clients/identity.mjs";
 import {projectPortfolio} from "@/features/work-views/model";
@@ -69,6 +70,7 @@ function ProjectDirectory({user}){
         { label: "Lucro projetado", value: verified(brl(totalProfit)), note: "Venda menos custos" },
         { label: "Margem média", value: verified(revenue>0?`${(totalProfit/revenue*100).toFixed(1)}%`:"—"), note: "Rentabilidade" },
       ]} />
+    <EvidenceBreakdown title="Distribuição da carteira por etapa" description="Quantidade de projetos conforme os filtros da carteira." source="Projetos · seleção atual" confirmed={loadState==="ready"} allowDonut initialView="donut" values={countCategories(filtered,x=>statusLabel(x.status))}/>
   <div id="module-details" className="atr-module-details-anchor" tabIndex={-1} aria-label="Detalhes do módulo"/>
 
     <div className="flex flex-col gap-3 rounded-xl border border-border bg-card p-3 sm:flex-row sm:items-center sm:justify-between"><div className="relative w-full sm:max-w-sm"><Search size={15} className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground"/><input aria-label="Buscar projetos" value={query} onChange={e=>{setQuery(e.target.value);setVisible(8)}} placeholder="Buscar projeto, cliente ou campo do nicho..." data-testid="projects-search" className="h-9 w-full rounded-md border border-input bg-background pl-9 pr-3 text-sm outline-none"/></div><div className="flex rounded-md border border-border bg-background p-0.5">{[["portfolio",FolderKanban,"Carteira"],["kanban",LayoutGrid,"Kanban"],["lista",List,"Lista"],["gantt",GanttChartSquare,"Gantt"]].map(([id,Icon,label])=><button key={id} onClick={()=>setView(id)} aria-pressed={view===id} aria-label={label} data-testid={`view-${id}`} className={`flex h-8 items-center gap-1.5 rounded px-2.5 text-xs font-medium ${view===id?"bg-secondary":"text-muted-foreground"}`}><Icon size={14}/><span className="hidden sm:inline">{label}</span></button>)}</div></div>
