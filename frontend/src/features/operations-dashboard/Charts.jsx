@@ -1,12 +1,12 @@
 import { memo,useId } from "react";
 import { Area,AreaChart,Bar,BarChart,CartesianGrid,ResponsiveContainer,Tooltip,XAxis,YAxis } from "recharts";
-import { amount,dailyDate } from "./model";
+import { amount,orderedDaily } from "./model";
 
 const shortDay=date=>String(date||"").slice(5).split("-").reverse().join("/");
 const hasNumber=value=>typeof value==="number"&&Number.isFinite(value);
 function DashboardChart({daily=[],series=[],compact=false,view="area"}) {
   const uid=useId().replace(/[^\w-]/g,"");
-  const data=daily.map(row=>({...row,date:dailyDate(row.date)}));
+  const data=orderedDaily(daily);
   const visible=series.filter(s=>data.some(d=>hasNumber(d[s.key])));
   const bars = view === "bar";
   const Plot = bars ? BarChart : AreaChart;
