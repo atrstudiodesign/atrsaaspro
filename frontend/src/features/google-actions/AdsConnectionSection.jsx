@@ -38,7 +38,7 @@ export default function AdsConnectionSection({connected,linked,onLinked}) {
         const {data}=await http.post("/google-insights?mode=ads-link",{customer_id:value},{timeout:55000});
         if(data?.customer_id!==value)throw new Error(data?.message||"O Google não confirmou a vinculação.");
         onLinked?.(value);
-        setNotice({text:data.days_with_data?"Conta vinculada. Métricas reais disponíveis no Dashboard.":"Conta vinculada, mas o Google não retornou atividade para o período."});
+        setNotice({text:data.days_with_data?"Conta vinculada. Métricas reais disponíveis no Dashboard.":"Conta vinculada; a API não retornou linhas no período. Isso não confirma veiculação, moeda ou saldo."});
       })}>Validar e vincular conta</button>
     </div>}
     {busy&&<p role="status" className="text-xs text-muted-foreground">{busy}</p>}
