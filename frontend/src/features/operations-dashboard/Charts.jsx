@@ -1,5 +1,5 @@
 import { memo,useId } from "react";
-import { Area,AreaChart,Bar,BarChart,CartesianGrid,ResponsiveContainer,Tooltip,XAxis,YAxis } from "recharts";
+import { Area,AreaChart,Bar,BarChart,Line,LineChart,CartesianGrid,ResponsiveContainer,Tooltip,XAxis,YAxis } from "recharts";
 import { amount,orderedDaily } from "./model";
 
 const shortDay=date=>String(date||"").slice(5).split("-").reverse().join("/");
@@ -9,7 +9,8 @@ function DashboardChart({daily=[],series=[],compact=false,view="area"}) {
   const data=orderedDaily(daily);
   const visible=series.filter(s=>data.some(d=>hasNumber(d[s.key])));
   const bars = view === "bar";
-  const Plot = bars ? BarChart : AreaChart;
+  const line=view==="line";
+  const Plot = bars ? BarChart : line ? LineChart : AreaChart;
   if(!visible.length)return <div className="atr-ops-plot-empty"><span>Sem série diária no período</span></div>;
   return <div role="img" aria-label={visible.map(s=>s.name).join(", ")+" no período selecionado"} className={`atr-ops-plot ${compact?"atr-ops-spark":"atr-ops-chart"}`}>
     <div className="atr-ops-plot-motion" key={view}>
@@ -25,6 +26,7 @@ function DashboardChart({daily=[],series=[],compact=false,view="area"}) {
               radius={[4,4,0,0]} maxBarSize={34} activeBar={{ className:"atr-ops-bar-active", fill:s.color, fillOpacity:1, stroke:s.color, strokeWidth:1 }}
               isAnimationActive={false} />;
             const count=data.filter(d=>hasNumber(d[s.key])).length;
+            if(line)return <Line key={s.key} yAxisId={s.key} dataKey={s.key} name={s.name} type="linear" stroke={s.color} strokeWidth={2.5} connectNulls={false} dot={count===1?{r:4}:false} activeDot={{r:4}} isAnimationActive={false}/>;
             return <Area key={s.key} yAxisId={s.key} dataKey={s.key} name={s.name} stroke={s.color} fill={`url(#${uid}-area-${i})`} type={compact?"linear":"monotone"} strokeWidth={compact?2:2.5} connectNulls={false} dot={count===1?{r:3.5,fill:s.color,strokeWidth:0}:false} activeDot={{r:4,stroke:"var(--ops-panel)",strokeWidth:2}} isAnimationActive={false} animationDuration={compact?260:360} animationEasing="ease-out"/>;
           })}
         </Plot>
