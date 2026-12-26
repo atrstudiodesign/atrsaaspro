@@ -444,7 +444,7 @@ module.exports = async function handler(req,res){
     }
     if(req.method==="GET"&&path==="briefing"){
       const d=await contextData(ctx), attention=attentionCenter(d);
-      return json(res,200,{attention,summary:executiveSummary(ctx,d),generated_at:new Date().toISOString()});
+      return json(res,200,{attention,owner_ai_manual:isAtrAiOwner(ctx),summary:executiveSummary(ctx,d),generated_at:new Date().toISOString()});
     }
     if(req.method==="POST"&&path==="threads"){
       const body=req.body||{};
