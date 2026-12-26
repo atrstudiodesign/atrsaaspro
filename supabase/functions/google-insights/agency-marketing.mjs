@@ -18,5 +18,6 @@ export function marketingSnapshot(source,row,bounds){
  const metrics=source==="analytics"?{sessions:value(payload.sessions),views:value(payload.views),keyEvents:value(payload.conversions)}
   :{clicks:value(payload.clicks),impressions:value(payload.impressions),conversions:value(payload.conversions),cost:value(payload.cost),currency:typeof payload.currency==="string"&&/^[A-Z]{3}$/.test(payload.currency)?payload.currency:null};
  if(source==="ads"&&!metrics.currency)metrics.cost=null;
+ if(Array.isArray(payload.daily)&&payload.daily.length===0&&source==="ads"){metrics.clicks=null;metrics.impressions=null;metrics.conversions=null;metrics.cost=null;}
  return {...metrics,start,end,syncedAt,completeMonth:start===bounds.start&&end===bounds.end};
 }

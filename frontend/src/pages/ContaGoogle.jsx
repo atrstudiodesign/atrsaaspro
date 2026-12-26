@@ -9,8 +9,14 @@ import { PageHeader } from "@/components/ui-kit";
 import { useAuth } from "@/context/AuthContext";
 import { ActionFeedback } from "@/features/google-actions/ActionDialog";
 import { discoveryOutcome, queueOutcome } from "@/features/google-actions/action-status";
+import { SOURCE_LABELS, collectionHealth, confirmedMetric } from "@/features/google-actions/sync-health.mjs";
+import { collectedLabel, periodLabel, dayLabel } from "@/features/operations-dashboard/model";
 
-export default function ContaGoogle({embedded=false,onUpdated}={}){
+export default function ContaGoogle(props={}){
+ const {user}=useAuth();
+ return <GoogleAccountScope key={(user?.tenant_id||user?.tenant?.id||"")+":"+user?.id} {...props}/>;
+}
+function GoogleAccountScope({embedded=false,onUpdated}={}){
  const {user}=useAuth();
  const isAtrStudioTenant=user?.tenant_id==="d400a7f3-caa7-49f8-821d-0ead9302612b";
  const [adminMirror,setAdminMirror]=useState(null);
@@ -22,8 +28,20 @@ export default function ContaGoogle({embedded=false,onUpdated}={}){
  useEffect(()=>{if(isAtrStudioTenant&&!embedded)loadAdminMirror()},[isAtrStudioTenant,embedded]);
 
  const [data,setData]=useState(null),[loading,setLoading]=useState(true),[working,setWorking]=useState(false);
- const [diagnostics,setDiagnostics]=useState(null),[checking,setChecking]=useState(false);
- const checkDiagnostics=async()=>{setChecking(true);try{const {data}=await http.get("/google-insights?mode=diagnostics");setDiagnostics(data)}catch(e){toast.error(apiError(e.response?.data?.error,"Não foi possível verificar a integração."))}finally{setChecking(false)}};
+ const [diagnostics,setDiagnostics]=useState(null),[checking,setChecking]=useState(false),[diagnosticError,setDiagnosticError]=useState(false);
+ const diagnosticRequest=useRef(null);
+ const checkDiagnostics=async()=>{
+   if(diagnosticRequest.current)return;
+   const controller=new AbortController();diagnosticRequest.current=controller;setChecking(true);
+   try{const {data}=await http.get("/google-insights?mode=diagnostics",{signal:controller.signal,timeout:12000});if(!controller.signal.aborted){setDiagnostics(data);setDiagnosticError(false);}}
+   catch(e){if(!controller.signal.aborted){setDiagnosticError(true);setDiagnostics(null);}}
+   finally{if(diagnosticRequest.current===controller){diagnosticRequest.current=null;if(!controller.signal.aborted)setChecking(false);}}
+ };
+ useEffect(()=>{
+   const update=()=>{if(!document.hidden&&navigator.onLine!==false)void checkDiagnostics();};
+   void update();const timer=setInterval(update,300000);window.addEventListener("focus",update);window.addEventListener("online",update);
+   return()=>{clearInterval(timer);window.removeEventListener("focus",update);window.removeEventListener("online",update);diagnosticRequest.current?.abort();diagnosticRequest.current=null;};
+ },[user?.tenant_id,user?.id]);
 
  const [ids,setIds]=useState({gsc_property:"",ga4_property:"",ads_customer_id:""}),[insights,setInsights]=useState(null);
  const [dailyEnabled,setDailyEnabled]=useState(false);
@@ -57,7 +75,7 @@ export default function ContaGoogle({embedded=false,onUpdated}={}){
      const state=queueOutcome(data);
      if(state.phase==="success"){onUpdated?.();await loadHistory();}
      return state;
-   }finally{await loadRuns();}
+   }finally{await loadRuns();void checkDiagnostics();}
  });
  const [history,setHistory]=useState([]),[historyLoading,setHistoryLoading]=useState(false);
  const loadHistory=async()=>{setHistoryLoading(true);try{const {data}=await http.get("/google-insights?mode=history");setHistory(data?.history||[])}catch(e){toast.error(apiError(e.response?.data?.error,"Não foi possível carregar histórico."))}finally{setHistoryLoading(false)}};
@@ -67,6 +85,7 @@ export default function ContaGoogle({embedded=false,onUpdated}={}){
  const disconnect=async()=>{if(!window.confirm("Desconectar a Conta Google desta empresa?"))return;setWorking(true);try{await http.delete("/google-oauth/disconnect");toast.success("Conta Google desconectada");await load()}catch(e){toast.error(apiError(e.response?.data?.error,"Não foi possível desconectar."))}finally{setWorking(false)}};
  const saveTargets=()=>runAction("save","Gravando as propriedades da empresa ativa…",async()=>{
    await http.put("/google-insights?mode=targets",{...ids,enabled:dailyEnabled});
+   void checkDiagnostics();
    onUpdated?.();
    return {phase:"success",message:"As propriedades foram salvas para esta empresa."};
  });
@@ -78,7 +97,7 @@ export default function ContaGoogle({embedded=false,onUpdated}={}){
    const configured=[ids.gsc_property&&"search_console",ids.ga4_property&&"analytics",ids.ads_customer_id&&"ads"].filter(Boolean);
    const ok=configured.filter(k=>result.sources?.[k]?.status==="ok");
    if(!ok.length)return {phase:"error",message:"Nenhuma fonte configurada retornou métricas. Confira os detalhes de cada serviço."};
-   if(result.history_saved===true){onUpdated?.();await loadHistory();}
+   if(result.history_saved===true){onUpdated?.();await loadHistory();}void checkDiagnostics();
    const complete=ok.length===configured.length&&result.history_saved===true;
    return {phase:complete?"success":"partial",message:result.history_saved===true?"Métricas recebidas e histórico atualizado. Veja o estado de cada serviço.":"Métricas recebidas, mas a gravação do histórico não foi confirmada."};
  });
@@ -114,32 +133,42 @@ export default function ContaGoogle({embedded=false,onUpdated}={}){
     <div className="flex gap-2">{connected?<button onClick={disconnect} disabled={working} className="inline-flex items-center gap-2 rounded-md border border-destructive/30 px-4 py-2 text-sm font-semibold text-destructive"><Link2Off size={14}/>Desconectar</button>:<button onClick={connect} disabled={working||!data?.platform_ready} className="rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-40">{working?"Abrindo Google...":"Conectar minha Conta Google"}</button>}</div>
    </div>
   </section>
-  <AdsConnectionSection connected={connected} linked={ids.ads_customer_id} onLinked={id=>{setIds(old=>({...old,ads_customer_id:id}));setDiagnostics(null);onUpdated?.();}}/>
-  <BusinessProfileSection onUpdated={onUpdated}/>
+  <AdsConnectionSection connected={connected} linked={ids.ads_customer_id} onLinked={id=>{setIds(old=>({...old,ads_customer_id:id}));void checkDiagnostics();onUpdated?.();}}/>
+  <BusinessProfileSection onUpdated={()=>{void checkDiagnostics();onUpdated?.();}}/>
   <section className="rounded-xl border border-border bg-card p-5 space-y-3">
    <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="font-display font-semibold">Diagnóstico de integração</h2><p className="text-xs text-muted-foreground">Verifica configurações e autorizações reais sem mostrar tokens.</p></div><button type="button" onClick={checkDiagnostics} disabled={checking} className="rounded-md border border-border px-3 py-2 text-xs font-semibold">{checking?"Verificando...":"Verificar conexão"}</button></div>
+   {diagnosticError&&<p role="alert" className="text-xs text-destructive">Não foi possível confirmar o estado da sincronização. Nenhum sucesso foi presumido.</p>}
    {diagnostics&&<div className="space-y-2 text-xs">
     <p>Conta conectada: <strong>{diagnostics.connected?"Sim":"Não"}</strong> · Autorização offline: <strong>{diagnostics.offline_authorized?"Ativa":"Pendente"}</strong> · Sincronização habilitada: <strong>{diagnostics.enabled?"Sim":"Não"}</strong></p>
-    <div className="grid gap-2 md:grid-cols-3">{[["Search Console",diagnostics.sources?.search_console],["Analytics 4",diagnostics.sources?.analytics],["Google Ads",diagnostics.sources?.ads]].map(([title,x])=><div key={title} className="rounded-md border border-border p-3"><strong>{title}</strong><p className="mt-1 text-muted-foreground">{x?.ready?"Pronto para consulta":x?.configured?"Configuração incompleta":"Propriedade não cadastrada"}</p></div>)}</div>
+    <p>Executor diário: <strong>{diagnostics.automatic_collection_active===true?"Ativo":diagnostics.enabled?"Não confirmado para esta empresa":"Desabilitado"}</strong> · Última fila: <strong>{diagnostics.last_run?.run_date?dayLabel(diagnostics.last_run.run_date)+" · "+diagnostics.last_run.status:"Não registrada"}</strong></p>
+    <div className="grid gap-2 md:grid-cols-2" aria-label="Alertas de sincronização por origem">{Object.entries(SOURCE_LABELS).map(([key,title])=>{
+      const x=diagnostics.sources?.[key],c=x?.last_collection,h=collectionHealth(key,x);
+      return <article key={key} className="rounded-md border border-border p-3"><strong>{title}</strong>
+       <p className={"mt-1 font-semibold "+(h.state==="warning"?"text-amber-600 dark:text-amber-300":h.state==="ok"?"text-primary":"text-muted-foreground")}>{h.label}</p>
+       <p className="break-all mt-1 text-muted-foreground">Vínculo: {x?.property_id||x?.location_id||"Não confirmado"}</p>
+       {x?.last_attempt&&<p>Última tentativa do executor: {collectedLabel(x.last_attempt.completed_at)}</p>}
+       {c&&<><p>Coleta: {collectedLabel(c.synced_at)}</p><p>Janela solicitada: {periodLabel({start:c.period_start,end:c.period_end})}</p><p>Último dia reportado: {dayLabel(c.reported_through)}</p>{Number.isInteger(c.daily_count)&&<p>{c.daily_count} dias com linhas reportadas.</p>}</>}
+      </article>;
+    })}</div>
     {diagnostics.last_error&&<p className="text-destructive">Último erro: {diagnostics.last_error}</p>}
     <p className="text-muted-foreground">{diagnostics.message}</p>
    </div>}
   </section>
   <section className="rounded-xl border border-border bg-card p-5 space-y-4">
-   <div><h2 className="font-display font-semibold">Análise Google integrada</h2><p className="mt-1 text-xs text-muted-foreground">Dados reais dos últimos 29 dias completos. A atualização consulta as APIs Google diretamente; resultados são isolados por empresa.</p></div>
+   <div><h2 className="font-display font-semibold">Análise Google integrada</h2><p className="mt-1 text-xs text-muted-foreground">Dados reais do período informado pelo Google. A atualização consulta as APIs Google diretamente; resultados são isolados por empresa.</p></div>
    <button type="button" onClick={discover} disabled={!connected||actionPending} className="rounded-md border border-border px-3 py-2 text-xs font-semibold disabled:opacity-40">Buscar minhas propriedades Google</button>
    <div className="grid gap-3 md:grid-cols-3">
     <label className="text-xs">Propriedade Search Console<input className="mt-1 w-full rounded-md border border-border bg-background p-2 text-sm" placeholder="sc-domain:exemplo.com.br" value={ids.gsc_property} onChange={e=>setIds(x=>({...x,gsc_property:e.target.value}))}/></label>
     <label className="text-xs">ID da propriedade GA4<input className="mt-1 w-full rounded-md border border-border bg-background p-2 text-sm" placeholder="123456789" value={ids.ga4_property} onChange={e=>setIds(x=>({...x,ga4_property:e.target.value}))}/></label>
     <label className="text-xs">ID do cliente Google Ads<input className="mt-1 w-full rounded-md border border-border bg-background p-2 text-sm" placeholder="Vincule acima" value={ids.ads_customer_id} readOnly/></label>
    </div>
-   <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={dailyEnabled} onChange={e=>setDailyEnabled(e.target.checked)}/> Habilitar esta empresa para sincronização diária (disparador automático ainda pendente)</label>
+   <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={dailyEnabled} onChange={e=>setDailyEnabled(e.target.checked)}/> Habilitar esta empresa para sincronização diária ({diagnostics?.automatic_collection_active===true?"executor ativo nesta empresa":"executor não confirmado para esta configuração"})</label>
    <div className="atr-google-actions"><button type="button" onClick={processQueue} disabled={!connected||actionPending} className="mr-2 rounded-md border border-border px-4 py-2 text-sm font-semibold disabled:opacity-40">Processar fila de hoje</button>
    <button type="button" onClick={saveTargets} disabled={actionPending} className="mr-2 rounded-md border border-border px-4 py-2 text-sm font-semibold">Salvar propriedades</button>
    <button type="button" onClick={sync} disabled={!connected||actionPending} className="rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-40">Sincronizar agora</button></div>
    {insights&&<div className="space-y-3">
     <p className="text-xs text-muted-foreground">Última consulta: {insights.synced_at?new Date(insights.synced_at).toLocaleString("pt-BR"):"—"} {insights.message||""}</p>
-    <div className="grid gap-3 md:grid-cols-3">{[["Search Console",insights.sources?.search_console,[["Cliques","clicks"],["Impressões","impressions"]]],["Analytics 4",insights.sources?.analytics,[["Sessões","sessions"],["Visualizações","views"],["Conversões","conversions"]]],["Google Ads",insights.sources?.ads,[["Cliques","clicks"],["Impressões","impressions"],["Investimento (moeda da conta)","cost"],["Conversões","conversions"]]]].map(([label,source,metrics])=><div key={label} className="rounded-lg border border-border p-4"><p className="font-semibold">{label}</p><p className="my-2 text-xs text-muted-foreground">{source?.status==="ok"?"Dados recebidos":source?.message||"Não configurado"}</p>{source?.status==="ok"&&metrics.map(([name,key])=><div key={key} className="flex justify-between gap-2 py-1 text-xs"><span>{name}</span><strong>{Number(source[key]||0).toLocaleString("pt-BR",{maximumFractionDigits:2})}</strong></div>)}</div>)}</div>
+    <div className="grid gap-3 md:grid-cols-3">{[["Search Console",insights.sources?.search_console,[["Cliques","clicks"],["Impressões","impressions"]]],["Analytics 4",insights.sources?.analytics,[["Sessões","sessions"],["Visualizações","views"],["Conversões","conversions"]]],["Google Ads",insights.sources?.ads,[["Cliques","clicks"],["Impressões","impressions"],["Investimento (moeda da conta)","cost"],["Conversões","conversions"]]]].map(([label,source,metrics])=><div key={label} className="rounded-lg border border-border p-4"><p className="font-semibold">{label}</p><p className="my-2 text-xs text-muted-foreground">{source?.status==="ok"?(Array.isArray(source.daily)&&source.daily.length===0?"Google respondeu sem linhas; métricas não confirmadas":"Resposta recebida"):source?.message||"Não configurado"}</p>{source?.status==="ok"&&metrics.map(([name,key])=><div key={key} className="flex justify-between gap-2 py-1 text-xs"><span>{name}</span><strong>{confirmedMetric(source,key)?.toLocaleString("pt-BR",{maximumFractionDigits:2})??"—"}</strong></div>)}</div>)}</div>
    </div>}
   </section>
   <section className="rounded-xl border border-border bg-card p-5 space-y-3"><div className="flex items-center justify-between gap-3"><h2 className="font-display font-semibold">Execuções da fila</h2><button type="button" className="text-xs underline" onClick={loadRuns}>Atualizar execuções</button></div><div className="space-y-2">{runs.length?runs.map((x,i)=><div key={i} className="flex flex-wrap justify-between gap-2 border-b border-border/60 py-2 text-xs"><span>{x.run_date} · {x.status}</span><span className="text-muted-foreground">{x.message||"Aguardando processamento"}</span></div>):<p className="text-xs text-muted-foreground">Consulte as execuções para verificar pendências e falhas.</p>}</div></section>

@@ -71,7 +71,12 @@ export function findSnapshot(history, id, period, propertyId) {
 }
 export function snapshotMetrics(record, period) {
   if (!record) return null;
-  if (record.period_start === period.start && record.period_end === period.end) return {...record.metrics,...(Array.isArray(record.metrics.daily)?{daily:orderedDaily(record.metrics.daily,period)}:{})};
+  if (record.source==="ads"&&Array.isArray(record.metrics?.daily)&&record.metrics.daily.length===0)return {daily:[]};
+  if (record.period_start === period.start && record.period_end === period.end) {
+    const result={...record.metrics,...(Array.isArray(record.metrics.daily)?{daily:orderedDaily(record.metrics.daily,period)}:{})};
+    if(record.source==="ads"&&!(typeof result.currency==="string"&&/^[A-Z]{3}$/.test(result.currency)))delete result.cost;
+    return result;
+  }
   const covered = {start:record.period_start > period.start ? record.period_start : period.start,
     end:record.period_end < period.end ? record.period_end : period.end};
   const daily = orderedDaily(record.metrics.daily,covered);
@@ -86,6 +91,7 @@ export function snapshotMetrics(record, period) {
       if (reported.length) sums[key] = reported.reduce((sum,row) => sum + row[key], 0);
     }
   }
+  if(record.source==="ads"&&!(typeof record.metrics.currency==="string"&&/^[A-Z]{3}$/.test(record.metrics.currency)))delete sums.cost;
   return {...sums,...(record.source==="ads"&&record.metrics.currency?{currency:record.metrics.currency}:{}),daily};
 }
 export const amount = (x, currency) => typeof x !== "number" || !Number.isFinite(x) ? "—" :
