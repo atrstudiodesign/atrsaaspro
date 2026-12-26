@@ -24,7 +24,7 @@ const fmtDate = (value) => value ? new Date(value).toLocaleDateString("pt-BR") :
 
 function Kpi({ icon: Icon, label, value, detail, tone = "" }) {
   return (
-    <div className="rounded-xl border border-border bg-card p-4">
+    <div className="atr-module-kpi rounded-xl border border-border bg-card p-4">
       <div className="flex items-start justify-between gap-3">
         <div><p className="text-xs font-medium text-muted-foreground">{label}</p><p className={`mt-2 font-display text-xl font-bold tracking-tight ${tone}`}>{value}</p><p className="mt-1 text-[11px] text-muted-foreground">{detail}</p></div>
         <div className="flex h-9 w-9 items-center justify-center rounded-lg border border-primary/15 bg-primary/5 text-primary"><Icon size={16} /></div>
