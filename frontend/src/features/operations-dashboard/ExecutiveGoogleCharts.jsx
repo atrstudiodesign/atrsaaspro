@@ -5,8 +5,8 @@ import {amount,chartDaily,meanDailyActiveUsers,periodLabel,orderedDaily} from ".
 import SourceStamp from "./SourceStamp";
 const Charts=lazy(()=>import("./Charts"));
 
-const GA_SERIES=[{key:"sessions",name:"Sessões",color:"#075940"},{key:"views",name:"Visualizações",color:"#2679b3"},{key:"users",name:"Usuários ativos por dia",color:"#a65e0d"}];
-const SEARCH_SERIES=[{key:"impressions",name:"Impressões",color:"#2679b3"},{key:"clicks",name:"Cliques",color:"#075940"}];
+const GA_SERIES=[{key:"sessions",name:"Sessões",color:"#087a58"},{key:"views",name:"Visualizações",color:"#2563b8"},{key:"users",name:"Usuários ativos por dia",color:"#a76b13"}];
+const SEARCH_SERIES=[{key:"impressions",name:"Impressões",color:"#7951c8"},{key:"clicks",name:"Cliques",color:"#087f89"}];
 
 function MetricGraph({title,subtitle,Icon,feed,period,series,scopeNote,to,loading,view,metric,children}){
  const shown=metric==="all"?series.filter(s=>s.key!=="users"):series.filter(s=>s.key===metric);
