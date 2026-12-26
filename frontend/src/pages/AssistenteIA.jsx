@@ -34,11 +34,11 @@ function Bubble({item}){
 
 export default function AssistenteIA(){
  const {user}=useAuth();
- const ownerAi=user?.id==="3137dca3-ea84-4ef8-a78e-f8390800a843"&&user?.tenant_id==="d400a7f3-caa7-49f8-821d-0ead9302612b"&&user?.is_super_admin===true;
  const [useGemini,setUseGemini]=useState(false);
  const [threads,setThreads]=useState([]),[threadId,setThreadId]=useState(""),[messages,setMessages]=useState([]),[input,setInput]=useState("");
  const [historyState,setHistoryState]=useState("loading"),[messageState,setMessageState]=useState("idle"),[briefingState,setBriefingState]=useState("loading");
  const [briefing,setBriefing]=useState(null),[sending,setSending]=useState(false),[sendError,setSendError]=useState("");
+ const ownerAi=briefing?.owner_ai_manual===true;
  const guards=useRef({history:0,brief:0,message:0,selection:false,sending:false});
  const composer=useRef(null),chatLog=useRef(null);
  const active=useMemo(()=>threads.find(thread=>thread.id===threadId)??null,[threads,threadId]);
