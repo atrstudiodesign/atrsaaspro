@@ -16,17 +16,17 @@ function DashboardChart({daily=[],series=[],compact=false,view="area"}) {
     <div className="atr-ops-plot-motion" key={view}>
       <ResponsiveContainer width="100%" height="100%" minWidth={0}>
         <Plot data={data} margin={{top:compact?7:15,bottom:compact?2:8,left:compact?1:4,right:compact?5:12}}>
-          <defs>{visible.map((s,i)=><linearGradient key={s.key} id={`${uid}-area-${i}`} x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor={s.color} stopOpacity={.36}/><stop offset="100%" stopColor={s.color} stopOpacity={.025}/></linearGradient>)}</defs>
+          <defs>{visible.map((s,i)=><linearGradient key={s.key} id={`${uid}-area-${i}`} x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor={s.color} stopOpacity={.43}/><stop offset="100%" stopColor={s.color} stopOpacity={.04}/></linearGradient>)}{visible.map((s,i)=><linearGradient key={`bar-${s.key}`} id={`${uid}-bar-${i}`} x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor={s.color} stopOpacity={.98}/><stop offset="100%" stopColor={s.color} stopOpacity={.48}/></linearGradient>)}</defs>
           <CartesianGrid stroke="currentColor" strokeOpacity={.13} strokeDasharray="3 5" vertical={false}/>
           <XAxis dataKey="date" hide={compact} tickFormatter={shortDay} stroke="currentColor" tick={{fontSize:10}} tickLine={false} axisLine={false} minTickGap={22}/>
           {visible.map((s,i)=><YAxis key={s.key} yAxisId={s.key} orientation={i%2===0?"left":"right"} hide={compact||i>1} stroke={s.color} tick={{fontSize:10}} tickFormatter={n=>new Intl.NumberFormat("pt-BR",{notation:"compact",maximumFractionDigits:1}).format(n)} tickLine={false} axisLine={false} width={37}/>)}
-          <Tooltip cursor={bars ? { fill:"currentColor", opacity:.08 } : { stroke:"currentColor", strokeDasharray:"3 4", strokeOpacity:.38 }} labelFormatter={shortDay} formatter={(value,name,entry)=>[amount(value,visible.find(s=>s.key===entry?.dataKey)?.currency),name]} wrapperStyle={{zIndex:2}} contentStyle={{background:"var(--ops-panel)",border:"1px solid var(--ops-border)",borderRadius:"9px",color:"var(--ops-text)",fontSize:"11px"}} isAnimationActive={false}/>
+          <Tooltip cursor={bars ? { fill:"currentColor", opacity:.08 } : { stroke:"currentColor", strokeDasharray:"3 4", strokeOpacity:.38 }} labelFormatter={shortDay} formatter={(value,name,entry)=>[amount(value,visible.find(s=>s.key===entry?.dataKey)?.currency),name]} wrapperStyle={{zIndex:2}} contentStyle={{background:"var(--ops-panel)",border:"1px solid var(--ops-border)",borderRadius:"11px",boxShadow:"0 8px 24px #172f2424",color:"var(--ops-text)",fontSize:"11px"}} isAnimationActive={false}/>
           {visible.map((s,i)=>{
-            if (bars) return <Bar key={s.key} yAxisId={s.key} dataKey={s.key} name={s.name} fill={s.color} fillOpacity={.62}
-              radius={[4,4,0,0]} maxBarSize={34} activeBar={{ className:"atr-ops-bar-active", fill:s.color, fillOpacity:1, stroke:s.color, strokeWidth:1 }}
+            if (bars) return <Bar key={s.key} yAxisId={s.key} dataKey={s.key} name={s.name} fill={`url(#${uid}-bar-${i})`}
+              radius={[6,6,0,0]} maxBarSize={34} activeBar={{ className:"atr-ops-bar-active", fill:s.color, fillOpacity:1, stroke:s.color, strokeWidth:1 }}
               isAnimationActive={false} />;
             const count=data.filter(d=>hasNumber(d[s.key])).length;
-            if(line)return <Line key={s.key} yAxisId={s.key} dataKey={s.key} name={s.name} type="linear" stroke={s.color} strokeWidth={2.5} connectNulls={false} dot={count===1?{r:4}:false} activeDot={{r:4}} isAnimationActive={false}/>;
+            if(line)return <Line key={s.key} yAxisId={s.key} dataKey={s.key} name={s.name} type="linear" stroke={s.color} strokeWidth={2.8} connectNulls={false} dot={count===1?{r:4}:false} activeDot={{r:5,stroke:"var(--ops-panel)",strokeWidth:2}} isAnimationActive={false}/>;
             return <Area key={s.key} yAxisId={s.key} dataKey={s.key} name={s.name} stroke={s.color} fill={`url(#${uid}-area-${i})`} type={compact?"linear":"monotone"} strokeWidth={compact?2:2.5} connectNulls={false} dot={count===1?{r:3.5,fill:s.color,strokeWidth:0}:false} activeDot={{r:4,stroke:"var(--ops-panel)",strokeWidth:2}} isAnimationActive={false} animationDuration={compact?260:360} animationEasing="ease-out"/>;
           })}
         </Plot>
