@@ -184,19 +184,20 @@ Deno.serve(async(req)=>{
    }
   }
   if(req.method==="GET"&&q.get("mode")==="diagnostics"){
-   const [{data:target},{data:connected},{data:lastRun},business]=await Promise.all([
+   const [{data:target},{data:connected},{data:lastRun},business,worker]=await Promise.all([
     db.from("google_sync_targets").select("enabled,gsc_property,ga4_property,ads_customer_id,last_sync_at,last_error").eq("tenant_id",tenant).maybeSingle(),
     db.from("tenant_integrations").select("status,secret_refs").eq("tenant_id",tenant).eq("provider","google").maybeSingle(),
     db.from("google_sync_runs").select("run_date,status,message").eq("tenant_id",tenant).order("run_date",{ascending:false}).limit(1).maybeSingle(),
-    businessConnection(tenant)
+    businessConnection(tenant),db.rpc("atr_google_worker_active",{p_tenant:tenant})
    ]);
+   const automatic=worker.error===null&&worker.data===true;
    const businessLocation=getBusinessLocation(business);
    const gsc=Boolean(target?.gsc_property),ga4=Boolean(target?.ga4_property),ads=Boolean(target?.ads_customer_id);
    const oauth=connected?.status==="connected"&&Boolean(connected?.secret_refs?.refresh_token);
    return json({connected:connected?.status==="connected",offline_authorized:oauth,enabled:target?.enabled===true,
     sources:{business_profile:{authorized:business?.status==="connected"&&Boolean(business.secret_refs?.refresh_token),configured:Boolean(businessLocation),location_id:businessLocation||null},search_console:{configured:gsc,ready:oauth&&gsc},analytics:{configured:ga4,ready:oauth&&ga4},ads:{configured:ads,ready:oauth&&ads}},
     last_sync_at:target?.last_sync_at||null,last_error:target?.last_error||null,last_run:lastRun||null,
-    automatic_collection_active:false,message:"A fila diária está agendada, mas ainda exige um executor autenticado para processar as métricas."});
+    automatic_collection_active:automatic,message:automatic?"Executor diário privado agendado para 03h20 e 03h35 (Brasília); confira o resultado e a data da última coleta.":"A fila diária existe, mas não há executor habilitado para esta empresa e propriedades."});
   }
   if(req.method==="GET"&&q.get("mode")==="runs"){
    const {data,error}=await db.from("google_sync_runs").select("run_date,status,message,created_at,completed_at").eq("tenant_id",tenant).order("run_date",{ascending:false}).limit(14);
