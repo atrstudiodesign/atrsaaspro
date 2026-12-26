@@ -130,7 +130,7 @@ export default function SuperAdmin() {
     <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4"><Kpi icon={MessageSquare} label="Conversas IA" value={aiOverview.threads||0}/><Kpi icon={MessageCircle} label="Mensagens IA" value={aiOverview.messages||0}/><Kpi icon={Activity} label="Ações assistidas" value={aiOverview.actions||0}/><Kpi icon={Building2} label="Empresas usando IA" value={aiOverview.tenants||0}/></div>
   </section>
 
-  <section className="rounded-xl border border-border bg-card p-4 sm:p-5">
+  <section id="command-center" tabIndex={-1} className="rounded-xl border border-border bg-card p-4 sm:p-5">
     {canManageVercel
       ? <CommandCenterProducts key={"systems:"+user?.id+":"+user?.tenant_id} heading={<CommandCenterHeading/>} saasOverview={saasOverview}/>
       : <><CommandCenterHeading/>{saasOverview}</>}

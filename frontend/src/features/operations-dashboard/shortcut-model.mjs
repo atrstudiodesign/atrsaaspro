@@ -12,7 +12,7 @@ export const shortcuts=[
 ];
 export function operationsShortcuts(user,pathname,operationsHome) {
   if(!user||user.role==="client"||(!user.is_super_admin&&user.subscription_required&&!user.subscription_active))return [];
-  return shortcuts.filter(item=>item.superAdmin?user.is_super_admin===true:
+  return shortcuts.filter(item=>!user.demo_active||user.is_super_admin||["dashboard","maintenance","settings"].includes(item.id)).filter(item=>item.superAdmin?user.is_super_admin===true:
     !item.permission||user.is_super_admin===true||user.effective_permissions?.[item.permission]===true)
   .map(item=>({...item,current:item.id==="dashboard"?(operationsHome?"page":undefined):
     item.to===pathname?"page":item.paths?.includes(pathname)?"location":undefined}));

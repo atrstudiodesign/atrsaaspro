@@ -1,0 +1,79 @@
+"""Run built workspace with synthetic API data. No production sessions or network calls."""
+from pathlib import Path
+from urllib.parse import urlparse, parse_qs
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from threading import Thread
+from playwright.sync_api import sync_playwright
+
+class SPA(SimpleHTTPRequestHandler):
+    def do_GET(self):
+        if urlparse(self.path).path.startswith("/app"):
+            self.path = "/index.html"
+        super().do_GET()
+
+build = Path("frontend/build").resolve()
+assert (build / "index.html").is_file()
+server = ThreadingHTTPServer(("127.0.0.1", 0), partial(SPA, directory=build))
+Thread(target=server.serve_forever, daemon=True).start()
+base = f"http://127.0.0.1:{server.server_port}"
+owner = {"id":"3137dca3-ea84-4ef8-a78e-f8390800a843","email":"tramposshop@gmail.com",
+         "role":"owner","tenant_id":"d400a7f3-caa7-49f8-821d-0ead9302612b","tenant":{"status":"active","niche_code":"marketing"},"is_super_admin":True}
+member = {"id":"synthetic-member","role":"member","tenant_id":"synthetic-tenant","tenant":{"status":"active","niche_code":"marketing"},"effective_modules":["projetos","tarefas","crm"],
+          "effective_permissions":{"projects.read":True}}
+errors = []
+with sync_playwright() as pw:
+    browser = pw.chromium.launch(args=["--no-sandbox"])
+    for width in [390,1440]:
+        for profile in [owner, member]:
+            calls = []
+            def mock(route):
+                req=route.request
+                url=urlparse(req.url)
+                path=parse_qs(url.query).get("path",[""])[0]
+                calls.append(path)
+                if url.path.endswith("/auth-profile"):
+                    route.fulfill(json=profile); return
+                if url.path=="/api/lead-hunter" and path=="/access":
+                    route.fulfill(json={"allowed":True}); return
+                if path=="/projects":
+                    route.fulfill(json=[{"id":"synthetic-project","name":"Projeto sintético","tenant_id":profile["tenant_id"],"status":"planejamento"}]); return
+                route.fulfill(json=[])
+            context=browser.new_context(viewport={"width":width,"height":844 if width==390 else 900},service_workers="block")
+            context.add_init_script("sessionStorage.setItem('atr_saas_session',JSON.stringify({access_token:'synthetic-only',expires_at:4102444800}));")
+            context.route("**/mock/**",mock)
+            context.route("**/api/lead-hunter?*",mock)
+            context.route("https://**/*",lambda route:route.abort())
+            page=context.new_page()
+            page.on("pageerror",lambda e: errors.append(str(e)))
+            page.goto(base+"/app/projetos")
+            page.get_by_test_id("app-sidebar").wait_for(state="attached")
+            if width==390: page.get_by_test_id("mobile-open-menu").click()
+            assert page.get_by_test_id("app-sidebar").is_visible()
+            assert page.get_by_test_id("nav-projetos").count()==1
+            if profile is owner:
+                for nav in ["central-aquisicao","command-center","engajar","super-admin","lead-hunter"]:
+                    page.get_by_test_id("nav-"+nav).wait_for()
+                assert page.get_by_test_id("nav-central-aquisicao").get_attribute("href")=="/app#central-aquisicao"
+                assert page.get_by_test_id("nav-command-center").get_attribute("href")=="/app/super-admin#command-center"
+            else:
+                for nav in ["central-aquisicao","command-center","engajar","super-admin","lead-hunter","financeiro","cobranca","capacidade","followup"]:
+                    assert page.get_by_test_id("nav-"+nav).count()==0, nav
+            if width==390:
+                page.get_by_test_id("mobile-close-menu").click()
+                assert not page.get_by_test_id("app-sidebar").is_visible()
+            assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
+            page.get_by_text("Projeto sintético", exact=True).first.wait_for()
+            calls.clear()
+            page.get_by_role("button",name="Busca global",exact=True).click()
+            page.locator("dialog[open]").wait_for()
+            page.get_by_role("textbox",name="Busca global no espaço de trabalho").fill("Projeto sintético")
+            page.locator("dialog[open]").get_by_role("button",name="Projeto sintético",exact=False).wait_for()
+            if profile is member:
+                assert "/finance" not in calls and "/clients" not in calls and "/proposals" not in calls and "/tasks" not in calls,calls
+            page.keyboard.press("Escape")
+            assert page.locator("dialog[open]").count()==0
+            context.close()
+            print(f"PASS {width}px {profile['role']} — navegação, permissões, busca e Escape")
+    browser.close()
+assert not errors, errors
