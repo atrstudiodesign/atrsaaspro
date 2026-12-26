@@ -114,6 +114,7 @@ with sync_playwright() as pw:
   google.screenshot(path=str(out/f'google-fixture-{width}.png'));c.close()
  chart_fixture=False
  # Open every Engajar and Social Studio view with isolated fixture responses, without submitting actions.
+ write_count_before=len(writes)
  module_fixture=True
  for width in (1440,390):
   c=context(width)
@@ -134,6 +135,7 @@ with sync_playwright() as pw:
    p.close()
   c.close()
  module_fixture=False
+ assert len(writes)==write_count_before,writes[write_count_before:]
  # Route permissions: unauthenticated user, regular member, and a distinct tenant.
  for route in ['/app','/app/engajar','/app/super-admin']:
   c=context(390,False);p=c.new_page();p.goto(base+route);p.wait_for_url('**/login',timeout=15000);c.close()
@@ -148,4 +150,3 @@ with sync_playwright() as pw:
  c=context(390);p=c.new_page();p.goto(base+'/app/crm');p.wait_for_url('**/app/portal-cliente',timeout=15000);p.locator('#workspace-content').wait_for();assert p.get_by_role('link',name='Engajar',exact=True).count()==0;p.screenshot(path=str(out/'cliente-portal-390.png'));c.close();browser.close()
  print('ROUTES:',len(routes),'VIEWPORTS: 2','MODULE TABS:',32,'ISSUES:',issues,flush=True)
  assert not issues,issues
- assert not writes, writes
