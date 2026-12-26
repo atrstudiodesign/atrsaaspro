@@ -29,14 +29,16 @@ export function providerState(payment,type,today){
   if(["PAYMENT_PARTIALLY_REFUNDED"].includes(type))return "PARTIALLY_REFUNDED";
   if(type==="PAYMENT_REFUND_IN_PROGRESS")return "REFUND_IN_PROGRESS";
   if(type==="PAYMENT_REFUND_REQUESTED")return "REFUND_REQUESTED";
-  if(type?.startsWith("PAYMENT_CHARGEBACK_"))return "CHARGEBACK";
+  if(type?.startsWith("PAYMENT_CHARGEBACK_")||type==="PAYMENT_AWAITING_CHARGEBACK_REVERSAL")return "CHARGEBACK";
+  if(type==="PAYMENT_RECEIVED_IN_CASH_UNDONE")return "CASH_RECEIPT_UNDONE";
+  if(upper(payment?.billingType)==="RECEIVED_IN_CASH")return "RECEIVED_IN_CASH";
   if(type==="PAYMENT_OVERDUE")return "OVERDUE";
   const status=upper(payment?.status);
   if(status==="RECEIVED"&&(type==="PAYMENT_CONFIRMED"||!validDate(payment?.creditDate,today)||cents(payment?.netValue)===null||cents(payment?.netValue)<0))return "RECEIVED_AWAITING_CREDIT";
   return status||"UNKNOWN";
 }
 export function provenCredit(payment,status,today){
-  return status==="RECEIVED"&&validDate(payment?.creditDate,today)&&cents(payment?.netValue)!==null&&cents(payment.netValue)>=0;
+  return status==="RECEIVED"&&upper(payment?.billingType)!=="RECEIVED_IN_CASH"&&validDate(payment?.creditDate,today)&&cents(payment?.netValue)!==null&&cents(payment.netValue)>=0;
 }
 // This distinguishes the provider's credit evidence from a manually marked ledger payment.
 export function ledgerPatch(entry,payment,state,today){
@@ -67,7 +69,9 @@ export function summarizeReconciliation({tenant,finance,subscriptions,events,tod
   const state=providerState(p,newest.event_type,today);
   const reversalHistory=state==="RECEIVED"&&rows.some(e=>e!==newest&&["REFUNDED","PARTIALLY_REFUNDED","DELETED","CHARGEBACK","REFUND_REQUESTED","REFUND_IN_PROGRESS"].includes(providerState(e.payment,e.event_type,today)));
   // Equal or missing provider timestamp cannot establish chronology if statuses differ.
-  const conflict=reversalHistory||rows.some(e=>!e.provider_created_at)||rows.some(e=>e!==newest&&e.provider_created_at===newest.provider_created_at&&providerState(e.payment,e.event_type,today)!==state);
+  const signature=e=>JSON.stringify([providerState(e.payment,e.event_type,today),e.tenant_id||null,norm(e.payment.customer),norm(e.payment.subscription),norm(e.payment.externalReference),cents(e.payment.value),cents(e.payment.netValue),norm(e.payment.creditDate)]);
+  const distinctIdentity=field=>new Set(rows.map(e=>norm(e.payment[field])).filter(Boolean)).size>1;
+  const conflict=reversalHistory||rows.some(e=>!e.provider_created_at)||["customer","subscription","externalReference"].some(distinctIdentity)||rows.some(e=>e!==newest&&e.provider_created_at===newest.provider_created_at&&signature(e)!==signature(newest));
   const f=finance.filter(w=>w.asaas_payment_id===p.id),s=subscriptions.filter(w=>norm(w.provider_subscription_id)===norm(p.subscription)&&norm(p.subscription)!=="");
   const linkedFinance=f.length===1&&s.length===0&&financeIdentity(p,f[0],p.id)?f[0]:null,
   linkedSub=s.length===1&&f.length===0&&subscriptionIdentity(p,s[0])?s[0]:null;
@@ -78,7 +82,7 @@ export function summarizeReconciliation({tenant,finance,subscriptions,events,tod
     if(provenCredit(p,state,today)){attributed.received++;attributed[linkedFinance?"finance_received":"saas_received"]++;}
     else if(state==="CONFIRMED")attributed.confirmed++;
     else if(state==="OVERDUE")attributed.overdue++;
-    else if(["REFUNDED","PARTIALLY_REFUNDED","CHARGEBACK","DELETED","REFUND_REQUESTED","REFUND_IN_PROGRESS"].includes(state))attributed.reversed++;
+    else if(["REFUNDED","PARTIALLY_REFUNDED","CHARGEBACK","DELETED","REFUND_REQUESTED","REFUND_IN_PROGRESS","CASH_RECEIPT_UNDONE"].includes(state))attributed.reversed++;
     else attributed.unverified++;
     continue;
   }
@@ -92,7 +96,7 @@ export function summarizeReconciliation({tenant,finance,subscriptions,events,tod
   else if(state==="RECEIVED_IN_CASH")pending.in_cash++;
   else if(state==="CONFIRMED")pending.confirmed++;
   else if(state==="OVERDUE")pending.overdue++;
-  else if(["REFUNDED","PARTIALLY_REFUNDED","CHARGEBACK","DELETED","REFUND_REQUESTED","REFUND_IN_PROGRESS"].includes(state))pending.reversed++;
+  else if(["REFUNDED","PARTIALLY_REFUNDED","CHARGEBACK","DELETED","REFUND_REQUESTED","REFUND_IN_PROGRESS","CASH_RECEIPT_UNDONE"].includes(state))pending.reversed++;
   else pending.other++;
  }
  return {source:"Eventos Asaas armazenados no ATR SaaS",tenant_id:tenant,configured,ledger,attributed,pending,latest_webhook_at:latest,distinct_provider_records:pending.count+attributed.finance+attributed.saas,all_history:true};
