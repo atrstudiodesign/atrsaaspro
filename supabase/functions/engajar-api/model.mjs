@@ -13,7 +13,7 @@ export function makeMessage(e,m,a,s,base){
  const open=a.tracking_consent?base+"?action=open&token="+a.token:null;
  const msg=render(s.body,e),subject=render(s.subject,e);
  const footer="ATR Studio · Para deixar de receber estas mensagens: "+opt;
- return {from:m.sender_name+" <"+m.sender+">",to:[e.email],reply_to:"engajar-"+e.token+"@"+m.inbound_domain,subject,text:msg+(click?"\n\n"+click:"")+"\n\n"+footer,html:"<p>"+escapeHtml(msg).replace(/\n/g,"<br>")+"</p>"+(click?'<p><a href="'+escapeHtml(click)+'">Conheça a ATR Studio</a></p>':"")+'<p>ATR Studio · <a href="'+escapeHtml(opt)+'">Cancelar recebimento</a></p>'+(open?'<img src="'+escapeHtml(open)+'" width="1" height="1" alt="">':""),headers:{"List-Unsubscribe":"<"+opt+">","List-Unsubscribe-Post":"List-Unsubscribe=One-Click"}};
+ return {from:m.sender_name+" <"+m.sender+">",to:[e.email],reply_to:(a.variant?"engajar-a-"+a.token:"engajar-"+e.token)+"@"+m.inbound_domain,subject,text:msg+(click?"\n\n"+click:"")+"\n\n"+footer,html:"<p>"+escapeHtml(msg).replace(/\n/g,"<br>")+"</p>"+(click?'<p><a href="'+escapeHtml(click)+'">Conheça a ATR Studio</a></p>':"")+'<p>ATR Studio · <a href="'+escapeHtml(opt)+'">Cancelar recebimento</a></p>'+(open?'<img src="'+escapeHtml(open)+'" width="1" height="1" alt="">':""),headers:{"List-Unsubscribe":"<"+opt+">","List-Unsubscribe-Post":"List-Unsubscribe=One-Click"}};
 }
 export function extractAddress(v){const match=String(v??"").trim().match(/<([^<>]+)>$/);return normalized(match?match[1]:v);}
 export function signalType(type){return {"email.delivered":"delivered","email.bounced":"bounced","email.complained":"complaint","email.suppressed":"bounced"}[type]||null;}
@@ -23,3 +23,12 @@ export async function verifyWebhook(raw,headers,secret,now=Date.now()){
  const msg=new TextEncoder().encode(id+"."+ts+"."+raw);
  for(const sig of sigs.split(/\s+/)){if(sig.startsWith("v1,")&&await crypto.subtle.verify("HMAC",key,Uint8Array.from(atob(sig.slice(3)),c=>c.charCodeAt(0)),msg))return true;}return false;}catch{return false;}
 }
+
+export const CHANNELS=["email","manual_email","call","whatsapp","linkedin","task"];
+export const CONTACT_CHANNELS=["email","call","whatsapp","linkedin","task"];
+export const phoneNumber=v=>typeof v==="string"&&/^\+[1-9][0-9]{7,14}$/.test(v)?v:null;
+export function linkedinUrl(v){try{const u=new URL(v);return u.protocol==="https:"&&["linkedin.com","www.linkedin.com"].includes(u.hostname)&&!u.username&&!u.password&&!u.port&&/^\/(in|company)\/[a-z0-9_%.-]+\/?$/i.test(u.pathname)?u.origin+u.pathname:null;}catch{return null;}}
+export const products=["ATR Studio","ATR SaaS Pro","ATR OS","Bella PDV Pro","Adega Pro"];
+export const purposes=["Apresentação autorizada","Follow-up após interesse","Convite para demonstração","Retorno de proposta"];
+export function aiRequest(b){if(b?.confirm!==true||!["draft","audit"].includes(b.mode))return null;if(b.mode==="audit")return {mode:"audit"};if(!products.includes(b.product)||!purposes.includes(b.purpose))return null;return {mode:"draft",product:b.product,purpose:b.purpose};}
+export function aiOutput(raw,mode){try{const r=JSON.parse(raw);if(mode==="audit"){if(!Array.isArray(r.recommendations)||r.recommendations.length>5||!r.recommendations.every(v=>typeof v==="string"&&v.length<=400))return null;return {recommendations:r.recommendations};}return template({name:"Sugestão de IA",subject:r.subject,body:r.body,link:null});}catch{return null;}}
