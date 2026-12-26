@@ -263,9 +263,10 @@ export async function placesSearch({key,niche,region,cursor='',limit=20,radiusKm
   const radius=[0,5,10,25,50].includes(Number(radiusKm))?Number(radiusKm):0;
   const hasCenter=Boolean(center&&Number.isFinite(center.latitude)&&Number.isFinite(center.longitude));
   const lookupCenter=radius>0&&!hasCenter;
+  if(lookupCenter&&typeof reserveExtra!=='function')fail('Controle de cota para busca por raio indisponível.',503);
   // First lookup uses the caller's existing quota. Reserve the next paid request separately.
   const searchCenter=radius?(hasCenter?center:await placesCenter({key,region,fetchImpl,timeoutMs})):null;
-  if(lookupCenter&&reserveExtra)await reserveExtra();
+  if(lookupCenter)await reserveExtra();
   const restriction=radius?{locationRestriction:{rectangle:radiusBounds(searchCenter,radius)}}:{};
   const payload={textQuery:radius?niche:(niche+' em '+region),languageCode:'pt-BR',pageSize:Math.min(20,Math.max(1,limit)),...(cursor?{pageToken:text(cursor,2048)}:{}),...restriction};
   const response=await fetchImpl('https://places.googleapis.com/v1/places:searchText',{
