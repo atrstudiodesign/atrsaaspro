@@ -48,14 +48,14 @@ function ClientDirectory({user}) {
   const { state } = useLocation();
   const [items, setItems] = useState([]);
   const [source,setSource]=useState("loading");
-  const [linkReview,setLinkReview]=useState({projects:null,seo:null,hosting:null}),[linkReviewLoading,setLinkReviewLoading]=useState(true);
+  const [linkReviewRows,setLinkReviewRows]=useState({projects:null,seo:null,hosting:null}),[linkReviewLoading,setLinkReviewLoading]=useState(true);
   const linkReviewRequest=useRef(0);
   const refreshLinkReview=async()=>{
     const token=++linkReviewRequest.current;setLinkReviewLoading(true);
     const result=await Promise.allSettled([http.get("/projects"),http.get("/growth/seo-sites"),http.get("/hosting")]);
     if(token!==linkReviewRequest.current)return;
-    const counts=result.map(entry=>entry.status==="fulfilled"?linkCounts(entry.value?.data,user?.tenant_id):null);
-    setLinkReview({projects:counts[0],seo:counts[1],hosting:counts[2]});setLinkReviewLoading(false);
+    const rows=result.map(entry=>entry.status==="fulfilled"&&Array.isArray(entry.value?.data)?entry.value.data.map(row=>({tenant_id:row?.tenant_id,client_id:row?.client_id})):null);
+    setLinkReviewRows({projects:rows[0],seo:rows[1],hosting:rows[2]});setLinkReviewLoading(false);
   };
   useEffect(()=>{refreshLinkReview();return()=>{linkReviewRequest.current++}},[]);
   const [page,setPage]=useState(1);
@@ -115,6 +115,7 @@ function ClientDirectory({user}) {
   const metrics=useMemo(()=>summarizeClients(items),[items]);
   const metric=value=>source==="ready"?value:null;
   const duplicateMatches=useMemo(()=>duplicateClientIdentity(f.form,items,user?.tenant_id,editingId),[f.form,items,user?.tenant_id,editingId]);
+  const linkReview=useMemo(()=>Object.fromEntries(Object.entries(linkReviewRows).map(([key,rows])=>[key,linkCounts(rows,user?.tenant_id,source==="ready"?items:null)])),[linkReviewRows,user?.tenant_id,source,items]);
   const linkableVercel=(project)=>project.tenant_id===user?.tenant_id&&((!project.client_id&&project.assignment_status==="unassigned"&&!project.suspension_allowed)||(project.client_id===editingId&&project.assignment_status==="client_exclusive"));
   const clearFilters=()=>{setPage(1);setQuery("");setKindFilter("");setContactFilter("");setSort("name");};
   const kindLabels={company:"Empresa",person:"Pessoa física",unknown:"Tipo não informado"};
@@ -349,7 +350,7 @@ function ClientDirectory({user}) {
       <section className="atr-ops-box" data-testid="client-link-review"><div className="flex flex-wrap items-center justify-between gap-2"><div><h3 className="text-sm font-semibold">Integridade dos cadastros e vínculos</h3><p className="text-xs text-muted-foreground">Empresa ativa · sem fusões automáticas por nome, telefone ou e-mail.</p></div><button type="button" onClick={refreshLinkReview} disabled={linkReviewLoading} className="rounded-md border border-border px-2 py-1 text-xs">Atualizar vínculos</button></div>
           <ul className="mt-3 space-y-2 text-sm">
             <li>Cadastros sem documento: <strong>{source==="ready"?items.filter(row=>!String(row.tax_id??"").trim()).length:"—"}</strong></li>
-            {[["Projetos de execução","projects","/app/projetos"],["Sites SEO","seo","/app/seo"],["Hospedagens","hosting","/app/financeiro"]].map(([label,key,to])=><li key={key} className="flex flex-wrap justify-between gap-2"><span>{label} sem cliente confirmado</span><strong>{linkReviewLoading?"…":linkReview[key]?.unlinked??"—"}{!linkReviewLoading&&linkReview[key]&&<> / {linkReview[key].total}</>}</strong>{!linkReviewLoading&&linkReview[key]&&<Link to={to} className="text-xs text-primary underline">Revisar</Link>}</li>)}
+            {[["Projetos de execução","projects","/app/projetos"],["Sites SEO","seo","/app/seo"],["Hospedagens","hosting","/app/financeiro"]].map(([label,key,to])=><li key={key} className="flex flex-wrap justify-between gap-2"><span>{label} sem cliente confirmado</span><strong>{linkReviewLoading?"…":linkReview[key]?.unlinked??"—"}{!linkReviewLoading&&linkReview[key]&&<> / {linkReview[key].total}{linkReview[key].invalid>0&&<small className="ml-1 text-destructive">({linkReview[key].invalid} vínculo não confirmado)</small>}</>}</strong>{!linkReviewLoading&&linkReview[key]&&<Link to={to} className="text-xs text-primary underline">Revisar</Link>}</li>)}
           </ul><p className="mt-2 text-xs text-muted-foreground">“—” = fonte indisponível ou não autorizada. Sites e hospedagens próprios podem permanecer sem cliente; não atribua sem confirmação.</p></section>
       <section className="atr-ops-box" data-testid="vercel-projects-summary"><div className="flex flex-wrap items-center justify-between gap-3"><div><h3 className="text-sm font-semibold">Projetos Vercel dos clientes</h3><p className="text-sm text-muted-foreground">{vercelLoading?"Consultando inventário…":vercelLoadError?"Inventário não confirmado.":vercelProjects.length+" projetos no inventário · "+vercelProjects.filter(p=>p.client_id).length+" vinculados · "+vercelProjects.filter(p=>p.assignment_status==="unassigned"&&!p.client_id).length+" sem atribuição · "+vercelProjects.filter(p=>p.assignment_status==="internal").length+" internos."} {canEdit&&"Para vincular: escolha um cliente e clique em Editar."}</p></div><button type="button" onClick={loadVercelProjects} className="rounded-md border border-border px-3 py-2 text-sm font-semibold">Atualizar projetos</button></div>{vercelLoadError&&<p role="alert" className="mt-3 text-sm text-destructive">Erro ao consultar a Vercel: {vercelLoadError}</p>}</section>
       <section className="atr-ops-box"><h3 className="text-sm font-semibold">Perfil operacional</h3><small>{nicheConfig?.name||niche}. A visão 360° reúne os registros vinculados ao cliente que você pode acessar.</small></section>
