@@ -6,3 +6,11 @@ export function collectionStamp(source,property,row){
  return {status:"ok",synced_at:row.synced_at,period_start:row.period_start,period_end:row.period_end,daily_count:dates?.length??null,
    reported_through:dates?.at(-1)??null,currency:/^[A-Z]{3}$/.test(row.metrics.currency||"")?row.metrics.currency:null};
 }
+
+export function dailyRunStatus(source,run){
+ if(!run||!["ads","analytics","search_console"].includes(source)||!["success","failed"].includes(run.status)||typeof run.message!=="string"||!run.message.startsWith("Executor diário — ")||typeof run.completed_at!=="string"||!Number.isFinite(Date.parse(run.completed_at)))return null;
+ const item=run.message.slice("Executor diário — ".length).split("; ").find(s=>s.startsWith(source+": "));
+ const result=item?.slice(source.length+2);
+ if(!["ok","OAuth indisponível","consulta não confirmada"].includes(result))return null;
+ return {status:result==="ok"?"ok":result==="OAuth indisponível"?"oauth_error":"error",completed_at:run.completed_at};
+}
