@@ -45,3 +45,7 @@ verify_jwt = true
 # Cron-only worker authenticates a dedicated Vault credential before reading website leads.
 [functions.site-lead-sync]
 verify_jwt = false
+
+# Public tokenized opt-out and signed provider notifications; every route independently authenticates.
+[functions.engajar-api]
+verify_jwt = false
