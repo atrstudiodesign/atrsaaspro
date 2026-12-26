@@ -66,7 +66,9 @@ export default function AppLayout(){
 
  const [open,setOpen]=useState(false),[switchingTenant,setSwitchingTenant]=useState(false),[tenantError,setTenantError]=useState("");
  const [expanded,setExpanded]=useState(true);
- const {user,logout,switchTenant}=useAuth();const {theme,toggle}=useTheme();const navigate=useNavigate();const location=useLocation();
+ const {user,logout,switchTenant}=useAuth();const {theme,toggle,setTheme}=useTheme();const navigate=useNavigate();const location=useLocation();
+ // The approved reference design is a light-first workspace. Keep the theme toggle available afterward.
+ useEffect(()=>{if(localStorage.getItem('atr-workspace-reference-theme')!=='1'){localStorage.setItem('atr-workspace-reference-theme','1');setTheme('light');}},[setTheme]);
  const isClient=user?.role==="client",subscriptionLocked=!user?.is_super_admin&&Boolean(user?.subscription_required)&&!user?.subscription_active&&!user?.demo_active;
  const niche=user?.tenant?.niche_code||"servicos",profile=nicheProfile(niche),brand=user?.tenant?.brand||{};
  const operationsShell=isClient||!subscriptionLocked;
