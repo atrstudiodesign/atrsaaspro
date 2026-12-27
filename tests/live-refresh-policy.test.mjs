@@ -3,16 +3,24 @@ import assert from "node:assert/strict";
 import { LIVE_REFRESH_MS, liveWait, canRefreshLive, sameLiveContext, keepLastLive } from "../frontend/src/features/operations-dashboard/live-refresh-policy.mjs";
 test("initial visible online refresh is immediate and subsequent starts are quota-safe",()=>{
  const base={hidden:false,online:true,busy:false};
- assert.equal(canRefreshLive({...base,last:null,now:100}),true);
+ assert.equal(canRefreshLive({...base,starts:[],now:100}),true);
  assert.equal(LIVE_REFRESH_MS,32000);
- assert.equal(liveWait(100,32100-1),1);
- assert.equal(canRefreshLive({...base,last:100,now:32099}),false);
- assert.equal(canRefreshLive({...base,last:100,now:32100}),true);
+ assert.equal(liveWait([100],32100-1),1);
+ assert.equal(canRefreshLive({...base,starts:[100],now:32099}),false);
+ assert.equal(canRefreshLive({...base,starts:[100],now:32100}),true);
  // A third request always falls outside the first minute.
  assert.ok(2*LIVE_REFRESH_MS>60000);
 });
+test("manual refresh after 10 seconds and rolling cap protects against a third request",()=>{
+ const base={hidden:false,online:true,busy:false,manual:true};
+ assert.equal(canRefreshLive({...base,starts:[0],now:9999}),false);
+ assert.equal(canRefreshLive({...base,starts:[0],now:10000}),true);
+ assert.equal(canRefreshLive({...base,starts:[0,10000],now:60999}),false);
+ assert.equal(canRefreshLive({...base,starts:[0,10000],now:61000}),true);
+ assert.equal(liveWait([0,10000],42000),19000);
+});
 test("hidden, offline or in-flight queries never start a new request",()=>{
- const base={last:null,now:100,hidden:false,online:true,busy:false};
+ const base={starts:[],now:100,hidden:false,online:true,busy:false};
  for(const patch of [{hidden:true},{online:false},{busy:true}]){
   assert.equal(canRefreshLive({...base,...patch}),false);
  }
