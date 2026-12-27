@@ -44,6 +44,19 @@ Deno.serve(async(req)=>{
      const svc=admin();
      const auth=await svc.rpc("seo_monitor_worker_authorized",{candidate});
      if(auth.error||auth.data!==true)return json({error:"Credencial inválida."},401);
+     // Read-only scoped diagnostics for the existing authenticated monitor worker.
+     // No caller-supplied tenant, property, URL, stream, or visitor identifiers.
+     const diagnostic=new URL(req.url).searchParams.get("diagnostic");
+     if(diagnostic!==null){
+       if(diagnostic!=="realtime-studio")return json({error:"Diagnóstico inválido."},400);
+       const gate=await svc.rpc("api_rate_allow",{p_bucket_key:"acquisition-live:worker-diagnostic",p_max_hits:2,p_window_seconds:60});
+       if(gate.error||gate.data!==true)return json({error:"Aguarde antes de atualizar."},gate.error?503:429);
+       const {data:site,error}=await svc.from("seo_sites").select("id,tenant_id,domain,status,gsc_property,ga4_property,monitor_config").eq("tenant_id",ATR_TENANT).eq("domain",ATR_SITE).is("client_id",null).maybeSingle();
+       if(error||!site||!centralSite(ATR_TENANT,site))return json({status:"needs_connection"},409);
+       const result=await googleAudit(svc,ATR_TENANT,site,"live-visitors");
+       const live=(result as any)?.sources?.live;
+       return new Response(JSON.stringify({status:live?.status||"error",reason:typeof live?.reason==="string"?live.reason:null,active_users:live?.status==="ok"?live.active_users:null,country_count:live?.status==="ok"?live.countries.length:null,city_count:live?.status==="ok"?live.cities.length:null,collected_at:result.checked_at}),{headers:{...cors,"Content-Type":"application/json","Cache-Control":"no-store"}});
+     }
      const {data,error}=await svc.rpc("seo_monitor_due_sites");
      if(error)throw error;
      const hour=new Date().getUTCHours();
