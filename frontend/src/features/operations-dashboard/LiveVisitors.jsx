@@ -8,6 +8,8 @@ const degree=Math.PI/180, EMPTY=Object.freeze([]);
 const normalize=v=>String(v??"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim();
 const fmt=v=>Number.isSafeInteger(v)&&v>=0?v.toLocaleString("pt-BR"):"—";
 const name=v=>!v||v==="(not set)"?"Não informado":v;
+const regionNames=new Intl.DisplayNames(["pt-BR"],{type:"region",fallback:"none"});
+const countryName=row=>{try{return row.code?regionNames.of(row.code)||name(row.country):name(row.country);}catch{return name(row.country);}};
 function locateCity(row){
  const city=normalize(row.city), code=row.code;
  if(!code||!city||city==="(not set)")return null;
@@ -70,7 +72,7 @@ function Globe({markers,selected,onSelect}){
  </div>;
 }
 export default function LiveVisitors({asset,tenant}){
- const [live,setLive]=useState({status:"loading"}),[mode,setMode]=useState("country"),[selected,setSelected]=useState(null);
+ const [live,setLive]=useState({status:"loading"}),[mode,setMode]=useState("city"),[selected,setSelected]=useState(null);
  const active=useRef(null),last=useRef(0);
  const refresh=useCallback(async(force=false)=>{
   if(document.hidden||navigator.onLine===false||active.current||(force&&Date.now()-last.current<10000)||(!force&&Date.now()-last.current<55000))return;
@@ -82,17 +84,20 @@ export default function LiveVisitors({asset,tenant}){
  },[asset,tenant]);
  useEffect(()=>{void refresh();const tick=()=>void refresh(),timer=setInterval(tick,60000);document.addEventListener("visibilitychange",tick);window.addEventListener("online",tick);return()=>{clearInterval(timer);active.current?.abort();active.current=null;document.removeEventListener("visibilitychange",tick);window.removeEventListener("online",tick);};},[refresh]);
  const ready=live.status==="ok",countries=ready&&Array.isArray(live.countries)?live.countries:EMPTY,cities=ready&&Array.isArray(live.cities)?live.cities:EMPTY;
- const rows=useMemo(()=>(mode==="country"?countries:cities).map((row,i)=>({...row,key:mode+":"+i+":"+row.code+":"+row.city+":"+row.country,label:mode==="country"?name(row.country):name(row.city),position:mode==="country"?(geography.countries[row.code]??null):locateCity(row)})),[countries,cities,mode]);
+ const knownCountries=countries.filter(r=>r.code),knownCities=cities.filter(r=>r.code&&name(r.city)!=="Não informado");
+ const countryNames=[...new Set(knownCountries.map(countryName))],cityNames=[...new Set(knownCities.map(r=>name(r.city)+" · "+countryName(r)))];
+ const places=(values,empty)=>!ready?"Aguardando dados":values.length?values.slice(0,3).join(" / ")+(values.length>3?" +"+(values.length-3):""):empty;
+ const rows=useMemo(()=>(mode==="country"?countries:cities).map((row,i)=>({...row,key:mode+":"+i+":"+row.code+":"+row.city+":"+row.country,label:mode==="country"?countryName(row):name(row.city),position:mode==="country"?(geography.countries[row.code]??null):locateCity(row)})),[countries,cities,mode]);
  const markers=useMemo(()=>rows.filter(m=>m.position&&m.users>0),[rows]);const chosen=markers.find(m=>m.key===selected)||null;
  const status=live.reason==="ga4_permission"?"Conta Google sem permissão para a propriedade":live.reason==="ga4_quota"?"Limite de consultas do Google; nova tentativa automática":({loading:"Consultando Analytics…",ok:live.active_users===0?"Coleta confirmada · nenhum visitante nos últimos 30 minutos":"Dados confirmados",needs_connection:"Fluxo web exclusivo ainda não conectado ou confirmado",pending:"Agregados ainda não confirmados pelo Google",error:"Consulta indisponível; tentativa automática em 60 s",waiting:"Aguarde a próxima atualização automática",forbidden:"Sem permissão para este painel"})[live.status]||"Aguardando";
  const stamp=ready&&live.collected_at?new Date(live.collected_at).toLocaleString("pt-BR",{timeZone:"America/Sao_Paulo"}):"—";
  return <section className="atr-live-visitors atr-ops-box" aria-label="Visitantes ao vivo">
   <header className="atr-live-heading"><div><div className="atr-live-eyebrow"><span className={ready?"atr-live-dot": "atr-live-dot muted"}/> MONITORAMENTO EM TEMPO REAL</div><h2>Visitantes ao vivo</h2><p>{new URL(DOMAINS[asset]).hostname} · Google Analytics 4 · janela móvel de 30 minutos</p></div><button type="button" className="atr-ops-command-link" onClick={()=>refresh(true)}><RefreshCw size={16}/> Atualizar</button></header>
-  <div className="atr-live-stats"><article><Users size={18}/><span>Usuários ativos</span><strong>{ready?fmt(live.active_users):"—"}</strong><small>Usuários distintos, não sessões</small></article><article><Globe2 size={18}/><span>Países identificados</span><strong>{ready?fmt(new Set(countries.filter(r=>r.code).map(r=>r.code)).size):"—"}</strong><small>Localização reportada pelo GA4</small></article><article><MapPin size={18}/><span>Cidades identificadas</span><strong>{ready?fmt(cities.filter(r=>r.code&&name(r.city)!=="Não informado").length):"—"}</strong><small>Sem rastrear indivíduos</small></article></div>
+  <div className="atr-live-stats"><article><Users size={18}/><span>Usuários ativos</span><strong>{ready?fmt(live.active_users):"—"}</strong><small>Usuários distintos, não sessões</small></article><article><Globe2 size={18}/><span>Países</span><strong>{ready?fmt(new Set(knownCountries.map(r=>r.code)).size):"—"}</strong><small className="atr-live-place-names">{places(countryNames,"Nenhum país identificado")}</small></article><article><MapPin size={18}/><span>Cidades</span><strong>{ready?fmt(knownCities.length):"—"}</strong><small className="atr-live-place-names">{places(cityNames,"Nenhuma cidade identificada")}</small></article></div>
   <div className="atr-live-layout"><Globe markers={markers} selected={chosen} onSelect={m=>setSelected(m.key)}/>
    <aside className="atr-live-locations"><div className="atr-live-list-heading"><h3>Origens da audiência</h3><div role="group" aria-label="Modo do mapa">{[["country","Países"],["city","Cidades"]].map(([v,label])=><button key={v} type="button" aria-pressed={mode===v} onClick={()=>{setMode(v);setSelected(null);}}>{label}</button>)}</div></div>
     <div role="status" className="atr-live-status"><Activity size={15}/>{status}</div>
-    {ready&&rows.length?<ol>{rows.map((r)=><li key={r.key}><button type="button" disabled={!r.position} onClick={()=>setSelected(r.key)}><span className="atr-live-pin"><MapPin size={15}/></span><span><strong>{r.label}</strong><small>{mode==="city"?name(r.country):r.code||"Sem código"}{!r.position?" · sem ponto no mapa":""}</small></span><b>{fmt(r.users)}</b></button></li>)}</ol>:<div className="atr-live-empty"><Globe2 size={38}/><strong>{ready?"Nenhuma origem registrada na janela":"Sem dados confirmados"}</strong><p>{ready?"Novas atividades aparecerão na próxima coleta.":"O globo não exibe pontos fictícios."}</p></div>}
+    {ready&&rows.length?<ol>{rows.map((r)=><li key={r.key}><button type="button" disabled={!r.position} onClick={()=>setSelected(r.key)}><span className="atr-live-pin"><MapPin size={15}/></span><span><strong>{r.label}</strong><small>{mode==="city"?countryName(r):r.code||"Sem código"}{!r.position?" · sem ponto no mapa":""}</small></span><b>{fmt(r.users)}</b></button></li>)}</ol>:<div className="atr-live-empty"><Globe2 size={38}/><strong>{ready?"Nenhuma origem registrada na janela":"Sem dados confirmados"}</strong><p>{ready?"Novas atividades aparecerão na próxima coleta.":"O globo não exibe pontos fictícios."}</p></div>}
    </aside></div>
   <p className="atr-live-foot">Fonte GA4 Realtime{ready?" · propriedade "+live.property+" · fluxo "+live.stream:""} · Atualização a cada 60 s com o painel visível · Última confirmação (Brasília): {stamp}. Localizações aproximadas; cidades sem coordenada inequívoca aparecem apenas na lista. Contagens por localização podem se sobrepor. Nenhum IP ou identidade exibidos.</p>
  </section>;
