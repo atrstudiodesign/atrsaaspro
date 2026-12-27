@@ -122,6 +122,9 @@
   "functions": {
     "api/lead-hunter.mjs": {
       "maxDuration": 300
+    },
+    "api/fx-rates.mjs": {
+      "maxDuration": 30
     }
   }
 }

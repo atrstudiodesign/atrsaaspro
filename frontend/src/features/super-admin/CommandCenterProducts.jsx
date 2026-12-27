@@ -1,3 +1,5 @@
+import { PortfolioCurrencyReference } from "@/components/CurrencyReference";
+import { useFxQuote } from "@/lib/use-fx-quote";
 import { useState } from "react";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import AdegaSubscriptionPanel from "@/features/super-admin/AdegaSubscriptionPanel";
@@ -23,8 +25,9 @@ function NotConnected({product}) {
 
 export default function CommandCenterProducts({ heading, saasOverview }) {
   const [selected, setSelected] = useState("adega");
+  const {quote,status}=useFxQuote(true);
   return <Tabs value={selected} onValueChange={setSelected} className="min-w-0">
-    <div className="atr-evidence-panel-heading"><div><span className="atr-evidence-eyebrow">Portfólio de produtos</span>{heading}<p className="mt-1">Selecione um ativo para consultar exclusivamente sua própria fonte de dados.</p></div>
+    <div className="atr-evidence-panel-heading"><div><span className="atr-evidence-eyebrow">Portfólio de produtos</span>{heading}<p className="mt-1">Selecione um ativo para consultar exclusivamente sua própria fonte de dados. Nenhuma soma entre ativos; cadastro, assinatura e receita conciliada são evidências distintas.</p></div>
     <TabsList aria-label="Sistemas monitorados pelo Command Center" className="h-auto w-full flex-wrap justify-start sm:w-auto">
       <TabsTrigger value="adega" aria-label="Adega Pro" className={tabs}><span className="rounded-md bg-neutral-950 px-2 py-1"><img src="/brands/adega-pro.svg" alt="" width="760" height="170" className="h-6 w-auto max-w-28 object-contain"/></span></TabsTrigger>
       <TabsTrigger value="bella" aria-label="Bella PDV Pro" className={tabs}><BellaMark/></TabsTrigger>
@@ -36,5 +39,6 @@ export default function CommandCenterProducts({ heading, saasOverview }) {
     <TabsContent value="bella" className="mt-3"><NotConnected product="Bella PDV Pro"/></TabsContent>
     <TabsContent value="atros" className="mt-3">{selected==="atros"&&<OsCommandPanel/>}</TabsContent>
     <TabsContent value="saas" className="mt-3">{selected==="saas"&&saasOverview}</TabsContent>
+    <div className="mt-4"><PortfolioCurrencyReference quote={quote} status={status}/></div>
   </Tabs>;
 }
