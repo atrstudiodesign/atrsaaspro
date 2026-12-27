@@ -73,7 +73,7 @@ export default function LiveVisitors({asset,tenant}){
  const [live,setLive]=useState({status:"loading"}),[mode,setMode]=useState("country"),[selected,setSelected]=useState(null);
  const active=useRef(null),last=useRef(0);
  const refresh=useCallback(async(force=false)=>{
-  if(document.hidden||navigator.onLine===false||active.current||(!force&&Date.now()-last.current<55000))return;
+  if(document.hidden||navigator.onLine===false||active.current||(force&&Date.now()-last.current<10000)||(!force&&Date.now()-last.current<55000))return;
   const controller=new AbortController();active.current=controller;last.current=Date.now();
   try{const {data}=await http.get("/growth/acquisition-live/"+asset,{signal:controller.signal,timeout:30000});
    if(!controller.signal.aborted)setLive(data?.tenant_id===tenant&&data.asset===asset&&data.site===DOMAINS[asset]?data:{status:"error"});
@@ -84,7 +84,7 @@ export default function LiveVisitors({asset,tenant}){
  const ready=live.status==="ok",countries=ready&&Array.isArray(live.countries)?live.countries:EMPTY,cities=ready&&Array.isArray(live.cities)?live.cities:EMPTY;
  const rows=useMemo(()=>(mode==="country"?countries:cities).map((row,i)=>({...row,key:mode+":"+i+":"+row.code+":"+row.city+":"+row.country,label:mode==="country"?name(row.country):name(row.city),position:mode==="country"?(geography.countries[row.code]??null):locateCity(row)})),[countries,cities,mode]);
  const markers=useMemo(()=>rows.filter(m=>m.position&&m.users>0),[rows]);const chosen=markers.find(m=>m.key===selected)||null;
- const status=({loading:"Consultando Analytics…",ok:"Dados confirmados",needs_connection:"Fluxo web exclusivo ainda não conectado ou confirmado",pending:"Agregados ainda não confirmados pelo Google",error:"Consulta indisponível; atualize novamente",waiting:"Aguarde o limite de atualização",forbidden:"Sem permissão para este painel"})[live.status]||"Aguardando";
+ const status=live.reason==="ga4_permission"?"Conta Google sem permissão para a propriedade":live.reason==="ga4_quota"?"Limite de consultas do Google; nova tentativa automática":({loading:"Consultando Analytics…",ok:live.active_users===0?"Coleta confirmada · nenhum visitante nos últimos 30 minutos":"Dados confirmados",needs_connection:"Fluxo web exclusivo ainda não conectado ou confirmado",pending:"Agregados ainda não confirmados pelo Google",error:"Consulta indisponível; tentativa automática em 60 s",waiting:"Aguarde a próxima atualização automática",forbidden:"Sem permissão para este painel"})[live.status]||"Aguardando";
  const stamp=ready&&live.collected_at?new Date(live.collected_at).toLocaleString("pt-BR",{timeZone:"America/Sao_Paulo"}):"—";
  return <section className="atr-live-visitors atr-ops-box" aria-label="Visitantes ao vivo">
   <header className="atr-live-heading"><div><div className="atr-live-eyebrow"><span className={ready?"atr-live-dot": "atr-live-dot muted"}/> MONITORAMENTO EM TEMPO REAL</div><h2>Visitantes ao vivo</h2><p>{new URL(DOMAINS[asset]).hostname} · Google Analytics 4 · janela móvel de 30 minutos</p></div><button type="button" className="atr-ops-command-link" onClick={()=>refresh(true)}><RefreshCw size={16}/> Atualizar</button></header>

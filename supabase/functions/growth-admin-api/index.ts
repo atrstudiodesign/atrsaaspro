@@ -82,7 +82,7 @@ Deno.serve(async(req)=>{
        const recheck=await svc.from("seo_sites").select("id,ga4_property,status").eq("tenant_id",a.tenant_id).eq("id",site.id).eq("domain",domain).is("client_id",null).maybeSingle();
        if(current.error||current.data!==a.tenant_id||recheck.error||!recheck.data||recheck.data.ga4_property!==site.ga4_property||recheck.data.status!=="active")return json({error:"Escopo alterado durante a consulta."},409);
        const live=(result as any)?.sources?.live;
-       if(live?.status!=="ok")return response(live?.status==="needs_connection"?"needs_connection":live?.status==="pending"?"pending":"error");
+       if(live?.status!=="ok"){const reason=typeof live?.reason==="string"&&/^(stream_admin_http_\d{3}|no_verified_stream|ga4_permission|ga4_quota|ga4_report_failed|unconfirmed_aggregates)$/.test(live.reason)?live.reason:"source_unavailable";console.warn("ATR_LIVE_STATUS "+JSON.stringify({asset:id,status:live?.status||"error",reason}));return response(live?.status==="needs_connection"?"needs_connection":live?.status==="pending"?"pending":"error",{reason});} console.info("ATR_LIVE_STATUS "+JSON.stringify({asset:id,status:"ok"}));
        return response("ok",{property:live.property,stream:live.stream,collected_at:result.checked_at,active_users:live.active_users,countries:live.countries,cities:live.cities});
      }
      if(root==="acquisition-asset-sites"){
