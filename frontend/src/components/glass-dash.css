@@ -1,0 +1,9 @@
+/* Shell glass azul-marinho — sidebar flutuante agrupada + topbar glass (código próprio) */
+[data-atr-workspace]{background:radial-gradient(1000px 500px at 10% -10%,rgba(56,189,248,.20),transparent 60%),linear-gradient(165deg,#061426,#0a2547 60%,#050f1f)!important}
+[data-atr-workspace] .sidenav-menu{margin:14px 0 14px 14px;height:calc(100dvh - 28px);border-radius:24px;border:1px solid rgba(125,211,252,.28)!important;background:linear-gradient(175deg,rgba(13,42,78,.88),rgba(6,20,38,.92))!important;backdrop-filter:blur(18px);box-shadow:0 24px 55px rgba(2,10,24,.50)}
+[data-atr-workspace] .sidenav-menu-header{border-bottom-color:rgba(125,211,252,.20)!important}
+[data-atr-workspace] .topbar{margin:14px 14px 0;border-radius:20px;border:1px solid rgba(125,211,252,.28)!important;background:linear-gradient(160deg,rgba(13,42,78,.82),rgba(6,20,38,.88))!important;backdrop-filter:blur(18px);box-shadow:0 18px 40px rgba(2,10,24,.40);top:14px}
+[data-atr-workspace] .atr-ops-sidebar-links details,[data-atr-workspace] .sidenav-link{border-radius:14px}
+[data-atr-workspace] .sidenav-link[aria-current="page"],[data-atr-workspace] .atr-ops-sidebar-links a.active{background:linear-gradient(135deg,rgba(56,189,248,.35),rgba(37,99,235,.35))!important;color:#fff!important}
+[data-atr-workspace] .app-main .bg-card{border-radius:18px}
+@media(max-width:1023px){[data-atr-workspace] .sidenav-menu{margin:10px 0 10px 10px;height:calc(100dvh - 20px)}[data-atr-workspace] .topbar{margin:10px 10px 0;top:10px}}

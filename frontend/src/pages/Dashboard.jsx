@@ -39,6 +39,7 @@ import { useAuth } from "@/context/AuthContext";
 import { calendarMonth } from "@/lib/calendar-month";
 import "./dashboard-cockpit.css";
 import { DashboardLauncher } from "@/features/dashboard-workspace/DashboardWorkspace";
+import PerformanceGlass from "./PerformanceGlass";
 
 const PIPELINE_STAGES = [
   { id: "lead", label: "Lead" },
@@ -197,9 +198,9 @@ export default function Dashboard() {
   const { user } = useAuth();
   const { search } = useLocation();
   const eligible = ["marketing", "agencias"].includes(user?.tenant?.niche_code);
-  const management = new URLSearchParams(search).get("painel") === "gestao";
-  if (eligible && !management) return <Suspense fallback={<p role="status">Carregando Central de Operações…</p>}><OperationsDashboard key={user?.tenant_id || user?.tenant?.id}/></Suspense>;
-  return <>{eligible && <Link className="mb-3 inline-flex text-sm text-primary" to="/app">Voltar à Central de Operações</Link>}<LegacyDashboard key={user?.tenant_id || user?.tenant?.id}/></>;
+  const painel = new URLSearchParams(search).get("painel");
+  if (eligible && painel === "operacoes") return <Suspense fallback={<p role="status">Carregando Central de Operações…</p>}><OperationsDashboard key={user?.tenant_id || user?.tenant?.id}/></Suspense>;
+  return <>{eligible && <Link className="mb-3 inline-flex text-sm text-primary" to="/app?painel=operacoes">Central de Operações</Link>}<LegacyDashboard key={user?.tenant_id || user?.tenant?.id}/></>;
 }
 function LegacyDashboard() {
   const [data, setData] = useState(null);
@@ -552,6 +553,7 @@ function LegacyDashboard() {
           )}
         </div>
       </header>
+      <PerformanceGlass metrics={metrics} data={data} navigate={navigate} tenantName={user?.tenant_name} />
       <section className="dashboard-cockpit-metrics" aria-label="Indicadores financeiros">
         <KPI label="Resultado realizado" value={brl(metrics.lucroReal)} icon={CircleDollarSign} helper="Receitas pagas menos despesas pagas" tone={metrics.lucroReal < 0 ? "text-destructive" : "text-emerald-600 dark:text-emerald-400"} onClick={() => navigate("/app/financeiro")} />
         <KPI label="A receber" value={brl(metrics.aReceber)} icon={Wallet} helper="Contas ainda não liquidadas" onClick={() => navigate("/app/financeiro")} />
