@@ -58,13 +58,33 @@ Deno.serve(async(req)=>{
    const a=await actor(req);if(!a)return json({error:"Sessão inválida ou acesso não autorizado."},401);
    const svc=admin(),raw=pathOf(req),parts=raw.split("/").filter(Boolean),root=parts[0]||"",id=parts[1]||"";
 
-   if(req.method==="GET"&&((["acquisition-summary","acquisition-os-realtime"].includes(root)&&parts.length===1)||root==="acquisition-asset-sites")){
+   if(req.method==="GET"&&((["acquisition-summary","acquisition-os-realtime"].includes(root)&&parts.length===1)||root==="acquisition-asset-sites"||root==="acquisition-live")){
      if(a.tenant_id!==ATR_TENANT||!["owner","admin"].includes(a.role))return json({error:"Painel indisponível para esta empresa."},403);
      const user=createClient(url,anon,{global:{headers:{Authorization:"Bearer "+a.token}},auth:{persistSession:false,autoRefreshToken:false}});
      const permission=await user.rpc("tenant_has_permission",{target_tenant:a.tenant_id,permission_key:"crm.read"});
      if(permission.error||permission.data!==true)return json({error:"Acesso ao CRM obrigatório."},403);
      const rate=await svc.rpc("api_rate_allow",{p_bucket_key:"acquisition:"+a.tenant_id+":"+a.id,p_max_hits:20,p_window_seconds:60});
      if(rate.error||rate.data!==true)return json({error:"Aguarde antes de atualizar."},rate.error?503:429);
+     if(root==="acquisition-live"){
+       if(parts.length!==2||!canReadAssetContext(a,permission.data))return json({error:"Escopo não autorizado."},403);
+       const domain=id==="studio"?ATR_SITE:id==="os"?OS_SITE:assetSiteScope(id)?.domain;
+       if(!domain)return json({error:"Ativo inválido."},400);
+       const response=(status:string,extra:Record<string,unknown>={})=>new Response(JSON.stringify({tenant_id:a.tenant_id,asset:id,site:domain,status,window_minutes:30,...extra}),{headers:{...cors,"Content-Type":"application/json","Cache-Control":"no-store"}});
+       const {data:site,error}=await svc.from("seo_sites").select("id,tenant_id,domain,status,gsc_property,ga4_property,monitor_config").eq("tenant_id",a.tenant_id).eq("domain",domain).is("client_id",null).maybeSingle();
+       if(error)return response("error");
+       if(!site||site.status!=="active"||!site.ga4_property||(id==="studio"&&!centralSite(a.tenant_id,site))||(id==="os"&&!centralOs(a.tenant_id,site)))return response("needs_connection");
+       const limit=await svc.rpc("api_rate_allow",{p_bucket_key:"acquisition-live:"+a.tenant_id,p_max_hits:6,p_window_seconds:60});
+       if(limit.error||limit.data!==true)return json({error:"Limite temporário de consultas."},limit.error?503:429);
+       const perAsset=await svc.rpc("api_rate_allow",{p_bucket_key:"acquisition-live:"+a.tenant_id+":"+id,p_max_hits:2,p_window_seconds:60});
+       if(perAsset.error||perAsset.data!==true)return json({error:"Aguarde antes de atualizar."},perAsset.error?503:429);
+       const result=await googleAudit(svc,a.tenant_id,site,"live-visitors");
+       const current=await user.rpc("current_tenant_id");
+       const recheck=await svc.from("seo_sites").select("id,ga4_property,status").eq("tenant_id",a.tenant_id).eq("id",site.id).eq("domain",domain).is("client_id",null).maybeSingle();
+       if(current.error||current.data!==a.tenant_id||recheck.error||!recheck.data||recheck.data.ga4_property!==site.ga4_property||recheck.data.status!=="active")return json({error:"Escopo alterado durante a consulta."},409);
+       const live=(result as any)?.sources?.live;
+       if(live?.status!=="ok")return response(live?.status==="needs_connection"?"needs_connection":live?.status==="pending"?"pending":"error");
+       return response("ok",{property:live.property,stream:live.stream,collected_at:result.checked_at,active_users:live.active_users,countries:live.countries,cities:live.cities});
+     }
      if(root==="acquisition-asset-sites"){
        if(!canReadAssetContext(a,permission.data)||parts.length<2||parts.length>3)return json({error:"Escopo não autorizado."},403);
        const scope=assetSiteScope(id,parts[2]||"");

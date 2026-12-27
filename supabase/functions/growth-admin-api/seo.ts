@@ -81,10 +81,11 @@ export function editableSite(body:any){
 }
 import { centralSite, centralOs, ATR_EVENTS, OS_EVENTS, OS_START, OS_STREAM, parseEventReport } from "./acquisition-model.mjs";
 
-export async function googleAudit(svc:any,tenant:string,site:any,monitor:boolean|"os-realtime"=false){
+import { exactWebStream, buildLiveVisitorReport, liveRequest } from "./live-visitors-model.mjs";
+export async function googleAudit(svc:any,tenant:string,site:any,monitor:boolean|"os-realtime"|"live-visitors"=false){
  const checked_at=new Date().toISOString(),target=siteUrl(site.domain),host=target.hostname;
  const {data:integ}=await svc.from('tenant_integrations').select('status,secret_refs').eq('tenant_id',tenant).eq('provider','google').maybeSingle();
- const pending=(message:string)=>monitor&&centralOs(tenant,site)?{checked_at,property:site.gsc_property,sources:{events:{status:"needs_connection",message}}}:({checked_at,sources:{search_console:{status:'needs_connection',message},analytics:{status:'needs_connection',message},indexation:{status:'needs_connection',message}}});
+ const pending=(message:string)=>monitor==="live-visitors"?{checked_at,sources:{live:{status:"needs_connection",message}}}:monitor&&centralOs(tenant,site)?{checked_at,property:site.gsc_property,sources:{events:{status:"needs_connection",message}}}:({checked_at,sources:{search_console:{status:'needs_connection',message},analytics:{status:'needs_connection',message},indexation:{status:'needs_connection',message}}});
  if(integ?.status!=='connected'||!integ.secret_refs?.refresh_token)return pending('Conecte a Conta Google desta empresa com autorização offline.');
  const {data:platform}=await svc.from('platform_integrations').select('config,secret_refs').eq('provider','google_oauth').maybeSingle();
  async function secret(name:string){const {data,error}=await svc.rpc('read_integration_secret',{secret_name:name});if(error)throw error;return String(data||'');}
@@ -100,6 +101,24 @@ export async function googleAudit(svc:any,tenant:string,site:any,monitor:boolean
  try{propertyMatches=property.startsWith('sc-domain:')?(host===property.slice(10)||host.endsWith('.'+property.slice(10))):target.href.startsWith(new URL(property).href);}catch{}
  const safe=async(name:string,run:()=>Promise<any>)=>{try{sources[name]={status:'ok',...await run()};}catch(e){sources[name]={status:'error',message:(e as Error).message};}};
  const jobs:Promise<void>[]=[];
+ if(monitor==="live-visitors"){
+  if(!/^\d+$/.test(ga4))return pending("Propriedade GA4 não confirmada.");
+  await safe("live",async()=>{
+   // Realtime does not support hostName. Resolve a unique web stream by exact configured URL.
+   const response=await fetch("https://analyticsadmin.googleapis.com/v1beta/properties/"+ga4+"/dataStreams?pageSize=200",{signal:AbortSignal.timeout(7000),headers:{Authorization:"Bearer "+tk.access_token}});
+   if(!response.ok)throw Error("Não foi possível verificar o fluxo web na API administrativa do Google (HTTP "+response.status+").");
+   const stream=exactWebStream(await response.json(),host,centralOs(tenant,site)?OS_STREAM:null);
+   if(!stream)return {status:"needs_connection",message:"Nenhum fluxo web exclusivo confirmado para este domínio."};
+   const endpoint="https://analyticsdata.googleapis.com/v1beta/properties/"+ga4+":runRealtimeReport";
+   const [total,countries,cities]=await Promise.all([
+    call(endpoint,liveRequest(stream,[])),call(endpoint,liveRequest(stream,["countryId","country"])),call(endpoint,liveRequest(stream,["countryId","country","city"]))
+   ]);
+   const data=buildLiveVisitorReport(total,countries,cities);
+   return data?{status:"ok",property:ga4,stream,window_minutes:30,...data}:{status:"pending",message:"Google não confirmou todos os agregados."};
+  });
+  return {checked_at:new Date().toISOString(),property,sources};
+ }
+
  // ATR OS is an independent GA4 source. Only filtered event aggregates, no identities/CRM/revenue.
  if(monitor==="os-realtime"&&!centralOs(tenant,site))return pending("Propriedade ATR OS inválida.");
  if(monitor&&centralOs(tenant,site)){

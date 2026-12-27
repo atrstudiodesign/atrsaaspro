@@ -2,6 +2,7 @@ import ModuleDigest from "./ModuleDigest";
 import ExecutiveDashboard from "@/features/premium-workspace/ExecutiveDashboard";
 import ExecutiveGoogleCharts from "./ExecutiveGoogleCharts";
 import AcquisitionCentral from "./AcquisitionCentral";
+import LiveVisitors from "./LiveVisitors";
 import AssetDetails from "./AssetDetails";
 import SourceStamp from "./SourceStamp";
 import { collectionHealth, freshness } from "../google-actions/sync-health.mjs";
@@ -232,6 +233,7 @@ export default function OperationsDashboard(){
       {scope!=="os"&&periodControls}
       {googleScope&&<p className="mt-2 text-xs text-muted-foreground">Escopo: conta e propriedades configuradas para a empresa ativa. Search Console de domínio inclui subdomínios; Ads é a conta inteira. Esses totais não são atribuídos a um site, produto ou cliente, nem somados às abas de ativos.</p>}
     </Box>}
+    {marketing && isAtr && ["studio","os","saas","adega","bella"].includes(scope) && <LiveVisitors key={tenant+":"+user?.id+":"+scope} asset={scope} tenant={tenant}/>}
     {marketing && ["studio","os"].includes(scope) && <AcquisitionCentral asset={scope} period={period}/>}
     {marketing && ["saas","adega","bella","client"].includes(scope) && <AssetDetails key={tenant+":"+user?.id+":"+scope} tenant={tenant} asset={scope} clients={allowed("clients.read")?clients:[]} clientState={sources.clients?.state} period={period}/>}
     {marketing && googleScope && <div className="min-w-0">
