@@ -105,16 +105,26 @@ export async function googleAudit(svc:any,tenant:string,site:any,monitor:boolean
   if(!/^\d+$/.test(ga4))return pending("Propriedade GA4 não confirmada.");
   await safe("live",async()=>{
    // Realtime does not support hostName. Resolve a unique web stream by exact configured URL.
-   const response=await fetch("https://analyticsadmin.googleapis.com/v1beta/properties/"+ga4+"/dataStreams?pageSize=200",{signal:AbortSignal.timeout(7000),headers:{Authorization:"Bearer "+tk.access_token}});
-   if(!response.ok)throw Error("Não foi possível verificar o fluxo web na API administrativa do Google (HTTP "+response.status+").");
-   const stream=exactWebStream(await response.json(),host,centralOs(tenant,site)?OS_STREAM:null);
-   if(!stream)return {status:"needs_connection",message:"Nenhum fluxo web exclusivo confirmado para este domínio."};
+   // Stream identities verified in the owner Google Analytics console, 27/12/2026.
+   // Realtime has no hostName field. Never fall back to a property-wide report.
+   const verified:Record<string,{property:string,stream:string}>={"atrstudio.com.br":{property:"516065546",stream:"13123853178"},"os.atrstudio.com.br":{property:"554686218",stream:"15792839477"},"saas.atrstudio.com.br":{property:"554571461",stream:"15786051731"},"bellapdvpro.vercel.app":{property:"559971682",stream:"16174134457"}};
+   let stream=verified[host]?.property===ga4?verified[host].stream:null;
+   if(!stream){
+    const response=await fetch("https://analyticsadmin.googleapis.com/v1beta/properties/"+ga4+"/dataStreams?pageSize=200",{signal:AbortSignal.timeout(7000),headers:{Authorization:"Bearer "+tk.access_token}});
+    if(!response.ok)return {status:"needs_connection",reason:"stream_admin_http_"+response.status};
+    stream=exactWebStream(await response.json(),host,centralOs(tenant,site)?OS_STREAM:null);
+   }
+   if(!stream)return {status:"needs_connection",reason:"no_verified_stream"};
    const endpoint="https://analyticsdata.googleapis.com/v1beta/properties/"+ga4+":runRealtimeReport";
-   const [total,countries,cities]=await Promise.all([
+   const reports=await Promise.allSettled([
     call(endpoint,liveRequest(stream,[])),call(endpoint,liveRequest(stream,["countryId","country"])),call(endpoint,liveRequest(stream,["countryId","country","city"]))
    ]);
+   const errors=reports.map((r,i)=>r.status==="rejected"?{report:i,kind:/permission|forbidden|access|authorized/i.test(String(r.reason))?"permission":/quota|resource exhausted|rate limit/i.test(String(r.reason))?"quota":/dimension|metric|invalid argument/i.test(String(r.reason))?"schema":"other"}:null).filter(Boolean);
+   if(errors.length){console.warn("ATR_LIVE_SOURCE "+JSON.stringify({host,errors}));return {status:errors.some(e=>e?.kind==="permission")?"needs_connection":"error",reason:errors.some(e=>e?.kind==="permission")?"ga4_permission":errors.some(e=>e?.kind==="quota")?"ga4_quota":"ga4_report_failed"};}
+   const [total,countries,cities]=reports.map(r=>r.status==="fulfilled"?r.value:null);
    const data=buildLiveVisitorReport(total,countries,cities);
-   return data?{status:"ok",property:ga4,stream,window_minutes:30,...data}:{status:"pending",message:"Google não confirmou todos os agregados."};
+   if(!data)console.warn("ATR_LIVE_SHAPE "+JSON.stringify({host,shapes:[total,countries,cities].map(r=>({kind:r?.kind,dimensionHeaders:r?.dimensionHeaders?.map((h:any)=>h.name),metricHeaders:r?.metricHeaders?.map((h:any)=>h.name),rowCount:r?.rowCount,rows:r?.rows?.length,threshold:r?.metadata?.subjectToThresholding}))}));
+   return data?{status:"ok",property:ga4,stream,window_minutes:30,...data}:{status:"pending",reason:"unconfirmed_aggregates"};
   });
   return {checked_at:new Date().toISOString(),property,sources};
  }
