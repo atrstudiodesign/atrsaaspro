@@ -29,7 +29,7 @@ export default function ExecutiveGoogleCharts({analytics,search,period,loading})
  const users=meanDailyActiveUsers(analytics?.metric?.daily);
  // Sessions/views share the selected reporting range; unique users are never summed by day.
  return <section className="exec-google" aria-label="Gráficos Google do painel executivo">
-   <div className="exec-google-intro"><div><p>MARKETING · CONTA GOOGLE VINCULADA</p><h2>Google Analytics 4 e Search Console</h2><small>{periodLabel(period)} · dias completos · propriedades da empresa ativa. Os filtros de cliente, projeto e tarefa não se aplicam a estas fontes.</small></div>
+   <div className="exec-google-intro"><div><p>MARKETING · CONTA GOOGLE VINCULADA</p><h2>Google Analytics 4 e Search Console</h2><small>{periodLabel(period)} · dias completos · escopo: propriedade vinculada inteira da empresa ativa (sem filtro por host/cliente). Os filtros de cliente, projeto e tarefa não se aplicam a estas fontes. Não somar com a Central de aquisição, que usa só o host atrstudio.com.br.</small></div>
       <div className="exec-google-controls"><label>GA4<select aria-label="Série Analytics" value={gaMetric} onChange={e=>setGaMetric(e.target.value)}><option value="all">Sessões e visualizações</option><option value="sessions">Sessões</option><option value="views">Visualizações</option><option value="users">Usuários ativos por dia</option></select></label><label>Visualização<select aria-label="Visualização dos gráficos Google" value={view} onChange={e=>setView(e.target.value)}><option value="line">Linha</option><option value="bar">Barras</option><option value="area">Área</option></select></label></div>
    </div>
    <div className="exec-google-grid">

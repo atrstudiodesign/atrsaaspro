@@ -75,7 +75,7 @@ function CentralScope({asset,period}){
   </div>;
  return <section className="atr-ops-box" aria-label="Central de aquisição ATR Studio">
   <header className="flex flex-wrap items-center justify-between gap-3">
-   <div><span className="text-xs font-semibold uppercase tracking-wider text-primary">Aquisição · Site institucional</span><h2 className="font-display text-xl font-bold">ATR Studio | SEO, conversões e leads</h2><p className="text-xs text-muted-foreground">atrstudio.com.br · atualização do painel a cada 5 minutos · somente dados atribuídos ao host</p></div>
+   <div><span className="text-xs font-semibold uppercase tracking-wider text-primary">Aquisição · Site institucional</span><h2 className="font-display text-xl font-bold">ATR Studio | SEO, conversões e leads</h2><p className="text-xs text-muted-foreground">Escopo: somente o host exato atrstudio.com.br · atualização do painel a cada 5 minutos. Difere dos gráficos Google acima, que mostram a propriedade vinculada inteira — não somar os dois blocos.</p></div>
    <button type="button" onClick={refresh} className="atr-ops-command-link"><RefreshCw size={15}/> Atualizar painel</button>
   </header>
   {state.status!=="ready"&&<p role="status" className="mt-3 text-xs text-muted-foreground">{state.status==="loading"?"Consultando fontes reais…":"Não foi possível confirmar as fontes. Tente atualizar."}</p>}
