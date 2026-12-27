@@ -4,7 +4,7 @@ import { http } from "@/lib/api";
 import geography from "./live-globe-geography.json";
 import "./live-visitors.css";
 const DOMAINS={studio:"https://atrstudio.com.br/",os:"https://os.atrstudio.com.br/",saas:"https://saas.atrstudio.com.br/",adega:"https://adegapro.vercel.app/",bella:"https://bellapdvpro.vercel.app/"};
-const degree=Math.PI/180;
+const degree=Math.PI/180, EMPTY=Object.freeze([]);
 const normalize=v=>String(v??"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().trim();
 const fmt=v=>Number.isSafeInteger(v)&&v>=0?v.toLocaleString("pt-BR"):"—";
 const name=v=>!v||v==="(not set)"?"Não informado":v;
@@ -47,7 +47,7 @@ function Globe({markers,selected,onSelect}){
     ctx.beginPath();ctx.arc(p.x,p.y,radius+5,0,2*Math.PI);ctx.fillStyle=chosen?"rgba(251,191,36,.22)":"rgba(51,255,178,.16)";ctx.fill();
     ctx.beginPath();ctx.arc(p.x,p.y,radius,0,Math.PI*2);ctx.fillStyle=chosen?"#fbbf24":"#62ffc0";ctx.shadowColor=ctx.fillStyle;ctx.shadowBlur=12;ctx.fill();ctx.shadowBlur=0;
     ctx.strokeStyle="#ddfff3";ctx.lineWidth=1;ctx.stroke();visibleMarkers.current.push({...marker,x:p.x,y:p.y,radius});
-    if(chosen||markers.length<=5){ctx.font="600 11px system-ui";ctx.fillStyle="#e4fff5";ctx.fillText(marker.label,p.x+radius+4,p.y-5);}
+    if(chosen||markers.length===1){ctx.font="600 11px system-ui";ctx.fillStyle="#e4fff5";ctx.fillText(marker.label,p.x+radius+4,p.y-5);}
    }
    ctx.restore();ctx.beginPath();ctx.arc(cx,cy,r,0,Math.PI*2);ctx.strokeStyle="rgba(83,224,190,.6)";ctx.lineWidth=1.2;ctx.stroke();
   }
@@ -81,7 +81,7 @@ export default function LiveVisitors({asset,tenant}){
   finally{if(active.current===controller)active.current=null;}
  },[asset,tenant]);
  useEffect(()=>{void refresh();const tick=()=>void refresh(),timer=setInterval(tick,60000);document.addEventListener("visibilitychange",tick);window.addEventListener("online",tick);return()=>{clearInterval(timer);active.current?.abort();active.current=null;document.removeEventListener("visibilitychange",tick);window.removeEventListener("online",tick);};},[refresh]);
- const ready=live.status==="ok",countries=ready&&Array.isArray(live.countries)?live.countries:[],cities=ready&&Array.isArray(live.cities)?live.cities:[];
+ const ready=live.status==="ok",countries=ready&&Array.isArray(live.countries)?live.countries:EMPTY,cities=ready&&Array.isArray(live.cities)?live.cities:EMPTY;
  const rows=useMemo(()=>(mode==="country"?countries:cities).map((row,i)=>({...row,key:mode+":"+i+":"+row.code+":"+row.city+":"+row.country,label:mode==="country"?name(row.country):name(row.city),position:mode==="country"?(geography.countries[row.code]??null):locateCity(row)})),[countries,cities,mode]);
  const markers=useMemo(()=>rows.filter(m=>m.position&&m.users>0),[rows]);const chosen=markers.find(m=>m.key===selected)||null;
  const status=({loading:"Consultando Analytics…",ok:"Dados confirmados",needs_connection:"Fluxo web exclusivo ainda não conectado ou confirmado",pending:"Agregados ainda não confirmados pelo Google",error:"Consulta indisponível; atualize novamente",waiting:"Aguarde o limite de atualização",forbidden:"Sem permissão para este painel"})[live.status]||"Aguardando";

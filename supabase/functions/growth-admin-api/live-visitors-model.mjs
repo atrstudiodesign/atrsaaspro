@@ -1,5 +1,6 @@
 // Aggregate GA4 Realtime only. Never expose user identifiers or infer missing counts.
 const int = value => /^\d+$/.test(String(value ?? "")) && Number.isSafeInteger(Number(value)) ? Number(value) : null;
+/** @param {any} payload @param {string} host @param {string|null} [expectedId] */
 export function exactWebStream(payload, host, expectedId=null) {
  if (!Array.isArray(payload?.dataStreams) || payload.nextPageToken) return null;
  const matches=payload.dataStreams.filter(s=>{
