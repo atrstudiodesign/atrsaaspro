@@ -1,5 +1,5 @@
 import { Link } from "react-router-dom";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ArrowRight, Menu, X, CheckCircle2, Play, ShieldCheck, LayoutDashboard,
   Users, FolderKanban, Boxes, ShoppingCart, Wallet, BarChart3, Building2,
@@ -9,6 +9,9 @@ import {
 import { AtrLogo } from "@/components/Brand";
 import ActivationCampaign from "@/components/ActivationCampaign";
 import AgencyOffer from "@/components/AgencyOffer";
+import { FX_CURRENCIES, displayPrice } from "@/lib/fx-rates.mjs";
+import { useFxQuote } from "@/lib/use-fx-quote";
+import { PUBLIC_PLAN_PRICES_BRL } from "@/lib/commercial-pricing.mjs";
 
 /*
  * Landing pública do ATR SaaS Pro.
@@ -17,9 +20,8 @@ import AgencyOffer from "@/components/AgencyOffer";
  * os links existentes de login/cadastro/planos são apenas preservados.
  */
 
-const BASE_PRICE_BRL = 29.9;
-const PLAN_PRICES_BRL = [29.9, 49.9, 79.9]; // Essencial, Profissional, Completo (/planos)
-const FALLBACK_RATES = { USD: 5.6807, EUR: 6.0664 }; // PTAX 18/12/2026
+const BASE_PRICE_BRL = PUBLIC_PLAN_PRICES_BRL.starter;
+const PLAN_PRICES_BRL = [PUBLIC_PLAN_PRICES_BRL.starter,PUBLIC_PLAN_PRICES_BRL.pro,PUBLIC_PLAN_PRICES_BRL.business];
 const WHATSAPP_NUMBER = "5511939026928";
 const REEL_URL = "https://www.instagram.com/reel/Dg2ngrJOx8-/";
 
@@ -31,7 +33,7 @@ const COPY = {
     h1a: "Sua empresa inteira.", h1b: "Um sistema", h1c: "só.",
     hero: "CRM, vendas, estoque, financeiro, projetos, compras e multiempresa. Tudo em um só lugar para você focar no crescimento do seu negócio.",
     seeFeatures: "Ver recursos", free30: "30 dias grátis",
-    initialPrice: "preço inicial para novos clientes", loyalty: "com fidelidade de 12 meses",
+    initialPrice: "preço inicial para novos clientes", loyalty: "oferta de fidelidade de 12 meses, a confirmar",
     month: "/mês", want: "EU QUERO",
     checks: ["Gestão integrada", "Acesso pelo navegador", "Perfis e permissões"],
     socialProof: ["+150 empresas atendidas", "5,0 no Google"],
@@ -75,13 +77,12 @@ const COPY = {
     priceText: "Preço inicial para novos clientes, com fidelidade de 12 meses e 30 dias grátis para conhecer a plataforma.",
     priceIncludes: ["CRM, vendas e propostas", "Estoque, compras e financeiro", "Projetos, tarefas e relatórios", "Multiempresa e permissões por perfil"],
     currencyNote: "Conversão aproximada",
-    rateFallback: "PTAX Banco Central · 18/12/2026",
-    rateLive: "Cotação atualizada via AwesomeAPI",
+    rateSource: "Banco Central do Brasil · fechamento", fxLoading: "Consultando cotação; valor em BRL", fxUnavailable: "Cotação indisponível; valor em BRL", fxTerms: "Estimativa sem taxas; preço e checkout em BRL. Pagamentos internacionais sujeitos à confirmação.",
     faqEyebrow: "Perguntas frequentes", faqTitle: "Dúvidas sobre a plataforma?",
     faq: [
       ["Preciso instalar alguma coisa?", "Não. O sistema pode ser acessado pelo navegador em dispositivos compatíveis."],
       ["Posso usar no celular?", "Sim. A interface web se adapta a diferentes tamanhos de tela."],
-      ["Como funciona o preço inicial?", "R$29,90/mês para novos clientes, com fidelidade de 12 meses e 30 dias grátis. Valores em euro e dólar são conversões aproximadas do preço em reais."],
+      ["Como funciona o preço inicial?", "Oferta inicial do Essencial para novos clientes: R$29,90/mês com fidelidade de 12 meses, sujeita à confirmação expressa antes do aceite. Teste grátis de 30 dias sem cobrança automática nem adesão à fidelidade. Valores em EUR, USD e AOA são estimativas do preço em BRL."],
       ["Quais módulos estão disponíveis?", "CRM, propostas, projetos, tarefas, produção, estoque, compras, financeiro e outros recursos. A disponibilidade pode variar conforme seu acesso."],
       ["Posso gerenciar mais de uma empresa?", "Sim. A plataforma possui estrutura multiempresa com permissões e separação de contextos."],
     ],
@@ -102,7 +103,7 @@ const COPY = {
     segments: ["Varejo", "Distribuição", "Serviços", "Indústria", "E-commerce", "Assistência técnica", "Consultorias"],
     fromPrice: "a partir de",
     plansEyebrow: "Planos e preços", plansTitle: "Planos para cada etapa da sua empresa.",
-    plansText: "Comece pelo Essencial, com preço inicial e fidelidade de 12 meses, e evolua conforme a operação cresce. Todos com 30 dias grátis para conhecer a plataforma.",
+    plansText: "Oferta inicial do Essencial com fidelidade de 12 meses sujeita à confirmação expressa antes do aceite. O cadastro direto oferece 30 dias de teste sem cobrança automática; outros planos seguem as condições da contratação.",
     plans: [
       ["Essencial", ["CRM e relacionamento", "Projetos e tarefas", "Financeiro", "Atendimento"], "Até 2 usuários e 1 empresa*"],
       ["Profissional", ["Tudo do Essencial", "Compras e estoque", "WhatsApp integrado quando configurado", "Automações quando habilitadas"], "Até 5 usuários e 3 empresas*"],
@@ -114,7 +115,7 @@ const COPY = {
     techNotes: ["As marcas pertencem aos respectivos titulares. A menção identifica tecnologias utilizadas no projeto e não implica endosso, certificação ou garantia das empresas citadas.", "Configurações e fornecedores podem variar."],
     rights: "Todos os direitos reservados.", policies: "Políticas e transparência",
     developed: "Desenvolvido por ATR Studio",
-    waMessage: (price) => `EU QUERO o ATR SaaS Pro por ${price}/mês com fidelidade de 12 meses e 30 dias grátis`,
+    waMessage: (price) => `EU QUERO conhecer a oferta inicial do ATR SaaS Pro de ${price}/mês em BRL, confirmar fidelidade e testar 30 dias grátis`,
   },
   en: {
     nav: ["Solutions", "Features", "Platform", "In practice", "Pricing", "FAQ"],
@@ -123,7 +124,7 @@ const COPY = {
     h1a: "Your entire company.", h1b: "One single", h1c: "system.",
     hero: "CRM, sales, inventory, finance, projects, purchasing and multi-company management. Everything in one place so you can focus on growing your business.",
     seeFeatures: "See features", free30: "30 days free",
-    initialPrice: "introductory price for new customers", loyalty: "with a 12-month commitment",
+    initialPrice: "introductory price for new customers", loyalty: "12-month commitment offer, subject to confirmation",
     month: "/month", want: "I WANT IT",
     checks: ["Integrated management", "Browser access", "Profiles and permissions"],
     socialProof: ["150+ businesses served", "5.0 on Google"],
@@ -167,13 +168,12 @@ const COPY = {
     priceText: "Introductory price for new customers, with a 12-month commitment and 30 free days to explore the platform.",
     priceIncludes: ["CRM, sales and proposals", "Inventory, purchasing and finance", "Projects, tasks and reports", "Multi-company and profile permissions"],
     currencyNote: "Approximate conversion",
-    rateFallback: "Central Bank PTAX · Dec 18, 2026",
-    rateLive: "Exchange rate updated via AwesomeAPI",
+    rateSource: "Central Bank of Brazil · closing rate", fxLoading: "Fetching rates; price shown in BRL", fxUnavailable: "Exchange rate unavailable; price shown in BRL", fxTerms: "Estimate before fees; price and checkout in BRL. International payment options subject to confirmation.",
     faqEyebrow: "Frequently asked questions", faqTitle: "Questions about the platform?",
     faq: [
       ["Do I need to install anything?", "No. The system runs in your browser on compatible devices."],
       ["Can I use it on my phone?", "Yes. The web interface adapts to different screen sizes."],
-      ["How does the introductory price work?", "R$29.90/month for new customers, with a 12-month commitment and 30 free days. Euro and dollar amounts are approximate conversions of the real-denominated price."],
+      ["How does the introductory price work?", "Essential introductory offer for new customers: BRL 29.90/month with a 12-month commitment, subject to explicit confirmation before acceptance. The 30-day free trial has no automatic charge or commitment. EUR, USD and AOA are estimates of the BRL price."],
       ["Which modules are available?", "CRM, proposals, projects, tasks, production, inventory, purchasing, finance and more. Availability may vary by access level."],
       ["Can I manage more than one company?", "Yes. The platform supports multiple companies with permissions and separated contexts."],
     ],
@@ -194,7 +194,7 @@ const COPY = {
     segments: ["Retail", "Distribution", "Services", "Industry", "E-commerce", "Technical assistance", "Consultancies"],
     fromPrice: "from",
     plansEyebrow: "Plans & pricing", plansTitle: "Plans for every stage of your company.",
-    plansText: "Start with Essential, at the introductory price with a 12-month commitment, and grow as your operation expands. Every plan includes 30 free days to explore the platform.",
+    plansText: "The Essential introductory offer includes a 12-month commitment subject to explicit confirmation before acceptance. Direct registration offers a 30-day trial with no automatic charge; other plans follow their own terms.",
     plans: [
       ["Essential", ["CRM & relationships", "Projects & tasks", "Finance", "Customer support"], "Up to 2 users and 1 company*"],
       ["Professional", ["Everything in Essential", "Purchasing & inventory", "Integrated WhatsApp when configured", "Automations when enabled"], "Up to 5 users and 3 companies*"],
@@ -206,7 +206,7 @@ const COPY = {
     techNotes: ["Trademarks belong to their respective owners. Mentioning them identifies technologies used in the project and does not imply endorsement, certification or warranty by the companies named.", "Configurations and providers may vary."],
     rights: "All rights reserved.", policies: "Policies & transparency",
     developed: "Developed by ATR Studio",
-    waMessage: (price) => `I WANT ATR SaaS Pro for ${price}/month with a 12-month commitment and 30 days free`,
+    waMessage: (price) => `I WANT to learn about the ATR SaaS Pro introductory offer of ${price}/month in BRL, confirm its terms and try 30 days free`,
   },
   es: {
     nav: ["Soluciones", "Recursos", "Plataforma", "En la práctica", "Precio", "Dudas"],
@@ -215,7 +215,7 @@ const COPY = {
     h1a: "Toda tu empresa.", h1b: "Un solo", h1c: "sistema.",
     hero: "CRM, ventas, inventario, finanzas, proyectos, compras y multiempresa. Todo en un solo lugar para que te concentres en hacer crecer tu negocio.",
     seeFeatures: "Ver recursos", free30: "30 días gratis",
-    initialPrice: "precio inicial para nuevos clientes", loyalty: "con compromiso de 12 meses",
+    initialPrice: "precio inicial para nuevos clientes", loyalty: "oferta de compromiso de 12 meses, por confirmar",
     month: "/mes", want: "LO QUIERO",
     checks: ["Gestión integrada", "Acceso desde el navegador", "Perfiles y permisos"],
     socialProof: ["+150 empresas atendidas", "5,0 en Google"],
@@ -259,13 +259,12 @@ const COPY = {
     priceText: "Precio inicial para nuevos clientes, con compromiso de 12 meses y 30 días gratis para conocer la plataforma.",
     priceIncludes: ["CRM, ventas y propuestas", "Inventario, compras y finanzas", "Proyectos, tareas e informes", "Multiempresa y permisos por perfil"],
     currencyNote: "Conversión aproximada",
-    rateFallback: "PTAX Banco Central · 18/12/2026",
-    rateLive: "Cotización actualizada vía AwesomeAPI",
+    rateSource: "Banco Central de Brasil · cierre", fxLoading: "Consultando cotización; precio en BRL", fxUnavailable: "Cotización no disponible; precio en BRL", fxTerms: "Estimación sin comisiones; precio y pago en BRL. Métodos internacionales sujetos a confirmación.",
     faqEyebrow: "Preguntas frecuentes", faqTitle: "¿Dudas sobre la plataforma?",
     faq: [
       ["¿Necesito instalar algo?", "No. El sistema se usa desde el navegador en dispositivos compatibles."],
       ["¿Puedo usarlo en el celular?", "Sí. La interfaz web se adapta a diferentes tamaños de pantalla."],
-      ["¿Cómo funciona el precio inicial?", "R$29,90/mes para nuevos clientes, con compromiso de 12 meses y 30 días gratis. Los valores en euros y dólares son conversiones aproximadas del precio en reales."],
+      ["¿Cómo funciona el precio inicial?", "Oferta inicial Esencial para nuevos clientes: BRL 29,90/mes con compromiso de 12 meses sujeto a confirmación expresa. La prueba de 30 días no tiene cobro automático ni compromiso. EUR, USD y AOA son estimaciones del precio en BRL."],
       ["¿Qué módulos están disponibles?", "CRM, propuestas, proyectos, tareas, producción, inventario, compras, finanzas y más. La disponibilidad puede variar según tu acceso."],
       ["¿Puedo gestionar más de una empresa?", "Sí. La plataforma tiene estructura multiempresa con permisos y separación de contextos."],
     ],
@@ -286,7 +285,7 @@ const COPY = {
     segments: ["Comercio minorista", "Distribución", "Servicios", "Industria", "E-commerce", "Asistencia técnica", "Consultorías"],
     fromPrice: "desde",
     plansEyebrow: "Planes y precios", plansTitle: "Planes para cada etapa de tu empresa.",
-    plansText: "Empieza con el Esencial, con precio inicial y compromiso de 12 meses, y crece a medida que tu operación avanza. Todos con 30 días gratis para conocer la plataforma.",
+    plansText: "La oferta inicial Esencial incluye compromiso de 12 meses sujeto a confirmación expresa. El registro directo ofrece una prueba de 30 días sin cobro automático; los demás planes siguen sus condiciones.",
     plans: [
       ["Esencial", ["CRM y relacionamiento", "Proyectos y tareas", "Finanzas", "Atención"], "Hasta 2 usuarios y 1 empresa*"],
       ["Profesional", ["Todo lo del Esencial", "Compras e inventario", "WhatsApp integrado cuando esté configurado", "Automatizaciones cuando estén habilitadas"], "Hasta 5 usuarios y 3 empresas*"],
@@ -298,7 +297,7 @@ const COPY = {
     techNotes: ["Las marcas pertenecen a sus respectivos titulares. Su mención identifica tecnologías utilizadas en el proyecto y no implica respaldo, certificación ni garantía de las empresas citadas.", "Las configuraciones y los proveedores pueden variar."],
     rights: "Todos los derechos reservados.", policies: "Políticas y transparencia",
     developed: "Desarrollado por ATR Studio",
-    waMessage: (price) => `LO QUIERO: ATR SaaS Pro por ${price}/mes con compromiso de 12 meses y 30 días gratis`,
+    waMessage: (price) => `LO QUIERO: conocer la oferta inicial ATR SaaS Pro de ${price}/mes en BRL, confirmar condiciones y probar 30 días gratis`,
   },
 };
 
@@ -307,7 +306,7 @@ const BENEFIT_ICONS = [LayoutDashboard, Globe2, ShieldCheck, CheckCircle2, Trend
 const STEP_ICONS = [Users, ClipboardList, BarChart3];
 const SEGMENT_ICONS = [Store, Truck, BriefcaseBusiness, Factory, ShoppingCart, Wrench, Building2];
 const LANGS = [["pt-BR", "PT-BR"], ["en", "EN"], ["es", "ES"]];
-const CURRENCIES = ["BRL", "EUR", "USD"];
+const CURRENCIES = FX_CURRENCIES;
 
 function useReveal() {
   const ref = useRef(null);
@@ -345,8 +344,7 @@ export default function Landing() {
     try { const saved = window.localStorage.getItem("atr-saas-currency"); return CURRENCIES.includes(saved) ? saved : "BRL"; }
     catch { return "BRL"; }
   });
-  const [rates, setRates] = useState(FALLBACK_RATES);
-  const [liveRate, setLiveRate] = useState(false);
+  const {quote,status:fxStatus} = useFxQuote(currency !== "BRL");
   const rootRef = useReveal();
   const videoRef = useRef(null);
   const [videoPlaying, setVideoPlaying] = useState(false);
@@ -360,28 +358,13 @@ export default function Landing() {
     document.documentElement.lang = lang;
   }, [lang, currency]);
 
-  useEffect(() => {
-    let cancelled = false;
-    fetch("https://economia.awesomeapi.com.br/json/last/USD-BRL,EUR-BRL")
-      .then((r) => (r.ok ? r.json() : Promise.reject(new Error("fx"))))
-      .then((data) => {
-        const usd = Number(data?.USDBRL?.bid);
-        const eur = Number(data?.EURBRL?.bid);
-        if (!cancelled && usd > 0 && eur > 0) { setRates({ USD: usd, EUR: eur }); setLiveRate(true); }
-      })
-      .catch(() => { /* mantém fallback PTAX visível */ });
-    return () => { cancelled = true; };
-  }, []);
-
-  const priceValue = currency === "BRL" ? BASE_PRICE_BRL : BASE_PRICE_BRL / rates[currency];
-  const price = useMemo(
-    () => new Intl.NumberFormat(lang, { style: "currency", currency }).format(priceValue),
-    [lang, currency, priceValue]
-  );
-  const formatPrice = (brl) => new Intl.NumberFormat(lang, { style: "currency", currency })
-    .format(currency === "BRL" ? brl : brl / rates[currency]);
-  const waHref = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(t.waMessage(price))}`;
-
+  const price = displayPrice(BASE_PRICE_BRL,currency,quote,lang)||displayPrice(BASE_PRICE_BRL,"BRL",null,lang);
+  const formatPrice = (brl) => displayPrice(brl,currency,quote,lang)||displayPrice(brl,"BRL",null,lang);
+  // CTA never makes a foreign estimate into a payment or contract amount.
+  const waHref = `https://wa.me/${WHATSAPP_NUMBER}?text=${encodeURIComponent(t.waMessage(displayPrice(BASE_PRICE_BRL,"BRL",null,lang)))}`;
+  const fxNotice = currency==="BRL"?null:quote
+    ? <>{t.currencyNote} · 1 BRL = {quote.rates[currency].toLocaleString(lang,{maximumFractionDigits:6})} {currency} · <a className="underline" href={quote.sourceUrl} target="_blank" rel="noreferrer">{t.rateSource} · {quote.asOf}</a> · {t.fxTerms}</>
+    : <>{fxStatus==="loading"?t.fxLoading:t.fxUnavailable} · {t.fxTerms}</>;
   const chooseLang = (next) => {
     setLang(next);
     if (next === "en") setCurrency("USD");
@@ -643,7 +626,7 @@ export default function Landing() {
             })}
             <article className="atr-reveal atr-card relative overflow-hidden rounded-2xl border border-[#caff21]/50 bg-[linear-gradient(145deg,#123d1c,#04130b)] p-6">
               <p className="text-3xl font-black text-[#caff21]">{price}<span className="text-sm text-white/70">{t.month}</span></p>
-              <p className="mt-2 text-sm leading-6 text-white/70">{t.initialPrice} · {t.loyalty} · {t.free30}</p>
+              <p className="mt-2 text-sm leading-6 text-white/70">{t.initialPrice} · {t.loyalty} · {t.free30}</p>{fxNotice&&<p className="mt-2 text-xs text-white/70" role="status">{fxNotice}</p>}
               <a href={waHref} target="_blank" rel="noopener noreferrer" className="mt-5 inline-flex items-center gap-2 rounded-full bg-[#caff21] px-5 py-3 text-sm font-black text-[#061006]">{t.want} <ArrowRight size={16} /></a>
             </article>
           </div>
@@ -699,7 +682,7 @@ export default function Landing() {
               {currencyButtons}
               {currency !== "BRL" && (
                 <p className="text-[11px] leading-5 text-white/45">
-                  {t.currencyNote} · 1 {currency} = R$ {rates[currency].toFixed(4).replace(".", ",")} · {liveRate ? t.rateLive : t.rateFallback}
+                  {fxNotice}
                 </p>
               )}
             </div>
