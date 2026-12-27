@@ -31,7 +31,7 @@ test("reject missing, duplicate, negative, future, wrong dates, wrong source and
  assert.equal(convertedPrice(29.9,"AOA",close(),new Date("2027-01-05T18:00:00Z")),null);
  assert.equal(convertedPrice(29.9,"GBP",close(),now),null);
 });
-function response(){return {headers:{},setHeader(k,v){this.headers[k]=v;},status(v){this.code=v;return this;},json(value){this.body=value;return this;}}}
+function response(){return {headers:{},setHeader(k,v){this.headers[k]=v;},status(v){this.code=v;return this;},json(value){this.body=value;return this;},end(){return this;}}}
 test("server caches valid holiday fallback and never accepts external URL parameters",async()=>{
  const called=[];
  const handler=makeHandler({clock:()=>now,fetcher:async(url)=>{called.push(url);return url===fxSourceUrl(day)?{ok:true,text:async()=>csv}:{ok:false};}});
@@ -39,6 +39,15 @@ test("server caches valid holiday fallback and never accepts external URL parame
  assert.equal(a.code,200);assert.equal(a.body.asOf,day);assert.deepEqual(called,[fxSourceUrl("2026-12-25"),fxSourceUrl(day)]);
  const b=response();await handler({method:"GET"},b);assert.deepEqual(b.body,a.body);assert.equal(called.length,2);
  const c=response();await handler({method:"POST"},c);assert.equal(c.code,405);assert.equal(called.length,2);
+});
+test("CORS only allows official origins; unknown sites receive no CORS; no auth or PII",async()=>{
+ let calls=0;
+ const h=makeHandler({clock:()=>now,fetcher:async()=>{calls++;return {ok:true,text:async()=>csv};}});
+ const pre=response();await h({method:"OPTIONS",headers:{origin:"https://adegapro.vercel.app"}},pre);
+ assert.equal(pre.code,204);assert.equal(pre.headers["Access-Control-Allow-Origin"],"https://adegapro.vercel.app");
+ assert.equal(pre.headers.Vary,"Origin");assert.equal(pre.headers["Access-Control-Allow-Credentials"],undefined);assert.equal(calls,0);
+ const denied=response();await h({method:"GET",headers:{origin:"https://site-forged.invalid"}},denied);
+ assert.equal(denied.code,403);assert.equal(denied.headers["Access-Control-Allow-Origin"],undefined);assert.equal(calls,0);
 });
 test("source failure returns no fabricated quote and backs off",async()=>{
  let count=0;const h=makeHandler({clock:()=>now,fetcher:async()=>{count++;throw Error("offline");}});
