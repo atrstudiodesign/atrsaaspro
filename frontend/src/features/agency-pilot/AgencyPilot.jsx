@@ -1,6 +1,6 @@
 import {useState} from "react";
 import "./agency-visuals.css";
-import {useNavigate} from "react-router-dom";
+import {Link,useNavigate} from "react-router-dom";
 import {Field,inputCls} from "@/components/ui-kit";
 import {formatDocumentMoney as money} from "@/lib/documents";
 import {quote,forecast,validCurrency,scenarioOffset} from "./model.mjs";
@@ -60,7 +60,8 @@ export function AgencyPilot({tenantId,opportunities,stages,loading,available,can
   <p className="text-sm text-muted-foreground">Pipeline por moeda e simulação de preço. Premissas temporárias, sem alterar o CRM ou o financeiro.</p></div>
   {loading?<p role="status">Carregando oportunidades…</p>:!available?<p role="status">Não foi possível consultar o CRM.</p>:<>
   <div className="grid gap-3 md:grid-cols-2">
-   <Field label="Oportunidade"><select aria-label="Oportunidade" className={inputCls} value={choice} onChange={e=>{setChoice(e.target.value);setCost({});setCycle("");setInstallments("");}}><option value="">Selecione no CRM</option>{rows.map(o=><option key={o.id} value={o.id}>{o.title} · {o.client||"Cliente a confirmar"}</option>)}</select></Field>
+   {!rows.length&&<div role="status" className="rounded-md border border-amber-500/40 p-3 text-sm"><p className="font-semibold">Nenhuma oportunidade disponível no CRM.</p><p className="mt-1 text-muted-foreground">Checklist: 1) crie ou avance uma oportunidade no CRM; 2) volte aqui e selecione; 3) informe custos, moeda, ciclo e parcelas para revisar o fechamento.</p><Link className="mt-2 inline-block font-semibold text-primary underline" to="/app/crm">Abrir CRM para criar oportunidade</Link></div>}
+   <Field label="Oportunidade"><select aria-label="Oportunidade" disabled={!rows.length} title={!rows.length?"Sem oportunidades no CRM":""} className={inputCls} value={choice} onChange={e=>{setChoice(e.target.value);setCost({});setCycle("");setInstallments("");}}><option value="">{rows.length?"Selecione uma oportunidade":"Sem oportunidades no CRM"}</option>{rows.map(o=><option key={o.id} value={o.id}>{o.title} · {o.client||"Cliente a confirmar"}</option>)}</select></Field>
    <Field label="Cenário"><select aria-label="Cenário" className={inputCls} value={scenario} onChange={e=>setScenario(e.target.value)}>{Object.entries(scenarioLabels).map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></Field>
   </div>
   {scenario!=="base"&&<div className="grid gap-3 md:grid-cols-2"><Field label="Ajuste do cenário (pontos percentuais)"><input aria-label="Ajuste do cenário (pontos percentuais)" className={inputCls} type="number" step="1" min={scenario==="conservative"?-100:0} max={scenario==="conservative"?0:100} value={adjustments[scenario]} onChange={e=>setAdjustments({...adjustments,[scenario]:e.target.value})}/></Field><button type="button" className="self-end rounded-md border border-border p-2" onClick={()=>setAdjustments({...adjustments,[scenario]:defaults[scenario]})}>Restaurar ajuste do cenário</button></div>}
@@ -85,7 +86,8 @@ export function AgencyPilot({tenantId,opportunities,stages,loading,available,can
     <Field label="Parcelas no ciclo (1–36)"><input aria-label="Parcelas no ciclo (1–36)" className={inputCls} type="number" min="1" max="36" value={installments} onChange={e=>setInstallments(e.target.value)}/></Field>
    </div>
    {!canCreate&&<p className="text-sm text-muted-foreground">Seu perfil permite simular, mas não criar propostas.</p>}
-   <button type="button" disabled={!ready} className="rounded-md bg-primary px-4 py-2 font-semibold text-primary-foreground disabled:opacity-50" onClick={()=>navigate("/app/propostas",{state:{agencySeed:{tenantId,opportunityId:row.id,currency,price:result.price,cycle,installments:count}}})}>Revisar proposta em rascunho</button>
+   {!ready&&<p className="text-xs text-muted-foreground">Para revisar o fechamento falta: {[!canCreate&&"permissão de escrita no CRM",!available&&"consultar o CRM",!row&&"selecionar uma oportunidade",row&&!validCurrency(currency)&&"classificar a moeda",!result&&"preencher os custos de precificação",!cycle&&"escolher o ciclo",!(Number.isInteger(count)&&count>=1&&count<=36)&&"informar parcelas de 1 a 36"].filter(Boolean).join(" · ")}.</p>}
+   <button type="button" disabled={!ready} title={!ready?"Complete o checklist acima":""} className="rounded-md bg-primary px-4 py-2 font-semibold text-primary-foreground disabled:opacity-50" onClick={()=>navigate("/app/propostas",{state:{agencySeed:{tenantId,opportunityId:row.id,currency,price:result.price,cycle,installments:count}}})}>Revisar proposta em rascunho</button>
   </div></>}
  </section>
 }
