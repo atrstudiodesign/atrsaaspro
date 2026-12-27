@@ -3,7 +3,6 @@ import {Mail} from "lucide-react";
 import { shopAdminAccess } from "@/features/shop-admin/model.mjs";
 import { useEffect, useMemo, useRef, useState } from "react";
 import "./auma-system-skin.css";
-import "./glass-dash.css";
 import "./archive-nav.css";
 import "@/features/operations-dashboard/operations.css";
 import "./operations-module-skin.css";
@@ -76,7 +75,7 @@ export default function AppLayout(){
  const niche=user?.tenant?.niche_code||"servicos",profile=nicheProfile(niche),brand=user?.tenant?.brand||{};
  const operationsShell=isClient||!subscriptionLocked;
  const agencyShell=operationsShell&&!isClient&&["marketing","agencias"].includes(niche);
- const operationsHome=agencyShell&&location.pathname==="/app"&&new URLSearchParams(location.search).get("painel")==="operacoes";
+ const operationsHome=agencyShell&&location.pathname==="/app"&&new URLSearchParams(location.search).get("painel")!=="gestao";
  const operationsModule=operationsShell&&!operationsHome?(location.pathname.split("/").filter(Boolean)[1]||"gestao"):undefined;
  const mainRef=useRef(null),menuTrigger=useRef(null),menuClose=useRef(null);
  const previousPage=useRef(location.pathname+location.search+location.hash);
