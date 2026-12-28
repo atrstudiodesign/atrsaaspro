@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { LIVE_REFRESH_MS, liveWait, canRefreshLive, sameLiveContext, keepLastLive } from "../frontend/src/features/operations-dashboard/live-refresh-policy.mjs";
+import { LIVE_REFRESH_MS, liveWait, canRefreshLive, sameLiveContext, keepLastLive, liveHttpStatus, liveSnapshotFresh, LIVE_SNAPSHOT_MAX_AGE_MS } from "../frontend/src/features/operations-dashboard/live-refresh-policy.mjs";
 test("initial visible online refresh is immediate and subsequent starts are quota-safe",()=>{
  const base={hidden:false,online:true,busy:false};
  assert.equal(canRefreshLive({...base,starts:[],now:100}),true);
@@ -35,4 +35,19 @@ test("response must match tenant, asset and exact site; transient failures alone
  for(const status of ["forbidden","needs_connection","unknown","ok"])assert.equal(keepLastLive(status),false);
  assert.equal(keepLastLive("error","context_mismatch"),false);
  assert.equal(keepLastLive("error","ga4_permission"),false);
+});
+
+test("context conflicts and other non-rate-limited 4xx responses cannot retain a previous snapshot",()=>{
+ assert.equal(liveHttpStatus(409),"context_changed");
+ for(const code of [400,401,403,404,409,422])assert.equal(keepLastLive(liveHttpStatus(code)),false);
+ for(const code of [429,500,503,undefined])assert.equal(keepLastLive(liveHttpStatus(code)),true);
+});
+test("confirmed zero is valid until the snapshot age limit; expired and invalid observations are hidden",()=>{
+ const zero={received_at_ms:1000,active_users:0};
+ assert.equal(liveSnapshotFresh(zero,1000),true);
+ assert.equal(liveSnapshotFresh(zero,1000+LIVE_SNAPSHOT_MAX_AGE_MS),true);
+ assert.equal(liveSnapshotFresh(zero,1001+LIVE_SNAPSHOT_MAX_AGE_MS),false);
+ assert.equal(liveSnapshotFresh(zero,999),false);
+ assert.equal(liveSnapshotFresh({active_users:0},1000),false);
+ assert.equal(liveSnapshotFresh(null,1000),false);
 });
