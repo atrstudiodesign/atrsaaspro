@@ -19,3 +19,17 @@ export function sameLiveContext(data,tenant,asset,site){
 export function keepLastLive(status,reason){
  return (status==="error"||status==="pending"||status==="waiting")&&reason!=="ga4_permission"&&reason!=="context_mismatch";
 }
+
+// Context validation failures are not transient provider outages.
+export function liveHttpStatus(code){
+ if(code===409)return "context_changed";
+ if(code===401||code===403)return "forbidden";
+ if(code===429)return "waiting";
+ if(code>=400&&code<500)return "invalid_request";
+ return "error";
+}
+export const LIVE_SNAPSHOT_MAX_AGE_MS=120000;
+export function liveSnapshotFresh(snapshot,now){
+ const received=snapshot?.received_at_ms;
+ return Number.isFinite(received)&&Number.isFinite(now)&&now>=received&&now-received<=LIVE_SNAPSHOT_MAX_AGE_MS;
+}
