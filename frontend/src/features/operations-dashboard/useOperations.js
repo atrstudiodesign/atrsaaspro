@@ -54,7 +54,7 @@ export function useOperations(user,accessToken) {
     };
     const batch=createChangeBatch(changed=>{if(!document.hidden&&navigator.onLine!==false)loadOperational(changed);});
     const attentionPaths = [
-      ...(marketing ? [["proposals", "/commercial/proposals"]] : []),
+      ...(marketing ? [["proposals", "/commercial/proposals"],["opportunities","/opportunities"],["leads","/leads"]] : []),
       ...(finance ? [["finance", "/finance"]] : []),
     ];
     const loadAll=()=>{loadOperational();fetchPaths([...attentionPaths,...(marketing?googlePaths:[])]);};
