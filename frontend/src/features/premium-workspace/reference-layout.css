@@ -123,3 +123,46 @@
 .dark [data-atr-reference][data-atr-linear].auma-system .atr-module-overview .atr-evidence-plot{height:100px}
 .dark [data-atr-reference][data-atr-linear].auma-system .atr-ops-workspace-toolbar{margin:6px 0!important}
 .dark [data-atr-reference][data-atr-linear].auma-system .app-page>div.space-y-6>*+*{margin-top:10px!important}
+
+/* Each route is independent; only its chosen subview is mounted. No global taskbar or cross-module shortcuts. */
+[data-atr-reference] .atr-individual-workspace{display:grid;gap:14px;min-width:0;align-content:start}
+[data-atr-reference] .atr-local-views{display:flex;flex-wrap:wrap;gap:5px;align-items:center;margin:10px 0 2px;padding:5px;border:1px solid hsl(var(--border));border-radius:8px;background:hsl(var(--card));min-width:0}
+[data-atr-reference] .atr-local-views :is(a,button){display:inline-flex;align-items:center;justify-content:center;min-height:34px;padding:6px 11px;border:1px solid transparent;border-radius:6px;font-size:12px;font-weight:600;color:hsl(var(--muted-foreground));transition:background .12s;color:inherit}
+[data-atr-reference] .atr-local-views :is(a,button):hover{background:hsl(var(--secondary))}
+[data-atr-reference] .atr-local-views :is(a,button)[aria-current=page]{background:hsl(var(--secondary));color:hsl(var(--foreground));border-color:var(--linear-accent);box-shadow:inset 0 -2px var(--linear-accent)}
+[data-atr-reference] .atr-individual-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:8px 0 4px}
+[data-atr-reference] .atr-individual-heading h1{font-size:20px;letter-spacing:-.02em;font-weight:650}
+[data-atr-reference] .atr-individual-heading p{font-size:12px;color:hsl(var(--muted-foreground))}
+[data-atr-reference] .atr-ref-actions{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap}
+[data-atr-reference] .atr-clients-single-view{display:block!important;min-width:0}
+[data-atr-reference] .atr-clients-single-view .atr-clients-support{width:100%;max-width:none}
+[data-atr-reference] .atr-module-indicator-entry{display:flex;justify-content:flex-end}
+[data-atr-reference] .atr-module-indicators-button{display:inline-flex;align-items:center;gap:6px;padding:7px 11px;min-height:34px;border-radius:6px;border:1px solid hsl(var(--border));background:hsl(var(--card));font-size:12px;font-weight:600}
+[data-atr-reference] .atr-module-indicators-button:hover{border-color:var(--linear-accent)}
+.atr-indicator-dialog{--evidence-card:hsl(var(--card));--evidence-canvas:hsl(var(--background));--evidence-ink:hsl(var(--foreground));--evidence-muted:hsl(var(--muted-foreground));--evidence-line:hsl(var(--border));--evidence-soft:hsl(var(--secondary));--evidence-accent:#34D399}
+.dark .atr-indicator-dialog{--evidence-card:#0e0f11;--evidence-canvas:#08090a;--evidence-ink:#edeef0;--evidence-muted:#8a8f98;--evidence-line:rgba(255,255,255,.1);--evidence-soft:#131417;background:#0e0f11!important;color:#edeef0}
+.atr-indicator-dialog .atr-module-overview{background:var(--evidence-card);padding:10px;min-width:0}
+.atr-indicator-dialog .atr-evidence-kpi,.atr-indicator-dialog .atr-evidence-panel{background:var(--evidence-card);color:var(--evidence-ink);border:1px solid var(--evidence-line);border-radius:8px;padding:12px}
+.atr-indicator-dialog .atr-evidence-kpi strong{font-size:23px;display:block;font-variant-numeric:tabular-nums}
+.atr-indicator-dialog .atr-module-indicator-footer{display:flex;justify-content:flex-end;margin-top:10px}
+@media(max-width:640px){[data-atr-reference] .atr-local-views{gap:4px;flex-wrap:wrap}[data-atr-reference] .atr-local-views :is(a,button){min-height:32px;font-size:11px;padding:5px 8px}[data-atr-reference] .atr-module-indicator-entry{justify-content:flex-start}}
+
+[data-atr-reference] .atr-mr-assistant{min-height:min(72vh,760px)}
+[data-atr-reference] .atr-assistant-chat-log{height:clamp(280px,50vh,650px)}
+[data-atr-reference] .atr-assistant-suggestions{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 14px}
+[data-atr-reference] .atr-assistant-suggestions button{display:inline-flex;align-items:center;gap:6px;border:1px solid hsl(var(--border));border-radius:999px;padding:6px 10px;font-size:12px;line-height:1.4;min-height:30px}
+[data-atr-reference] .atr-assistant-suggestions button:hover{border-color:var(--linear-accent)}
+@media(max-width:640px){[data-atr-reference] .atr-mr-assistant{min-height:0}[data-atr-reference] .atr-assistant-chat-log{height:clamp(210px,42vh,480px)}}
+.atr-jarvis-console{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:18px;align-items:center;border:1px solid color-mix(in srgb,hsl(var(--primary)) 24%,hsl(var(--border)));border-radius:15px;padding:20px;background:radial-gradient(ellipse at top left,color-mix(in srgb,hsl(var(--primary)) 11%,transparent),transparent 65%),hsl(var(--card))}
+.atr-jarvis-orb{display:grid;place-items:center;width:68px;height:68px;border-radius:50%;border:1px solid hsl(var(--primary));color:hsl(var(--primary));box-shadow:0 0 25px color-mix(in srgb,hsl(var(--primary)) 20%,transparent);background:color-mix(in srgb,hsl(var(--primary)) 10%,hsl(var(--card)))}
+.atr-jarvis-orb[data-listening=true]{animation:atr-jarvis-pulse 1.5s ease-in-out infinite}
+@keyframes atr-jarvis-pulse{50%{box-shadow:0 0 30px 8px color-mix(in srgb,hsl(var(--primary)) 35%,transparent)}}
+.atr-jarvis-eyebrow{font-size:9px;font-weight:800;letter-spacing:.11em;color:hsl(var(--primary))}
+.atr-jarvis-console h2{font-size:clamp(17px,2vw,23px);font-weight:700;line-height:1.25;margin:5px 0}
+.atr-jarvis-console p,.atr-jarvis-options small{font-size:12px;color:hsl(var(--muted-foreground));line-height:1.5}
+.atr-jarvis-controls,.atr-jarvis-options{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.atr-jarvis-options,.atr-jarvis-status{grid-column:1/-1}
+.atr-jarvis-options label{display:flex;align-items:center;gap:6px;font-size:12px}
+.atr-jarvis-options select{max-width:100%;background:hsl(var(--background));border:1px solid hsl(var(--border));border-radius:6px;padding:6px;font-size:12px}
+@media(max-width:750px){.atr-jarvis-console{grid-template-columns:auto minmax(0,1fr);gap:12px;padding:14px}.atr-jarvis-orb{width:48px;height:48px}.atr-jarvis-controls{grid-column:1/-1}}
+@media(prefers-reduced-motion:reduce){.atr-jarvis-orb[data-listening=true]{animation:none}}

@@ -47,6 +47,7 @@ with sync_playwright() as pw:
    assert p.get_by_text('Não foi possível carregar esta tela',exact=True).count()==0,(label,width)
    p.screenshot(path=str(out/f'{label}-{width}.png'),full_page=False)
    if label=='dashboard':
+    p.goto(base+'/app?secao=desempenho')
     executive=p.locator('.atr-executive')
     executive.wait_for(timeout=10000)
     assert executive.locator('.exec-kpi').count()==5 and executive.locator('.exec-panel').count()==6
@@ -56,6 +57,7 @@ with sync_playwright() as pw:
     p.get_by_role('button',name='Limpar filtros').click()
     assert p.get_by_label('Período do painel executivo').input_value()=='30'
     executive.screenshot(path=str(out/f'executivo-{width}.png'))
+    p.goto(base+'/app#central-aquisicao')
     central=p.locator('#central-aquisicao')
     if central.count():
      central.evaluate('(e)=>e.scrollIntoView({block:"start"})')

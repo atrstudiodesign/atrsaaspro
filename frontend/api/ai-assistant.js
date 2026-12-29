@@ -1,4 +1,4 @@
-const {isOwnerAccount,isAtrAiOwner,ownerAggregateInput}=require("../server/assistant-ai/safe-owner.cjs");
+const {isOwnerAccount,isAtrAiOwner,ownerAggregateInput,mrAtrRequestGate}=require("../server/assistant-ai/safe-owner.cjs");
 const BASE = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || "";
 const ANON = process.env.SUPABASE_ANON_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "";
 const SERVICE = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SECRET_KEY || "";
@@ -463,6 +463,8 @@ module.exports = async function handler(req,res){
     if(req.method==="POST"&&path==="chat"){
       const body=req.body||{}, prompt=String(body.message||"").trim().slice(0,4000);
       if(!prompt) return json(res,400,{error:"Digite uma solicitação."});
+      const mrGate=mrAtrRequestGate(ctx,body,prompt);
+      if(mrGate)return json(res,mrGate.status,{error:mrGate.error});
       const thread=await ensureThread(ctx,body.thread_id,prompt);
       await adminInsert("ai_messages",{tenant_id:ctx.tid,thread_id:thread.id,actor_user_id:ctx.user.id,role:"user",content:prompt,context:{}});
       let responseText="",action=null;

@@ -87,7 +87,9 @@ with sync_playwright() as pw:
      assert p.locator(".app-main").evaluate("(e)=>getComputedStyle(e).backgroundImage")=="none", (route,"dashboard must not inherit green gradient")
      tones=p.locator(".ref-kpis .ref-kpi header span").evaluate_all("(els)=>els.map(e=>getComputedStyle(e).color)")
      assert len(set(tones))==4,(route,"distinct reference module accents")
-     assert p.locator(".ref-modules a").count()>0
+     assert p.locator(".ref-modules a").count()==0
+     assert p.locator(".exec-google").count()==0 and p.locator("#central-aquisicao").count()==0
+     assert p.locator(".dashboard-taskbar,.atr-ops-workspace-toolbar").count()==0
     assert p.locator('body').evaluate('(e)=>e.scrollWidth<=innerWidth+1'), 'body overflow'
     assert p.locator('#workspace-content').evaluate('(e)=>e.scrollWidth<=e.clientWidth+2'),'main overflow'
     assert p.get_by_text('Não foi possível carregar esta tela',exact=True).count()==0,'error boundary'
@@ -104,7 +106,7 @@ with sync_playwright() as pw:
  for width in (1440,390):
   c=context(width);p=c.new_page();errs=[];p.on('pageerror',lambda e:errs.append(str(e)))
   p.emulate_media(reduced_motion='reduce' if width==390 else 'no-preference')
-  p.goto(base+'/app');google=p.locator('.exec-google');google.wait_for(timeout=20000)
+  p.goto(base+'/app?secao=google');google=p.locator('.exec-google');google.wait_for(timeout=20000)
   ga=google.locator('article[aria-label="Google Analytics 4"]');gsc=google.locator('article[aria-label="Google Search Console"]')
   ga.locator('.recharts-line-curve').first.wait_for(timeout=20000);gsc.locator('.recharts-line-curve').first.wait_for(timeout=20000)
   assert ga.locator('.recharts-line-curve').count()==2
@@ -115,14 +117,26 @@ with sync_playwright() as pw:
   assert gsc.locator('.recharts-line-curve').count()==4
   assert ga.get_by_text('29 dias reportados',exact=False).count()==2
   assert ga.locator('.exec-google-totals strong').first.inner_text()==str(sum(r['sessions'] for r in fixture_ga))
-  assert p.locator('.exec-kpi').nth(0).evaluate('(e)=>getComputedStyle(e).borderTopColor')!=p.locator('.exec-kpi').nth(1).evaluate('(e)=>getComputedStyle(e).borderTopColor')
+  assert p.locator('.atr-reference-home,.exec-kpi,#central-aquisicao').count()==0
   if width==390:assert ga.locator('.recharts-surface').first.evaluate('(e)=>getComputedStyle(e).animationName')=='none'
   for view,selector in [('bar','.recharts-rectangle'),('area','.recharts-area-area'),('line','.recharts-line-curve')]:
    google.get_by_label('Visualização dos gráficos Google').select_option(view)
    ga.locator(selector).first.wait_for(timeout=10000)
    assert p.locator('body').evaluate('(e)=>e.scrollWidth<=innerWidth+1')
   assert not errs,errs
-  google.screenshot(path=str(out/f'google-fixture-{width}.png'));c.close()
+  google.screenshot(path=str(out/f'google-fixture-{width}.png'))
+  for route,view in [('/app?secao=desempenho','desempenho'),('/app#central-aquisicao','aquisicao'),('/app?secao=visitantes','visitantes'),('/app?secao=pendencias','pendencias'),('/app?secao=acompanhamento','acompanhamento'),('/app?secao=aplicativos','aplicativos'),('/app?secao=areas','areas')]:
+   p.goto(base+route);p.locator('[data-operation-screen="'+view+'"]').wait_for(timeout=15000)
+   assert p.locator('.atr-reference-home').count()==0
+   if view!='aquisicao':assert p.locator('#central-aquisicao').count()==0
+   if view=='desempenho':
+    p.locator('.exec-kpi').first.wait_for(timeout=15000)
+    assert p.locator('.exec-kpi').nth(0).evaluate('(e)=>getComputedStyle(e).borderTopColor')!=p.locator('.exec-kpi').nth(1).evaluate('(e)=>getComputedStyle(e).borderTopColor')
+   assert p.locator('body').evaluate('(e)=>e.scrollWidth<=innerWidth+1')
+   assert not errs,errs
+  p.goto(base+'/app/super-admin#command-center');p.locator('#command-center').wait_for(timeout=15000)
+  assert not errs,errs
+  c.close()
  chart_fixture=False
  # Open every Engajar and Social Studio view with isolated fixture responses, without submitting actions.
  write_count_before=len(writes)

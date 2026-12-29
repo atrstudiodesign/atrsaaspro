@@ -47,6 +47,7 @@ export default function Clientes() {
 
 function ClientDirectory({user}) {
   const { state } = useLocation();
+  const [clientView,setClientView]=useState("cadastros");
   const [items, setItems] = useState([]);
   const [source,setSource]=useState("loading");
   const [linkReviewRows,setLinkReviewRows]=useState({projects:null,seo:null,hosting:null}),[linkReviewLoading,setLinkReviewLoading]=useState(true);
@@ -295,12 +296,12 @@ function ClientDirectory({user}) {
 
   return (
     <div className="rise customers-management-page min-w-0 space-y-6" data-testid="clientes-page">
-      <PageHeader title="Clientes" subtitle="Carteira de clientes da empresa ativa. Cadastros, contatos e vínculos no mesmo espaço."/><ModuleOverview title="Carteira de clientes" description="Indicadores da empresa ativa. A busca e os filtros atualizam apenas a seleção." actionLabel="Ir para os clientes" loading={source==="loading"}
+      <PageHeader title="Clientes" subtitle="Carteira de clientes da empresa ativa."/><nav className="atr-local-views" aria-label="Áreas de clientes"><button type="button" onClick={()=>setClientView("cadastros")} aria-current={clientView==="cadastros"?"page":undefined}>Cadastros</button><button type="button" onClick={()=>setClientView("vinculos")} aria-current={clientView==="vinculos"?"page":undefined}>Vínculos e infraestrutura</button></nav><ModuleOverview title="Carteira de clientes" description="Indicadores da empresa ativa. A busca e os filtros atualizam apenas a seleção." actionLabel="Ir para os clientes" loading={source==="loading"}
         cards={[["Clientes cadastrados",metric(metrics.count)],["Com WhatsApp",metric(metrics.whatsapp)],["Sem contato cadastrado",metric(metrics.noContact)],["Resultados da seleção",metric(filtered.length)]]}><EvidenceBreakdown title="Perfil da carteira" description="Tipos de clientes no resultado dos filtros." source="Cadastro de clientes · seleção atual" confirmed={source==="ready"} allowDonut initialView="donut" values={countCategories(filtered,x=>({company:"Pessoa jurídica",person:"Pessoa física",unknown:"Não informado"})[clientKind(x)])}/></ModuleOverview>
 
       {source==="error"&&<div role="alert" className="rounded-xl border border-destructive/30 p-3 text-sm">Não foi possível confirmar a carteira. <button type="button" onClick={reload} className="text-primary underline">Tentar novamente</button></div>}
-      <div className="atr-clients-workspace">
-      <section id="module-details" tabIndex={-1} className="atr-module-details-anchor min-w-0 space-y-4">
+      <div className="atr-clients-workspace atr-clients-single-view" data-client-view={clientView}>
+      {clientView==="cadastros"&&<section id="module-details" tabIndex={-1} className="atr-module-details-anchor min-w-0 space-y-4">
         <header className="flex flex-wrap items-center justify-between gap-3"><div><h2 ref={resultsHeading} tabIndex={-1} className="text-lg font-bold">Clientes cadastrados</h2>{source==="ready"&&<p className="text-xs text-muted-foreground" aria-live="polite">{filtered.length} de {items.length} na seleção</p>}</div>
           <div className="flex flex-wrap gap-2"><button type="button" onClick={reload} disabled={source==="loading"} className="inline-flex items-center gap-2 rounded-md border border-border px-3 py-2 text-sm disabled:opacity-50"><RefreshCw size={14}/> Atualizar</button>
           {canEdit&&<button type="button" onClick={openCreate} data-testid="new-client-button" className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground"><Plus size={15}/> Novo cliente</button>}</div>
@@ -338,8 +339,8 @@ function ClientDirectory({user}) {
           </div>
         </nav>}
         </>:<p className="rounded-xl border border-dashed border-border p-8 text-center text-sm text-muted-foreground">{source==="loading"?"Carregando clientes…":source==="error"?"Carteira indisponível.":items.length?"Nenhum cliente corresponde aos filtros.":"Nenhum cliente cadastrado nesta empresa."}</p>}
-      </section>
-      <aside className="atr-ops atr-clients-support" aria-label="Dados de apoio da carteira">
+      </section>}
+      {clientView==="vinculos"&&<aside className="atr-ops atr-clients-support" aria-label="Dados de apoio da carteira">
           <section className="atr-ops-box" aria-label="Clientes por tipo"><h3 className="mb-1 text-sm font-semibold">Carteira por tipo</h3><small>Distribuição dos cadastros carregados, sem filtros.</small>
             {source==="loading"?<p className="mt-2 text-sm">Carregando carteira…</p>:source==="error"?<p className="mt-2 text-sm">Dados da carteira não confirmados.</p>:!metrics.count?<p className="mt-2 text-sm">Nenhum cliente cadastrado.</p>:<ul className="atr-client-chart">{Object.entries(kindLabels).filter(([key])=>key!=="unknown"||metrics.unknown>0).map(([key,label])=><li key={key}><span>{label}</span><strong>{metrics[key]}</strong><span className="atr-client-track" aria-hidden="true"><i style={{width:metrics[key]/metrics.count*100+"%"}}/></span></li>)}</ul>}
           </section>
@@ -350,7 +351,7 @@ function ClientDirectory({user}) {
           </ul><p className="mt-2 text-xs text-muted-foreground">“—” = fonte indisponível ou não autorizada. Sites e hospedagens próprios podem permanecer sem cliente; não atribua sem confirmação.</p></section>
       <section className="atr-ops-box" data-testid="vercel-projects-summary"><div className="flex flex-wrap items-center justify-between gap-3"><div><h3 className="text-sm font-semibold">Projetos Vercel dos clientes</h3><p className="text-sm text-muted-foreground">{vercelLoading?"Consultando inventário…":vercelLoadError?"Inventário não confirmado.":vercelProjects.length+" projetos no inventário · "+vercelProjects.filter(p=>p.client_id).length+" vinculados · "+vercelProjects.filter(p=>p.assignment_status==="unassigned"&&!p.client_id).length+" sem atribuição · "+vercelProjects.filter(p=>p.assignment_status==="internal").length+" internos."} {canEdit&&"Para vincular: escolha um cliente e clique em Editar."}</p></div><button type="button" onClick={loadVercelProjects} className="rounded-md border border-border px-3 py-2 text-sm font-semibold">Atualizar projetos</button></div>{vercelLoadError&&<p role="alert" className="mt-3 text-sm text-destructive">Erro ao consultar a Vercel: {vercelLoadError}</p>}</section>
       <section className="atr-ops-box"><h3 className="text-sm font-semibold">Perfil operacional</h3><small>{nicheConfig?.name||niche}. A visão 360° reúne os registros vinculados ao cliente que você pode acessar.</small></section>
-      </aside>
+      </aside>}
       </div>
       {detail && <Client360Dialog onDismiss={close360} header={
             <div className="min-w-0 break-words"><button type="button" onClick={exportGrowthReport} disabled={detailLoading || !!detailLoadError} className="mb-2 rounded-md border border-border px-3 py-1 text-xs font-semibold disabled:opacity-50">Exportar relatório CSV</button><p className="text-[10px] font-semibold uppercase tracking-[.12em] text-primary">Cliente 360°</p><h2 id="atr-client360-title" className="mt-1 font-display text-xl font-bold">{detail.name}</h2><p className="mt-1 text-xs text-muted-foreground">{detail.email || detail.whatsapp || detail.phone || "Sem contato cadastrado"}</p></div>
