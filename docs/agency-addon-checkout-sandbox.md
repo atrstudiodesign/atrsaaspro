@@ -1,0 +1,18 @@
+# Gestão da Agência — homologação de checkout do complemento
+
+**Protótipo isolado.** O código em `tests/agency-addon-sandbox/` executa somente no teste. Não cria pedido, checkout, webhook, rota, preço, acesso ou migração. Não foi ligado ao Asaas nem testado com cobrança real.
+
+## Achados e recomendação
+
+- O `billing-api` atual trata o plano principal: o checkout muda `subscriptions` por empresa e o webhook alcança o status da empresa. Não reaproveitar esse caminho para vender um recurso, pois compra, inadimplência ou estorno do recurso não devem trocar o plano principal nem suspender a conta.
+- O módulo já autoriza uma concessão `addon` por empresa, sujeita a vínculo, permissões e prazo. Recomenda-se **complemento mensal opcional**, com referência de compra própria. A vitrine deve permanecer em homologação até aprovação e aceite de sandbox. Alternativa: se vendido dentro de um nível de plano, criar um nível próprio e revisar explicitamente suas políticas de troca, cobrança e privilégio; não alterar planos vigentes só para simular uma compra.
+- O acesso atual de piloto exige recursos e controles restritos à ATR. Trocar para o modo de entitlement geral só depois de verificar que **todos** os endpoints e a interface usam a mesma decisão, inclusive Academia, Google, histórico e auditoria. O add-on de cobrança não precisa habilitar IA.
+- Asaas diferencia **confirmado** (pago, saldo ainda indisponível) de **recebido** (liquidado). O rascunho recomenda liberar só com o estado recebido verificado no servidor. O redirecionamento do checkout é apenas “aguardando pagamento”. Não se habilita recebimento em dinheiro informado manualmente. [Eventos Asaas](https://docs.asaas.com/docs/payment-events).
+
+## Próxima etapa (após decisão de oferta)
+
+1. Aprovar preço em BRL, periodicidade e política de cancelamento/reembolso. Guardar o catálogo no servidor com preço em centavos e prazo; não confiar no valor, período ou empresa enviados pelo navegador. Se desejarem outra moeda, homologar o meio de cobrança adequado separadamente.
+2. Servidor exige vínculo ativo e `billing.write` na empresa da sessão para abrir o fluxo. Criar um registro por cobrança/período com referência exclusiva prefixada `atrsaas-agency-addon:`, empresa e cliente Asaas derivados do pedido; ambientes sandbox e produção não se misturam. Evitar dois checkouts para o mesmo pedido com unicidade e idempotência.
+3. Na entrada autenticada Asaas, persistir o identificador do evento com unicidade. Consultar no servidor o estado autoritativo da cobrança do pedido, validar conta, chave de cobrança, cliente, valor e moeda. Persistir a decisão do período e recalcular `source='addon'` na mesma transação, serializando por empresa e usando proteção de versão/reconciliação contra trabalho concorrente. Não passar eventos do add-on para o caminho de alteração de plano. A entrada não deve retornar sucesso se a persistência falhar. [Entrega e repetição de eventos](https://docs.asaas.com/docs/send-types).
+4. O estorno/disputa revoga apenas o intervalo associado à cobrança. Recalcular a concessão a partir dos períodos pagos que continuam válidos, sem apagar intervalo pago por outra cobrança; não revogar a concessão manual nem tocar o plano. Renovação cria outro período definitivo. Um replay não estende datas.
+5. Testar em sandbox Asaas com contas e registros sintéticos: autorização antes do checkout, espera após callback, liquidação, eventos fora de ordem e duplicados, concorrência, expiração, reembolso, reversão de disputa e isolamento. O teste isolado deste rascunho não cobre a API do provedor nem a persistência concorrente. [Sandbox Asaas](https://docs.asaas.com/docs/testing-in-sandbox).
