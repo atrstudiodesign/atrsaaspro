@@ -1,31 +1,35 @@
-// One private call owns one worker and audio context. The worker never receives
-// credentials and all voice inference occurs on this device.
-export function createNeuralVoice({onProgress,onAudio,onEnd,onError}){
+// One private call owns one worker and audio context. Text and speech synthesis stay local.
+export function createNeuralVoice({onProgress,onReady=()=>{},onAudio,onEnd,onError}){
  const AudioContext=window.AudioContext||window.webkitAudioContext;
  if(!AudioContext||!window.Worker)throw new Error("unsupported");
  const context=new AudioContext();
- let worker,closed=false,busy=false,done=false,pending=0,nextAt=0,timeout=null;
+ let worker,closed=false,busy=false,ready=false,failed=false,done=false,pending=0,nextAt=0,timeout=null;
  const sources=new Set();
- function fail(){
+ function fail(stage="audio"){
   clearTimeout(timeout);
-  if(!closed)onError();
+  if(!closed&&!failed){failed=true;onError(typeof stage==="string"?stage:"audio");}
  }
  function complete(){
   if(!closed&&busy&&done&&pending===0){
    busy=false;clearTimeout(timeout);onEnd();
   }
  }
- function resetTimeout(){clearTimeout(timeout);timeout=setTimeout(fail,180000);}
+ function resetTimeout(){clearTimeout(timeout);timeout=setTimeout(()=>fail(ready?"synthesis":"download"),ready?75000:180000);}
  try{
   worker=new Worker("/mr-atr-neural/engine.mjs",{type:"module",name:"mr-atr-alex"});
-  worker.onerror=fail;
-  worker.onmessageerror=fail;
+  worker.onerror=()=>fail("worker");
+  worker.onmessageerror=()=>fail("worker");
   worker.onmessage=({data})=>{
-   if(closed||!busy)return;
+   if(closed||failed)return;
+   if(data.type==="progress"){resetTimeout();onProgress(data.percent);return;}
+   if(data.type==="ready"){
+    if(!ready){ready=true;onProgress(null);onReady();}
+    if(busy)resetTimeout();else clearTimeout(timeout);
+    return;
+   }
+   if(data.type==="error"){fail(data.stage||"synthesis");return;}
+   if(!busy)return;
    resetTimeout();
-   if(data.type==="progress"){onProgress(data.percent);return;}
-   if(data.type==="ready"){onProgress(null);return;}
-   if(data.type==="error"){fail();return;}
    if(data.type==="done"){done=true;complete();return;}
    if(data.type!=="audio")return;
    try{
@@ -34,18 +38,19 @@ export function createNeuralVoice({onProgress,onAudio,onEnd,onError}){
     const buffer=context.createBuffer(1,a.length,24000);buffer.copyToChannel(a,0);
     const source=context.createBufferSource();source.buffer=buffer;source.connect(context.destination);
     const startAt=Math.max(context.currentTime+0.025,nextAt);
-    nextAt=startAt+buffer.duration+0.085;pending++;sources.add(source);
+    nextAt=startAt+buffer.duration+0.055;pending++;sources.add(source);
     source.onended=()=>{sources.delete(source);source.disconnect();pending--;complete();};
     onAudio();source.start(startAt);
-   }catch{fail();}
+   }catch{fail("audio");}
   };
-  // Resume synchronously from the Ligar click, before performing asynchronous work.
-  const resumed=context.resume();
-  resumed.catch(fail);
- }catch(error){context.close().catch(()=>{});throw error;}
+  // Open the audio context on the Ligar user gesture, and warm the model concurrently
+  // with the first recognition turn. Never require a generated greeting before listening.
+  context.resume().catch(()=>fail("audio"));
+  resetTimeout();worker.postMessage({type:"prepare"});
+ }catch(error){worker?.terminate();context.close().catch(()=>{});throw error;}
  return {
   speak(text){
-   if(closed||busy)throw new Error("voice busy");
+   if(closed||busy||failed)throw new Error("voice busy");
    busy=true;done=false;pending=0;nextAt=0;resetTimeout();
    worker.postMessage({type:"speak",text:String(text).slice(0,6000)});
   },

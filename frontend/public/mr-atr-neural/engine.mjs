@@ -1,6 +1,7 @@
 // Local-only inference. No text, audio or credentials are passed to a server.
 import {AutoTokenizer,StyleTextToSpeech2Model,Tensor,env} from "./vendor/transformers.min.js";
 import {fonemizar} from "./vendor/g2p/index.js";
+import {speechChunks} from "./chunks.mjs";
 
 const REPO="onnx-community/Kokoro-82M-v1.0-ONNX";
 const REVISION="1939ad2a8e416c0acfeecc08a694d14ef25f2231";
@@ -34,25 +35,17 @@ async function initialize(){
  })();
  return initializing;
 }
-function chunks(text){
- const words=String(text).replace(/[*#_]/g,"").replace(/\bMr\s+ATR\b/gi,"Mister A T R").slice(0,6000).split(/\s+/).filter(Boolean);
- const result=[];let part="";
- for(const word of words){
-  if(part&&part.length+word.length>180){result.push(part);part="";}
-  if(word.length>180){if(part){result.push(part);part="";}result.push(...word.match(/.{1,180}/gu)||[]);continue;}
-  part+=(part?" ":"")+word;
-  if(part.length>=70&&/[.!?]$/.test(word)){result.push(part);part="";}
- }
- if(part)result.push(part);
- return result;
-}
 self.onmessage=async({data})=>{
+ if(data?.type==="prepare"){
+  try{await initialize();self.postMessage({type:"ready"});}catch{self.postMessage({type:"error",stage:"download"});}
+  return;
+ }
  if(data?.type!=="speak"||busy||typeof data.text!=="string")return;
  busy=true;
  try{
   await initialize();
   self.postMessage({type:"ready"});
-  for(const text of chunks(data.text)){
+  for(const text of speechChunks(data.text)){
    const ipa=fonemizar(text);
    if(!ipa)continue;
    const {input_ids}=tokenizer(ipa,{truncation:true});
@@ -63,6 +56,6 @@ self.onmessage=async({data})=>{
    self.postMessage({type:"audio",audio,sampleRate:24000},[audio.buffer]);
   }
   self.postMessage({type:"done"});
- }catch{self.postMessage({type:"error"});}
+ }catch{self.postMessage({type:"error",stage:"synthesis"});}
  finally{busy=false;}
 };
