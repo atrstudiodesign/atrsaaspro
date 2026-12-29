@@ -1,4 +1,4 @@
-const {isOwnerAccount,isAtrAiOwner,ownerAggregateInput}=require("../server/assistant-ai/safe-owner.cjs");
+const {isOwnerAccount,isAtrAiOwner,ownerAggregateInput,mrAtrRequestGate}=require("../server/assistant-ai/safe-owner.cjs");
 const BASE = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || "";
 const ANON = process.env.SUPABASE_ANON_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "";
 const SERVICE = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SECRET_KEY || "";
@@ -428,9 +428,15 @@ async function createProposal(ctx, message) {
 module.exports = async function handler(req,res){
   try{
     if(!BASE||!ANON||!SERVICE) return json(res,500,{error:"Integração Supabase do Assistente IA não configurada."});
+    res.setHeader("Cache-Control","private, no-store");
     const ctx=await authContext(req);
     const path=String(req.query?.path||"/").replace(/^\/+/,"");
 
+    if(req.method==="GET"&&path==="mr-atr/access"){
+      const denied=mrAtrRequestGate(ctx,{mr_atr:true},"");
+      if(denied)return json(res,denied.status,{error:denied.error});
+      return json(res,200,{allowed:true,tenant_id:ctx.tid});
+    }
     if(req.method==="GET"&&path==="threads"){
       const rows=await supa(`/rest/v1/ai_threads?tenant_id=eq.${esc(ctx.tid)}&user_id=eq.${esc(ctx.user.id)}&select=*&order=updated_at.desc&limit=50`,SERVICE,{method:"GET"},true);
       return json(res,200,rows||[]);
@@ -463,6 +469,8 @@ module.exports = async function handler(req,res){
     if(req.method==="POST"&&path==="chat"){
       const body=req.body||{}, prompt=String(body.message||"").trim().slice(0,4000);
       if(!prompt) return json(res,400,{error:"Digite uma solicitação."});
+      const mrGate=mrAtrRequestGate(ctx,body,prompt);
+      if(mrGate)return json(res,mrGate.status,{error:mrGate.error});
       const thread=await ensureThread(ctx,body.thread_id,prompt);
       await adminInsert("ai_messages",{tenant_id:ctx.tid,thread_id:thread.id,actor_user_id:ctx.user.id,role:"user",content:prompt,context:{}});
       let responseText="",action=null;

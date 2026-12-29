@@ -13,3 +13,13 @@ test("owner payload excludes free-text, PII and financial values",()=>{
  assert.equal(safe.ownerAggregateInput("/criar lead Ana",{}),null);
  assert.equal(safe.ownerAggregateInput("ana@example.org",{}),null);
 });
+
+test("Mr ATR declines stale/mismatched tenant and unconfirmed writes before any persistence",()=>{
+ const request={mr_atr:true,confirmed:true};
+ assert.equal(safe.mrAtrRequestGate(owner,request,"/criar tarefa teste"),null);
+ assert.equal(safe.mrAtrRequestGate({...owner,tid:"another"},request,"financeiro").status,403);
+ assert.equal(safe.mrAtrRequestGate({...owner,role:"client"},request,"financeiro").status,403);
+ assert.equal(safe.mrAtrRequestGate(owner,{mr_atr:true},"/criar cobrança teste").status,409);
+ assert.equal(safe.mrAtrRequestGate(owner,{mr_atr:true},"financeiro"),null);
+ assert.equal(safe.mrAtrRequestGate({...owner,tid:"other"},{},"financeiro"),null);
+});

@@ -5,6 +5,8 @@ import { attentionCounts, briefDate, replaceOptimistic } from "@/features/assist
 import { http, requestError } from "@/lib/api";
 import { PageHeader } from "@/components/ui-kit";
 import { useAuth } from "@/context/AuthContext";
+import {engajarAccess} from "@/features/engajar/access.mjs";
+import MrAtr from "./MrAtr";
 
 const QUICK=[
  {icon:AlertTriangle,label:"Centro de atenção",tip:"Prioridades e pendências da empresa",prompt:"Mostre o centro de atenção P0, P1 e P2 da empresa."},
@@ -32,7 +34,7 @@ function Bubble({item}){
  </div></li>;
 }
 
-export default function AssistenteIA(){
+function StandardAssistenteIA(){
  const {user}=useAuth();
  const [useGemini,setUseGemini]=useState(false);
  const [threads,setThreads]=useState([]),[threadId,setThreadId]=useState(""),[messages,setMessages]=useState([]),[input,setInput]=useState("");
@@ -167,4 +169,10 @@ export default function AssistenteIA(){
    </div>
   </section>
  </div>;
+}
+
+// Only the authorized ATR account sees the private voice-enabled workspace.
+export default function AssistenteIA(){
+ const {user}=useAuth();
+ return engajarAccess(user)?<MrAtr key={user.id+":"+user.tenant_id}/>:<StandardAssistenteIA/>;
 }

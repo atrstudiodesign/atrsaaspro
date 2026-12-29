@@ -27,6 +27,7 @@ with sync_playwright() as pw:
     for width in [390,1440]:
         for profile in [owner, member]:
             calls = []
+            assistant_posts = []
             def mock(route):
                 req=route.request
                 url=urlparse(req.url)
@@ -34,6 +35,15 @@ with sync_playwright() as pw:
                 calls.append(path)
                 if url.path.endswith("/auth-profile"):
                     route.fulfill(json=profile); return
+                if url.path=="/api/ai-assistant":
+                    if path=="mr-atr/access":
+                        route.fulfill(status=200 if profile is owner else 403,json={"allowed":profile is owner,"tenant_id":profile["tenant_id"]}); return
+                    if path=="briefing":
+                        route.fulfill(json={"owner_ai_manual":profile is owner,"attention":{"items":[],"counts":{"P0":0,"P1":0,"P2":0}}}); return
+                    if path=="chat":
+                        assistant_posts.append(req.post_data_json)
+                        route.fulfill(json={"thread_id":"fixture-thread","message":{"id":"synthetic-answer","role":"assistant","content":"Ação sintética confirmada"}}); return
+                    route.fulfill(json=[]); return
                 if url.path=="/api/lead-hunter" and path=="/access":
                     route.fulfill(json={"allowed":True}); return
                 if path=="/projects":
@@ -43,6 +53,14 @@ with sync_playwright() as pw:
             context.add_init_script("sessionStorage.setItem('atr_saas_session',JSON.stringify({access_token:'synthetic-only',expires_at:4102444800}));")
             context.route("**/mock/**",mock)
             context.route("**/api/lead-hunter?*",mock)
+            context.route("**/api/ai-assistant?*",mock)
+            context.add_init_script("""
+              window.SpeechRecognition=class {
+                start(){setTimeout(()=>{this.onresult?.({results:[Object.assign([{transcript:'crie uma tarefa chamada revisar site'}],{isFinal:true})]});this.onend?.();},30);}
+                stop(){this.onend?.();}
+                abort(){this.onend?.();}
+              };
+            """)
             context.route("https://**/*",lambda route:route.abort())
             page=context.new_page()
             page.on("pageerror",lambda e: errors.append(str(e)))
@@ -73,6 +91,28 @@ with sync_playwright() as pw:
                 assert "/finance" not in calls and "/clients" not in calls and "/proposals" not in calls and "/tasks" not in calls,calls
             page.keyboard.press("Escape")
             assert page.locator("dialog[open]").count()==0
+            calls.clear()
+            page.goto(base+"/app/assistente-ia")
+            page.get_by_test_id("assistant-dashboard").wait_for()
+            if profile is owner:
+                page.get_by_role("button",name="Falar com Mr ATR").wait_for()
+                assert page.locator('[data-mr-atr-private="true"]').count()==1
+                page.once("dialog", lambda dialog:dialog.accept())
+                page.get_by_role("button",name="Falar com Mr ATR").click()
+                page.wait_for_function("document.querySelector('[data-testid=assistant-composer]').value.startsWith('/criar tarefa revisar site')")
+                assert not assistant_posts
+                page.once("dialog", lambda dialog:dialog.dismiss())
+                page.get_by_role("button",name="Enviar mensagem").click()
+                assert not assistant_posts
+                page.once("dialog", lambda dialog:dialog.accept())
+                with page.expect_response(lambda r: "path=chat" in r.url and r.request.method=="POST"):
+                    page.get_by_role("button",name="Enviar mensagem").click()
+                assert len(assistant_posts)==1 and assistant_posts[0]["mr_atr"] is True and assistant_posts[0]["confirmed"] is True
+            else:
+                assert page.locator('[data-mr-atr-private="true"]').count()==0
+                assert page.get_by_role("button",name="Falar com Mr ATR").count()==0
+                assert "mr-atr/access" not in calls
+            assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth + 1")
             context.close()
             print(f"PASS {width}px {profile['role']} — navegação, permissões, busca e Escape")
     browser.close()
