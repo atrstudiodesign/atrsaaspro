@@ -1,3 +1,4 @@
+@import "./linear-font.css";
 /* User-approved architecture candidate: scoped to the signed-in workspace, never marketing/PDF. */
 .dark [data-atr-linear] {
  --linear-canvas:#08090A;--linear-panel:#0E0F11;--linear-raised:#131417;--linear-line:rgba(255,255,255,.08);
@@ -99,3 +100,14 @@
 /* Keep high-level summaries compact; working controls are not delayed by large overview cards. */
 .dark [data-atr-linear] :is([data-testid=clientes-page],[data-testid=crm-page],[data-testid=projetos-page]) :is(.atr-module-overview,.atr-evidence-panel){padding:10px}
 .dark [data-atr-linear] :is([data-testid=clientes-page],[data-testid=crm-page],[data-testid=projetos-page]) .atr-evidence-plot{height:120px}
+/* Ensure the executive panels from the former light theme remain legible. */
+.dark [data-atr-linear] .atr-executive :is(.exec-kpi h2,.exec-kpi strong,.exec-panel>header h2,.exec-donut-total b,.exec-donut li,.exec-ranking li,.exec-table-wrap table,.exec-period strong){color:var(--linear-ink)!important}
+.dark [data-atr-linear] .atr-executive :is(.exec-filters label,.exec-panel>header p,.exec-donut-total small,.exec-empty,.exec-delta.unavailable,.exec-delta small,.exec-footnote,.exec-trend>div small,.exec-period small){color:var(--linear-muted)!important}
+.dark [data-atr-linear] .atr-executive .exec-empty span,.dark [data-atr-linear] .atr-executive .exec-table-wrap th,.dark [data-atr-linear] .atr-executive .exec-ranking li>div{background:var(--linear-raised);border-color:var(--linear-line)}
+.dark [data-atr-linear] .atr-executive .exec-empty-grid{background:repeating-linear-gradient(to bottom,transparent 0,transparent 27px,#ffffff08 28px,#ffffff08 29px);border-color:var(--linear-line)}
+.dark [data-atr-linear] .atr-executive .exec-table-wrap td{border-color:var(--linear-line)}
+.dark [data-atr-linear] .atr-executive .exec-reset,.dark [data-atr-linear] .atr-executive .exec-refresh{border:1px solid var(--linear-line);background:var(--linear-raised);color:var(--linear-ink)}
+.dark [data-atr-linear] .atr-executive .exec-delta:not(.down,.unavailable){color:#34D399}
+.dark [data-atr-linear] .atr-executive .exec-delta.down{color:#FB7185}
+.dark [data-atr-linear] .atr-executive :is(.exec-kpi>svg,.exec-panel>header svg,.exec-trend svg){color:var(--panel-accent,var(--linear-accent));background:transparent}
+@media(max-width:790px){.dark [data-atr-linear].auma-system .topbar{height:auto!important;min-height:58px}}
