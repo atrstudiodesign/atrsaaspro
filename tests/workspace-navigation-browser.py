@@ -63,12 +63,20 @@ with sync_playwright() as pw:
                 stop(){window.__recognition=null;this.onend?.();}
                 abort(){window.__recognition=null;}
               };
-              Object.defineProperty(window,"speechSynthesis",{configurable:true,value:{
-                getVoices:()=>[{name:"Português natural de teste",lang:"pt-BR",voiceURI:"fixture-local",localService:true,default:true}],
-                addEventListener(){},removeEventListener(){},
-                speak(utterance){setTimeout(()=>utterance.onend?.(),20);},cancel(){}
-              }});
-              window.SpeechSynthesisUtterance=class {constructor(text){this.text=text;}};
+              window.__neuralWorkers=0;
+              window.__neuralClosed=0;
+              window.Worker=class {
+                constructor(url){if(url!=="/mr-atr-neural/engine.mjs")throw new Error("unexpected worker");window.__neuralWorkers++}
+                postMessage(m){if(m.type!=="speak")throw new Error("unexpected message");setTimeout(()=>{if(this.closed)return;this.onmessage?.({data:{type:"ready"}});this.onmessage?.({data:{type:"audio",audio:new Float32Array(240),sampleRate:24000}});this.onmessage?.({data:{type:"done"}})},20)}
+                terminate(){this.closed=true;window.__neuralClosed++}
+              };
+              window.AudioContext=class {
+                currentTime=0;destination={};
+                resume(){return Promise.resolve()}
+                close(){return Promise.resolve()}
+                createBuffer(){return {copyToChannel(){},duration:0.01}}
+                createBufferSource(){return {connect(){},disconnect(){},stop(){},start(){setTimeout(()=>this.onended?.(),20)}}}
+              };
             """)
             context.route("https://**/*",lambda route:route.abort())
             page=context.new_page()
@@ -81,6 +89,7 @@ with sync_playwright() as pw:
                 assert welcome.get_by_role("button",name="Ligar",exact=True).count()==1
                 assert welcome.get_by_role("textbox").count()==0
                 assert page.evaluate("window.__voiceStarts")==0
+                assert page.evaluate("window.__neuralWorkers")==0
                 welcome.get_by_role("button",name="Fechar janela").click()
                 assert welcome.count()==0
             else:
@@ -127,6 +136,7 @@ with sync_playwright() as pw:
                 button=call.get_by_role("button",name="Ligar",exact=True)
                 button.wait_for()
                 assert page.evaluate("window.__voiceStarts")==0
+                assert page.evaluate("window.__neuralWorkers")==0
                 page.once("dialog", lambda dialog:dialog.accept())
                 button.click()
                 state=page.get_by_test_id("mr-atr-call-state")
@@ -144,6 +154,7 @@ with sync_playwright() as pw:
                 assert assistant_posts[0]["use_ai"] is False
                 call.get_by_role("button",name="Desligar").click()
                 assert page.evaluate("window.__recognition === null")
+                assert page.evaluate("window.__neuralWorkers === 1 && window.__neuralClosed === 1")
             else:
                 assert page.locator('[data-mr-atr-private="true"]').count()==0
                 assert page.get_by_role("button",name="Ligar",exact=True).count()==0

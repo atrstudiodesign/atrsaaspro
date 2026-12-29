@@ -1,0 +1,7 @@
+# Mr ATR — Alex local
+- Apenas o proprietário ATR já autorizado pelo gate do assistente pode iniciar chamadas.
+- Voz brasileira `pm_alex`, modelo Kokoro-82M ONNX q8 (Apache-2.0), revisão imutável `1939ad2a8e416c0acfeecc08a694d14ef25f2231`. Motor Transformers.js 3.8.1 e conversor pt-BR Vozz 0.3.0 (ambos Apache-2.0), arquivos de distribuição publicados com hash SHA-512 verificado no build.
+- O Worker carrega arquivos públicos estáticos sob demanda. A geração de áudio ocorre integralmente no navegador, sem API paga, sem chave e sem envio da resposta para o serviço de hospedagem dos pesos. O reconhecimento de fala continua sujeito ao serviço do navegador, conforme aviso antes da chamada.
+- Na primeira chamada, aproximadamente 115 MB de download (pesos/modelo e runtime WASM); depois, cache conforme suporte e limites do navegador. Processamento pode levar segundos, especialmente sem GPU. Não há fallback para a voz do sistema.
+- Ao desligar, trocar de contexto ou desmontar a janela: encerrar o Worker, fontes de áudio, reconhecimento e chamadas API pendentes. Limites anteriores de 20 consultas/10 minutos e confirmação explícita antes de gravar são mantidos.
+- Homologação no dispositivo: entrar com a conta proprietária, confirmar a chamada, aguardar o download e ouvir Alex; confirmar que o microfone abre após a fala, testar consulta, cancelar uma ação e desligar. Usuário comum não deve ver a janela. Nenhuma alteração nas cobranças ou integrações.

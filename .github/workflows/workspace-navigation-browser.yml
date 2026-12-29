@@ -4,6 +4,9 @@ on:
     branches: [main]
     paths:
       - "frontend/src/components/AppLayout.jsx"
+      - "frontend/src/pages/MrAtrCall.jsx"
+      - "frontend/src/features/assistant/**"
+      - "frontend/public/mr-atr-neural/**"
       - "frontend/src/components/GlobalCommand.jsx"
       - "frontend/src/lib/workspace-navigation.mjs"
       - "tests/workspace-navigation-browser.py"
@@ -29,6 +32,7 @@ jobs:
           GENERATE_SOURCEMAP: "false"
         run: |
           npx --yes yarn@1.22.19 install --frozen-lockfile --non-interactive
+          node scripts/prepare-mr-atr-neural.cjs
           npx craco build
       - name: Install test browser
         env:
