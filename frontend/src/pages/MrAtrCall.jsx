@@ -8,7 +8,7 @@ import {voiceDialogue} from "@/features/assistant/voice-dialogue.mjs";
 import "@/features/assistant/mr-atr-call.css";
 
 const PHASES={idle:"Pronto para conversar",checking:"Validando acesso privado",listening:"Ouvindo você",thinking:"Consultando o SaaS",loading:"Preparando a voz neural Alex",speaking:"Mr ATR está falando",error:"Chamada interrompida"};
-const makeRuntime=()=>({active:false,epoch:0,recognition:null,timer:null,deadline:null,abort:null,threadId:null,pending:null,turns:0,write:false,voice:null});
+const makeRuntime=()=>({active:false,epoch:0,recognition:null,timer:null,deadline:null,abort:null,threadId:null,pending:null,turns:0,write:false,voice:null,voiceReady:false,silence:0,networkRetries:0});
 function dispose(r){
  r.active=false;r.epoch++;clearTimeout(r.timer);clearTimeout(r.deadline);
  if(r.recognition){r.recognition.onresult=null;r.recognition.onend=null;r.recognition.onerror=null;try{r.recognition.abort();}catch{}r.recognition=null;}
@@ -17,7 +17,7 @@ function dispose(r){
 }
 export default function MrAtrCall({embedded=false}){
  const {user}=useAuth();
- const [access,setAccess]=useState("checking"),[phase,setPhase]=useState("idle"),[message,setMessage]=useState(""),[progress,setProgress]=useState(null),[retry,setRetry]=useState(0);
+ const [access,setAccess]=useState("checking"),[phase,setPhase]=useState("idle"),[message,setMessage]=useState(""),[progress,setProgress]=useState(null),[voiceReady,setVoiceReady]=useState(false),[retry,setRetry]=useState(0);
  const runtime=useRef(makeRuntime());
  const allowed=engajarAccess(user)&&access==="ready";
  const supported=typeof window!=="undefined"&&Boolean((window.SpeechRecognition||window.webkitSpeechRecognition)&&(window.AudioContext||window.webkitAudioContext)&&window.Worker);
@@ -40,20 +40,49 @@ export default function MrAtrCall({embedded=false}){
   const Recognition=window.SpeechRecognition||window.webkitSpeechRecognition;
   if(!Recognition){finish("Este navegador não oferece reconhecimento de voz.");return;}
   try{
-   let phrase="";
    const rec=new Recognition();r.recognition=rec;
-   rec.lang="pt-BR";rec.continuous=false;rec.interimResults=false;rec.maxAlternatives=1;
-   rec.onresult=e=>{if(!current(r,epoch)||r.recognition!==rec)return;phrase=Array.from(e.results).filter(x=>x.isFinal).map(x=>x[0]?.transcript||"").join(" ").trim();};
-   rec.onerror=()=>{if(current(r,epoch)&&r.recognition===rec)finish("Microfone indisponível ou sem fala. Ligue novamente.");};
-   rec.onend=()=>{if(!current(r,epoch)||r.recognition!==rec)return;clearTimeout(r.timer);r.recognition=null;if(!phrase){finish("Não ouvi nenhuma fala. Ligue novamente.");return;}handleSpeech(r,epoch,phrase);};
+   let settled=false;
+   const owns=()=>current(r,epoch)&&r.recognition===rec&&!settled;
+   const release=()=>{settled=true;clearTimeout(r.timer);r.recognition=null;rec.onresult=null;rec.onerror=null;rec.onend=null;try{rec.abort();}catch{}};
+   const reopen=(kind)=>{
+    if(!owns())return;
+    release();
+    if(kind==="network"){
+     if(++r.networkRetries>1){finish("O reconhecimento de voz do navegador perdeu a conexão. Ligue novamente.");return;}
+     setMessage("Reconectando reconhecimento de voz…");
+    }else{
+     if(++r.silence>3){finish("Não ouvi sua voz nas últimas tentativas. Confira o microfone e ligue novamente.");return;}
+     setMessage("Ainda estou ouvindo. Pode falar.");
+    }
+    r.timer=setTimeout(()=>listen(r,epoch),350);
+   };
+   rec.lang="pt-BR";rec.continuous=false;rec.interimResults=true;rec.maxAlternatives=1;
+   rec.onresult=e=>{
+    if(!owns())return;
+    const results=Array.from(e.results);
+    if(!results.length||!results.at(-1).isFinal)return;
+    const phrase=results.filter(x=>x.isFinal).map(x=>x[0]?.transcript||"").join(" ").trim();
+    if(!phrase)return;
+    release();r.silence=0;r.networkRetries=0;setMessage("");
+    // A final transcription is authoritative; Chrome can delay or omit onend.
+    handleSpeech(r,epoch,phrase);
+   };
+   rec.onerror=e=>{
+    if(!owns())return;
+    if(e.error==="no-speech"||e.error==="aborted"){reopen("silence");return;}
+    if(e.error==="network"){reopen("network");return;}
+    release();
+    finish(e.error==="not-allowed"||e.error==="service-not-allowed"?"Permissão de microfone ou reconhecimento bloqueada. Confira as permissões do navegador.":e.error==="audio-capture"?"Nenhum microfone disponível. Confira o dispositivo de entrada.":"Não consegui reconhecer sua fala. Ligue novamente.");
+   };
+   rec.onend=()=>reopen("silence");
    setPhase("listening");rec.start();
-   r.timer=setTimeout(()=>{if(current(r,epoch)&&r.recognition===rec){try{rec.stop();}catch{finish("Tempo de escuta encerrado.");}}},30000);
+   r.timer=setTimeout(()=>reopen("silence"),30000);
   }catch{finish("Não consegui abrir o microfone. Confira a permissão do navegador.");}
  }
  function speak(r,epoch,text){
   if(!current(r,epoch))return;
   try{
-   setPhase("loading");setProgress(null);
+   setPhase("loading");
    r.voice.speak(text);
   }catch{finish("Não consegui iniciar a voz neural Alex. Ligue novamente.");}
  }
@@ -75,18 +104,19 @@ export default function MrAtrCall({embedded=false}){
  function start(){
   if(!allowed||runtime.current.active||!supported)return;
   if(!window.confirm("Iniciar chamada com Alex? A voz neural roda no dispositivo, sem cobrança de API. No primeiro uso, serão baixados cerca de 115 MB de arquivos do modelo. O navegador pode processar sua fala em serviço externo de reconhecimento. O SaaS recebe a transcrição, não o áudio. Não dite senhas."))return;
-  const r=runtime.current;r.active=true;r.epoch++;r.turns=0;r.threadId=null;r.pending=null;r.write=false;
-  setMessage("");setProgress(null);const epoch=r.epoch;
+  const r=runtime.current;r.active=true;r.epoch++;r.turns=0;r.threadId=null;r.pending=null;r.write=false;r.voiceReady=false;r.silence=0;r.networkRetries=0;
+  setMessage("");setProgress(null);setVoiceReady(false);const epoch=r.epoch;
   try{
    r.voice=createNeuralVoice({
     onProgress:percent=>{if(current(r,epoch))setProgress(percent);},
+    onReady:()=>{if(current(r,epoch)){r.voiceReady=true;setVoiceReady(true);setProgress(null);}},
     onAudio:()=>{if(current(r,epoch)){setProgress(null);setPhase("speaking");}},
     onEnd:()=>{if(current(r,epoch))listen(r,epoch);},
-    onError:()=>{if(current(r,epoch))finish("Não consegui carregar ou reproduzir a voz neural Alex. Confira a conexão e o áudio, depois ligue novamente.");}
+    onError:stage=>{if(current(r,epoch))finish(stage==="download"?"O modelo Alex não terminou de carregar. Confira a conexão e tente novamente.":stage==="synthesis"?"A geração da voz demorou demais ou falhou. Ligue novamente.":"Não consegui reproduzir a voz Alex. Confira a saída de áudio e tente novamente.");}
    });
   }catch{finish("Voz neural indisponível neste navegador. Tente Chrome ou Edge.");return;}
   r.deadline=setTimeout(()=>{if(current(r,epoch))finish("Chamada encerrada pelo limite de dez minutos.");},10*60*1000);
-  speak(r,epoch,"Olá, Marcel. Estou aqui. O que você precisa fazer na ATR hoje?");
+  listen(r,epoch);
  }
  const active=["listening","thinking","loading","speaking"].includes(phase);
  return <section className={"atr-call-panel"+(embedded?" atr-call-embedded":"")} data-testid="assistant-dashboard" data-mr-atr-private="true" aria-label="Chamada por voz com Mr ATR">
@@ -98,7 +128,7 @@ export default function MrAtrCall({embedded=false}){
   {access==="error"||access==="denied"?<button type="button" className="atr-call-secondary" onClick={()=>{setAccess("checking");setRetry(n=>n+1);}}>Verificar acesso novamente</button>:null}
   {message&&<p className="atr-call-note" role="alert">{message}</p>}
   {!active&&allowed&&<div className="atr-call-settings"><p><Mic size={14}/> O microfone só liga quando você clicar em Ligar.</p>{!supported?<p>A chamada neural não está disponível. Abra no Chrome ou Edge compatível.</p>:<p><Volume2 size={14}/> Alex · voz neural brasileira, processamento local</p>}</div>}
-  {active&&<div className="atr-call-note">{["thinking","loading"].includes(phase)?<Loader2 size={14} className="animate-spin"/>:null} {phase==="loading"?(progress===null?"Preparando áudio no dispositivo. O primeiro download pode demorar.":"Baixando modelo: "+progress+"%."):"As ações são confirmadas por voz antes de gravar. Diga desligar para encerrar."}</div>}
+  {active&&<div className="atr-call-note">{["thinking","loading"].includes(phase)?<Loader2 size={14} className="animate-spin"/>:null} {phase==="loading"?(voiceReady?"Gerando a resposta com Alex no dispositivo…":progress===null?"Carregando o modelo Alex. O primeiro download pode demorar.":"Baixando modelo: "+progress+"%."):phase==="listening"&&!voiceReady?(progress===null?"Pode falar. Alex está carregando em paralelo.":"Pode falar. Modelo Alex: "+progress+"%."):"As ações são confirmadas por voz antes de gravar. Diga desligar para encerrar."}</div>}
   <small>Conversa por turnos · voz neural Alex · sem cobrança de API de voz.</small>
  </section>;
 }

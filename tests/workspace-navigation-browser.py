@@ -57,7 +57,9 @@ with sync_playwright() as pw:
             context.add_init_script("""
               window.__voiceStarts=0;
               window.__recognition=null;
-              window.__say=phrase=>{const rec=window.__recognition;if(!rec)return false;rec.onresult?.({results:[Object.assign([{transcript:phrase}],{isFinal:true})]});window.__recognition=null;rec.onend?.();return true;};
+              window.__say=phrase=>{const rec=window.__recognition;if(!rec)return false;rec.onresult?.({results:[Object.assign([{transcript:phrase}],{isFinal:true})]});return true;};
+              window.__silence=()=>window.__recognition?.onerror?.({error:"no-speech"});
+              window.__interim=phrase=>window.__recognition?.onresult?.({results:[Object.assign([{transcript:phrase}],{isFinal:false})]});
               window.SpeechRecognition=class {
                 start(){window.__voiceStarts++;window.__recognition=this;}
                 stop(){window.__recognition=null;this.onend?.();}
@@ -67,7 +69,7 @@ with sync_playwright() as pw:
               window.__neuralClosed=0;
               window.Worker=class {
                 constructor(url){if(url!=="/mr-atr-neural/engine.mjs")throw new Error("unexpected worker");window.__neuralWorkers++}
-                postMessage(m){if(m.type!=="speak")throw new Error("unexpected message");setTimeout(()=>{if(this.closed)return;this.onmessage?.({data:{type:"ready"}});this.onmessage?.({data:{type:"audio",audio:new Float32Array(240),sampleRate:24000}});this.onmessage?.({data:{type:"done"}})},20)}
+                postMessage(m){if(m.type==="prepare"){window.__prepared=true;setTimeout(()=>this.onmessage?.({data:{type:"ready"}}),500);return}if(m.type!=="speak")throw new Error("unexpected message");setTimeout(()=>{if(this.closed)return;this.onmessage?.({data:{type:"ready"}});this.onmessage?.({data:{type:"audio",audio:new Float32Array(240),sampleRate:24000}});this.onmessage?.({data:{type:"done"}})},20)}
                 terminate(){this.closed=true;window.__neuralClosed++}
               };
               window.AudioContext=class {
@@ -141,11 +143,16 @@ with sync_playwright() as pw:
                 button.click()
                 state=page.get_by_test_id("mr-atr-call-state")
                 page.wait_for_function("document.querySelector('[data-testid=mr-atr-call-state]').textContent==='Ouvindo você'")
-                assert page.evaluate("window.__say('crie uma tarefa chamada revisar site')")
+                assert page.evaluate("window.__prepared && window.__voiceStarts===1")
+                page.evaluate("window.__silence()")
                 page.wait_for_function("window.__voiceStarts>=2")
+                page.evaluate("window.__interim('crie uma tarefa')")
+                assert not assistant_posts
+                assert page.evaluate("window.__say('crie uma tarefa chamada revisar site')")
+                page.wait_for_function("window.__voiceStarts>=3")
                 assert not assistant_posts
                 assert page.evaluate("window.__say('sim')")
-                page.wait_for_function("window.__voiceStarts>=3")
+                page.wait_for_function("window.__voiceStarts>=4")
                 assert not assistant_posts
                 with page.expect_response(lambda r:"path=chat" in r.url and r.request.method=="POST"):
                     assert page.evaluate("window.__say('confirmo a ação')")

@@ -31,3 +31,12 @@ test("guided receiving entry rejects invalid data, prepares verified BRL/date th
  assert.equal(command.kind,"command");
  assert.equal(command.text,"/criar cobrança cliente teste | serviço de gestão | 1200,50 | 2027-01-31 | ");
 });
+
+import {speechChunks} from "../frontend/public/mr-atr-neural/chunks.mjs";
+test("Alex streams a short first phrase without dropping the rest",()=>{
+ const text="Você tem três projetos ativos. O projeto de revisão do site está atrasado. Confira as tarefas e os prazos no seu painel de controle antes de agir.";
+ const chunks=speechChunks(text);
+ assert.ok(chunks[0].length<=58);
+ assert.equal(chunks.join(" "),text);
+ assert.ok(chunks.slice(1).every(c=>c.length<=120));
+});
