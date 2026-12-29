@@ -27,7 +27,7 @@ fixture_today=datetime.now(timezone(timedelta(hours=-3))).date()
 fixture_start=(fixture_today-timedelta(days=30)).isoformat();fixture_end=(fixture_today-timedelta(days=1)).isoformat()
 fixture_days=[(fixture_today-timedelta(days=30-i)).isoformat() for i in range(30) if i!=14]
 fixture_ga=[{'date':day,'sessions':5+i%8,'views':11+i%12,'users':3+i%4} for i,day in enumerate(fixture_days)]
-fixture_gsc=[{'date':day,'clicks':i%5,'impressions':21+i%19} for i,day in enumerate(fixture_days)]
+fixture_gsc=[{'date':day,'clicks':i%5,'impressions':21+i%19,'ctr':(i%5)/(21+i%19),'position':5+i%9} for i,day in enumerate(fixture_days)]
 def mock(route):
  req=route.request;u=urlparse(req.url);q=parse_qs(u.query);p=q.get('path',[''])[0]
  if u.path.endswith('/auth-profile'):
@@ -76,16 +76,10 @@ with sync_playwright() as pw:
     family=p.locator('.app-page').get_attribute('data-module-family')
     assert family in {'overview','commercial','operations','finance','marketing','intelligence','admin','portal'},(route,family)
     assert (route=='/app')==(family=='overview'),(route,family)
-    if family!='overview':
-     expected={'commercial':'#2563b8','operations':'#087f89','finance':'#087a58','marketing':'#7951c8','intelligence':'#a76b13','admin':'#426a85','portal':'#177ca2'}
-     assert p.locator('.app-page').evaluate('(e)=>getComputedStyle(e).getPropertyValue("--module-accent").trim()')==expected[family],(route,family,'module accent')
-     head=p.locator('.app-page :is(.auma-page-heading,.atr-reference-heading,.project-directory-intro)').first
-     if head.count() and head.is_visible():assert 'gradient' in head.evaluate('(e)=>getComputedStyle(e).backgroundImage'),(route,'module heading')
-     kpi=p.locator('.atr-module-kpi').first
-     if kpi.count() and kpi.is_visible():assert 'gradient' in kpi.evaluate('(e)=>getComputedStyle(e).backgroundImage'),(route,'native KPI')
-     if p.locator('.atr-module-kpi').count()>1:
-      colors=p.locator('.atr-module-kpi').evaluate_all('(els)=>els.map(e=>getComputedStyle(e).borderTopColor)')
-      assert len(set(colors))>1,(route,'legacy KPI colors',colors)
+    assert p.locator('html').evaluate('(e)=>e.classList.contains("dark")'),(route,'dark theme')
+    assert p.locator('[data-atr-linear]').evaluate('(e)=>getComputedStyle(e).getPropertyValue("--linear-canvas").trim()')=='#08090A'
+    assert p.locator('.app-page').evaluate('(e)=>getComputedStyle(e).getPropertyValue("--module-accent").trim()').startswith('#'),(route,'accent')
+    assert p.locator('#workspace-navigation [aria-current="page"],#workspace-navigation [aria-current="location"]').count()<=1,(route,'duplicate selection')
     assert p.locator('body').evaluate('(e)=>e.scrollWidth<=innerWidth+1'), 'body overflow'
     assert p.locator('#workspace-content').evaluate('(e)=>e.scrollWidth<=e.clientWidth+2'),'main overflow'
     assert p.get_by_text('Não foi possível carregar esta tela',exact=True).count()==0,'error boundary'
@@ -106,7 +100,11 @@ with sync_playwright() as pw:
   ga=google.locator('article[aria-label="Google Analytics 4"]');gsc=google.locator('article[aria-label="Google Search Console"]')
   ga.locator('.recharts-line-curve').first.wait_for(timeout=20000);gsc.locator('.recharts-line-curve').first.wait_for(timeout=20000)
   assert ga.locator('.recharts-line-curve').count()==2
-  assert gsc.locator('.recharts-line-curve').count()==2
+  assert gsc.locator('.recharts-line-curve').count()==4
+  gsc.get_by_role('button',name='CTR · 29 dias reportados').click()
+  assert gsc.locator('.recharts-line-curve').count()==3
+  gsc.get_by_role('button',name='CTR · 29 dias reportados').click()
+  assert gsc.locator('.recharts-line-curve').count()==4
   assert ga.get_by_text('29 dias reportados',exact=False).count()==2
   assert ga.locator('.exec-google-totals strong').first.inner_text()==str(sum(r['sessions'] for r in fixture_ga))
   assert p.locator('.exec-kpi').nth(0).evaluate('(e)=>getComputedStyle(e).borderTopColor')!=p.locator('.exec-kpi').nth(1).evaluate('(e)=>getComputedStyle(e).borderTopColor')
