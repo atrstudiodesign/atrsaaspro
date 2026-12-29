@@ -1,4 +1,5 @@
 import ModuleDigest from "./ModuleDigest";
+import ReferenceHome from "@/features/premium-workspace/ReferenceHome";
 import ExecutiveDashboard from "@/features/premium-workspace/ExecutiveDashboard";
 import ExecutiveGoogleCharts from "./ExecutiveGoogleCharts";
 import AcquisitionCentral from "./AcquisitionCentral";
@@ -196,6 +197,7 @@ export default function OperationsDashboard(){
   const [analyticsOpen,setAnalyticsOpen]=useState(false);
   const [trackingOpen,setTrackingOpen]=useState(false),[categoriesOpen,setCategoriesOpen]=useState(false);
   return <div className="atr-ops atr-analytics" data-testid="operations-dashboard">
+    <ReferenceHome user={user} sources={sources} today={today} days={days} setDays={setDays} reload={reload} allowed={allowed} lastOperationalAt={lastOperationalAt}/>
     <ExecutiveDashboard sources={sources} period={period} periodLabel={periodLabel(period)} days={days} setDays={setDays} reload={reload} googlePanel={marketing?<ExecutiveGoogleCharts analytics={ga4} search={search} period={period} loading={!secondary||!sources.history||!sources.targets}/>:null}/>
     <div className="atr-ops-command">
       {liveLabel && (
