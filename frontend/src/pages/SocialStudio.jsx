@@ -40,7 +40,7 @@ function SocialWorkspace(){
  const [draft,setDraft]=useState(""),[generating,setGenerating]=useState(false),[draftAction,setDraftAction]=useState("");
  const [posts,setPosts]=useState([]),[usage,setUsage]=useState([]),[boardLoading,setBoardLoading]=useState(false);
  const [postForm,setPostForm]=useState(blankPost);
- const [view,setView]=useState("overview");
+ const [view,setView]=useState("calendar");
  const [editorOpen,setEditorOpen]=useState(false);
  const [artworkPreview,setArtworkPreview]=useState(null);
  const artworkInput=useRef(null);
