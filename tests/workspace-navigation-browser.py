@@ -36,6 +36,8 @@ with sync_playwright() as pw:
                     route.fulfill(json=profile); return
                 if url.path=="/api/lead-hunter" and path=="/access":
                     route.fulfill(json={"allowed":True}); return
+                if path=="/gantt":
+                    route.fulfill(json={"projects":[{"id":"synthetic-project","name":"Projeto sintético","tenant_id":profile["tenant_id"],"start_date":"2026-12-01","end_date":"2026-12-30","status":"planejamento"}],"tasks":[]}); return
                 if path=="/projects":
                     route.fulfill(json=[{"id":"synthetic-project","name":"Projeto sintético","tenant_id":profile["tenant_id"],"status":"planejamento"}]); return
                 route.fulfill(json=[])
