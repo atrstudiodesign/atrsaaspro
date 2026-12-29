@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AlertTriangle, Bot, Boxes, FolderKanban, Loader2, MessageSquare, Mic, MicOff, Volume2, VolumeX, Plus, RefreshCw, Send, Sparkles, Target, UserRound, Wallet } from "lucide-react";
 import { ModuleOverview } from "@/features/module-overviews/ModuleOverview";
 import { attentionCounts, briefDate, replaceOptimistic } from "@/features/assistant/model.mjs";
@@ -44,15 +44,15 @@ export default function MrAtr(){
  const [briefing,setBriefing]=useState(null),[sending,setSending]=useState(false),[sendError,setSendError]=useState("");
  const ownerAi=briefing?.owner_ai_manual===true;
  const [accessState,setAccessState]=useState("loading");
- const accessVersion=useRef(0);
+ const accessVersion=useRef({version:0});
  const personal=engajarAccess(user)&&accessState==="ready";
- async function verifyAccess(){
-  const stamp=++accessVersion.current;setAccessState("loading");
+ const verifyAccess=useCallback(async()=>{
+  const stamp=++accessVersion.current.version;setAccessState("loading");
   try{
    const {data}=await http.get("/ai/mr-atr/access");
-   if(stamp===accessVersion.current)setAccessState(data?.allowed===true&&data.tenant_id===user?.tenant_id?"ready":"denied");
-  }catch{if(stamp===accessVersion.current)setAccessState("error");}
- }
+   if(stamp===accessVersion.current.version)setAccessState(data?.allowed===true&&data.tenant_id===user?.tenant_id?"ready":"denied");
+  }catch{if(stamp===accessVersion.current.version)setAccessState("error");}
+ },[user?.tenant_id]);
  const atrOwner=engajarAccess(user);
  const displayName=atrOwner?"Mr ATR":"Assistente IA";
  const [listening,setListening]=useState(false),[voiceStatus,setVoiceStatus]=useState(""),[autoSpeak,setAutoSpeak]=useState(false),[voices,setVoices]=useState([]),[voiceName,setVoiceName]=useState("");
@@ -134,10 +134,10 @@ export default function MrAtr(){
   }catch{if(stamp===guards.current.message)setMessageState("error");}
  }
  useEffect(()=>{
-  const guard=guards.current;
+  const guard=guards.current,accessGuard=accessVersion.current;
   verifyAccess();loadThreads(true);loadBriefing();
-  return()=>{guard.history++;guard.brief++;guard.message++;accessVersion.current++;};
- },[]);
+  return()=>{guard.history++;guard.brief++;guard.message++;accessGuard.version++;};
+ },[verifyAccess]);
  useEffect(()=>{loadMessages(threadId);},[threadId]);
  useEffect(()=>{const log=chatLog.current;if(log)log.scrollTop=log.scrollHeight;},[messages,sending]);
 
