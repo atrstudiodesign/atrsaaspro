@@ -18,7 +18,7 @@ server = ThreadingHTTPServer(("127.0.0.1", 0), partial(SPA, directory=build))
 Thread(target=server.serve_forever, daemon=True).start()
 base = f"http://127.0.0.1:{server.server_port}"
 owner = {"id":"3137dca3-ea84-4ef8-a78e-f8390800a843","email":"tramposshop@gmail.com",
-         "role":"owner","tenant_id":"d400a7f3-caa7-49f8-821d-0ead9302612b","tenant":{"status":"active","niche_code":"marketing"},"is_super_admin":True}
+         "role":"admin","tenant_id":"d400a7f3-caa7-49f8-821d-0ead9302612b","active_tenant_id":"d400a7f3-caa7-49f8-821d-0ead9302612b","tenant_name":"ATR Studio","tenant":{"status":"active","niche_code":"marketing"},"is_super_admin":True}
 member = {"id":"synthetic-member","role":"member","tenant_id":"synthetic-tenant","tenant":{"status":"active","niche_code":"marketing"},"effective_modules":["projetos","tarefas","crm"],
           "effective_permissions":{"projects.read":True}}
 errors = []
@@ -70,11 +70,19 @@ with sync_playwright() as pw:
             assert page.get_by_test_id("app-sidebar").is_visible()
             assert page.get_by_test_id("nav-projetos").count()==1
             if profile is owner:
+                pinned=page.get_by_test_id("nav-assistente-ia")
+                assert pinned.count()==1 and pinned.is_visible()
+                assert pinned.inner_text().strip()=="Mr ATR"
+                assert pinned.get_attribute("href")=="/app/assistente-ia"
+                assert page.get_by_test_id("mr-atr-shortcut").count()==1
+                if width==1440: assert page.get_by_test_id("mr-atr-shortcut").is_visible()
                 for nav in ["central-aquisicao","command-center","engajar","super-admin","lead-hunter"]:
                     page.get_by_test_id("nav-"+nav).wait_for()
                 assert page.get_by_test_id("nav-central-aquisicao").get_attribute("href")=="/app#central-aquisicao"
                 assert page.get_by_test_id("nav-command-center").get_attribute("href")=="/app/super-admin#command-center"
             else:
+                assert page.get_by_test_id("mr-atr-shortcut").count()==0
+                assert page.get_by_role("link", name="Mr ATR", exact=True).count()==0
                 for nav in ["central-aquisicao","command-center","engajar","super-admin","lead-hunter","financeiro","cobranca","capacidade","followup"]:
                     assert page.get_by_test_id("nav-"+nav).count()==0, nav
             if width==390:
