@@ -111,3 +111,6 @@
 .dark [data-atr-linear] .atr-executive .exec-delta.down{color:#FB7185}
 .dark [data-atr-linear] .atr-executive :is(.exec-kpi>svg,.exec-panel>header svg,.exec-trend svg){color:var(--panel-accent,var(--linear-accent));background:transparent}
 @media(max-width:790px){.dark [data-atr-linear].auma-system .topbar{height:auto!important;min-height:58px}}
+
+/* Keep accents on the actual detail KPI edge, not on the whole panel. */
+.dark [data-atr-linear][data-atr-reference] .atr-executive .exec-kpis > .exec-kpi{border-top:2px solid var(--panel-accent,var(--linear-accent))!important}
