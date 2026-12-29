@@ -1,5 +1,6 @@
 import {engajarAccess} from "@/features/engajar/access.mjs";
 import MrAtrCall from "@/pages/MrAtrCall";
+import AtrAiWindow from "@/components/AtrAiWindow";
 import {ActionDialog} from "@/features/google-actions/ActionDialog";
 import {Mail} from "lucide-react";
 import { shopAdminAccess } from "@/features/shop-admin/model.mjs";
@@ -150,6 +151,7 @@ export default function AppLayout(){
  const handleTenantChange=async(e)=>{const tenantId=e.target.value;if(!tenantId||tenantId===user?.tenant_id||switchingTenant)return;setTenantError("");setSwitchingTenant(true);try{await switchTenant(tenantId);window.location.assign("/app");}catch(_){setTenantError("Não foi possível trocar de empresa. Tente novamente.");setSwitchingTenant(false);}};
  const tenantLogo=brand.logo_url?<div className="flex min-w-0 items-center gap-3"><div className="flex h-10 w-14 shrink-0 items-center justify-center overflow-hidden rounded-md border border-border bg-white p-1"><img src={brand.logo_url} alt={user?.tenant_name||"Logo da empresa"} className="max-h-full max-w-full object-contain"/></div><div className="min-w-0"><p className="truncate text-sm font-bold text-white">{user?.tenant_name}</p><p className="truncate text-[9px] uppercase tracking-[.13em] text-primary">ATR SAAS</p></div></div>:<AtrLogo subtitle={isClient?"Área do cliente":user?.tenant_name}/>;
  return <div data-atr-workspace data-workspace-design="premium" style={workspaceAccent ? {"--workspace-brand-accent":workspaceAccent} : undefined} data-operations-shell={operationsShell||undefined} data-sidebar-expanded={expanded} data-theme-color={theme} className="auma-system min-h-screen overflow-x-hidden bg-[#020403] text-foreground">
+  {privateAssistant&&!callWelcome&&location.pathname!=="/app/assistente-ia"&&<AtrAiWindow key={workspaceKey}/>}
   {privateAssistant&&callWelcome&&location.pathname!=="/app/assistente-ia"&&<ActionDialog title="Conversar com Mr ATR" description="Chamada privada da ATR. Feche a janela para continuar usando o SaaS." onDismiss={()=>setCallWelcome(false)} className="atr-mr-call-dialog"><MrAtrCall embedded key={workspaceKey}/></ActionDialog>}
   <a className="atr-skip-content" href="#workspace-content" onClick={event=>{
    event.preventDefault();

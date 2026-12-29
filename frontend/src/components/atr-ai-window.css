@@ -69,3 +69,18 @@
   .atr-ai-side{min-height:46dvh}
   .atr-ai-fab{right:12px;bottom:12px}
 }
+
+/* Compact operator: keep the SaaS visible and interactive while speaking. */
+.atr-ai-window-controls{display:flex;align-items:center;gap:8px}
+.atr-ai-overlay.atr-ai-compact{background:transparent;backdrop-filter:none;pointer-events:none;align-items:flex-end;justify-content:flex-end;padding:16px}
+.atr-ai-compact .atr-ai-panel{pointer-events:auto;width:min(390px,calc(100vw - 32px));height:min(400px,48dvh);border-radius:16px}
+.atr-ai-compact .atr-ai-head{padding:10px 12px}
+.atr-ai-compact .atr-ai-head small,.atr-ai-compact .atr-ai-core canvas,.atr-ai-compact .atr-ai-modules,.atr-ai-compact .atr-ai-quick{display:none}
+.atr-ai-compact .atr-ai-body{display:flex;flex-direction:column;overflow-y:auto}
+.atr-ai-compact .atr-ai-core{flex:none;padding:10px;border-right:0;border-bottom:1px solid rgba(255,255,255,.08);overflow:visible}
+.atr-ai-compact .atr-ai-mic{padding:9px 14px;font-size:14px}
+.atr-ai-compact .atr-ai-side{flex:1;min-height:160px}
+.atr-ai-compact .atr-ai-log{padding:10px 12px}
+.atr-ai-compact .atr-ai-form{padding:8px 12px}
+[data-atr-ai-highlight="true"]{outline:3px solid #22d3ee!important;outline-offset:4px;box-shadow:0 0 22px rgba(34,211,238,.55)!important}
+@media(max-width:860px){.atr-ai-overlay.atr-ai-compact{padding:6px}.atr-ai-compact .atr-ai-panel{width:min(390px,calc(100vw - 12px));height:min(360px,42dvh)}}

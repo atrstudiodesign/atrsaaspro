@@ -162,9 +162,37 @@ with sync_playwright() as pw:
                 call.get_by_role("button",name="Desligar").click()
                 assert page.evaluate("window.__recognition === null")
                 assert page.evaluate("window.__neuralWorkers === 1 && window.__neuralClosed === 1")
+                # Footer operator is mounted only for the owner, not on the dedicated call page.
+                assistant_posts.clear()
+                page.goto(base+"/app/projetos")
+                page.get_by_role("button",name="Abrir IA da ATR").click()
+                panel=page.get_by_role("complementary",name="IA da ATR, janela grande sobre o SaaS")
+                panel.wait_for()
+                page.once("dialog",lambda dialog:dialog.accept())
+                panel.get_by_role("button",name="Falar com a IA").click()
+                page.wait_for_function("window.__prepared && window.__voiceStarts===1")
+                page.evaluate("window.__interim('resumo executivo')")
+                assert not assistant_posts
+                with page.expect_response(lambda r:"path=chat" in r.url and r.request.method=="POST"):
+                    assert page.evaluate("window.__say('resumo executivo')")
+                page.wait_for_function("window.__voiceStarts>=2")
+                assert len(assistant_posts)==1 and assistant_posts[0]["confirmed"] is False
+                assert page.evaluate("window.__say('abre o financeiro')")
+                page.wait_for_url("**/app/financeiro")
+                page.wait_for_function("window.__voiceStarts>=3")
+                assert page.locator(".atr-ai-compact").count()==1
+                assert page.evaluate("window.__say('crie uma tarefa chamada revisar site')")
+                panel.get_by_role("button",name="Sim, executar").wait_for()
+                assert len(assistant_posts)==1
+                panel.get_by_role("button",name="Não",exact=True).click()
+                panel.get_by_role("button",name="Fechar IA da ATR").click()
+                assert page.evaluate("window.__recognition===null && window.__neuralClosed===1")
+                assert len(assistant_posts)==1
+
             else:
                 assert page.locator('[data-mr-atr-private="true"]').count()==0
                 assert page.get_by_role("button",name="Ligar",exact=True).count()==0
+                assert page.get_by_role("button",name="Abrir IA da ATR").count()==0
                 assert "mr-atr/access" not in calls
             assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth + 1")
             context.close()
