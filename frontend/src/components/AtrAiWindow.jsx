@@ -5,6 +5,7 @@ import { useAuth } from "@/context/AuthContext";
 import { engajarAccess } from "@/features/engajar/access.mjs";
 import { http, requestError } from "@/lib/api";
 import { createNeuralVoice } from "@/features/assistant/neural-voice.mjs";
+import { voiceDialogue } from "@/features/assistant/voice-dialogue.mjs";
 import "./atr-ai-window.css";
 
 // Janela grande da IA da ATR sobre o SaaS, igual ao mockup Núcleo.
@@ -57,6 +58,8 @@ export default function AtrAiWindow() {
   const [access, setAccess] = useState("checking");
   const [accessError, setAccessError] = useState("");
   const [open, setOpen] = useState(false);
+  const [compact, setCompact] = useState(false);
+  const [conversation, setConversation] = useState(false);
   const [state, setState] = useState("idle");
   const [messages, setMessages] = useState([]);
   const [steps, setSteps] = useState([]);
@@ -80,6 +83,13 @@ export default function AtrAiWindow() {
   const recognitionDeadline = useRef(null);
   const micRetries = useRef(0);
   const voiceMuted = useRef(false);
+  const conversationRef = useRef(false);
+  const resumeTurn = useRef(null);
+  const resumeTimer = useRef(null);
+  const draftDialog = useRef(null);
+  const highlight = useRef(null);
+  const highlightTimer = useRef(null);
+  const previousModule = useRef(null);
   const inputRef = useRef(null);
   const neural = useRef(null);
   const neuralBusy = useRef(false);
@@ -93,6 +103,7 @@ export default function AtrAiWindow() {
 
   useEffect(() => {
     if (!owner) { setAccess("denied"); return undefined; }
+    setAccess("checking");
     const controller = new AbortController();
     http.get("/ai/mr-atr/access", { signal: controller.signal })
       .then(({ data }) => {
@@ -104,13 +115,24 @@ export default function AtrAiWindow() {
         setAccessError(`Falha ao confirmar acesso (/ai/mr-atr/access): ${error.response ? requestError(error, `HTTP ${error.response.status}`) : error.message}`);
         setAccess("error");
       });
-    return () => controller.abort();
+    return () => {
+      controller.abort();
+      conversationRef.current = false; wantListen.current = false;
+      clearTimeout(restartTimer.current); clearTimeout(recognitionDeadline.current); clearTimeout(resumeTimer.current);
+      recognition.current?.abort?.(); recognition.current = null;
+      neural.current?.close?.(); neural.current = null; neuralBusy.current = false;
+      threadId.current = null; draftDialog.current = null; auditCancel.current = true;
+      setOpen(false); setCompact(false); setConversation(false); setListening(false); setVoiceOn(false); setPendingConfirm(null); setMessages([]);
+    };
   }, [owner, user?.tenant_id]);
 
   useEffect(() => () => {
     wantListen.current = false;
     clearTimeout(restartTimer.current);
     clearTimeout(recognitionDeadline.current);
+    clearTimeout(resumeTimer.current);
+    clearTimeout(highlightTimer.current);
+    highlight.current?.removeAttribute("data-atr-ai-highlight");
     recognition.current?.abort?.();
     neural.current?.close?.();
   }, []);
@@ -223,22 +245,31 @@ export default function AtrAiWindow() {
     return chain.current;
   }, [addMessage, setPhase]);
 
+  const endConversation = useCallback(() => {
+    conversationRef.current = false;
+    clearTimeout(resumeTimer.current);
+    setConversation(false);
+  }, []);
+
   const speak = useCallback((text) => {
     if (wantListen.current) return; // microfone aberto: quem fala é o Marcel
-    if (!neural.current || neuralBusy.current) return;
+    if (!neural.current || neuralBusy.current) { endConversation(); return; }
     try {
       neuralBusy.current = true;
       neural.current.speak(String(text).replace(/[*#_]/g, "").slice(0, 1200));
     } catch {
       neuralBusy.current = false;
+      endConversation();
       setVoiceNote("Voz neural ocupada ou indisponível agora. Resposta ficou em texto.");
       setPhase("idle");
     }
-  }, [setPhase]);
+  }, [setPhase, endConversation]);
 
   function toggleVoice() {
     if (neural.current) {
       voiceMuted.current = true;
+      endConversation();
+      if (wantListen.current) stopListening(false);
       neural.current?.close?.();
       neural.current = null;
       neuralBusy.current = false;
@@ -253,15 +284,20 @@ export default function AtrAiWindow() {
 
   function enableVoice() {
     if (neural.current) return;
-    if (!window.confirm("Ativar a voz neural local? No primeiro uso ela baixa cerca de 115 MB do modelo e roda no seu dispositivo, sem voz robótica do navegador.")) { voiceMuted.current = true; return; }
+    if (!window.confirm("Ativar a voz neural local? No primeiro uso ela baixa cerca de 115 MB do modelo e roda no seu dispositivo. O reconhecimento de fala pode usar o serviço do navegador; não dite senhas.")) { voiceMuted.current = true; return; }
     try {
       neural.current = createNeuralVoice({
         onProgress: (percent) => setVoiceNote(percent === null ? "Voz neural pronta." : `Baixando modelo de voz: ${percent}%`),
         onReady: () => setVoiceNote("Voz neural pronta. Falo as respostas."),
         onAudio: () => setPhase("speaking"),
-        onEnd: () => { neuralBusy.current = false; setPhase("idle"); },
+        onEnd: () => {
+          neuralBusy.current = false;
+          setPhase("idle");
+          if (conversationRef.current) resumeTimer.current = setTimeout(() => resumeTurn.current?.(), 350);
+        },
         onError: (stage) => {
           neuralBusy.current = false;
+          endConversation();
           neural.current?.close?.();
           neural.current = null;
           setVoiceOn(false);
@@ -279,7 +315,9 @@ export default function AtrAiWindow() {
   const goToModule = useCallback(async (name, path) => {
     const step = addStep(`Abrir módulo ${name} (${path})`);
     setPhase("executing");
+    if (window.location.pathname !== path) previousModule.current = window.location.pathname;
     navigate(path); // instantâneo: responde já, lê a tela em seguida sem travar
+    setCompact(true);
     for (let i = 0; i < 10; i += 1) {
       await wait(150);
       if (window.location.pathname === path && readVisibleScreen().headings.length) break;
@@ -362,25 +400,55 @@ export default function AtrAiWindow() {
           : error.message;
       step.fail(detail);
       if (placeholderId) updateMessage(placeholderId, `Não consegui responder agora. Motivo exato: ${detail}. Toque num comando ou peça de novo.`);
+      endConversation();
       setPhase("error");
     } finally {
       clearTimeout(slowNotice);
     }
-  }, [addMessage, addStep, setPhase, speak, updateMessage]);
+  }, [addMessage, addStep, setPhase, speak, updateMessage, endConversation]);
 
   const handleText = useCallback(async (raw) => {
     const text = String(raw || "").trim();
     if (!text) return;
     addMessage("user", text);
     const placeholderId = addMessage("ai", "Ouvi. Pensando…");
-    const lower = text.toLowerCase();
+    const lower = text.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[.!?]+$/, "");
+    const reply = (message) => { updateMessage(placeholderId, message); speak(message); };
+    if (/^(?:fechar|fecha|feche) (?:a )?(?:janela|assistente|ia)(?: da atr)?$/.test(lower)) {
+      endConversation(); closeWindow(); return;
+    }
+    if (/^(?:voltar|volte|fecha|fechar|feche) (?:a )?(?:tela|modulo)(?: anterior)?$/.test(lower)) {
+      const path = previousModule.current || "/app";
+      previousModule.current = null;
+      const screen = await goToModule("Tela anterior", path); previousModule.current = null;
+      reply("Voltei para a tela anterior." + (screen.headings.length ? " Na tela: " + screen.headings.join(" · ") : "")); return;
+    }
+    const point = lower.match(/^(?:aponte|destaque|localize|mostre onde esta)\s+(?:o |a )?(.+)$/);
+    if (point) {
+      const norm = value => String(value || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+      const target = Array.from(document.querySelectorAll("main h1, main h2, main h3, main button, main label, main [role=button]")).find(el => !el.closest("[data-atr-ai]") && el.getClientRects().length && norm(el.innerText || el.getAttribute("aria-label")).includes(point[1]));
+      if (!target) { reply("Não localizei esse elemento na tela atual."); return; }
+      highlight.current?.removeAttribute("data-atr-ai-highlight"); clearTimeout(highlightTimer.current);
+      highlight.current = target; target.setAttribute("data-atr-ai-highlight", "true"); target.scrollIntoView({block:"center", behavior:"smooth"}); setCompact(true);
+      highlightTimer.current = setTimeout(() => target.removeAttribute("data-atr-ai-highlight"), 8000);
+      reply("Destaquei o elemento que encontrei na tela."); return;
+    }
+    if (draftDialog.current || /^(?:crie|criar|cadastre|cadastrar|gere|gerar|prepare|preparar|registre|registrar|adicione|adicionar)\b/.test(lower)) {
+      const next = voiceDialogue(draftDialog.current, text); draftDialog.current = next.state;
+      if (next.state?.stage === "confirm") {
+        setCompact(false); endConversation(); setPendingConfirm(next.state.command); draftDialog.current = null;
+        reply("Preparei os dados do registro. Confira o comando na tela e confirme antes de gravar."); return;
+      }
+      if (next.kind === "say") { reply(next.text); return; }
+    }
+    if (/^(desligar|encerrar conversa|tchau|pare de ouvir)$/.test(lower)) { endConversation(); updateMessage(placeholderId, "Conversa encerrada."); return; }
     if (/audit(ar|oria)/.test(lower) && /(tudo|módulos|modulos|saas|geral)/.test(lower)) {
       updateMessage(placeholderId, "Auditoria começando agora — você pode continuar falando comigo enquanto ela roda.");
       enqueue("Auditar tudo", auditAll);
       return;
     }
     if (auditing) auditCancel.current = true; // comando novo manda: auditoria para
-    const target = MODULES.filter(([name]) => lower.includes(name.toLowerCase()))
+    const target = MODULES.filter(([name]) => lower.includes(name.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "")))
       .sort((a, b) => b[0].length - a[0].length)[0];
     if (target && /(abre|abrir|vai|ir para|navega|mostra|entra)/.test(lower)) {
       const screen = await goToModule(target[0], target[1]);
@@ -392,13 +460,15 @@ export default function AtrAiWindow() {
     }
     if (WRITE_RE.test(text)) {
       setPhase("confirming");
+      endConversation();
+      setCompact(false);
       setPendingConfirm(text);
       updateMessage(placeholderId, "Isso grava no SaaS. Confirma antes de eu executar?");
       speak("Isso grava no SaaS. Confirme na tela antes de eu executar.");
       return;
     }
     await askAi(text, false, placeholderId);
-  }, [addMessage, askAi, auditAll, auditing, enqueue, goToModule, setPhase, speak, updateMessage]);
+  }, [addMessage, askAi, auditAll, auditing, enqueue, goToModule, navigate, setPhase, speak, updateMessage, endConversation]);
 
   function submit(event) {
     event.preventDefault();
@@ -435,9 +505,11 @@ export default function AtrAiWindow() {
       setMicStatus(`Ouvi: “${final}”. Executando…`);
       runNow(final.slice(0, 60), () => handleText(final));
     } else if (text) {
+      endConversation();
       setInput(text);
       setMicStatus("Confira a transcrição no campo e envie. Não executei uma fala incompleta.");
     } else {
+      endConversation();
       setMicStatus("Não recebi uma transcrição. Toque em Falar para tentar novamente.");
     }
   }
@@ -509,16 +581,23 @@ export default function AtrAiWindow() {
   }
 
   function toggleMic() {
-    if (listening || wantListen.current) {
-      stopListening(true);
+    if (conversationRef.current || wantListen.current) {
+      endConversation();
+      if (wantListen.current) stopListening(false);
       return;
     }
-    if (neuralBusy.current) {
-      setMicStatus("Aguarde a resposta terminar ou toque em Silenciar antes de falar.");
-      return;
-    }
+    if (neuralBusy.current) { setMicStatus("Aguarde a resposta ou toque em Silenciar."); return; }
+    if (!voiceMuted.current && !neural.current) enableVoice();
+    conversationRef.current = Boolean(neural.current);
+    setConversation(conversationRef.current);
+    startMicTurn();
+  }
+
+  function startMicTurn() {
+    if (wantListen.current || neuralBusy.current) return;
     const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!Recognition) {
+      endConversation();
       setMicStatus("Este navegador não oferece reconhecimento de voz.");
       addMessage("ai", "Este navegador não tem reconhecimento de voz (no iPhone/Safari ele falta). Abra no Chrome/Edge, dite pelo microfone do teclado no campo abaixo ou toque num comando.");
       inputRef.current?.focus?.();
@@ -529,8 +608,6 @@ export default function AtrAiWindow() {
     setLiveTranscript("");
     setInput("");
     micRetries.current = 0;
-    // Warm the neural voice in the same user gesture, without waiting for it to load.
-    if (!voiceMuted.current && !neural.current) enableVoice();
     wantListen.current = true;
     setListening(true);
     setPhase("listening");
@@ -542,6 +619,7 @@ export default function AtrAiWindow() {
       }, 30000);
     } catch {
       wantListen.current = false;
+      endConversation();
       setListening(false);
       setPhase("idle");
       setMicStatus("Não consegui abrir o microfone.");
@@ -550,9 +628,16 @@ export default function AtrAiWindow() {
   }
 
   function closeWindow() {
+    endConversation();
     if (wantListen.current) stopListening(false);
-    setOpen(false);
+    neural.current?.close?.(); neural.current = null;
+    neuralBusy.current = false; setVoiceOn(false);
+    draftDialog.current = null; setPendingConfirm(null);
+    auditCancel.current = true;
+    setCompact(false); setOpen(false); setPhase("idle");
   }
+
+  useEffect(() => { resumeTurn.current = () => { if (open && conversationRef.current) startMicTurn(); }; });
 
   if (!owner || !location.pathname.startsWith("/app")) return null;
   if (access !== "ready") {
@@ -583,23 +668,23 @@ export default function AtrAiWindow() {
   }[state];
 
   return (
-    <div data-atr-ai className="atr-ai-overlay" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) closeWindow(); }}>
+    <div data-atr-ai className={`atr-ai-overlay${compact ? " atr-ai-compact" : ""}`} role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) closeWindow(); }}>
     <aside data-atr-ai className="atr-ai-panel" aria-label="IA da ATR, janela grande sobre o SaaS">
       <header className="atr-ai-head">
         <div>
           <strong>IA da ATR</strong>
           <small><ShieldCheck size={12} /> Janela grande sobre o SaaS · acesso a todos os módulos · só super admin · nada muda sem seu sim</small>
         </div>
-        <button type="button" onClick={closeWindow} aria-label="Fechar IA da ATR"><X size={20} /></button>
+        <div className="atr-ai-window-controls"><button type="button" onClick={() => setCompact(v => !v)} aria-label={compact ? "Expandir IA da ATR" : "Minimizar IA da ATR"}>{compact ? "Expandir" : "Minimizar"}</button><button type="button" onClick={closeWindow} aria-label="Fechar IA da ATR"><X size={20} /></button></div>
       </header>
 
       <div className="atr-ai-body">
       <section className="atr-ai-core" aria-label="Núcleo da IA da ATR">
         <canvas ref={canvasRef} width={340} height={340} aria-hidden="true" />
         <p role="status">{phaseLabel}</p>
-        <button type="button" onClick={toggleMic} className={`atr-ai-mic${listening ? " is-live" : ""}`} aria-pressed={listening}>
-          {listening ? <MicOff size={22} /> : <Mic size={22} />}
-          {listening ? "Ouvindo… toque para executar" : "Falar com a IA"}
+        <button type="button" onClick={toggleMic} className={`atr-ai-mic${listening ? " is-live" : ""}`} aria-pressed={conversation || listening}>
+          {conversation || listening ? <MicOff size={22} /> : <Mic size={22} />}
+          {conversation || listening ? "Encerrar conversa" : "Falar com a IA"}
         </button>
         <p className="atr-ai-mic-status" role="status">{micStatus}</p>
         {liveTranscript ? <p className="atr-ai-live" aria-live="polite">Ouvi: “{liveTranscript}”</p> : null}
