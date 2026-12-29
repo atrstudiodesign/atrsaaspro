@@ -6,31 +6,35 @@ const DAY = 86400000;
 const COL = 26;
 const iso = (d) => new Date(d).toISOString().slice(0, 10);
 const parse = (s) => new Date(`${s}T00:00:00Z`).getTime();
+const validDate=d=>typeof d==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(d)&&Number.isFinite(parse(d));
 
 export default function GanttView() {
   const [projects, setProjects] = useState([]);
   const [tasks, setTasks] = useState([]);
   const drag = useRef(null);
+  const [source,setSource]=useState("loading");
+
 
   const load = () => {
+    setSource("loading");
     http.get("/gantt").then(({ data }) => {
-      setProjects(data.projects);
-      setTasks(data.tasks);
-    });
+      if(!Array.isArray(data?.projects)||!Array.isArray(data?.tasks))throw new Error("Formato da agenda indisponível");
+      setProjects(data.projects);setTasks(data.tasks);setSource("ready");
+    }).catch(()=>{setProjects([]);setTasks([]);setSource("error");});
   };
   useEffect(load, []);
 
   const bars = useMemo(() => {
     const out = [];
     projects.forEach((p) => {
-      const pStart = p.start_date || iso(Date.now());
-      const pEnd = p.end_date || iso(parse(pStart) + 14 * DAY);
+      const pStart = p.start_date, pEnd = p.end_date;
+      if(!validDate(pStart)||!validDate(pEnd)||pEnd<pStart)return;
       out.push({ type: "project", id: p.id, label: p.name, sub: p.client, start: pStart, end: pEnd });
       tasks
         .filter((t) => t.project_id === p.id)
         .forEach((t) => {
-          const start = t.start_date || pStart;
-          const end = t.due_date || iso(parse(start) + 3 * DAY);
+          const start=t.start_date,end=t.due_date;
+          if(!validDate(start)||!validDate(end)||end<start)return;
           out.push({ type: "task", id: t.id, label: t.title, sub: t.assignee, start, end, status: t.status });
         });
     });
@@ -103,8 +107,10 @@ export default function GanttView() {
     if (!drag.current) setPreview({});
   }, [projects, tasks]);
 
+  if(source==="loading")return <p role="status" className="text-sm text-muted-foreground">Carregando cronograma…</p>;
+  if(source==="error")return <p role="alert" className="text-sm text-muted-foreground">Cronograma indisponível. <button onClick={load} type="button" className="underline">Tentar novamente</button></p>;
   if (!range)
-    return <p className="text-sm text-muted-foreground">Cadastre projetos com datas para ver o Gantt.</p>;
+    return <p className="text-sm text-muted-foreground">Sem projetos com início e término confirmados. Use a lista para ver os projetos sem datas.</p>;
 
   const today = iso(Date.now());
   const todayLeft = ((parse(today) - range.min) / DAY) * COL;
