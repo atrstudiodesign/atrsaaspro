@@ -469,7 +469,7 @@ export default function AtrAiWindow() {
       return;
     }
     await askAi(text, false, placeholderId);
-  }, [addMessage, askAi, auditAll, auditing, enqueue, goToModule, navigate, setPhase, speak, updateMessage, endConversation]);
+  }, [addMessage, askAi, auditAll, auditing, enqueue, goToModule, setPhase, speak, updateMessage, endConversation]);
 
   function submit(event) {
     event.preventDefault();
