@@ -1,4 +1,5 @@
 const {isOwnerAccount,isAtrAiOwner,ownerAggregateInput,mrAtrRequestGate}=require("../server/assistant-ai/safe-owner.cjs");
+const realtime=require("../server/assistant-ai/realtime.cjs");
 const BASE = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL || "";
 const ANON = process.env.SUPABASE_ANON_KEY || process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "";
 const SERVICE = process.env.SUPABASE_SERVICE_ROLE_KEY || process.env.SUPABASE_SECRET_KEY || "";
@@ -432,6 +433,47 @@ module.exports = async function handler(req,res){
     const ctx=await authContext(req);
     const path=String(req.query?.path||"/").replace(/^\/+/,"");
 
+    if(path.startsWith("realtime/")){
+      const denied=mrAtrRequestGate(ctx,{mr_atr:true},"");
+      if(denied)return json(res,denied.status,{error:denied.error});
+      const cfg=realtime.config();
+      if(req.method==="GET"&&path==="realtime/status")return json(res,200,{enabled:cfg.enabled,session_limit_seconds:300});
+      if(req.method==="POST"&&path==="realtime/hangup"){
+        const id=String(req.body?.reservation_id||"");
+        if(!/^[a-f0-9-]{36}$/i.test(id))return json(res,400,{error:"Chamada inválida."});
+        const rows=await supa(`/rest/v1/atr_realtime_voice_calls?id=eq.${esc(id)}&tenant_id=eq.${esc(ctx.tid)}&user_id=eq.${esc(ctx.user.id)}&select=provider_call_id,closed_at`,SERVICE,{method:"GET"},true);
+        if(!rows?.[0])return json(res,404,{error:"Chamada não encontrada."});
+        if(rows[0].provider_call_id&&!rows[0].closed_at)await realtime.hangup(cfg.key,rows[0].provider_call_id);
+        await supa(`/rest/v1/atr_realtime_voice_calls?id=eq.${esc(id)}`,SERVICE,{method:"PATCH",body:JSON.stringify({closed_at:new Date().toISOString()})},true);
+        return json(res,200,{closed:true});
+      }
+      if(!cfg.enabled)return json(res,503,{error:"Voz em tempo real ainda não autorizada e configurada."});
+      if(req.method==="POST"&&path==="realtime/session"){
+        const body=req.body||{};
+        if(body.consent!==true||!realtime.validOffer(body.sdp))return json(res,400,{error:"Consentimento e oferta de áudio válidos são necessários."});
+        let reservation;
+        try{reservation=await supa("/rest/v1/rpc/atr_reserve_realtime_voice_call",SERVICE,{method:"POST",body:JSON.stringify({p_tenant:ctx.tid,p_user:ctx.user.id,p_daily_limit:cfg.limit})},true);}
+        catch{return json(res,503,{error:"Controle de uso indisponível. Nenhuma chamada iniciada."});}
+        if(!reservation||typeof reservation!=="string")return json(res,429,{error:"Limite diário de chamadas atingido."});
+        let call;
+        try{
+          call=await realtime.startCall({cfg,sdp:body.sdp,userId:ctx.user.id});
+          await supa(`/rest/v1/atr_realtime_voice_calls?id=eq.${esc(reservation)}`,SERVICE,{method:"PATCH",body:JSON.stringify({provider_call_id:call.id})},true);
+          return json(res,200,{sdp:call.answer,reservation_id:reservation,max_seconds:300});
+        }catch{
+          if(call)await realtime.hangup(cfg.key,call.id).catch(()=>{});
+          return json(res,502,{error:"A voz em tempo real não conseguiu conectar. Não tente repetidamente."});
+        }
+      }
+      if(req.method==="POST"&&path==="realtime/summary"){
+        const topic=String(req.body?.topic||"");
+        if(!realtime.TOPICS.includes(topic))return json(res,400,{error:"Tema inválido."});
+        const mapped={executivo:"resumo executivo",financeiro:"financeiro",comercial:"comercial",operacao:"projetos",estoque:"estoque",prioridades:"prioridades"};
+        const aggregate=ownerAggregateInput(mapped[topic],await contextData(ctx));
+        return json(res,200,{aggregate});
+      }
+      return json(res,404,{error:"Rota de voz não encontrada."});
+    }
     if(req.method==="GET"&&path==="mr-atr/access"){
       const denied=mrAtrRequestGate(ctx,{mr_atr:true},"");
       if(denied)return json(res,denied.status,{error:denied.error});
