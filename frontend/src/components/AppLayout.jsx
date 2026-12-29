@@ -1,4 +1,6 @@
 import {engajarAccess} from "@/features/engajar/access.mjs";
+import MrAtrCall from "@/pages/MrAtrCall";
+import {ActionDialog} from "@/features/google-actions/ActionDialog";
 import {Mail} from "lucide-react";
 import { shopAdminAccess } from "@/features/shop-admin/model.mjs";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -72,6 +74,7 @@ export default function AppLayout(){
  // The approved reference design is a light-first workspace. Keep the theme toggle available afterward.
  useEffect(()=>{if(localStorage.getItem('atr-workspace-reference-theme')!=='1'){localStorage.setItem('atr-workspace-reference-theme','1');setTheme('light');}},[setTheme]);
  const privateAssistant=engajarAccess(user);
+ const [callWelcome,setCallWelcome]=useState(false);
  const isClient=user?.role==="client",subscriptionLocked=!user?.is_super_admin&&Boolean(user?.subscription_required)&&!user?.subscription_active&&!user?.demo_active;
  const niche=user?.tenant?.niche_code||"servicos",profile=nicheProfile(niche),brand=user?.tenant?.brand||{};
  const operationsShell=isClient||!subscriptionLocked;
@@ -133,14 +136,21 @@ export default function AppLayout(){
  },[groups,isClient,subscriptionLocked,sections]);
  const workspaceAccent = /^#[0-9a-f]{6}$/i.test(brand.accent_color || "") ? hexToHsl(brand.accent_color) : undefined;
  const workspaceKey=`${user?.id}:${user?.tenant_id}:${user?.role}`;
+ const callWelcomeKey="atr-mr-call-welcome:"+workspaceKey;
+ useEffect(()=>{
+  if(!privateAssistant||location.pathname==="/app/assistente-ia"){setCallWelcome(false);return;}
+  try{if(sessionStorage.getItem(callWelcomeKey))return;sessionStorage.setItem(callWelcomeKey,"1");}catch{}
+  setCallWelcome(true);
+ },[privateAssistant,callWelcomeKey,location.pathname]);
  const labels=useMemo(()=>Object.fromEntries(groups.flatMap(g=>g.items.map(i=>[i.to,i.label]))),[groups]);
  const mobileItems=useMemo(()=>{const flat=groups.flatMap(g=>g.items);if(isClient||subscriptionLocked)return flat.slice(0,5);return["dashboard","crm","projetos","producao","atendimento","whatsapp"].map(id=>flat.find(i=>i.id===id)).filter(Boolean).slice(0,5);},[groups,isClient,subscriptionLocked]);
  const switchableMemberships=useMemo(()=>(user?.memberships||[]).filter(m=>m?.is_active!==false&&m?.role!=="client"&&m?.tenants?.id),[user?.memberships]);
  const currentLabel=location.hash==="#central-aquisicao"&&location.pathname==="/app"?"Central de aquisição":location.hash==="#command-center"&&location.pathname==="/app/super-admin"?"Command Center":location.pathname==="/app/engajar"?"Engajar":location.pathname==="/app/social-studio"?"Social Studio":operationsHome?"Central de Operações":operationsShell&&location.pathname==="/app"?"Visão de gestão":location.pathname==="/app/cacador-leads"?"Caçador de leads":location.pathname==="/app/super-admin"?"Super Admin":labels[location.pathname]||"ATR SAAS",initials=(user?.name||user?.email||"U").split(" ").filter(Boolean).slice(0,2).map(p=>p[0]?.toUpperCase()).join("");
- const handleLogout=async()=>{await logout();navigate("/login");};
+ const handleLogout=async()=>{try{sessionStorage.removeItem(callWelcomeKey);}catch{} await logout();navigate("/login");};
  const handleTenantChange=async(e)=>{const tenantId=e.target.value;if(!tenantId||tenantId===user?.tenant_id||switchingTenant)return;setTenantError("");setSwitchingTenant(true);try{await switchTenant(tenantId);window.location.assign("/app");}catch(_){setTenantError("Não foi possível trocar de empresa. Tente novamente.");setSwitchingTenant(false);}};
  const tenantLogo=brand.logo_url?<div className="flex min-w-0 items-center gap-3"><div className="flex h-10 w-14 shrink-0 items-center justify-center overflow-hidden rounded-md border border-border bg-white p-1"><img src={brand.logo_url} alt={user?.tenant_name||"Logo da empresa"} className="max-h-full max-w-full object-contain"/></div><div className="min-w-0"><p className="truncate text-sm font-bold text-white">{user?.tenant_name}</p><p className="truncate text-[9px] uppercase tracking-[.13em] text-primary">ATR SAAS</p></div></div>:<AtrLogo subtitle={isClient?"Área do cliente":user?.tenant_name}/>;
  return <div data-atr-workspace data-workspace-design="premium" style={workspaceAccent ? {"--workspace-brand-accent":workspaceAccent} : undefined} data-operations-shell={operationsShell||undefined} data-sidebar-expanded={expanded} data-theme-color={theme} className="auma-system min-h-screen overflow-x-hidden bg-[#020403] text-foreground">
+  {privateAssistant&&callWelcome&&location.pathname!=="/app/assistente-ia"&&<ActionDialog title="Conversar com Mr ATR" description="Chamada privada da ATR. Feche a janela para continuar usando o SaaS." onDismiss={()=>setCallWelcome(false)} className="atr-mr-call-dialog"><MrAtrCall embedded key={workspaceKey}/></ActionDialog>}
   <a className="atr-skip-content" href="#workspace-content" onClick={event=>{
    event.preventDefault();
    mainRef.current?.focus();

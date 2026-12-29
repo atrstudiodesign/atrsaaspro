@@ -6,7 +6,7 @@ import { http, requestError } from "@/lib/api";
 import { PageHeader } from "@/components/ui-kit";
 import { useAuth } from "@/context/AuthContext";
 import {engajarAccess} from "@/features/engajar/access.mjs";
-import MrAtr from "./MrAtr";
+import MrAtrCall from "./MrAtrCall";
 
 const QUICK=[
  {icon:AlertTriangle,label:"Centro de atenção",tip:"Prioridades e pendências da empresa",prompt:"Mostre o centro de atenção P0, P1 e P2 da empresa."},
@@ -174,5 +174,5 @@ function StandardAssistenteIA(){
 // Only the authorized ATR account sees the private voice-enabled workspace.
 export default function AssistenteIA(){
  const {user}=useAuth();
- return engajarAccess(user)?<MrAtr key={user.id+":"+user.tenant_id}/>:<StandardAssistenteIA/>;
+ return engajarAccess(user)?<MrAtrCall key={user.id+":"+user.tenant_id}/>:<StandardAssistenteIA/>;
 }
