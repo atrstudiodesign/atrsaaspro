@@ -10,11 +10,12 @@ export default function EvidenceBreakdown({title,description,source,values,confi
  const data=confirmedBreakdown(values,confirmed);
  const total=allowDonut?totalBreakdown(data):null;
  const ordered=data?[...data].sort((a,b)=>b.value-a.value||a.name.localeCompare(b.name)):null;
- const chartView=allowDonut?view:"bar";
+ const donutAvailable=allowDonut&&Boolean(data&&data.filter(x=>x.value>0).length>=3);
+ const chartView=donutAvailable?view:"bar";
  return <section className="atr-evidence-panel" aria-label={title}>
   <header className="atr-evidence-panel-heading">
    <div><span className="atr-evidence-eyebrow">Análise</span><h3>{title}</h3><p>{description}</p></div>
-   {allowDonut&&<div className="atr-evidence-segment" role="group" aria-label={"Visualização de "+title}><button type="button" aria-pressed={chartView==="bar"} onClick={()=>setView("bar")}><BarChart3 size={15} aria-hidden="true"/> Barras</button><button type="button" aria-pressed={chartView==="donut"} onClick={()=>setView("donut")}><PieIcon size={15} aria-hidden="true"/> Rosca</button></div>}
+   {donutAvailable&&<div className="atr-evidence-segment" role="group" aria-label={"Visualização de "+title}><button type="button" aria-pressed={chartView==="bar"} onClick={()=>setView("bar")}><BarChart3 size={15} aria-hidden="true"/> Barras</button><button type="button" aria-pressed={chartView==="donut"} onClick={()=>setView("donut")}><PieIcon size={15} aria-hidden="true"/> Rosca</button></div>}
   </header>
   {ordered&&ordered.some(x=>x.value>0)?<div className="atr-evidence-plot" role="img" aria-label={title+"; valores discriminados abaixo"}>
    <ResponsiveContainer width="100%" height="100%" minWidth={0}>
