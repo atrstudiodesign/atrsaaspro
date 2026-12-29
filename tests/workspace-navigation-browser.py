@@ -55,17 +55,36 @@ with sync_playwright() as pw:
             context.route("**/api/lead-hunter?*",mock)
             context.route("**/api/ai-assistant?*",mock)
             context.add_init_script("""
+              window.__voiceStarts=0;
+              window.__recognition=null;
+              window.__say=phrase=>{const rec=window.__recognition;if(!rec)return false;rec.onresult?.({results:[Object.assign([{transcript:phrase}],{isFinal:true})]});window.__recognition=null;rec.onend?.();return true;};
               window.SpeechRecognition=class {
-                start(){setTimeout(()=>{this.onresult?.({results:[Object.assign([{transcript:'crie uma tarefa chamada revisar site'}],{isFinal:true})]});this.onend?.();},30);}
-                stop(){this.onend?.();}
-                abort(){this.onend?.();}
+                start(){window.__voiceStarts++;window.__recognition=this;}
+                stop(){window.__recognition=null;this.onend?.();}
+                abort(){window.__recognition=null;}
               };
+              Object.defineProperty(window,"speechSynthesis",{configurable:true,value:{
+                getVoices:()=>[{name:"Português natural de teste",lang:"pt-BR",voiceURI:"fixture-local",localService:true,default:true}],
+                addEventListener(){},removeEventListener(){},
+                speak(utterance){setTimeout(()=>utterance.onend?.(),20);},cancel(){}
+              }});
+              window.SpeechSynthesisUtterance=class {constructor(text){this.text=text;}};
             """)
             context.route("https://**/*",lambda route:route.abort())
             page=context.new_page()
             page.on("pageerror",lambda e: errors.append(str(e)))
             page.goto(base+"/app/projetos")
             page.get_by_test_id("app-sidebar").wait_for(state="attached")
+            if profile is owner:
+                welcome=page.get_by_role("dialog",name="Conversar com Mr ATR")
+                welcome.wait_for()
+                assert welcome.get_by_role("button",name="Ligar",exact=True).count()==1
+                assert welcome.get_by_role("textbox").count()==0
+                assert page.evaluate("window.__voiceStarts")==0
+                welcome.get_by_role("button",name="Fechar janela").click()
+                assert welcome.count()==0
+            else:
+                assert page.get_by_role("dialog",name="Conversar com Mr ATR").count()==0
             if width==390: page.get_by_test_id("mobile-open-menu").click()
             assert page.get_by_test_id("app-sidebar").is_visible()
             assert page.get_by_test_id("nav-projetos").count()==1
@@ -103,22 +122,31 @@ with sync_playwright() as pw:
             page.goto(base+"/app/assistente-ia")
             page.get_by_test_id("assistant-dashboard").wait_for()
             if profile is owner:
-                page.get_by_role("button",name="Falar com Mr ATR").wait_for()
-                assert page.locator('[data-mr-atr-private="true"]').count()==1
+                call=page.locator('[data-mr-atr-private="true"]')
+                assert call.count()==1 and call.get_by_role("textbox").count()==0
+                button=call.get_by_role("button",name="Ligar",exact=True)
+                button.wait_for()
+                assert page.evaluate("window.__voiceStarts")==0
                 page.once("dialog", lambda dialog:dialog.accept())
-                page.get_by_role("button",name="Falar com Mr ATR").click()
-                page.wait_for_function("document.querySelector('[data-testid=assistant-composer]').value.startsWith('/criar tarefa revisar site')")
+                button.click()
+                state=page.get_by_test_id("mr-atr-call-state")
+                page.wait_for_function("document.querySelector('[data-testid=mr-atr-call-state]').textContent==='Ouvindo você'")
+                assert page.evaluate("window.__say('crie uma tarefa chamada revisar site')")
+                page.wait_for_function("window.__voiceStarts>=2")
                 assert not assistant_posts
-                page.once("dialog", lambda dialog:dialog.dismiss())
-                page.get_by_role("button",name="Enviar mensagem").click()
+                assert page.evaluate("window.__say('sim')")
+                page.wait_for_function("window.__voiceStarts>=3")
                 assert not assistant_posts
-                page.once("dialog", lambda dialog:dialog.accept())
-                with page.expect_response(lambda r: "path=chat" in r.url and r.request.method=="POST"):
-                    page.get_by_role("button",name="Enviar mensagem").click()
+                with page.expect_response(lambda r:"path=chat" in r.url and r.request.method=="POST"):
+                    assert page.evaluate("window.__say('confirmo a ação')")
                 assert len(assistant_posts)==1 and assistant_posts[0]["mr_atr"] is True and assistant_posts[0]["confirmed"] is True
+                assert assistant_posts[0]["message"].startswith("/criar tarefa revisar site")
+                assert assistant_posts[0]["use_ai"] is False
+                call.get_by_role("button",name="Desligar").click()
+                assert page.evaluate("window.__recognition === null")
             else:
                 assert page.locator('[data-mr-atr-private="true"]').count()==0
-                assert page.get_by_role("button",name="Falar com Mr ATR").count()==0
+                assert page.get_by_role("button",name="Ligar",exact=True).count()==0
                 assert "mr-atr/access" not in calls
             assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth + 1")
             context.close()
