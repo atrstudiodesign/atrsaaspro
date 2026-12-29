@@ -108,3 +108,18 @@
 .dark [data-atr-reference] .app-page :is(.atr-reference-heading,.auma-page-heading,.project-directory-intro){background:transparent!important;border:0!important;box-shadow:none!important;padding:20px 0 16px!important;border-radius:0!important}
 .dark [data-atr-reference] .app-page :is(.atr-reference-heading,.auma-page-heading,.project-directory-intro) h1{font-size:20px!important;letter-spacing:-.02em;line-height:1.25}
 .dark [data-atr-reference] .app-page :is(.atr-reference-heading,.auma-page-heading,.project-directory-intro) h1:before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--linear-accent);margin-inline-end:8px;vertical-align:middle}
+
+/* Remove the older workspace's green decorative chrome. The supplied mockup is neutral. */
+.dark [data-atr-reference][data-atr-linear].auma-system #workspace-navigation{background:#08090a!important;background-image:none!important;border:0!important}
+.dark [data-atr-reference][data-atr-linear].auma-system #workspace-navigation .sidenav-menu-header{background:transparent!important;background-image:none!important;height:auto!important;min-height:42px!important;border:0!important}
+.dark [data-atr-reference][data-atr-linear].auma-system #workspace-navigation a[aria-current=page]{background:rgba(255,255,255,.07)!important;background-image:none!important;box-shadow:none!important}
+.dark [data-atr-reference][data-atr-linear].auma-system>.auma-workspace .app-main{background:transparent!important;background-image:none!important}
+.dark [data-atr-reference][data-atr-linear].auma-system>.auma-workspace{background:linear-gradient(180deg,#101113,#0d0e10)!important}
+.dark [data-atr-reference][data-atr-linear].auma-system>.auma-workspace .topbar{background:rgba(14,15,17,.86)!important;background-image:none!important;border-bottom:1px solid var(--ref-line)!important;box-shadow:none!important}
+.dark [data-atr-reference][data-atr-linear].auma-system :is(.atr-module-overview,.atr-evidence-panel,.atr-ops-box){background-image:none!important}
+.dark [data-atr-reference][data-atr-linear].auma-system .app-page :is(.atr-reference-heading,.auma-page-heading,.project-directory-intro){background:transparent!important;border:0!important;box-shadow:none!important;padding:14px 0 10px!important}
+.dark [data-atr-reference][data-atr-linear].auma-system .atr-module-overview .atr-ops-kpis{gap:10px;margin-bottom:8px}
+.dark [data-atr-reference][data-atr-linear].auma-system .atr-module-overview .atr-evidence-kpi{padding:10px 12px;gap:5px;min-height:85px}
+.dark [data-atr-reference][data-atr-linear].auma-system .atr-module-overview .atr-evidence-plot{height:100px}
+.dark [data-atr-reference][data-atr-linear].auma-system .atr-ops-workspace-toolbar{margin:6px 0!important}
+.dark [data-atr-reference][data-atr-linear].auma-system .app-page>div.space-y-6>*+*{margin-top:10px!important}
