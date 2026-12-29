@@ -83,6 +83,10 @@ with sync_playwright() as pw:
     if route=="/app":
      assert p.locator(".atr-reference-home").count()==1
      assert p.locator(".ref-kpis .ref-kpi").count()==4
+     assert p.locator("#workspace-navigation").evaluate("(e)=>getComputedStyle(e).backgroundImage")=="none", (route,"sidebar must be neutral")
+     assert p.locator(".app-main").evaluate("(e)=>getComputedStyle(e).backgroundImage")=="none", (route,"dashboard must not inherit green gradient")
+     tones=p.locator(".ref-kpis .ref-kpi header span").evaluate_all("(els)=>els.map(e=>getComputedStyle(e).color)")
+     assert len(set(tones))==4,(route,"distinct reference module accents")
      assert p.locator(".ref-modules a").count()>0
     assert p.locator('body').evaluate('(e)=>e.scrollWidth<=innerWidth+1'), 'body overflow'
     assert p.locator('#workspace-content').evaluate('(e)=>e.scrollWidth<=e.clientWidth+2'),'main overflow'
