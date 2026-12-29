@@ -313,27 +313,22 @@ function ClientDirectory({user}) {
           <button type="button" onClick={clearFilters} disabled={!query&&!kindFilter&&!contactFilter&&sort==="name"} className="rounded-md border border-border px-3 py-2 text-sm disabled:opacity-50">Limpar</button>
         </div>
         {source==="ready"&&filtered.length>0?<>
-        <div className="atr-ops atr-clients-grid">
+        <div className="linear-client-table-wrap"><table className="linear-client-table" aria-label="Clientes cadastrados"><thead><tr>{["Cliente","Contato","Localidade e documento","Ações"].map(label=><th key={label} scope="col">{label}</th>)}</tr></thead><tbody>
           {paging.rows.map(item=>{
             const kind=clientKind(item),Icon=kind==="company"?Building2:UserRound;
             const location=[item.address?.city,item.address?.state].filter(Boolean).join(" / ");
             const tags=clientTags(item.tags);
-            return <article key={item.id} className="atr-ops-box" data-testid={"client-card-"+item.id}>
+            return <tr key={item.id} data-testid={"client-card-"+item.id}><td data-label="Cliente">
               <div className="flex items-start gap-3"><span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary" aria-hidden="true"><Icon size={17}/></span><div className="min-w-0"><p className="text-xs text-muted-foreground">{kindLabels[kind]}</p><h3 className="text-base font-semibold">{item.name}</h3>{item.legal_name&&item.legal_name!==item.name&&<p className="text-xs text-muted-foreground">{item.legal_name}</p>}</div></div>
-              <dl className="my-3 grid gap-2 text-xs">
-                <div><dt className="text-muted-foreground">Contato</dt><dd>{item.email||item.whatsapp||item.phone||"Sem contato cadastrado"}{item.email&&(item.whatsapp||item.phone)&&<span className="block">{item.whatsapp||item.phone}</span>}</dd></div>
-                <div><dt className="text-muted-foreground">Localidade</dt><dd>{location||"Não informada"}</dd></div>
-                <div><dt className="text-muted-foreground">Documento</dt><dd>{item.tax_id||"Não informado"}</dd></div>
-              </dl>
+              </td><td data-label="Contato"><div>{item.email||item.whatsapp||item.phone||"Sem contato cadastrado"}{item.email&&(item.whatsapp||item.phone)&&<span className="block">{item.whatsapp||item.phone}</span>}</div></td><td data-label="Localidade e documento"><span>{location||"Não informada"}</span><small className="block text-muted-foreground">{item.tax_id||"Documento não informado"}</small>
               {tags.length>0&&<ul aria-label="Tags" className="mb-3 flex flex-wrap gap-1">{tags.slice(0,4).map((tag,index)=><li key={tag+index} className="rounded-full border border-border px-2 py-1 text-[10px]">{tag}</li>)}{tags.length>4&&<li className="rounded-full border border-border px-2 py-1 text-[10px]">+{tags.length-4} tags</li>}</ul>}
-              <footer className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3">
+              </td><td data-label="Ações"><div className="flex flex-wrap items-center gap-2">
                 <button type="button" className="atr-ops-link" onClick={()=>open360(item)}>Abrir visão 360°</button>
                 {user?.is_super_admin===true && user.role!=="client" && <Link className="atr-ops-link" to={`/app/portal-cliente?cadastro=${encodeURIComponent(item.id)}`}>Configurar acesso ao painel</Link>}
                 <RecordActions testIdPrefix={"client-"+item.id} title={item.name} text={(hasClientContact(item)?item.email||item.whatsapp||item.phone:"Sem contato")+" · "+(location||"Sem localidade")} onEdit={canEdit?()=>openEdit(item):null} onDelete={canEdit?()=>remove(item.id):null} document={{type:"FICHA DE CLIENTE",number:String(item.id).slice(0,8).toUpperCase(),title:item.name,subtitle:item.legal_name||"Cadastro de cliente",company:user?.tenant_name||"ATR Studio",issuer:documentIssuerFromUser(user),recipient:[{label:"Documento",value:item.tax_id||"Não informado"},{label:"E-mail",value:item.email||"Não informado"},{label:"Telefone",value:item.whatsapp||item.phone||"Não informado"},{label:"Localidade",value:location||"Não informada"}],sections:[{title:"Tags",content:normalizeClientTags(item.tags)||"Sem tags"},{title:"Observações",content:item.notes||"Sem observações."}],responsible:user?.name||"Responsável"}}/>
-              </footer>
-            </article>;
+              </div></td></tr>;
           })}
-        </div>
+        </tbody></table></div>
         {paging.pageCount>1&&<nav aria-label="Paginação dos clientes" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card p-3">
           <p className="text-sm text-muted-foreground" aria-live="polite">{paging.from} a {paging.to} de {filtered.length} clientes</p>
           <div className="flex flex-wrap items-center gap-2">
