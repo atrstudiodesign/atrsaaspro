@@ -55,6 +55,7 @@ export default function AtrAiWindow() {
   const navigate = useNavigate();
   const owner = engajarAccess(user);
   const [access, setAccess] = useState("checking");
+  const [accessError, setAccessError] = useState("");
   const [open, setOpen] = useState(false);
   const [state, setState] = useState("idle");
   const [messages, setMessages] = useState([]);
@@ -93,8 +94,15 @@ export default function AtrAiWindow() {
     if (!owner) { setAccess("denied"); return undefined; }
     const controller = new AbortController();
     http.get("/ai/mr-atr/access", { signal: controller.signal })
-      .then(({ data }) => setAccess(data?.allowed === true && data.tenant_id === user?.tenant_id ? "ready" : "denied"))
-      .catch(() => setAccess("error"));
+      .then(({ data }) => {
+        if (data?.allowed === true && data.tenant_id === user?.tenant_id) { setAccess("ready"); return; }
+        setAccessError(`Acesso não confirmado: allowed=${String(data?.allowed)}, tenant confere=${String(data?.tenant_id === user?.tenant_id)}.`);
+        setAccess("error");
+      })
+      .catch((error) => {
+        setAccessError(`Falha ao confirmar acesso (/ai/mr-atr/access): ${error.response ? requestError(error, `HTTP ${error.response.status}`) : error.message}`);
+        setAccess("error");
+      });
     return () => controller.abort();
   }, [owner, user?.tenant_id]);
 
@@ -156,7 +164,13 @@ export default function AtrAiWindow() {
 
   const addMessage = useCallback((role, content) => {
     seq.current += 1;
-    setMessages((current) => current.concat({ id: seq.current, role, content }));
+    const id = seq.current;
+    setMessages((current) => current.concat({ id, role, content }));
+    return id;
+  }, []);
+
+  const updateMessage = useCallback((id, content) => {
+    setMessages((current) => current.map((m) => (m.id === id ? { ...m, content } : m)));
   }, []);
 
   const addStep = useCallback((label) => {
@@ -173,6 +187,22 @@ export default function AtrAiWindow() {
       },
     };
   }, []);
+
+  // Conversa e comandos locais rodam NA HORA, fora da fila: a auditoria
+  // (43 módulos) nunca mais segura uma resposta atrás dela.
+  const runNow = useCallback((label, job) => {
+    seq.current += 1;
+    const id = seq.current;
+    setQueue((current) => current.concat({ id, label, status: "executando" }));
+    Promise.resolve().then(job).then(
+      () => setQueue((current) => current.map((q) => (q.id === id ? { ...q, status: "concluído" } : q))),
+      (error) => {
+        setQueue((current) => current.map((q) => (q.id === id ? { ...q, status: "falhou" } : q)));
+        addMessage("ai", `Falhou: ${label}. Motivo exato: ${error?.message || "erro desconhecido"}`);
+        setPhase("error");
+      },
+    );
+  }, [addMessage, setPhase]);
 
   const enqueue = useCallback((label, job) => {
     seq.current += 1;
@@ -197,7 +227,7 @@ export default function AtrAiWindow() {
     if (!voiceOn || !neural.current || neuralBusy.current) return;
     try {
       neuralBusy.current = true;
-      setPhase("speaking");
+      setTimeout(() => { neuralBusy.current = false; }, 25000);
       neural.current.speak(String(text).replace(/[*#_]/g, "").slice(0, 1200));
     } catch {
       neuralBusy.current = false;
@@ -240,8 +270,11 @@ export default function AtrAiWindow() {
   const goToModule = useCallback(async (name, path) => {
     const step = addStep(`Abrir módulo ${name} (${path})`);
     setPhase("executing");
-    navigate(path);
-    await wait(1100);
+    navigate(path); // instantâneo: responde já, lê a tela em seguida sem travar
+    for (let i = 0; i < 10; i += 1) {
+      await wait(150);
+      if (window.location.pathname === path && readVisibleScreen().headings.length) break;
+    }
     const screen = readVisibleScreen();
     if (window.location.pathname !== path) {
       step.fail(`Rota não confirmada: navegador está em ${window.location.pathname}.`);
@@ -266,7 +299,10 @@ export default function AtrAiWindow() {
       setPhase("executing");
       try {
         navigate(path);
-        await wait(1100);
+        for (let i = 0; i < 8; i += 1) {
+          await wait(150);
+          if (window.location.pathname === path && readVisibleScreen().headings.length) break;
+        }
         const screen = readVisibleScreen();
         if (window.location.pathname !== path) throw new Error(`redirecionou para ${window.location.pathname}`);
         if (screen.alerts.length) throw new Error(screen.alerts.join(" | "));
@@ -287,9 +323,13 @@ export default function AtrAiWindow() {
     speak(summary);
   }, [addMessage, addStep, navigate, setPhase, speak]);
 
-  const askAi = useCallback(async (text, confirmed) => {
+  const askAi = useCallback(async (text, confirmed, placeholderId) => {
     const step = addStep(confirmed ? "Enviar comando confirmado ao SaaS" : "Consultar IA do SaaS (/ai/chat)");
     setPhase("thinking");
+    const started = Date.now();
+    const slowNotice = setTimeout(() => {
+      if (placeholderId) updateMessage(placeholderId, "Pensando… o SaaS ainda não respondeu (4s). Sigo aguardando, sem travar a conversa.");
+    }, 4000);
     try {
       const { data } = await http.post("/ai/chat", {
         thread_id: threadId.current,
@@ -297,35 +337,46 @@ export default function AtrAiWindow() {
         mr_atr: true,
         confirmed: Boolean(confirmed),
         use_ai: false,
-      }, { timeout: 30000 });
-      if (!data?.thread_id || typeof data?.message?.content !== "string") throw new Error("resposta não confirmada pelo SaaS");
+      }, { timeout: 15000 });
+      if (!data?.thread_id || typeof data?.message?.content !== "string") throw new Error("resposta não confirmada pelo SaaS (sem thread_id ou sem texto)");
       threadId.current = data.thread_id;
-      step.ok("Resposta recebida e registrada na conversa.");
-      addMessage("ai", data.message.content);
+      step.ok(`Resposta recebida em ${Date.now() - started}ms.`);
+      if (placeholderId) updateMessage(placeholderId, data.message.content);
+      else addMessage("ai", data.message.content);
       setPhase("idle");
-      speak(data.message.content);
+      speak(data.message.content); // voz em paralelo: texto já está na tela
     } catch (error) {
-      const detail = error.response ? requestError(error, "Não foi possível consultar a IA do SaaS.") : error.message;
+      const detail = error.code === "ECONNABORTED"
+        ? "tempo esgotado: /ai/chat não respondeu em 15s"
+        : error.response
+          ? `${requestError(error, "Não foi possível consultar a IA do SaaS.")} (HTTP ${error.response.status})`
+          : error.message;
       step.fail(detail);
-      throw new Error(detail);
+      if (placeholderId) updateMessage(placeholderId, `Não consegui responder agora. Motivo exato: ${detail}. Toque num comando ou peça de novo.`);
+      setPhase("error");
+    } finally {
+      clearTimeout(slowNotice);
     }
-  }, [addMessage, addStep, setPhase, speak]);
+  }, [addMessage, addStep, setPhase, speak, updateMessage]);
 
   const handleText = useCallback(async (raw) => {
     const text = String(raw || "").trim();
     if (!text) return;
     addMessage("user", text);
+    const placeholderId = addMessage("ai", "Ouvi. Pensando…");
     const lower = text.toLowerCase();
     if (/audit(ar|oria)/.test(lower) && /(tudo|módulos|modulos|saas|geral)/.test(lower)) {
-      await auditAll();
+      updateMessage(placeholderId, "Auditoria começando agora — você pode continuar falando comigo enquanto ela roda.");
+      enqueue("Auditar tudo", auditAll);
       return;
     }
+    if (auditing) auditCancel.current = true; // comando novo manda: auditoria para
     const target = MODULES.filter(([name]) => lower.includes(name.toLowerCase()))
       .sort((a, b) => b[0].length - a[0].length)[0];
     if (target && /(abre|abrir|vai|ir para|navega|mostra|entra)/.test(lower)) {
       const screen = await goToModule(target[0], target[1]);
       const reply = `${target[0]} aberto. ${screen.headings.length ? `Na tela: ${screen.headings.join(" · ")}.` : ""}${screen.alerts.length ? ` Alertas visíveis: ${screen.alerts.join(" | ")}` : ""}`;
-      addMessage("ai", reply);
+      updateMessage(placeholderId, reply);
       setPhase("idle");
       speak(reply);
       return;
@@ -333,25 +384,25 @@ export default function AtrAiWindow() {
     if (WRITE_RE.test(text)) {
       setPhase("confirming");
       setPendingConfirm(text);
-      addMessage("ai", "Isso grava no SaaS. Confirma antes de eu executar?");
+      updateMessage(placeholderId, "Isso grava no SaaS. Confirma antes de eu executar?");
       return;
     }
-    await askAi(text, false);
-  }, [addMessage, askAi, auditAll, goToModule, setPhase, speak]);
+    await askAi(text, false, placeholderId);
+  }, [addMessage, askAi, auditAll, auditing, enqueue, goToModule, setPhase, speak, updateMessage]);
 
   function submit(event) {
     event.preventDefault();
     const text = input.trim();
     if (!text) return;
     setInput("");
-    enqueue(text.slice(0, 60), () => handleText(text));
+    runNow(text.slice(0, 60), () => handleText(text));
   }
 
   // Microfone: clicar só escuta, nunca fala por cima (nem no erro: erro é texto).
   // Sessão contínua pt-BR iniciada direto no clique (gesto), sem getUserMedia
   // ocupando o microfone. O Chrome encerra a sessão em pausa/silêncio: enquanto
   // o Marcel quiser falar, reiniciamos em silêncio preservando a transcrição.
-  // Pausa de ~2,6s depois de falar = pedido fechado e executado.
+  // Pausa de ~1,2s depois de falar = pedido fechado e executado.
   function micTranscript() {
     return `${finalBuffer.current} ${interimBuffer.current}`.replace(/\s+/g, " ").trim();
   }
@@ -371,7 +422,7 @@ export default function AtrAiWindow() {
       finalBuffer.current = "";
       interimBuffer.current = "";
       setMicStatus(`Ouvi: “${text}”. Executando…`);
-      enqueue(text.slice(0, 60), () => handleText(text));
+      runNow(text.slice(0, 60), () => handleText(text));
     } else if (text) {
       setInput(text);
       setMicStatus("Parei de ouvir. O que entendi ficou no campo — confira e envie, ou toque em Falar de novo.");
@@ -384,7 +435,7 @@ export default function AtrAiWindow() {
     clearTimeout(silenceTimer.current);
     silenceTimer.current = setTimeout(() => {
       if (wantListen.current && micTranscript()) stopListening(true);
-    }, 2600);
+    }, 1200);
   }
 
   function startRecognition(Recognition) {
@@ -414,7 +465,7 @@ export default function AtrAiWindow() {
       setLiveTranscript(text);
       setInput(text);
       if (text) {
-        setMicStatus("Ouvindo você… pause um instante quando terminar que eu executo.");
+        setMicStatus("Ouvindo você… pausou, eu executo.");
         armSilenceTimer();
       }
     };
@@ -499,7 +550,15 @@ export default function AtrAiWindow() {
     setOpen(false);
   }
 
-  if (!owner || access !== "ready" || !location.pathname.startsWith("/app")) return null;
+  if (!owner || !location.pathname.startsWith("/app")) return null;
+  if (access !== "ready") {
+    return (
+      <button type="button" data-atr-ai className="atr-ai-fab" aria-label="IA da ATR indisponível"
+        onClick={() => window.alert(access === "checking" ? "Confirmando seu acesso de super admin…" : accessError || "Acesso não confirmado.")}>
+        <Bot size={20} /> IA da ATR {access === "checking" ? "…" : "⚠"}
+      </button>
+    );
+  }
 
   if (!open) {
     return (
@@ -551,7 +610,7 @@ export default function AtrAiWindow() {
         {voiceNote ? <small className="atr-ai-note">{voiceNote}</small> : null}
         <div className="atr-ai-quick">
           {["Resumo executivo da empresa", "Analise o financeiro", "Abre o Caçador de leads", "Abre o Engajar", "Abre o SEO"].map((label) => (
-            <button key={label} type="button" onClick={() => enqueue(label, () => handleText(label))}>
+            <button key={label} type="button" onClick={() => runNow(label, () => handleText(label))}>
               <Sparkles size={13} /> {label}
             </button>
           ))}
@@ -560,7 +619,7 @@ export default function AtrAiWindow() {
           <h3>Acesso a tudo · {MODULES.length} módulos</h3>
           <div>
             {MODULES.map(([name, path]) => (
-              <button key={path} type="button" onClick={() => enqueue(`Abrir ${name}`, () => handleText(`abre o ${name}`))}>{name}</button>
+              <button key={path} type="button" onClick={() => runNow(`Abrir ${name}`, () => handleText(`abre o ${name}`))}>{name}</button>
             ))}
           </div>
         </div>
@@ -583,7 +642,8 @@ export default function AtrAiWindow() {
               <button type="button" onClick={() => {
                 const text = pendingConfirm;
                 setPendingConfirm(null);
-                enqueue("Comando confirmado", () => askAi(text, true));
+                const placeholderId = addMessage("ai", "Executando o comando confirmado…");
+                runNow("Comando confirmado", () => askAi(text, true, placeholderId));
               }}><Check size={15} /> Sim, executar</button>
               <button type="button" onClick={() => {
                 setPendingConfirm(null);
