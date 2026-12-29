@@ -76,9 +76,10 @@ export default function AtrAiWindow() {
   const wantListen = useRef(false);
   const finalBuffer = useRef("");
   const interimBuffer = useRef("");
-  const silenceTimer = useRef(null);
   const restartTimer = useRef(null);
-  const sessionStartedAt = useRef(0);
+  const recognitionDeadline = useRef(null);
+  const micRetries = useRef(0);
+  const voiceMuted = useRef(false);
   const inputRef = useRef(null);
   const neural = useRef(null);
   const neuralBusy = useRef(false);
@@ -108,8 +109,8 @@ export default function AtrAiWindow() {
 
   useEffect(() => () => {
     wantListen.current = false;
-    clearTimeout(silenceTimer.current);
     clearTimeout(restartTimer.current);
+    clearTimeout(recognitionDeadline.current);
     recognition.current?.abort?.();
     neural.current?.close?.();
   }, []);
@@ -224,20 +225,20 @@ export default function AtrAiWindow() {
 
   const speak = useCallback((text) => {
     if (wantListen.current) return; // microfone aberto: quem fala é o Marcel
-    if (!voiceOn || !neural.current || neuralBusy.current) return;
+    if (!neural.current || neuralBusy.current) return;
     try {
       neuralBusy.current = true;
-      setTimeout(() => { neuralBusy.current = false; }, 25000);
       neural.current.speak(String(text).replace(/[*#_]/g, "").slice(0, 1200));
     } catch {
       neuralBusy.current = false;
       setVoiceNote("Voz neural ocupada ou indisponível agora. Resposta ficou em texto.");
       setPhase("idle");
     }
-  }, [voiceOn, setPhase]);
+  }, [setPhase]);
 
   function toggleVoice() {
-    if (voiceOn) {
+    if (neural.current) {
+      voiceMuted.current = true;
       neural.current?.close?.();
       neural.current = null;
       neuralBusy.current = false;
@@ -246,7 +247,13 @@ export default function AtrAiWindow() {
       setPhase("idle");
       return;
     }
-    if (!window.confirm("Ativar a voz neural local? No primeiro uso ela baixa cerca de 115 MB do modelo e roda no seu dispositivo, sem voz robótica do navegador.")) return;
+    voiceMuted.current = false;
+    enableVoice();
+  }
+
+  function enableVoice() {
+    if (neural.current) return;
+    if (!window.confirm("Ativar a voz neural local? No primeiro uso ela baixa cerca de 115 MB do modelo e roda no seu dispositivo, sem voz robótica do navegador.")) { voiceMuted.current = true; return; }
     try {
       neural.current = createNeuralVoice({
         onProgress: (percent) => setVoiceNote(percent === null ? "Voz neural pronta." : `Baixando modelo de voz: ${percent}%`),
@@ -255,6 +262,8 @@ export default function AtrAiWindow() {
         onEnd: () => { neuralBusy.current = false; setPhase("idle"); },
         onError: (stage) => {
           neuralBusy.current = false;
+          neural.current?.close?.();
+          neural.current = null;
           setVoiceOn(false);
           setVoiceNote(stage === "download" ? "Modelo de voz não terminou de baixar. Sigo em texto." : "Voz neural falhou. Sigo em texto, sem voz robótica.");
           setPhase("idle");
@@ -385,6 +394,7 @@ export default function AtrAiWindow() {
       setPhase("confirming");
       setPendingConfirm(text);
       updateMessage(placeholderId, "Isso grava no SaaS. Confirma antes de eu executar?");
+      speak("Isso grava no SaaS. Confirme na tela antes de eu executar.");
       return;
     }
     await askAi(text, false, placeholderId);
@@ -398,117 +408,102 @@ export default function AtrAiWindow() {
     runNow(text.slice(0, 60), () => handleText(text));
   }
 
-  // Microfone: clicar só escuta, nunca fala por cima (nem no erro: erro é texto).
-  // Sessão contínua pt-BR iniciada direto no clique (gesto), sem getUserMedia
-  // ocupando o microfone. O Chrome encerra a sessão em pausa/silêncio: enquanto
-  // o Marcel quiser falar, reiniciamos em silêncio preservando a transcrição.
-  // Pausa de ~1,2s depois de falar = pedido fechado e executado.
+  // One recognition turn in pt-BR. Final results dispatch immediately; incomplete results stay in the input for review.
   function micTranscript() {
     return `${finalBuffer.current} ${interimBuffer.current}`.replace(/\s+/g, " ").trim();
   }
 
   function stopListening(submit) {
     wantListen.current = false;
-    clearTimeout(silenceTimer.current);
     clearTimeout(restartTimer.current);
+    clearTimeout(recognitionDeadline.current);
     const text = micTranscript();
-    try { recognition.current?.stop?.(); } catch { /* sessão já encerrada */ }
+    const final = finalBuffer.current.trim();
+    const rec = recognition.current;
     recognition.current = null;
+    if (rec) {
+      rec.onresult = rec.onerror = rec.onend = null;
+      try { rec.abort(); } catch { /* already ended */ }
+    }
     setListening(false);
     if (stateRef.current === "listening") setPhase("idle");
-    if (submit && text) {
+    if (submit && final && !interimBuffer.current.trim()) {
       setLiveTranscript("");
       setInput("");
       finalBuffer.current = "";
       interimBuffer.current = "";
-      setMicStatus(`Ouvi: “${text}”. Executando…`);
-      runNow(text.slice(0, 60), () => handleText(text));
+      setMicStatus(`Ouvi: “${final}”. Executando…`);
+      runNow(final.slice(0, 60), () => handleText(final));
     } else if (text) {
       setInput(text);
-      setMicStatus("Parei de ouvir. O que entendi ficou no campo — confira e envie, ou toque em Falar de novo.");
+      setMicStatus("Confira a transcrição no campo e envie. Não executei uma fala incompleta.");
     } else {
-      setMicStatus("Parei de ouvir. Toque em Falar quando quiser pedir.");
+      setMicStatus("Não recebi uma transcrição. Toque em Falar para tentar novamente.");
     }
-  }
-
-  function armSilenceTimer() {
-    clearTimeout(silenceTimer.current);
-    silenceTimer.current = setTimeout(() => {
-      if (wantListen.current && micTranscript()) stopListening(true);
-    }, 1200);
   }
 
   function startRecognition(Recognition) {
     const rec = new Recognition();
     recognition.current = rec;
+    const owns = () => wantListen.current && recognition.current === rec;
+    const retry = (reason) => {
+      if (!owns()) return;
+      recognition.current = null;
+      rec.onresult = rec.onerror = rec.onend = null;
+      try { rec.abort(); } catch {}
+      if (++micRetries.current > 2) {
+        stopListening(false);
+        setMicStatus(reason === "network" ? "O serviço de reconhecimento perdeu a conexão. Toque em Falar para tentar novamente." : "Não ouvi sua fala. Confira o microfone e tente novamente.");
+        return;
+      }
+      setMicStatus("Reconectando microfone…");
+      restartTimer.current = setTimeout(() => {
+        if (!wantListen.current) return;
+        try { startRecognition(Recognition); }
+        catch { stopListening(false); setMicStatus("Não consegui reiniciar o microfone. Toque em Falar novamente."); }
+      }, 350);
+    };
     rec.lang = "pt-BR";
-    rec.continuous = true;
+    rec.continuous = false;
     rec.interimResults = true;
     rec.maxAlternatives = 1;
-    rec.onaudiostart = () => {
-      if (wantListen.current) setMicStatus("Microfone aberto. Pode falar, Marcel.");
-    };
-    rec.onspeechstart = () => {
-      if (wantListen.current) setMicStatus("Ouvindo sua voz…");
-    };
+    rec.onaudiostart = () => { if (owns()) setMicStatus("Microfone aberto. Pode falar, Marcel."); };
+    rec.onspeechstart = () => { if (owns()) setMicStatus("Ouvindo sua voz…"); };
     rec.onresult = (event) => {
-      for (let i = event.resultIndex; i < event.results.length; i += 1) {
-        const piece = event.results[i][0]?.transcript || "";
-        if (event.results[i].isFinal) {
-          finalBuffer.current = `${finalBuffer.current} ${piece}`.trim();
-          interimBuffer.current = "";
-        } else {
-          interimBuffer.current = piece;
-        }
-      }
+      if (!owns()) return;
+      const results = Array.from(event.results || []);
+      finalBuffer.current = results.filter(x => x.isFinal).map(x => x[0]?.transcript || "").join(" ").trim();
+      interimBuffer.current = results.filter(x => !x.isFinal).map(x => x[0]?.transcript || "").join(" ").trim();
       const text = micTranscript();
       setLiveTranscript(text);
       setInput(text);
-      if (text) {
-        setMicStatus("Ouvindo você… pausou, eu executo.");
-        armSilenceTimer();
-      }
-    };
-    rec.onerror = (event) => {
-      if (!wantListen.current) return;
-      if (event.error === "not-allowed" || event.error === "service-not-allowed") {
-        wantListen.current = false;
-        clearTimeout(silenceTimer.current);
-        setListening(false);
-        setPhase("idle");
-        setMicStatus("Microfone bloqueado para este site.");
-        addMessage("ai", "O navegador bloqueou o microfone para saas.atrstudio.com.br. Toque no cadeado ao lado do endereço → Permissões → Microfone → Permitir, volte aqui e toque em Falar. Enquanto isso: dite pelo microfone do teclado no campo abaixo ou toque num comando.");
-        inputRef.current?.focus?.();
-      } else if (event.error === "audio-capture") {
-        wantListen.current = false;
-        clearTimeout(silenceTimer.current);
-        setListening(false);
-        setPhase("idle");
-        setMicStatus("Nenhum microfone disponível neste aparelho.");
-        addMessage("ai", "Não achei microfone neste aparelho. Use o campo de texto, o ditado do teclado ou um comando por toque.");
-        inputRef.current?.focus?.();
-      }
-      // no-speech / aborted / network: não é fatal. A sessão reinicia no onend
-      // sem pedir permissão de novo e sem apagar o que já foi transcrito.
-    };
-    rec.onend = () => {
-      if (!wantListen.current) return;
-      if (Date.now() - sessionStartedAt.current > 90000) {
+      if (finalBuffer.current && !interimBuffer.current) {
+        // Final recognition is authoritative; do not wait for Chrome's onend.
         stopListening(true);
-        if (!micTranscript()) {
-          setMicStatus("Ouvi por 90 segundos e não veio fala. Toque em Falar e peça de novo.");
-        }
         return;
       }
-      clearTimeout(restartTimer.current);
-      restartTimer.current = setTimeout(() => {
-        if (!wantListen.current) return;
-        try {
-          rec.start();
-        } catch {
-          try { startRecognition(Recognition); } catch { /* próximo onend tenta de novo */ }
-        }
-      }, 250);
+      setMicStatus("Ouvindo você…");
+    };
+    rec.onerror = (event) => {
+      if (!owns()) return;
+      if (event.error === "no-speech" || event.error === "aborted" || event.error === "network") {
+        if (micTranscript()) { stopListening(false); return; }
+        retry(event.error);
+        return;
+      }
+      stopListening(false);
+      const detail = event.error === "not-allowed" || event.error === "service-not-allowed"
+        ? "Permissão de microfone ou reconhecimento bloqueada. Confira as permissões do navegador."
+        : event.error === "audio-capture" ? "Nenhum microfone disponível. Confira o dispositivo de entrada."
+        : "O reconhecimento de voz falhou. Tente novamente.";
+      setMicStatus(detail);
+      addMessage("ai", detail);
+      inputRef.current?.focus?.();
+    };
+    rec.onend = () => {
+      if (!owns()) return;
+      if (micTranscript()) { stopListening(Boolean(finalBuffer.current && !interimBuffer.current)); return; }
+      retry("silence");
     };
     rec.start();
   }
@@ -516,6 +511,10 @@ export default function AtrAiWindow() {
   function toggleMic() {
     if (listening || wantListen.current) {
       stopListening(true);
+      return;
+    }
+    if (neuralBusy.current) {
+      setMicStatus("Aguarde a resposta terminar ou toque em Silenciar antes de falar.");
       return;
     }
     const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -529,13 +528,18 @@ export default function AtrAiWindow() {
     interimBuffer.current = "";
     setLiveTranscript("");
     setInput("");
-    sessionStartedAt.current = Date.now();
+    micRetries.current = 0;
+    // Warm the neural voice in the same user gesture, without waiting for it to load.
+    if (!voiceMuted.current && !neural.current) enableVoice();
     wantListen.current = true;
     setListening(true);
     setPhase("listening");
     setMicStatus("Abrindo o microfone… se o navegador pedir, toque em Permitir (uma vez só).");
     try {
       startRecognition(Recognition); // direto no clique, sem espera antes
+      recognitionDeadline.current = setTimeout(() => {
+        if (wantListen.current) { stopListening(false); setMicStatus("Não recebi uma fala completa em 30 segundos. Confira o microfone e tente novamente."); }
+      }, 30000);
     } catch {
       wantListen.current = false;
       setListening(false);
