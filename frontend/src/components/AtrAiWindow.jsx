@@ -85,6 +85,7 @@ export default function AtrAiWindow() {
   const voiceMuted = useRef(false);
   const conversationRef = useRef(false);
   const resumeTurn = useRef(null);
+  const closeWindowRef = useRef(null);
   const resumeTimer = useRef(null);
   const draftDialog = useRef(null);
   const highlight = useRef(null);
@@ -415,7 +416,7 @@ export default function AtrAiWindow() {
     const lower = text.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[.!?]+$/, "");
     const reply = (message) => { updateMessage(placeholderId, message); speak(message); };
     if (/^(?:fechar|fecha|feche) (?:a )?(?:janela|assistente|ia)(?: da atr)?$/.test(lower)) {
-      endConversation(); closeWindow(); return;
+      endConversation(); closeWindowRef.current?.(); return;
     }
     if (/^(?:voltar|volte|fecha|fechar|feche) (?:a )?(?:tela|modulo)(?: anterior)?$/.test(lower)) {
       const path = previousModule.current || "/app";
@@ -637,7 +638,7 @@ export default function AtrAiWindow() {
     setCompact(false); setOpen(false); setPhase("idle");
   }
 
-  useEffect(() => { resumeTurn.current = () => { if (open && conversationRef.current) startMicTurn(); }; });
+  useEffect(() => { closeWindowRef.current = closeWindow; resumeTurn.current = () => { if (open && conversationRef.current) startMicTurn(); }; });
 
   if (!owner || !location.pathname.startsWith("/app")) return null;
   if (access !== "ready") {
