@@ -80,6 +80,10 @@ with sync_playwright() as pw:
     assert p.locator('[data-atr-linear]').evaluate('(e)=>getComputedStyle(e).getPropertyValue("--linear-canvas").trim()')=='#08090A'
     assert p.locator('.app-page').evaluate('(e)=>getComputedStyle(e).getPropertyValue("--module-accent").trim()').startswith('#'),(route,'accent')
     assert p.locator('#workspace-navigation [aria-current="page"],#workspace-navigation [aria-current="location"]').count()<=1,(route,'duplicate selection')
+    if route=="/app":
+     assert p.locator(".atr-reference-home").count()==1
+     assert p.locator(".ref-kpis .ref-kpi").count()==4
+     assert p.locator(".ref-modules a").count()>0
     assert p.locator('body').evaluate('(e)=>e.scrollWidth<=innerWidth+1'), 'body overflow'
     assert p.locator('#workspace-content').evaluate('(e)=>e.scrollWidth<=e.clientWidth+2'),'main overflow'
     assert p.get_by_text('Não foi possível carregar esta tela',exact=True).count()==0,'error boundary'
