@@ -77,7 +77,7 @@ with sync_playwright() as pw:
     assert family in {'overview','commercial','operations','finance','marketing','intelligence','admin','portal'},(route,family)
     assert (route=='/app')==(family=='overview'),(route,family)
     assert p.locator('html').evaluate('(e)=>e.classList.contains("dark")'),(route,'dark theme')
-    assert p.locator('[data-atr-linear]').evaluate('(e)=>getComputedStyle(e).getPropertyValue("--linear-canvas").trim()')=='#08090A'
+    assert p.locator('[data-atr-linear]').evaluate('(e)=>getComputedStyle(e).getPropertyValue("--linear-canvas").trim()') .lower()=='#08090a',(route,'canvas token')
     assert p.locator('.app-page').evaluate('(e)=>getComputedStyle(e).getPropertyValue("--module-accent").trim()').startswith('#'),(route,'accent')
     assert p.locator('#workspace-navigation [aria-current="page"],#workspace-navigation [aria-current="location"]').count()<=1,(route,'duplicate selection')
     if route=="/app":
@@ -105,9 +105,9 @@ with sync_playwright() as pw:
   ga.locator('.recharts-line-curve').first.wait_for(timeout=20000);gsc.locator('.recharts-line-curve').first.wait_for(timeout=20000)
   assert ga.locator('.recharts-line-curve').count()==2
   assert gsc.locator('.recharts-line-curve').count()==4
-  gsc.get_by_role('button',name='CTR · 29 dias reportados').click()
+  gsc.get_by_role('button',name='CTR',exact=True).click()
   assert gsc.locator('.recharts-line-curve').count()==3
-  gsc.get_by_role('button',name='CTR · 29 dias reportados').click()
+  gsc.get_by_role('button',name='CTR',exact=True).click()
   assert gsc.locator('.recharts-line-curve').count()==4
   assert ga.get_by_text('29 dias reportados',exact=False).count()==2
   assert ga.locator('.exec-google-totals strong').first.inner_text()==str(sum(r['sessions'] for r in fixture_ga))
