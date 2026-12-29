@@ -6,6 +6,8 @@ import { engajarAccess } from "@/features/engajar/access.mjs";
 import { http, requestError } from "@/lib/api";
 import { createNeuralVoice } from "@/features/assistant/neural-voice.mjs";
 import { voiceDialogue } from "@/features/assistant/voice-dialogue.mjs";
+import { buildCommand, commandTemplates } from "@/features/assistant/mr-atr.mjs";
+import RealtimeVoicePanel from "@/features/assistant/RealtimeVoicePanel";
 import "./atr-ai-window.css";
 
 // Janela grande da IA da ATR sobre o SaaS, igual ao mockup Núcleo.
@@ -60,6 +62,7 @@ export default function AtrAiWindow() {
   const [open, setOpen] = useState(false);
   const [compact, setCompact] = useState(false);
   const [conversation, setConversation] = useState(false);
+  const [realtimeActive, setRealtimeActive] = useState(false);
   const [state, setState] = useState("idle");
   const [messages, setMessages] = useState([]);
   const [steps, setSteps] = useState([]);
@@ -628,6 +631,46 @@ export default function AtrAiWindow() {
     }
   }
 
+  function stopLocalForRealtime() {
+    endConversation();
+    if (wantListen.current) stopListening(false);
+    neural.current?.close?.(); neural.current = null; neuralBusy.current = false; setVoiceOn(false);
+    draftDialog.current = null; setPendingConfirm(null); setPhase("idle");
+  }
+
+  async function handleRealtimeAction(name,args) {
+    if (name === "open_module") {
+      const target=MODULES.find(([label])=>label===args.module && label!=="Assistente IA");
+      if(!target)return {ok:false,error:"Módulo não permitido."};
+      const screen=await goToModule(target[0],target[1]);
+      addMessage("ai",target[0]+" aberto.");
+      return {ok:true,module:target[0],alerts:screen.alerts.length};
+    }
+    if(name==="back_to_previous"){
+      const path=previousModule.current||"/app";
+      if(!MODULES.some(([,p])=>p===path&&p!=="/app/assistente-ia"))return {ok:false,error:"Tela anterior indisponível."};
+      await goToModule("Tela anterior",path);previousModule.current=null;return {ok:true};
+    }
+    if(name==="highlight_control"){
+      const norm=value=>String(value||"").normalize("NFD").replace(/[\\u0300-\\u036f]/g,"").trim().toLowerCase();
+      const label=norm(args.label).slice(0,100);if(!label)return {ok:false,error:"Informe o elemento."};
+      const target=Array.from(document.querySelectorAll("main h1,main h2,main h3,main label,main button,main [role=button]")).find(el=>!el.closest("[data-atr-ai]")&&el.getClientRects().length&&norm(el.innerText||el.getAttribute("aria-label")).includes(label));
+      if(!target)return {ok:false,error:"Elemento não localizado."};
+      highlight.current?.removeAttribute("data-atr-ai-highlight");clearTimeout(highlightTimer.current);highlight.current=target;target.setAttribute("data-atr-ai-highlight","true");target.scrollIntoView({block:"center",behavior:"smooth"});setCompact(true);highlightTimer.current=setTimeout(()=>target.removeAttribute("data-atr-ai-highlight"),8000);return {ok:true};
+    }
+    if(name==="aggregate_summary"){
+      const {data}=await http.post("/ai/realtime/summary",{topic:args.topic});return data?.aggregate?{ok:true,aggregate:data.aggregate}:{ok:false,error:"Consulta não confirmada."};
+    }
+    if(name==="prepare_record"){
+      const kinds=["tarefa","proposta","lead","recebivel","despesa","projeto"],index=kinds.indexOf(args.kind);
+      if(index<0||!Array.isArray(args.fields)||args.fields.some(v=>typeof v!=="string"||v.length>150))return {ok:false,error:"Dados inválidos."};
+      const cmd=buildCommand(commandTemplates[index],args.fields);
+      if(!cmd)return {ok:false,error:"Campos incompletos ou inválidos."};
+      setCompact(false);setPendingConfirm(cmd);setPhase("confirming");addMessage("ai","Rascunho preparado. Confira e confirme na tela.");return {ok:true,draft:true,committed:false,confirmation:"Obrigatória na tela."};
+    }
+    return {ok:false,error:"Ferramenta não permitida."};
+  }
+
   function closeWindow() {
     endConversation();
     if (wantListen.current) stopListening(false);
@@ -683,14 +726,14 @@ export default function AtrAiWindow() {
       <section className="atr-ai-core" aria-label="Núcleo da IA da ATR">
         <canvas ref={canvasRef} width={340} height={340} aria-hidden="true" />
         <p role="status">{phaseLabel}</p>
-        <button type="button" onClick={toggleMic} className={`atr-ai-mic${listening ? " is-live" : ""}`} aria-pressed={conversation || listening}>
+        <button type="button" onClick={toggleMic} disabled={realtimeActive} className={`atr-ai-mic${listening ? " is-live" : ""}`} aria-pressed={conversation || listening}>
           {conversation || listening ? <MicOff size={22} /> : <Mic size={22} />}
           {conversation || listening ? "Encerrar conversa" : "Falar com a IA"}
         </button>
         <p className="atr-ai-mic-status" role="status">{micStatus}</p>
         {liveTranscript ? <p className="atr-ai-live" aria-live="polite">Ouvi: “{liveTranscript}”</p> : null}
         <div className="atr-ai-core-actions">
-          <button type="button" onClick={toggleVoice}>
+          <button type="button" onClick={toggleVoice} disabled={realtimeActive}>
             {voiceOn ? <VolumeX size={16} /> : <Volume2 size={16} />} {voiceOn ? "Silenciar" : "Voz neural"}
           </button>
           {auditing
@@ -698,6 +741,7 @@ export default function AtrAiWindow() {
             : <button type="button" onClick={() => enqueue("Auditar tudo", auditAll)}><ListChecks size={16} /> Auditar tudo</button>}
         </div>
         {voiceNote ? <small className="atr-ai-note">{voiceNote}</small> : null}
+        <RealtimeVoicePanel onAction={handleRealtimeAction} onBeforeStart={stopLocalForRealtime} onActiveChange={setRealtimeActive}/>
         <div className="atr-ai-quick">
           {["Resumo executivo da empresa", "Analise o financeiro", "Abre o Caçador de leads", "Abre o Engajar", "Abre o SEO"].map((label) => (
             <button key={label} type="button" onClick={() => runNow(label, () => handleText(label))}>
