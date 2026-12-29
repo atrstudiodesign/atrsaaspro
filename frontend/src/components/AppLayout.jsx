@@ -122,7 +122,7 @@ export default function AppLayout(){
    const nicheAllows=(item.id==="gestao-agencia"&&!!process.env.REACT_APP_AGENCY_PREMIUM_TENANT_ID&&user?.tenant_id===process.env.REACT_APP_AGENCY_PREMIUM_TENANT_ID&&process.env.REACT_APP_AGENCY_PREMIUM==="true"&&!user?.demo_active)||BASE_IDS.has(item.id)||(item.id==="propostas"&&allowed.has("crm"))||(item.id==="producao"&&niche==="industria")||allowed.has(item.id);
    const permission=NAV_PERMISSIONS[item.id],permissionAllows=workspacePermissionAllows(user,item.to,permission,effectivePermissions);
    return nicheAllows&&permissionAllows;
-  }).map(item=>({...item,label:nicheLabel(niche,item.id,item.label)}))})).filter(group=>group.items.length);
+  }).map(item=>({...item,label:item.id==="assistente-ia"&&engajarAccess(user)?"Mr ATR":nicheLabel(niche,item.id,item.label)}))})).filter(group=>group.items.length);
  },[allowed,canUseShop,effectivePermissions,isClient,niche,subscriptionLocked,user]);
  const sections=useMemo(()=>workspaceSections({user,agencyShell,ownAcquisition:ownAcquisitionContext(user),hunterAllowed:hunterAccess.allowed,engajarAllowed:engajarAccess(user)}, {BarChart3,ShieldCheck,Search,Mail,Megaphone}),[user,agencyShell,hunterAccess.allowed]);
  const launcherGroups=useMemo(()=>{

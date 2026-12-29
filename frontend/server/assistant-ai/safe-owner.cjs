@@ -21,4 +21,10 @@ function ownerAggregateInput(prompt,d){
  for(const k of categories[topic]) counts[k]=rows(d,k).length;
  return {topic,counts};
 }
-module.exports={isOwnerAccount,isAtrAiOwner,ownerAggregateInput};
+function mrAtrRequestGate(ctx,body,prompt){
+ if(body?.mr_atr!==true)return null;
+ if(!isAtrAiOwner(ctx)||ctx.role==="client")return {status:403,error:"Mr ATR é exclusivo do proprietário da ATR na empresa ativa."};
+ if(/^\s*\/(?:criar|gerar|registrar)\s/i.test(prompt)&&body.confirmed!==true)return {status:409,error:"Revise e confirme a ação antes de executar."};
+ return null;
+}
+module.exports={isOwnerAccount,isAtrAiOwner,ownerAggregateInput,mrAtrRequestGate};
