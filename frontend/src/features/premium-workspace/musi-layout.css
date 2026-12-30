@@ -47,3 +47,18 @@
 @media(max-width:1250px){[data-musi-layout] .musi-tiles{grid-template-columns:repeat(4,minmax(0,1fr))}.musi-user-chip>div{display:none}}
 @media(max-width:900px){[data-musi-layout] .musi-tiles{grid-template-columns:repeat(3,minmax(0,1fr))}.dark [data-musi-layout].auma-system>.auma-workspace{margin:5px!important;width:auto!important;padding-left:0!important}.dark [data-musi-layout].auma-system>.auma-workspace .topbar{padding:8px 12px!important}}
 @media(max-width:640px){[data-musi-layout] .musi-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}.musi-header-cta,.musi-user-chip{display:none}.dark [data-musi-layout] .topbar .atr-ops-global-search{flex:1 1 40px;min-width:30px}.dark [data-musi-layout] .atr-workspace-context{padding:6px 12px!important}.dark [data-musi-layout].auma-system>.auma-workspace .app-main{padding:0 12px 96px!important}}
+/* Kanban uses real, existing API actions. Color identifies stages, never replaces their labels. */
+[data-musi-layout] [data-musi-kanban]{gap:10px!important;align-items:start;min-width:0;max-width:100%;padding-bottom:8px}
+[data-musi-layout] [data-musi-stage]{--stage-tone:#94a3b8;position:relative;border-radius:8px!important;min-width:0}
+[data-musi-layout] [data-musi-stage]:nth-child(6n+1){--stage-tone:#6e9bff}
+[data-musi-layout] [data-musi-stage]:nth-child(6n+2){--stage-tone:#2dd4bf}
+[data-musi-layout] [data-musi-stage]:nth-child(6n+3){--stage-tone:#9d8cff}
+[data-musi-layout] [data-musi-stage]:nth-child(6n+4){--stage-tone:#e3b341}
+[data-musi-layout] [data-musi-stage]:nth-child(6n+5){--stage-tone:#34d399}
+[data-musi-layout] [data-musi-stage]:nth-child(6n){--stage-tone:#f2555a}
+.dark [data-musi-layout] [data-musi-stage]{background:rgba(255,255,255,.02)!important;border:1px solid var(--ref-line)!important}
+[data-musi-layout] [data-musi-stage]>:first-child{border-bottom:1px solid color-mix(in srgb,var(--stage-tone) 35%,transparent)!important;color:var(--stage-tone)!important}
+.dark [data-musi-layout] [data-musi-stage] article{background:#141518!important;border:1px solid var(--ref-line)!important;box-shadow:none!important;border-radius:7px!important}
+.dark [data-musi-layout] [data-musi-stage] article:hover{border-color:color-mix(in srgb,var(--stage-tone) 35%,transparent)!important}
+@media(min-width:761px){[data-musi-layout] [data-musi-kanban="crm"] [data-musi-stage]{flex:1 0 185px}[data-musi-layout] :is([data-musi-kanban="production"],[data-musi-kanban="support"]) [data-musi-stage]{flex:1 0 230px}}
+@media(max-width:760px){[data-musi-layout] [data-musi-kanban]{display:grid!important;grid-template-columns:minmax(0,1fr)!important;overflow:visible!important}[data-musi-layout] [data-musi-stage]{min-width:0!important;width:100%}}
