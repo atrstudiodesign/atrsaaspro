@@ -1,0 +1,57 @@
+name: Agency Add-on Transactions Prototype
+on:
+  pull_request:
+    paths:
+      - 'tests/agency-addon-transactions/**'
+      - '.github/workflows/agency-addon-transactions.yml'
+permissions:
+  contents: read
+jobs:
+  postgres:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_PASSWORD: test-only-password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 4s
+          --health-retries 10
+    env:
+      PGHOST: localhost
+      PGPORT: 5432
+      PGUSER: postgres
+      PGDATABASE: postgres
+      PGPASSWORD: test-only-password
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply isolated fixture and verify transactions
+        run: |
+          psql -v ON_ERROR_STOP=1 -f tests/agency-addon-transactions/fixture.sql
+          psql -v ON_ERROR_STOP=1 -f tests/agency-addon-transactions/verify.sql
+      - name: Race on the same payment and expected version
+        shell: bash
+        run: |
+          set -euo pipefail
+          check=$(mktemp -d)
+          psql -Atq -v ON_ERROR_STOP=1 -c "
+            begin;
+            select addon_sandbox.apply_verified('b1','account','sandbox','pay-b1','race-1',1,'revoked','2027-01-01 12:00Z');
+            select pg_sleep(2);
+            commit;
+          " > "$check/one" &
+          first=$!
+          sleep 0.5
+          psql -Atq -v ON_ERROR_STOP=1 -c "
+            select addon_sandbox.apply_verified('b1','account','sandbox','pay-b1','race-2',1,'settled','2027-01-01 12:00Z');
+          " > "$check/two" &
+          second=$!
+          wait "$first"
+          wait "$second"
+          cat "$check/one" "$check/two"
+          test "$(cat "$check/one" "$check/two" | grep -c '^applied$')" -eq 1
+          test "$(cat "$check/one" "$check/two" | grep -c '^conflict$')" -eq 1
+          test "$(psql -Atq -v ON_ERROR_STOP=1 -c "select count(*) from addon_sandbox.event_done where event_id in ('race-1','race-2')")" -eq 1
