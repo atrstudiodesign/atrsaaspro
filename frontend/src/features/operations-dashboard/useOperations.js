@@ -15,8 +15,8 @@ export function useOperations(user,accessToken) {
   const allowed = permission => Boolean(user?.is_super_admin || user?.effective_permissions?.[permission] === true);
   const clients = allowed("clients.read"), tasks = allowed("tasks.read"), projects = allowed("projects.read");
   const marketing = allowed("crm.read"), taskCreate = tasks && allowed("tasks.write");
-  const finance = allowed("finance.read");
-  const scopeKey=scope?`${scope}:${user?.id}:${Number(clients)}${Number(tasks)}${Number(projects)}${Number(marketing)}${Number(finance)}`:"";
+  const finance = allowed("finance.read"), support=allowed("support.read");
+  const scopeKey=scope?`${scope}:${user?.id}:${Number(clients)}${Number(tasks)}${Number(projects)}${Number(marketing)}${Number(finance)}${Number(support)}`:"";
   const [sources,setSources]=useState({}),[scopeLoaded,setScopeLoaded]=useState("");
   const [secondary,setSecondary]=useState(false),[liveMode,setLiveMode]=useState("initial");
   const [lastOperationalAt,setLastOperationalAt]=useState(null);
@@ -54,8 +54,9 @@ export function useOperations(user,accessToken) {
     };
     const batch=createChangeBatch(changed=>{if(!document.hidden&&navigator.onLine!==false)loadOperational(changed);});
     const attentionPaths = [
-      ...(marketing ? [["proposals", "/commercial/proposals"]] : []),
+      ...(marketing ? [["proposals", "/commercial/proposals"],["opportunities","/opportunities"],["leads","/leads"]] : []),
       ...(finance ? [["finance", "/finance"]] : []),
+      ...(support ? [["tickets", "/tickets"]] : []),
     ];
     const loadAll=()=>{loadOperational();fetchPaths([...attentionPaths,...(marketing?googlePaths:[])]);};
     const ref=changed=>changed?loadOperational(changed):loadAll();
@@ -99,7 +100,7 @@ export function useOperations(user,accessToken) {
       window.removeEventListener("focus",wake);window.removeEventListener("online",online);window.removeEventListener("offline",offline);
       document.removeEventListener("visibilitychange",wake);
     };
-  },[scope,scopeKey,signedIn,clients,tasks,projects,marketing,finance]);
+  },[scope,scopeKey,signedIn,clients,tasks,projects,marketing,finance,support]);
   const isCurrent=scopeLoaded===scopeKey&&signedIn;
   return {sources:isCurrent?sources:{},secondary:isCurrent&&secondary,lastOperationalAt:isCurrent?lastOperationalAt:null,liveMode:isCurrent?liveMode:"initial",allowed,taskCreate,marketing,reload,refreshOperational};
 }

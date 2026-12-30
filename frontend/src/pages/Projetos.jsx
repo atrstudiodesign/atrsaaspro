@@ -27,7 +27,7 @@ function ProjectDirectory({user}){
   const [clientRows,setClientRows]=useState([]),[clientSource,setClientSource]=useState("loading"),[selectedClientId,setSelectedClientId]=useState(""),[originalClientId,setOriginalClientId]=useState(null),[savingProject,setSavingProject]=useState(false);
   const loadClients=useCallback(async()=>{setClientSource("loading");try{const {data}=await http.get("/clients");if(!Array.isArray(data)||data.some(row=>row.tenant_id!==user?.tenant_id))throw new Error("Cadastros não confirmados");setClientRows(tenantRows(data,user?.tenant_id));setClientSource("ready")}catch(_){setClientRows([]);setClientSource("unavailable")}},[user?.tenant_id]);
   useEffect(()=>{loadClients()},[loadClients]);
-  const [view,setView]=useState("portfolio"),[items,setItems]=useState([]),[open,setOpen]=useState(false),[query,setQuery]=useState(() => typeof state?.dashboardSearch === "string" ? state.dashboardSearch : ""),[editingId,setEditingId]=useState(null);
+  const [view,setView]=useState("gantt"),[items,setItems]=useState([]),[open,setOpen]=useState(false),[query,setQuery]=useState(() => typeof state?.dashboardSearch === "string" ? state.dashboardSearch : ""),[editingId,setEditingId]=useState(null);
   useEffect(()=>{if(typeof state?.dashboardSearch==="string")setQuery(state.dashboardSearch);},[state?.searchToken,state?.dashboardSearch]);
   const [stage,setStage]=useState("all"),[order,setOrder]=useState("due"),[visible,setVisible]=useState(8),[loadState,setLoadState]=useState("loading");
   const [measureProject,setMeasureProject]=useState(null),[measurements,setMeasurements]=useState([]),[selectedMeasurement,setSelectedMeasurement]=useState(null),[loadingMeasurements,setLoadingMeasurements]=useState(false);
