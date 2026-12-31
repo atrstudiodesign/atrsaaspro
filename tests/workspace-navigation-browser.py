@@ -124,6 +124,12 @@ with sync_playwright() as pw:
                 assert not page.get_by_test_id("app-sidebar").is_visible()
             assert page.evaluate("document.documentElement.scrollWidth <= window.innerWidth")
             page.get_by_text("Projeto sintético", exact=True).first.wait_for()
+            # Invalid or unavailable Gantt data must never crash the complete workspace.
+            page.get_by_test_id("view-gantt").click()
+            page.get_by_text("Cronograma indisponível.", exact=False).wait_for()
+            assert page.get_by_test_id("app-sidebar").count()==1
+            page.get_by_test_id("view-portfolio").click()
+            page.get_by_text("Projeto sintético", exact=True).first.wait_for()
             calls.clear()
             page.get_by_role("button",name="Busca global",exact=True).click()
             page.locator("dialog[open]").wait_for()

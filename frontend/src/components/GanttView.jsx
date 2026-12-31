@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { toast } from "sonner";
 import { http } from "@/lib/api";
 
@@ -12,13 +12,16 @@ export default function GanttView() {
   const [tasks, setTasks] = useState([]);
   const drag = useRef(null);
 
-  const load = () => {
+  const [loadError,setLoadError]=useState(false);
+  const load = useCallback(() => {
+    setLoadError(false);
     http.get("/gantt").then(({ data }) => {
+      if(!Array.isArray(data?.projects)||!Array.isArray(data?.tasks))throw new Error("Fonte inválida");
       setProjects(data.projects);
       setTasks(data.tasks);
-    });
-  };
-  useEffect(load, []);
+    }).catch(()=>{setProjects([]);setTasks([]);setLoadError(true);});
+  },[]);
+  useEffect(load, [load]);
 
   const bars = useMemo(() => {
     const out = [];
@@ -103,6 +106,7 @@ export default function GanttView() {
     if (!drag.current) setPreview({});
   }, [projects, tasks]);
 
+  if(loadError)return <p role="alert" className="text-sm text-muted-foreground">Cronograma indisponível. <button type="button" className="text-primary underline" onClick={load}>Tentar novamente</button></p>;
   if (!range)
     return <p className="text-sm text-muted-foreground">Cadastre projetos com datas para ver o Gantt.</p>;
 
