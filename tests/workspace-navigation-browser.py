@@ -87,7 +87,11 @@ with sync_playwright() as pw:
             page.get_by_test_id("app-sidebar").wait_for(state="attached")
             if profile is owner:
                 welcome=page.get_by_role("dialog",name="Conversar com Mr ATR")
-                welcome.wait_for()
+                try:
+                    welcome.wait_for(timeout=8000)
+                except Exception:
+                    print("VOICE_WELCOME_DIAGNOSTIC", {"dialogs":page.locator("dialog").count(),"open_dialogs":page.locator("dialog[open]").count(),"owner_link":page.get_by_test_id("mr-atr-shortcut").count(),"sidebar":page.get_by_test_id("app-sidebar").count(),"welcome_key":page.evaluate("Object.keys(sessionStorage).filter(k=>k.startsWith(\"atr-mr-call-welcome:\")).length"),"errors":errors,"body":page.locator("body").inner_text()[:1500]},flush=True)
+                    raise
                 assert welcome.get_by_role("button",name="Ligar",exact=True).count()==1
                 assert welcome.get_by_role("textbox").count()==0
                 assert page.evaluate("window.__voiceStarts")==0

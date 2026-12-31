@@ -2,7 +2,7 @@
 /* User-approved architecture candidate: scoped to the signed-in workspace, never marketing/PDF. */
 .dark [data-atr-linear] {
  --linear-canvas:#08090A;--linear-panel:#0E0F11;--linear-raised:#131417;--linear-line:rgba(255,255,255,.08);
- --linear-ink:#EDEEF0;--linear-muted:#8A8F98;--linear-radius:8px;
+ --linear-accent:var(--linear-module-tone,#b7e83a);--linear-ink:#EDEEF0;--linear-muted:#8A8F98;--linear-radius:8px;
  --ops-canvas:var(--linear-canvas);--ops-sheet:var(--linear-panel);--ops-header:var(--linear-panel);--ops-input:var(--linear-raised);--ops-border-color:var(--linear-line);--ops-ink:var(--linear-ink);--ops-subtle:var(--linear-muted);--ops-highlight:#191a1d;
  --evidence-canvas:var(--linear-canvas);--evidence-card:var(--linear-panel);--evidence-soft:var(--linear-raised);--evidence-line:var(--linear-line);--evidence-ink:var(--linear-ink);--evidence-muted:var(--linear-muted);--evidence-accent:var(--linear-accent);--evidence-top:var(--linear-panel);--evidence-pop:var(--linear-raised);--evidence-shadow:none;
  --theme-default-background:var(--linear-canvas);--theme-default-body-bg-color:var(--linear-canvas);--theme-default-text-color:var(--linear-ink);--theme-custom-white:var(--linear-panel);--theme-custom-white-rgb:14,15,17;
