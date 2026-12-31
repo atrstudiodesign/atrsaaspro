@@ -133,7 +133,7 @@ function ClientDirectory({user}) {
   useEffect(()=>{loadVercelProjects()},[]);
   const openCreate = () => { setEditingId(null); f.reset(); setOpen(true); };
   const createToken=useRef(null);
-  useEffect(()=>{if(canEdit&&state?.openCreate&&state?.createToken!==createToken.current){createToken.current=state?.createToken;openCreate();setClientView("cadastros");}},[canEdit,state?.openCreate,state?.createToken]);
+  useEffect(()=>{if(canEdit&&state?.openCreate&&state?.createToken!==createToken.current){createToken.current=state?.createToken;setEditingId(null);f.reset();setOpen(true);setClientView("cadastros");}},[canEdit,state?.openCreate,state?.createToken,f]);
   const openEdit = (client) => {
     setEditingId(client.id);
     f.setForm({kind: client.kind || "company", name: client.name || "", legal_name: client.legal_name || "", tax_id: client.tax_id || "", email: client.email || "", phone: client.phone || "", whatsapp: client.whatsapp || "", tags: normalizeClientTags(client.tags), notes: client.notes || "", address: {street:"",number:"",district:"",city:"",state:"",zip:"",country:"",...normalizeClientAddress(client.address)}, niche_data: client.niche_data || {}});
