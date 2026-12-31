@@ -62,3 +62,10 @@
 .dark [data-musi-layout] [data-musi-stage] article:hover{border-color:color-mix(in srgb,var(--stage-tone) 35%,transparent)!important}
 @media(min-width:761px){[data-musi-layout] [data-musi-kanban="crm"] [data-musi-stage]{flex:1 0 185px}[data-musi-layout] :is([data-musi-kanban="production"],[data-musi-kanban="support"]) [data-musi-stage]{flex:1 0 230px}}
 @media(max-width:760px){[data-musi-layout] [data-musi-kanban]{display:grid!important;grid-template-columns:minmax(0,1fr)!important;overflow:visible!important}[data-musi-layout] [data-musi-stage]{min-width:0!important;width:100%}}
+
+[data-musi-layout] .musi-module-overview-actions{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+[data-musi-layout] .atr-module-overview .atr-ops-kpis{margin-bottom:0!important}
+[data-musi-layout] .atr-module-overview .atr-evidence-kpi{min-height:82px!important;padding:10px!important}
+.dark [data-musi-layout] .atr-module-overview .atr-ops-paneltitle{margin-bottom:10px!important}
+.dark [data-musi-layout] .musi-module-overview-actions .atr-ops-link{border:1px solid var(--ref-line);border-radius:6px;padding:5px 8px;color:var(--ref-ink2)}
+@media(max-width:640px){[data-musi-layout] .atr-module-overview .atr-ops-paneltitle{align-items:flex-start}}

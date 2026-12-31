@@ -1,4 +1,6 @@
 import { Activity, ArrowDownRight, BarChart3, Layers3, ListChecks } from "lucide-react";
+import {useState} from "react";
+import {ActionDialog} from "@/features/google-actions/ActionDialog";
 import "./module-overview.css";
 
 const icons = [Layers3, Activity, ListChecks, BarChart3];
@@ -10,17 +12,18 @@ export function countRows(rows, predicate) {
 }
 
 export function ModuleOverview({ cards, loading = false, title = "Visão geral do módulo", description = "Resumo dos dados desta tela. Um traço indica que ainda não há dados confirmados.", actionLabel = "Abrir detalhes", target = "module-details", children }) {
+  const [detailsOpen,setDetailsOpen]=useState(false);
   return (
     <section className="atr-ops atr-module-overview" aria-label={title} aria-busy={loading || undefined} data-testid="module-overview">
       <header className="atr-ops-paneltitle">
         <div><span className="atr-evidence-eyebrow">Indicadores</span><h2>{title}</h2><small>{description}</small></div>
-        {target && <a className="atr-ops-link" href={"#" + target} onClick={(event) => {
+        <div className="musi-module-overview-actions">{children&&<button type="button" className="atr-ops-link" aria-haspopup="dialog" aria-expanded={detailsOpen} onClick={()=>setDetailsOpen(true)}>Ver análise <BarChart3 size={14} aria-hidden="true"/></button>}{target && <a className="atr-ops-link" href={"#" + target} onClick={(event) => {
           const section = document.getElementById(target);
           if (!section) return;
           event.preventDefault();
           section.focus({ preventScroll: true });
           section.scrollIntoView({ block: "start" });
-        }}>{actionLabel}<ArrowDownRight size={14} aria-hidden="true"/></a>}
+        }}>{actionLabel}<ArrowDownRight size={14} aria-hidden="true"/></a>}</div>
       </header>
       <div className="atr-ops-kpis" style={{"--overview-columns": Math.min(cards.length, 4)}}>
         {cards.map(([label, value, detail], index) => {
@@ -34,7 +37,7 @@ export function ModuleOverview({ cards, loading = false, title = "Visão geral d
           </article>;
         })}
       </div>
-      {children}
+      {detailsOpen&&<ActionDialog wide className="atr-indicator-dialog" title={title} description={description} onDismiss={()=>setDetailsOpen(false)}>{children}</ActionDialog>}
     </section>
   );
 }
