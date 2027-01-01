@@ -90,7 +90,7 @@ with sync_playwright() as pw:
     assert family in {'overview','commercial','operations','finance','marketing','intelligence','admin','portal'},(route,family)
     assert (route=='/app')==(family=='overview'),(route,family)
     assert p.locator('html').evaluate('(e)=>e.classList.contains("dark")'),(route,'dark theme')
-    assert p.locator('[data-musi-layout]').count()==1
+    assert p.locator('[data-musi-layout][data-musi-polish]').count()==1
     assert p.locator('[data-atr-linear]').evaluate('(e)=>getComputedStyle(e).getPropertyValue("--linear-canvas").trim()') .lower()=='#08090a',(route,'canvas token')
     assert p.locator('.app-page').evaluate('(e)=>getComputedStyle(e).getPropertyValue("--module-accent").trim()').startswith('#'),(route,'accent')
     assert p.locator('#workspace-navigation [aria-current="page"],#workspace-navigation [aria-current="location"]').count()<=1,(route,'duplicate selection')
@@ -176,11 +176,17 @@ with sync_playwright() as pw:
     p.get_by_role('button',name='Cliente QA B',exact=True).wait_for(timeout=20000)
     p.get_by_role('button',name='Cliente QA B',exact=True).click()
     assert 'qa-b@example.invalid' in p.get_by_role('complementary',name='Ficha do cliente').inner_text()
+    if width==1440:
+     assert p.locator('.musi-client-global-filters').bounding_box()['y']<p.get_by_test_id(marker).bounding_box()['y']
+     assert abs(p.locator('.musi-client-master-detail>section').bounding_box()['y']-p.locator('.musi-client-detail').bounding_box()['y'])<5
    elif route.endswith('crm'):
     funnel=p.get_by_test_id(marker)
     funnel.get_by_role('button',name='Contato 1').wait_for(timeout=20000)
     funnel.get_by_role('button',name='Contato 1').click()
     assert p.locator('[data-musi-kanban="crm"] [data-musi-stage]').count()==1
+    if width==1440:
+     assert p.locator('.musi-deal-card').bounding_box()['width']<360
+     assert p.locator('.musi-deal-head').count()==1
    elif route.endswith('atendimento'):
     p.get_by_role('button',name=re.compile('Chamado QA B')).wait_for(timeout=20000)
     p.get_by_role('button',name=re.compile('Chamado QA B')).click()
@@ -196,6 +202,12 @@ with sync_playwright() as pw:
    elif route.endswith('financeiro'):
     p.get_by_role('region',name='Composição por vencimento').wait_for(timeout=20000)
     assert p.locator('.musi-inline-analysis').count()==1
+    assert p.get_by_role('region',name='Resumo financeiro').count()==1
+    if width==1440:
+     left=p.get_by_role('region',name='Composição por vencimento').bounding_box()
+     right=p.get_by_role('region',name='Resumo financeiro').bounding_box()
+     assert left and right and abs(left['y']-right['y'])<6 and right['x']>left['x']
+     assert p.locator('#finance-ledger').bounding_box()['y']<1000
    assert p.locator('body').evaluate('(e)=>e.scrollWidth<=innerWidth+1'),(route,width)
    assert not errs,errs
    p.screenshot(path=str(out/f'musi-v2-{route.rsplit(chr(47),1)[-1]}-{width}.png'))

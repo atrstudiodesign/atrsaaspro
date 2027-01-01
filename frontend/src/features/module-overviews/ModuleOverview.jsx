@@ -1,4 +1,4 @@
-import { Activity, ArrowDownRight, BarChart3, Layers3, ListChecks } from "lucide-react";
+import { Activity, ArrowDownRight, BarChart3, Layers3, ListChecks, Clock3, CheckCircle2, CircleAlert } from "lucide-react";
 import {useState} from "react";
 import {ActionDialog} from "@/features/google-actions/ActionDialog";
 import "./module-overview.css";
@@ -14,9 +14,9 @@ export function countRows(rows, predicate) {
 export function ModuleOverview({ cards, loading = false, title = "Visão geral do módulo", description = "Resumo dos dados desta tela. Um traço indica que ainda não há dados confirmados.", actionLabel = "Abrir detalhes", target = "module-details", presentation = "cards", inlineAnalysis = false, children }) {
   const [detailsOpen,setDetailsOpen]=useState(false);
   return (
-    <section className="atr-ops atr-module-overview musi-module-metrics" data-musi-metric-layout={presentation} aria-label={title} aria-busy={loading || undefined} data-testid="module-overview">
-      <header className="atr-ops-paneltitle">
-        <div><h2>{title}</h2><small>{description}</small></div>
+    <section className="atr-ops atr-module-overview musi-module-metrics" data-musi-metric-layout={presentation} data-musi-metrics="true" aria-label={title} aria-busy={loading || undefined} data-testid="module-overview">
+      <header className="atr-ops-paneltitle musi-metric-toolbar">
+        <div className="musi-metric-context"><h2>{title==="Visão geral do módulo"?"Indicadores":title}</h2><small>{description}</small></div>
         <div className="musi-module-overview-actions">{children&&!inlineAnalysis&&<button type="button" className="atr-ops-link" aria-haspopup="dialog" aria-expanded={detailsOpen} onClick={()=>setDetailsOpen(true)}>Ver análise <BarChart3 size={14} aria-hidden="true"/></button>}{target && <a className="atr-ops-link" href={"#" + target} onClick={(event) => {
           const section = document.getElementById(target);
           if (!section) return;
@@ -30,10 +30,10 @@ export function ModuleOverview({ cards, loading = false, title = "Visão geral d
           const Icon = icons[index % icons.length];
           const displayValue = loading ? "…" : value ?? "—";
           const motionKey = typeof displayValue === "string" || typeof displayValue === "number" ? displayValue : undefined;
-          return <article className="atr-evidence-kpi" data-unavailable={value==null||loading} key={label}>
-            <div className="kpi-label"><span>{label}</span><span className="kpi-icon" aria-hidden="true"><Icon size={17}/></span></div>
+          return <article className="atr-evidence-kpi musi-kpi-card" data-unavailable={value==null||loading} key={label}>
+            <div className="kpi-label"><span className="kpi-icon" aria-hidden="true"><Icon size={13}/></span><span>{label}</span></div>
             <strong className="atr-motion-value" key={motionKey}>{displayValue}</strong>
-            <div className="kpi-detail">{loading?"Consultando registros…":value==null?"Dado não confirmado":detail||"Registros da tela · recorte atual"}</div>
+            <div className="kpi-detail">{loading?<><Clock3 size={11}/> Consultando</>:value==null?<><CircleAlert size={11}/> Não confirmado</>:detail||<><CheckCircle2 size={11}/> Recorte atual</>}</div>
           </article>;
         })}
       </div>
