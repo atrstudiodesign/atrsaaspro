@@ -23,7 +23,8 @@ role='owner';admin=True;scope=tenant;profile_id='3137dca3-ea84-4ef8-a78e-f839080
 writes=[]
 chart_fixture=False
 module_fixture=False
-fixture_today=datetime.now(timezone(timedelta(hours=-3))).date()
+fixture_now=datetime.now(timezone(timedelta(hours=-3)))
+fixture_today=fixture_now.date()
 fixture_start=(fixture_today-timedelta(days=30)).isoformat();fixture_end=(fixture_today-timedelta(days=1)).isoformat()
 fixture_days=[(fixture_today-timedelta(days=30-i)).isoformat() for i in range(30) if i!=14]
 fixture_ga=[{'date':day,'sessions':5+i%8,'views':11+i%12,'users':3+i%4} for i,day in enumerate(fixture_days)]
@@ -57,7 +58,7 @@ def mock(route):
   if mode=='targets':return route.fulfill(status=200,json={'target':{'ga4_property':'fixture-ga','gsc_property':'fixture-gsc'}})
   if mode=='diagnostics':return route.fulfill(status=200,json={'connected':True,'sources':{'analytics':{'ready':True},'search_console':{'ready':True}}})
   if mode=='history':
-   def snap(source,prop,days,keys):return {'source':source,'property_id':prop,'period_start':fixture_start,'period_end':fixture_end,'synced_at':datetime.now(timezone.utc).isoformat(),'metrics':{'status':'ok','daily':days,**{k:sum(r[k] for r in days) for k in keys}}}
+   def snap(source,prop,days,keys):return {'source':source,'property_id':prop,'period_start':fixture_start,'period_end':fixture_end,'synced_at':fixture_now.astimezone(timezone.utc).isoformat(),'metrics':{'status':'ok','daily':days,**{k:sum(r[k] for r in days) for k in keys}}}
    return route.fulfill(status=200,json={'history':[snap('analytics','fixture-ga',fixture_ga,['sessions','views']),snap('search_console','fixture-gsc',fixture_gsc,['clicks','impressions'])]})
  if u.path.endswith('/agency-access'):
   return route.fulfill(status=200 if admin else 403,json={'allowed':admin,'tenant_id':scope})
@@ -140,6 +141,8 @@ with sync_playwright() as pw:
  chart_fixture=True
  for width in (1440,390):
   c=context(width);p=c.new_page();errs=[];p.on('pageerror',lambda e:errs.append(str(e)))
+  # Keep the chart fixture and browser on the same Brasilia date, even at midnight.
+  p.clock.set_fixed_time(fixture_now)
   p.emulate_media(reduced_motion='reduce' if width==390 else 'no-preference')
   p.goto(base+'/app?secao=google');google=p.locator('.exec-google');google.wait_for(timeout=20000)
   ga=google.locator('article[aria-label="Google Analytics 4"]');gsc=google.locator('article[aria-label="Google Search Console"]')
