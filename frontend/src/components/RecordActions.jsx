@@ -1,4 +1,5 @@
-import { FileDown, Pencil, Printer, Share2, Trash2, PauseCircle, PlayCircle } from "lucide-react";
+import { FileDown, Pencil, Printer, Share2, Trash2, PauseCircle, PlayCircle, MoreHorizontal } from "lucide-react";
+import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator } from "@/components/ui/dropdown-menu";
 import { toast } from "sonner";
 import { printAtrDocument } from "@/lib/documents";
 
@@ -21,13 +22,19 @@ export default function RecordActions({title,text,onEdit,onDelete,onSuspend,onRe
   const runDocument=(autoPrint)=>{if(!document)return;try{printAtrDocument({...document,autoPrint});}catch(error){toast.error(error?.message||"Não foi possível abrir o documento timbrado.");}};
   const openPdf=()=>runDocument(false);
   const directPrint=()=>runDocument(true);
-  return <div className="flex flex-wrap justify-end gap-1.5">
+  const item=(label,icon,fn,id,danger=false)=> <DropdownMenuItem key={id} data-testid={`${testIdPrefix}-${id}`} onSelect={fn} className={danger?"text-destructive focus:text-destructive":""}>{icon}<span>{label}</span></DropdownMenuItem>;
+  return <div className="musi-record-actions flex items-center justify-end gap-1.5">
     {onEdit&&<Btn title="Alterar" onClick={onEdit} testId={`${testIdPrefix}-edit`}><Pencil size={13}/></Btn>}
-    {onSuspend&&!suspended&&<Btn title="Suspender" onClick={onSuspend} testId={`${testIdPrefix}-suspend`}><PauseCircle size={13}/></Btn>}
-    {onResume&&suspended&&<Btn title="Reativar" onClick={onResume} testId={`${testIdPrefix}-resume`}><PlayCircle size={13}/></Btn>}
-    <Btn title="Compartilhar" onClick={()=>sharePayload(title,text)} testId={`${testIdPrefix}-share`}><Share2 size={13}/></Btn>
-    {document&&<Btn title="Gerar PDF" onClick={openPdf} testId={`${testIdPrefix}-pdf`}><FileDown size={13}/></Btn>}
-    {document&&<Btn title="Imprimir PDF" onClick={directPrint} testId={`${testIdPrefix}-print`}><Printer size={13}/></Btn>}
-    {onDelete&&<Btn title="Excluir" onClick={onDelete} danger testId={`${testIdPrefix}-delete`}><Trash2 size={13}/></Btn>}
+    <DropdownMenu modal={false}>
+      <DropdownMenuTrigger asChild><button type="button" aria-label="Mais ações" title="Mais ações" data-testid={`${testIdPrefix}-more`} className="flex h-8 w-8 items-center justify-center rounded-md border border-border text-muted-foreground hover:text-primary"><MoreHorizontal size={15}/></button></DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="z-[80] min-w-[156px]">
+        {onSuspend&&!suspended&&item("Suspender",<PauseCircle size={14}/>,onSuspend,"suspend")}
+        {onResume&&suspended&&item("Reativar",<PlayCircle size={14}/>,onResume,"resume")}
+        {item("Compartilhar",<Share2 size={14}/>,()=>sharePayload(title,text),"share")}
+        {document&&item("Gerar PDF",<FileDown size={14}/>,openPdf,"pdf")}
+        {document&&item("Imprimir PDF",<Printer size={14}/>,directPrint,"print")}
+        {onDelete&&<><DropdownMenuSeparator/>{item("Excluir",<Trash2 size={14}/>,onDelete,"delete",true)}</>}
+      </DropdownMenuContent>
+    </DropdownMenu>
   </div>;
 }

@@ -1,4 +1,5 @@
 import ModuleDigest from "./ModuleDigest";
+import ReferenceHome from "@/features/premium-workspace/ReferenceHome";
 import ExecutiveDashboard from "@/features/premium-workspace/ExecutiveDashboard";
 import ExecutiveGoogleCharts from "./ExecutiveGoogleCharts";
 import AcquisitionCentral from "./AcquisitionCentral";
@@ -10,8 +11,9 @@ import { AnalyticsIndicators, AnalyticsSearch, AnalyticsSync } from "./Analytics
 import "./analytics.css";
 import "./dashboard-colorido.css";
 import { Suspense, lazy, useRef, useState } from "react";
-import { Link } from "react-router-dom";
-import { AlertTriangle, ArrowRight, CalendarDays, CheckCircle2, ClipboardList, FolderKanban, FileSignature, Wallet, LayoutDashboard, LayoutGrid, LoaderCircle, Plus, RefreshCw, Users, Wrench } from "lucide-react";
+import { Link, useLocation } from "react-router-dom";
+import {operationScreen} from "@/features/premium-workspace/individual-views.mjs";
+import { AlertTriangle, ArrowRight, CalendarDays, CheckCircle2, ClipboardList, FolderKanban, FileSignature, Wallet, LoaderCircle, Plus, RefreshCw, Users, Wrench } from "lucide-react";
 import { http, requestError } from "@/lib/api";
 import { useAuth } from "@/context/AuthContext";
 import { matchesLedger, moveDay, spToday } from "@/features/finance-overview/model.mjs";
@@ -94,13 +96,13 @@ function TaskDialog({onClose,onSave}) {
 }
 export default function OperationsDashboard(){
   const {user,accessToken}=useAuth();
+  const location=useLocation();
   const {sources,secondary,liveMode,lastOperationalAt,allowed,taskCreate,marketing,reload,refreshOperational}=useOperations(user,accessToken);
   const [asset,setAsset]=useState("studio");
   const [days,setDays]=useState(30),[queueFilter,setQueueFilter]=useState("open"),[activityFilter,setActivityFilter]=useState("all"),[newTask,setNewTask]=useState(false),[googleOpen,setGoogleOpen]=useState(false);
   const [metricKey,setMetricKey]=useState("conversions");
   const [chartView,setChartView]=useState("line");
   const [attentionKey,setAttentionKey]=useState(null);
-  const [appsOpen,setAppsOpen]=useState(false);
   const period=periodDays(days);
   const tenant=user?.tenant_id||user?.tenant?.id;
   const isAtr=ownAcquisitionContext(user);
@@ -186,85 +188,50 @@ export default function OperationsDashboard(){
   );
   const liveLabel={live:"Operação em tempo real",fallback:"Atualização automática · 30 s",offline:"Sem conexão",initial:"Conectando…"}[liveMode];
   const periodControls=<div className="atr-ops-period"><label><CalendarDays size={16}/><select aria-label="Período das métricas" value={days} onChange={e=>setDays(Number(e.target.value))}>{[7,14,30].map(d=><option key={d} value={d}>Últimos {d} dias completos</option>)}</select></label><time>{periodLabel(period)} · Brasília</time><button type="button" onClick={reload} aria-label="Atualizar dados da conta Google"><RefreshCw size={14}/></button></div>;
-  const overview = [
-    { key:"clients", label:"Clientes", icon:Users, count:clients.length },
-    { key:"projects", label:"Projetos cadastrados", icon:FolderKanban, count:projects.length },
-    { key:"tasks", label:"Tarefas abertas", icon:ClipboardList, count:open.length },
-    { key:"proposals", label:"Propostas aguardando aprovação", icon:FileSignature, count:attention.find(group=>group.key==="proposals")?.rows.length, permit:"crm.read" },
-    { key:"finance", label:"Recebíveis em atraso", icon:Wallet, count:attention.find(group=>group.key==="finance")?.rows.length },
-  ].filter(({key,permit}) => allowed(permit || key + ".read"));
   const [analyticsOpen,setAnalyticsOpen]=useState(false);
-  const [trackingOpen,setTrackingOpen]=useState(false),[categoriesOpen,setCategoriesOpen]=useState(false);
-  return <div className="atr-ops atr-analytics" data-testid="operations-dashboard">
-    <ExecutiveDashboard sources={sources} period={period} periodLabel={periodLabel(period)} days={days} setDays={setDays} reload={reload} googlePanel={marketing?<ExecutiveGoogleCharts analytics={ga4} search={search} period={period} loading={!secondary||!sources.history||!sources.targets}/>:null}/>
-    <div className="atr-ops-command">
-      {liveLabel && (
-        <div className="atr-ops-live" data-live-mode={liveMode}>
-          <span aria-hidden="true" />
-          <div role="status">{liveLabel}</div>
-          {lastOperationalAt && <time title="Última consulta bem-sucedida dos dados operacionais" dateTime={lastOperationalAt}>· {collectedLabel(lastOperationalAt)}</time>}
-        </div>
-      )}
-      <div className="atr-ops-actions">
-        <button className="atr-ops-command-link" type="button" onClick={() => setAppsOpen(true)}><LayoutGrid size={15} aria-hidden="true" /> Aplicativos</button>
-        <Link className="atr-ops-command-link" to="/app?painel=gestao"><LayoutDashboard size={15} aria-hidden="true" /> Visão de gestão</Link>
-        {marketing && <button className="atr-ops-command-link" type="button" aria-haspopup="dialog" onClick={()=>setAnalyticsOpen(true)}>Métricas da conta Google</button>}
-        <button className="atr-ops-command-link" type="button" aria-haspopup="dialog" onClick={()=>setTrackingOpen(true)}>Acompanhamento</button>
-        {taskCreate && <button type="button" className="atr-ops-new" onClick={() => setNewTask(true)}><Plus size={15} aria-hidden="true" /> Nova tarefa</button>}
-      </div>
-    </div>
-    <ModuleDigest user={user} sources={sources} allowed={allowed} today={today} days={days} ads={ads} feeds={feeds} synchronized={synchronized} overview={<>
-    <section className="atr-dashboard-summary" aria-labelledby="atr-dashboard-summary-heading">
-      <h2 id="atr-dashboard-summary-heading">Resumo da operação</h2>
-      {overview.length > 0 && <div className="atr-dashboard-totals">
-        {overview.map(({key, icon:Icon, label, count}) => <Box key={key} className="atr-dashboard-total" aria-label={label}>
-          <Icon size={16} aria-hidden="true" />
-          <div><span>{label}</span><strong>{sources[key]?.state === "ready" ? amount(count) : "—"}</strong>
-          {sourceProblem(sources[key]) && <small>{sourceProblem(sources[key])}</small>}</div>
-        </Box>)}
-      </div>}
-    </section>
-    <DashboardLauncher />
-    {marketing && <Box id="central-aquisicao" tabIndex={-1} aria-label="Contexto dos indicadores">
-      <header className="flex flex-wrap items-center justify-between gap-3">
-        <div><h2 className="font-display text-lg font-semibold">Contexto de aquisição</h2><p className="text-xs text-muted-foreground">O resumo operacional acima é da empresa ativa. Os indicadores abaixo têm fonte e escopo próprios.</p></div>
-        {isAtr?<label className="text-xs font-medium">Ativo <select className="ml-2 rounded-md border border-border bg-background p-2 text-sm" aria-label="Ativo dos indicadores" value={scope} onChange={e=>setAsset(e.target.value)}>{acquisitionAssets.filter(([key])=>key!=="client"||allowed("clients.read")).map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label>:<span className="text-sm font-semibold">{user?.tenant?.name||user?.tenant_name||"Empresa ativa"} · Conta Google</span>}
-      </header>
-      {scope!=="os"&&periodControls}
-      {googleScope&&<p className="mt-2 text-xs text-muted-foreground">Escopo: conta e propriedades configuradas para a empresa ativa. Search Console de domínio inclui subdomínios; Ads é a conta inteira. Esses totais não são atribuídos a um site, produto ou cliente, nem somados às abas de ativos.</p>}
-    </Box>}
-    {marketing && isAtr && ["studio","os","saas","adega","bella"].includes(scope) && <LiveVisitors key={tenant+":"+user?.id+":"+scope} asset={scope} tenant={tenant}/>}
-    {marketing && ["studio","os"].includes(scope) && <AcquisitionCentral asset={scope} period={period}/>}
-    {marketing && ["saas","adega","bella","client"].includes(scope) && <AssetDetails key={tenant+":"+user?.id+":"+scope} tenant={tenant} asset={scope} clients={allowed("clients.read")?clients:[]} clientState={sources.clients?.state} period={period}/>}
-    {marketing && googleScope && <div className="min-w-0">
-      <Box className="atr-marketing-panel"><h2>Marketing · conta Google</h2><small>Indicadores das propriedades vinculadas, sem atribuição por ativo.</small><AnalyticsIndicators analytics={ga4} ads={ads} search={search}/></Box>
-    </div>}
-    <div className="atr-dashboard-actions-grid">
-    <section className="atr-quick-access atr-ops-box" aria-label="Acessos rápidos">
-      <h2>Acessos rápidos</h2><small>Principais ações do dia a dia</small>
-      <div className="atr-quick-access-grid">
-        {allowed("crm.read") && <Link to="/app/propostas"><FileSignature size={22}/><span>Propostas</span></Link>}
-        {allowed("clients.read") && <Link to="/app/clientes"><Users size={22}/><span>Clientes</span></Link>}
-        {taskCreate && <button type="button" onClick={()=>setNewTask(true)}><ClipboardList size={22}/><span>Nova tarefa</span></button>}
-        {allowed("finance.read") && <Link to="/app/financeiro"><Wallet size={22}/><span>Financeiro</span></Link>}
-      </div>
-    </section>
-      <Box>
-        <header className="atr-ops-paneltitle"><h2>O que precisa de atenção agora</h2>{attention.length>0&&<button type="button" className="atr-ops-command-link" aria-haspopup="dialog" onClick={()=>setCategoriesOpen(true)}>Ver por categoria</button>}</header>
-        {attentionRows.slice(0,5).map(renderAttentionRow)}
-        {!attentionRows.length && <p className="atr-ops-blank">{attention.some(item => !sources[item.key]) ? "Consultando pendências…" : attention.some(item => sources[item.key]?.state !== "ready") ? "Nenhuma pendência nas fontes confirmadas." : "Nenhuma pendência neste momento."}</p>}
-      </Box>
-    </div>
-    {marketing && googleScope && <section className="atr-google-overview" aria-labelledby="atr-google-overview-title">
-      <header><div><h2 id="atr-google-overview-title">Demais fontes da conta Google</h2><small>Analytics 4 e Search Console estão nos gráficos do topo. Ads e Perfil da Empresa permanecem aqui.</small></div></header>
+  const [categoriesOpen,setCategoriesOpen]=useState(false);
+const selectedView=operationScreen(location.search,location.hash,marketing,isAtr);
+  const isOverview=selectedView==="geral";
+  const viewNames={geral:"Dashboard",desempenho:"Desempenho executivo",google:"Google Analytics & Search Console",aquisicao:"Central de aquisição",visitantes:"Visitantes ao vivo",pendencias:"Pendências",acompanhamento:"Acompanhamento",aplicativos:"Aplicativos",areas:"Resumo por área"};
+  const views=[["geral","Visão geral","/app"],["desempenho","Desempenho","/app?secao=desempenho"],...(marketing?[["google","Google","/app?secao=google"],["aquisicao","Aquisição","/app#central-aquisicao"],...(isAtr?[["visitantes","Visitantes ao vivo","/app?secao=visitantes"]]:[])]:[]),["pendencias","Pendências","/app?secao=pendencias"],["acompanhamento","Acompanhamento","/app?secao=acompanhamento"],["aplicativos","Aplicativos","/app?secao=aplicativos"],["areas","Resumo por área","/app?secao=areas"]];
+  return <div className="atr-ops atr-analytics atr-individual-workspace" data-testid="operations-dashboard" data-operation-screen={selectedView}>
+    <nav className="atr-local-views" aria-label="Visões do dashboard">{views.map(([id,label,to])=><Link key={id} to={to} aria-current={selectedView===id?"page":undefined}>{label}</Link>)}</nav>
+    {isOverview&&<ReferenceHome user={user} sources={sources} today={today} days={days} setDays={setDays} reload={reload} allowed={allowed} lastOperationalAt={lastOperationalAt}/>}
+    {!isOverview&&<header className="atr-individual-heading"><div><h1>{viewNames[selectedView]}</h1><p>Empresa ativa · informações desta tela</p></div><button type="button" onClick={reload} className="atr-ops-command-link"><RefreshCw size={14}/> Atualizar</button></header>}
+    {isOverview&&<div className="atr-ref-actions"><Link to="/app?painel=gestao" className="atr-ops-link">Visão de gestão</Link>{taskCreate&&<button type="button" className="atr-ops-new" onClick={()=>setNewTask(true)}><Plus size={15}/> Nova tarefa</button>}</div>}
+    {selectedView==="desempenho"&&<ExecutiveDashboard sources={sources} period={period} periodLabel={periodLabel(period)} days={days} setDays={setDays} reload={reload}/>}
+    {selectedView==="google"&&marketing&&<>{periodControls}<div className="atr-executive atr-executive-google"><ExecutiveGoogleCharts analytics={ga4} search={search} period={period} loading={!secondary||!sources.history||!sources.targets}/></div>{marketing && <section className="atr-google-overview" aria-labelledby="atr-google-overview-title">
+      <header><div><h2 id="atr-google-overview-title">Demais fontes da conta Google</h2><small>Ads e Perfil da Empresa · fontes vinculadas à empresa ativa.</small></div></header>
       <div className="atr-google-overview-grid">{[ads,business].filter(Boolean).map(feed=><Box key={feed.id} className="atr-google-card">
         <header><ProviderMark provider={feed}/><div><h2>{feed.name}</h2><small>{feed.status[0]}</small></div></header><SourceStamp feed={feed}/>
         <div className="atr-google-card-stats">{feed.stats.slice(0,2).map(([key,label])=><div key={key}><small>{label}</small><strong>{amount(feed.metric?.[key],key==="cost"?feed.metric?.currency:undefined)}</strong></div>)}</div>
         <Suspense fallback={<div className="atr-ops-chart"/>}>{feed.metric?.daily?.length ? <Charts daily={feed.metric.daily} series={feed.stats.slice(0,2).map(([key,name],i)=>({key,name,color:i?"#fd8a12":"#6924f5",currency:key==="cost"?feed.metric.currency:null}))}/> : <div className="atr-ops-plot-empty">{feed.status[0]==="Sincronizado"?"Sem série diária no período":feed.status[0]}</div>}</Suspense>
         <ButtonLink to={feed.link}>Abrir {feed.name}</ButtonLink>
       </Box>)}</div>
-    </section>}
-    </>} />
+    </section>}<button className="atr-ops-command-link" type="button" onClick={()=>setAnalyticsOpen(true)}>Análise detalhada e estado das conexões</button></>}
+    {selectedView==="aquisicao"&&marketing&&<>{marketing && <Box id="central-aquisicao" tabIndex={-1} aria-label="Contexto dos indicadores">
+      <header className="flex flex-wrap items-center justify-between gap-3">
+        <div><h2 className="font-display text-lg font-semibold">Contexto de aquisição</h2><p className="text-xs text-muted-foreground">Os indicadores desta tela têm fonte e escopo próprios, separados dos dados internos da empresa.</p></div>
+        {isAtr?<label className="text-xs font-medium">Ativo <select className="ml-2 rounded-md border border-border bg-background p-2 text-sm" aria-label="Ativo dos indicadores" value={scope} onChange={e=>setAsset(e.target.value)}>{acquisitionAssets.filter(([key])=>key!=="client"||allowed("clients.read")).map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label>:<span className="text-sm font-semibold">{user?.tenant?.name||user?.tenant_name||"Empresa ativa"} · Conta Google</span>}
+      </header>
+      {scope!=="os"&&periodControls}
+      {googleScope&&<p className="mt-2 text-xs text-muted-foreground">Escopo: conta e propriedades configuradas para a empresa ativa. Search Console de domínio inclui subdomínios; Ads é a conta inteira. Esses totais não são atribuídos a um site, produto ou cliente, nem somados às abas de ativos.</p>}
+    </Box>}{marketing && ["studio","os"].includes(scope) && <AcquisitionCentral asset={scope} period={period}/>}
+    {marketing && ["saas","adega","bella","client"].includes(scope) && <AssetDetails key={tenant+":"+user?.id+":"+scope} tenant={tenant} asset={scope} clients={allowed("clients.read")?clients:[]} clientState={sources.clients?.state} period={period}/>}
+    {marketing && googleScope && <div className="min-w-0">
+      <Box className="atr-marketing-panel"><h2>Marketing · conta Google</h2><small>Indicadores das propriedades vinculadas, sem atribuição por ativo.</small><AnalyticsIndicators analytics={ga4} ads={ads} search={search}/></Box>
+    </div>}</>}
+    {selectedView==="visitantes"&&marketing&&isAtr&&<><Box><label className="text-xs font-medium">Ativo monitorado <select aria-label="Ativo dos indicadores" className="ml-2 rounded-md border border-border bg-background p-2" value={["studio","os","saas","adega","bella"].includes(scope)?scope:"studio"} onChange={e=>setAsset(e.target.value)}>{acquisitionAssets.filter(([key])=>["studio","os","saas","adega","bella"].includes(key)).map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label></Box><LiveVisitors key={tenant+":"+user?.id+":"+scope} asset={["studio","os","saas","adega","bella"].includes(scope)?scope:"studio"} tenant={tenant}/></>}
+    {selectedView==="pendencias"&&<><div className="atr-dashboard-actions-grid">
+
+      <Box>
+        <header className="atr-ops-paneltitle"><h2>O que precisa de atenção agora</h2>{attention.length>0&&<button type="button" className="atr-ops-command-link" aria-haspopup="dialog" onClick={()=>setCategoriesOpen(true)}>Ver por categoria</button>}</header>
+        {attentionRows.slice(0,5).map(renderAttentionRow)}
+        {!attentionRows.length && <p className="atr-ops-blank">{attention.some(item => !sources[item.key]) ? "Consultando pendências…" : attention.some(item => sources[item.key]?.state !== "ready") ? "Nenhuma pendência nas fontes confirmadas." : "Nenhuma pendência neste momento."}</p>}
+      </Box>
+    </div></>}
+    {selectedView==="aplicativos"&&<DashboardLauncher/>}
+    {selectedView==="areas"&&<ModuleDigest user={user} sources={sources} allowed={allowed} today={today} days={days} ads={ads} feeds={feeds} synchronized={synchronized} overview={<p>Selecione uma área acima para consultar seus indicadores.</p>}/>}
     {categoriesOpen && <ActionDialog wide title="Pendências por categoria" onDismiss={()=>setCategoriesOpen(false)}>
     <div className="atr-ops atr-operator-window">
     <section className="atr-ops-kpis" aria-label="O que precisa de atenção">
@@ -312,12 +279,12 @@ export default function OperationsDashboard(){
       {marketing&&<div className="atr-ops-providers">{feeds.map(p=><Box key={p.id}><header><ProviderMark provider={p}/><div><h2>{p.name}</h2><small>{p.caption}</small></div></header><div className="atr-ops-metrics">{p.stats.map(([key,label])=><div key={key}><strong>{key==="cost"?amount(p.metric?.cost,p.metric?.currency):clicks(p.metric?.[key])}</strong><small>{label}</small></div>)}{p.id==="analytics"&&<div className="atr-ops-visitors"><strong>{amount(ga4Visitors.mean)}</strong><small>Visitantes ativos por dia{ga4Visitors.days?" · média dos dias com dados":""}</small></div>}</div><SourceStamp feed={p}/>{p.id==="business_profile"&&p.metric?.daily?.length>0&&<small className="atr-ops-blank">Dias com dados no filtro: {p.metric.daily.length} · até {p.metric.daily.at(-1).date.split("-").reverse().join("/")}</small>}<Suspense fallback={<div className="atr-ops-spark"/>}>{secondary&&p.metric?.daily?.length?<Charts compact daily={p.metric.daily} series={p.stats.slice(0,2).map(([key,name],i)=>({key,name,color:i?"#8ea3fb":p.tone,currency:key==="cost"?p.metric.currency:null}))}/>:<div className="atr-ops-plot-empty">{p.status[0]==="Sincronizado"?"Sem série diária no período":p.status[0]}</div>}</Suspense>{(p.id==="business_profile"||(p.id==="ads"&&!target?.ads_customer_id))?<button type="button" className="atr-ops-link" onClick={()=>setGoogleOpen(true)}>{p.id==="ads"?"Conectar Google Ads":p.action}<ArrowRight size={15}/></button>:<ButtonLink to={p.link}>{p.action}</ButtonLink>}</Box>)}</div>}
     </details>}
     </div></ActionDialog>}
-    {appsOpen && <ActionDialog wide title="Aplicativos" onDismiss={() => setAppsOpen(false)}><DashboardLauncher hideHeading /></ActionDialog>}
+
     {selectedAttention && <ActionDialog wide title={selectedAttention.label} onDismiss={() => setAttentionKey(null)}>
       {attentionRows.filter(row => row.category === selectedAttention.label).map(renderAttentionRow)}
       {!selectedAttention.rows.length && <p className="atr-ops-blank">{sourceProblem(sources[selectedAttention.key]) || (sources[selectedAttention.key]?.state === "ready" ? "Nenhum item nesta lista." : "Consultando pendências…")}</p>}
     </ActionDialog>}
-    {trackingOpen && <ActionDialog wide title="Acompanhamento" onDismiss={()=>setTrackingOpen(false)}>
+    {selectedView==="acompanhamento"&&<section className="atr-individual-screen" aria-label="Acompanhamento operacional">
     <div className="atr-ops atr-operator-window">
     <div className="atr-ops-content" data-client-panel={allowed("clients.read")}>
       {allowed("clients.read")&&<div className="atr-ops-column">
@@ -327,8 +294,8 @@ export default function OperationsDashboard(){
       <Box><header className="atr-ops-paneltitle"><h2>Atividades Recentes</h2><select aria-label="Filtrar atividades" value={activityFilter} onChange={e=>setActivityFilter(e.target.value)}><option value="all">Todas</option><option value="tasks">Tarefas</option><option value="google">Google</option></select></header><div className="atr-ops-list">{activities.slice(0,5).map(x=><Link key={x.kind+x.id} to={x.to}><span><CheckCircle2 size={17}/></span><div><b>{x.title}</b><small>{x.detail}</small></div><time dateTime={x.when}>{collectedLabel(x.when)}</time></Link>)}{!activities.length&&<p className="atr-ops-blank">Nenhum registro disponível no período.</p>}</div>{allowed("tasks.read")&&<ButtonLink to="/app/tarefas">Ver atividades de tarefas</ButtonLink>}</Box>
     </aside></div>
       {allowed("tasks.read")&&<Box><header className="atr-ops-paneltitle"><h2>Fila de Manutenções</h2><select aria-label="Filtrar manutenções" value={queueFilter} onChange={e=>setQueueFilter(e.target.value)}><option value="open">Abertas</option><option value="high">Prioritárias</option><option value="done">Concluídas</option></select></header><div className="atr-ops-list">{queue.slice(0,5).map(t=><Link key={t.id} to="/app/tarefas" state={{dashboardSearch:t.title}}><span><Wrench size={16}/></span><div><b>{t.title}</b><small>{projectLabel(t.project_id)||t.assignee||"Sem responsável"}</small></div><em data-priority={t.priority}>{({alta:"Alta",media:"Média",baixa:"Baixa",urgente:"Urgente"})[t.priority]||"—"}</em><time dateTime={t.due_date}>{t.due_date?t.due_date.slice(5).split("-").reverse().join("/"):"—"}</time></Link>)}{!queue.length&&<p className="atr-ops-blank">{sourceProblem(sources.tasks)||"Nenhuma tarefa para este filtro."}</p>}</div><ButtonLink to="/app/tarefas">Ver todas as manutenções</ButtonLink></Box>}
-    </div></ActionDialog>}
-    {googleOpen&&<ActionDialog wide title="Gerenciar conexões Google" description="Acesse as configurações da empresa ativa sem sair do Dashboard." onDismiss={()=>setGoogleOpen(false)}><Link to="/app/conta-google" className="atr-google-full-link">Abrir página completa da Conta Google</Link><Suspense fallback={<p role="status">Carregando configurações…</p>}><GoogleConnections embedded onUpdated={reload}/></Suspense></ActionDialog>}
+    </div></section>}
+        {googleOpen&&<ActionDialog wide title="Gerenciar conexões Google" description="Acesse as configurações da empresa ativa sem sair do Dashboard." onDismiss={()=>setGoogleOpen(false)}><Link to="/app/conta-google" className="atr-google-full-link">Abrir página completa da Conta Google</Link><Suspense fallback={<p role="status">Carregando configurações…</p>}><GoogleConnections embedded onUpdated={reload}/></Suspense></ActionDialog>}
     {newTask&&<TaskDialog onClose={()=>setNewTask(false)} onSave={()=>refreshOperational(["tasks"])}/>}
   </div>;
 }

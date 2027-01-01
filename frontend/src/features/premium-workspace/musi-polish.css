@@ -1,0 +1,172 @@
+/* Músi composition tokens. Match the original mockup's compact visual hierarchy.
+   Authenticated workspace only. Printed and public content are not affected. */
+[data-musi-polish] .app-page{
+ --musi-card-bg:hsl(var(--card));--musi-card-raised:hsl(var(--secondary));--musi-card-stroke:hsl(var(--border));
+ --musi-card-text:hsl(var(--foreground));--musi-card-muted:hsl(var(--muted-foreground));--musi-focus:var(--linear-module-tone,#2dd4bf);
+ --musi-radius:8px;--musi-gap:10px;
+}
+.dark [data-musi-polish] .app-page{--musi-card-bg:#111214;--musi-card-raised:#17191c;--musi-card-stroke:rgba(255,255,255,.075);--musi-card-text:#e9ebf0;--musi-card-muted:#9196a1}
+[data-musi-polish] .app-page[data-module-family] :is(.musi-panel,.atr-ops-box,.atr-evidence-panel,.ref-card,.social-studio-surface,.project-directory-metric){
+ border-radius:var(--musi-radius)!important;box-shadow:none!important;min-width:0;
+}
+.dark [data-musi-polish][data-musi-layout].auma-system .app-page[data-module-family] :is(.musi-panel,.atr-ops-box,.atr-evidence-panel,.ref-card,.social-studio-surface,.project-directory-metric){
+ background:var(--musi-card-bg)!important;border:1px solid var(--musi-card-stroke)!important
+}
+/* Avoid the legacy outer dashboard shell around an already complete set of cards. */
+.dark [data-musi-polish][data-musi-layout].auma-system .app-page[data-module-family] .musi-module-metrics{
+ background:transparent!important;border:0!important;box-shadow:none!important;padding:0!important;margin:0!important
+}
+[data-musi-polish].auma-system .app-page[data-module-family]:not([data-module-family=overview]) > :is(.rise,.space-y-5,.space-y-3,.social-studio-motion,.atr-site-diagnostic){gap:10px!important}
+[data-musi-polish][data-musi-layout].auma-system .app-page[data-module-family]:not([data-module-family=overview]) > :is(.rise,.space-y-5,.space-y-3,.social-studio-motion,.atr-site-diagnostic)>*{margin-top:0!important;margin-bottom:0!important}
+[data-musi-polish] .app-main .app-page[data-module-family]:not([data-module-family=overview]) :is(.auma-page-heading,.atr-reference-heading,.project-directory-intro){padding:9px 0 8px!important}
+[data-musi-polish] .app-main .app-page[data-module-family]:not([data-module-family=overview]) :is(.auma-page-heading,.atr-reference-heading) p{margin-top:4px!important}
+[data-musi-polish] .musi-metric-toolbar{display:flex!important;align-items:center!important;justify-content:space-between!important;margin:0!important;min-height:25px!important;gap:10px!important}
+.dark [data-musi-polish][data-musi-layout] .musi-module-metrics .musi-metric-toolbar{margin:0!important}
+[data-musi-polish] .musi-metric-context{display:flex;align-items:baseline;gap:9px;min-width:0;flex-wrap:wrap}
+[data-musi-polish] .musi-metric-context h2{font-size:12px!important;font-weight:600!important;white-space:nowrap}
+[data-musi-polish] .musi-metric-context small{font-size:11px!important;line-height:1.35;color:var(--musi-card-muted)!important}
+[data-musi-polish] .musi-module-overview-actions .atr-ops-link{border:0!important;min-height:26px;padding:3px 6px!important;color:var(--musi-focus)!important;font-size:11px!important;gap:4px}
+[data-musi-polish] .musi-module-metrics .atr-ops-kpis{gap:10px!important;margin:0!important}
+/* Exactly one color for the module. Red and amber denote status, never decorative noise. */
+[data-musi-polish][data-musi-layout] .app-page[data-module-family] .atr-evidence-kpi{
+ --metric-tone:var(--musi-focus)!important;--kpi-tone:var(--musi-focus)!important;display:flex!important;flex-direction:column;align-items:flex-start;gap:5px!important;position:relative;overflow:hidden;
+ min-height:94px!important;border-radius:8px!important;padding:11px 13px!important;border:1px solid var(--musi-card-stroke)!important;background:var(--musi-card-bg)!important;box-shadow:none!important
+}
+.dark [data-musi-polish][data-musi-layout].auma-system .app-page[data-module-family] .atr-evidence-kpi{
+ border:1px solid var(--musi-card-stroke)!important;background:linear-gradient(125deg,color-mix(in srgb,var(--musi-focus) 3%,var(--musi-card-bg)),var(--musi-card-bg) 65%)!important
+}
+[data-musi-polish][data-musi-layout] .app-page[data-module-family] .atr-evidence-kpi::after{display:none!important}
+[data-musi-polish] .atr-evidence-kpi .kpi-label{display:flex!important;align-items:center!important;justify-content:flex-start!important;gap:7px!important;color:var(--musi-card-muted)!important;font-weight:500!important;font-size:11.5px!important;width:100%;line-height:1.35}
+[data-musi-polish] .atr-evidence-kpi .kpi-icon{order:-1;display:grid!important;place-items:center;width:21px!important;height:21px!important;min-width:21px!important;border-radius:5px!important;background:color-mix(in srgb,var(--musi-focus) 12%,transparent)!important;color:var(--musi-focus)!important;border:1px solid color-mix(in srgb,var(--musi-focus) 25%,transparent)!important}
+[data-musi-polish] .atr-evidence-kpi .kpi-icon svg{width:13px;height:13px}
+[data-musi-polish][data-musi-layout] .app-page[data-module-family] .atr-evidence-kpi strong{font-size:clamp(19px,1.8vw,24px)!important;line-height:1.17!important;font-weight:650!important;letter-spacing:-.025em;margin:0!important;color:var(--musi-card-text)!important;overflow-wrap:anywhere}
+[data-musi-polish] .atr-evidence-kpi .kpi-detail{display:flex;align-items:center;gap:5px;line-height:1.25;font-size:11px!important;color:var(--musi-card-muted)!important;max-width:100%}
+[data-musi-polish] .atr-evidence-kpi .kpi-detail svg{color:var(--musi-focus);flex:none}
+[data-musi-polish] .atr-evidence-kpi[data-unavailable=true] .kpi-detail svg{color:var(--musi-card-muted)}
+[data-musi-polish][data-musi-layout] [data-musi-metric-layout=strip] .atr-ops-kpis{gap:0!important;background:var(--musi-card-bg)!important;border:1px solid var(--musi-card-stroke)!important;border-radius:8px!important}
+.dark [data-musi-polish][data-musi-layout].auma-system .app-page[data-module-family] [data-musi-metric-layout=strip] .atr-evidence-kpi{background:transparent!important;border:0!important;border-right:1px solid var(--musi-card-stroke)!important;border-radius:0!important;min-height:78px!important}
+[data-musi-polish] .app-page[data-module-family] :is(.musi-panel,.atr-ops-box,.ref-card,.atr-evidence-panel){padding:13px!important}
+[data-musi-polish] .app-page[data-module-family] :is(.musi-panel>header,.ref-card>header,.atr-evidence-panel-heading){gap:8px!important;margin-bottom:10px!important;min-height:0!important}
+[data-musi-polish] .app-page[data-module-family] :is(.musi-panel>header h2,.atr-evidence-panel-heading h3,.ref-card h2){font-size:13px!important;font-weight:650!important;letter-spacing:-.012em}
+[data-musi-polish] .app-page[data-module-family] :is(.musi-panel>header p,.atr-evidence-panel-heading p,.ref-card small){font-size:11px!important;line-height:1.4;color:var(--musi-card-muted)!important}
+[data-musi-polish] .atr-evidence-panel-heading .atr-evidence-eyebrow{display:none}
+[data-musi-polish] .atr-evidence-panel .musi-chart-body{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(120px,.9fr);align-items:center;gap:12px;min-width:0}
+[data-musi-polish] .musi-chart-body .atr-evidence-plot{min-width:0;height:146px!important;min-height:146px!important}
+[data-musi-polish] .musi-chart-body .atr-evidence-ranking{margin:0!important;min-width:0}
+[data-musi-polish] .musi-chart-body .atr-evidence-ranking .atr-evidence-eyebrow{font-size:10px!important;letter-spacing:.045em!important}
+[data-musi-polish] .musi-chart-body .atr-evidence-ranking li{padding:5px 0!important;font-size:11px!important;line-height:1.2}
+[data-musi-polish] .musi-chart-body .atr-evidence-ranking ol{max-height:150px;overflow:auto}
+[data-musi-polish] .musi-chart-body .atr-evidence-empty:only-child{grid-column:1/-1}
+[data-musi-polish] .musi-chart-body .atr-evidence-empty{min-height:100px!important;padding:10px!important}
+[data-musi-polish] .atr-evidence-panel .atr-evidence-footnote{font-size:10px!important;padding-top:7px!important;margin-top:9px!important}
+[data-musi-polish] .musi-tiles{gap:8px!important}
+[data-musi-polish] .musi-tiles>a{min-height:58px!important;border-radius:8px!important;padding:8px 10px!important}
+[data-musi-polish] .ref-card .ref-empty{min-height:60px!important}
+/* Master-detail: search once, then keep the record list readable and the selected record clear. */
+[data-musi-polish] .atr-clients-single-view{display:flex!important;flex-direction:column!important;gap:10px!important}
+.dark [data-musi-polish][data-musi-layout] .app-page[data-musi-screen=clientes] .musi-client-global-filters{
+ border:1px solid var(--musi-card-stroke)!important;background:var(--musi-card-bg)!important;padding:9px 12px!important;
+ grid-template-columns:minmax(170px,1.6fr) repeat(3,minmax(95px,1fr)) auto!important;gap:9px!important
+}
+[data-musi-polish] .musi-client-master-detail{grid-template-columns:minmax(0,1.65fr) minmax(240px,.95fr)}
+[data-musi-polish] .musi-client-master-detail>section>header{margin-bottom:10px!important}
+[data-musi-polish] .musi-client-master-detail .linear-client-table tbody tr[data-selected=true]{background:color-mix(in srgb,var(--musi-focus) 6%,var(--musi-card-bg));box-shadow:inset 2px 0 var(--musi-focus)}
+[data-musi-polish] .linear-client-table tbody td{padding:8px 8px!important;font-size:12px!important}
+[data-musi-polish] .linear-client-table thead th{font-size:10px!important;padding:7px 8px!important;letter-spacing:.03em!important}
+[data-musi-polish] .musi-client-detail .musi-detail-facts>div{background:var(--musi-card-raised);border:1px solid var(--musi-card-stroke);padding:9px!important}
+[data-musi-polish] .musi-client-detail .musi-avatar{width:42px;height:42px;font-size:14px}
+[data-musi-polish] .musi-client-detail .musi-person{margin:12px 0}
+[data-musi-polish] .musi-segments{padding:10px 13px!important}
+[data-musi-polish] .musi-segments>header{margin-bottom:7px!important}
+/* Pipeline: one compact stage control, a real board, no decorative fake progress. */
+[data-musi-polish][data-musi-layout] .musi-funnel-segments{gap:4px}
+[data-musi-polish][data-musi-layout] .musi-funnel-segments>button{--segment-color:var(--musi-focus)!important;display:flex;flex-direction:row;justify-content:space-between;align-items:center;gap:5px;min-height:32px!important;padding:5px 9px!important;border-radius:5px!important;min-width:70px}
+[data-musi-polish][data-musi-layout] .musi-funnel-segments>button strong{font-size:13px!important;font-weight:650}
+[data-musi-polish] .musi-funnel-segments>button span{font-size:11px!important}
+[data-musi-polish] .musi-funnel .musi-caption{margin-top:6px;font-size:10px}
+[data-musi-polish][data-musi-layout] .linear-crm-board[data-musi-kanban=crm]{display:grid!important;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:8px!important;overflow:visible!important;align-items:start}
+[data-musi-polish] .linear-crm-column[data-musi-stage]{--stage-tone:var(--musi-focus)!important;min-height:90px!important;padding:8px!important;gap:7px!important}
+[data-musi-polish] .linear-crm-column[data-musi-stage=venda]{--stage-tone:#34d399!important}
+[data-musi-polish] .linear-crm-column[data-musi-stage=perdido]{--stage-tone:#fb7185!important}
+[data-musi-polish] .linear-crm-column>header{padding:4px 2px 8px!important}
+[data-musi-polish] .linear-crm-column .musi-deal-card{display:flex;flex-direction:column;gap:8px!important;padding:9px!important;min-width:0}
+[data-musi-polish] .musi-deal-head{display:flex;align-items:flex-start;gap:7px;min-width:0}
+[data-musi-polish] .musi-deal-head .musi-avatar{width:27px;height:27px;font-size:10px;border:1px solid color-mix(in srgb,var(--musi-focus) 25%,transparent)}
+[data-musi-polish] .musi-deal-head>div{min-width:0;flex:1}
+[data-musi-polish] .musi-deal-head h3{font-size:12px!important;line-height:1.25;font-weight:650;overflow-wrap:anywhere}
+[data-musi-polish] .musi-deal-head small,.musi-deal-date small,.musi-deal-value small{font-size:10px!important;color:var(--musi-card-muted)!important;display:block}
+[data-musi-polish] .musi-deal-value{display:flex;align-items:flex-end;justify-content:space-between;gap:5px;flex-wrap:wrap}
+[data-musi-polish] .musi-deal-value strong{font-size:14px!important;font-weight:650;overflow-wrap:anywhere}
+[data-musi-polish] .musi-badge{font-size:10px!important;padding:2px 6px;border-radius:5px;background:color-mix(in srgb,var(--musi-focus) 10%,transparent);border:1px solid color-mix(in srgb,var(--musi-focus) 22%,transparent);color:var(--musi-focus);max-width:100%;overflow-wrap:anywhere}
+[data-musi-polish] .musi-deal-date{display:flex;flex-wrap:wrap;gap:3px;font-size:10px}
+[data-musi-polish] .musi-deal-actions{margin-top:0!important;padding-top:7px!important;gap:4px!important;flex-wrap:wrap}
+[data-musi-polish] .musi-deal-actions select{width:100%;min-width:75px;height:27px!important}
+[data-musi-polish] .musi-deal-actions button{height:27px!important;width:27px!important}
+[data-musi-polish] .app-page[data-module-family] .musi-crm-toolbar{padding:5px 8px!important;border-radius:7px!important}
+[data-musi-polish] .musi-crm-toolbar input{height:32px!important;font-size:12px!important;padding-inline-start:30px!important}
+[data-musi-polish] .musi-crm-toolbar label svg{top:8px!important;left:8px!important}
+/* Finance: compact horizontal controls, chart + meaningful summary at the same height. */
+[data-musi-polish][data-musi-layout] .musi-finance-toolbar{display:grid!important;grid-template-columns:minmax(220px,.72fr) minmax(0,1.8fr);gap:10px!important;padding:9px 11px!important;align-items:end}
+[data-musi-polish] .musi-finance-toolbar>.musi-finance-kind{display:flex;align-items:start;gap:4px;flex-direction:column;margin:0!important}
+[data-musi-polish] .musi-finance-kind button{font-size:11px!important;min-height:26px!important;line-height:1.2;padding:4px 8px!important}
+[data-musi-polish] .musi-finance-kind>button{font-size:10px!important;border:0!important;color:var(--musi-card-muted)}
+[data-musi-polish] .musi-finance-toolbar .atr-finance-filters{margin:0!important;gap:8px!important}
+[data-musi-polish] .musi-finance-toolbar .atr-finance-filters label{font-size:10px!important}
+[data-musi-polish] .musi-finance-toolbar .atr-finance-filters :is(input,select){height:33px!important;padding-top:4px!important;padding-bottom:4px!important;font-size:11px!important}
+[data-musi-polish] .musi-finance-toolbar .atr-finance-filters label svg{bottom:8px!important}
+[data-musi-polish] .musi-finance-toolbar>p{grid-column:1/-1;margin:0!important}
+[data-musi-polish] .musi-financial-composition{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(240px,.9fr);gap:10px;align-items:stretch}
+[data-musi-polish] .musi-finance-summary .musi-summary-list{display:flex;flex-direction:column;gap:0}
+[data-musi-polish] .musi-summary-row{display:flex;align-items:center;gap:8px;padding:9px 0;border-top:1px solid var(--musi-card-stroke)}
+[data-musi-polish] .musi-summary-row>span{display:grid;place-items:center;width:26px;height:26px;border-radius:6px;flex:none;background:var(--musi-card-raised)}
+[data-musi-polish] .musi-summary-row>span>span{width:7px;height:7px;border-radius:50%;background:var(--musi-card-muted)}
+[data-musi-polish] .musi-summary-row>span[data-tone=ok]>span{background:#34d399}
+[data-musi-polish] .musi-summary-row>span[data-tone=late]>span{background:#fb7185}
+[data-musi-polish] .musi-summary-row>div{flex:1;min-width:0}
+[data-musi-polish] .musi-summary-row b{display:block;font-size:12px;font-weight:550}
+[data-musi-polish] .musi-summary-row small{display:block;color:var(--musi-card-muted);font-size:10px;margin-top:2px}
+[data-musi-polish] .musi-summary-row>strong{font-size:13px;white-space:nowrap}
+[data-musi-polish] .musi-summary-row>strong[data-tone=ok]{color:#34d399}
+[data-musi-polish] .musi-summary-row>strong[data-tone=late]{color:#fb7185}
+[data-musi-polish] .musi-finance-summary>header button{font-size:10px!important;padding:4px 6px!important}
+[data-musi-polish] .musi-campaign-settings summary{cursor:pointer;color:var(--musi-card-muted);font-size:12px!important}
+[data-musi-polish] .musi-campaign-settings[open] summary{margin-bottom:8px}
+[data-musi-polish] .musi-card-library,.musi-engajar-overview{gap:10px!important}
+[data-musi-polish] .musi-campaign-banner{height:83px;background:linear-gradient(140deg,color-mix(in srgb,var(--musi-focus) 22%,var(--musi-card-bg)),var(--musi-card-raised))!important}
+[data-musi-polish] .finance-workspaces,
+[data-musi-polish] .app-page nav[aria-label="Seções Engajar"],
+[data-musi-polish] .app-page nav[aria-label="Seções do Social Studio"],
+[data-musi-polish] .atr-local-views,
+[data-musi-polish] .musi-view-toggle{border-radius:7px!important;padding:3px!important;gap:3px!important}
+[data-musi-polish] :is(.finance-workspaces,.atr-local-views,.musi-view-toggle,nav[aria-label="Seções Engajar"],nav[aria-label="Seções do Social Studio"]) button{font-size:11.5px!important;min-height:28px!important;padding:5px 9px!important;border-radius:5px!important}
+@media(max-width:1150px){[data-musi-polish] .musi-client-master-detail{grid-template-columns:minmax(0,1fr)}.dark [data-musi-polish][data-musi-layout] .app-page[data-musi-screen=clientes] .musi-client-global-filters{grid-template-columns:repeat(2,minmax(0,1fr))!important}}
+@media(max-width:1000px){[data-musi-polish][data-musi-layout] .musi-finance-toolbar,[data-musi-polish] .musi-financial-composition{grid-template-columns:minmax(0,1fr)}[data-musi-polish] .musi-finance-toolbar>.musi-finance-kind{flex-direction:row;flex-wrap:wrap;justify-content:space-between}}
+@media(max-width:640px){
+ [data-musi-polish][data-musi-layout] .linear-crm-board[data-musi-kanban=crm]{grid-template-columns:minmax(0,1fr)}
+ [data-musi-polish] .atr-evidence-panel .musi-chart-body{grid-template-columns:minmax(0,1fr)}
+ [data-musi-polish] .musi-metric-context{display:block}
+ [data-musi-polish] .musi-metric-toolbar{align-items:start!important;flex-wrap:wrap}
+ [data-musi-polish] .musi-client-master-detail{grid-template-columns:minmax(0,1fr)}
+ [data-musi-polish] .musi-financial-composition{grid-template-columns:minmax(0,1fr)}
+ [data-musi-polish] .musi-funnel-segments>button{flex:1 1 42%;min-width:0}
+}
+@media(prefers-reduced-motion:reduce){[data-musi-polish] .atr-evidence-kpi,[data-musi-polish] .musi-panel,[data-musi-polish] .musi-deal-card{transition:none!important;animation:none!important}}
+@media(hover:hover) and (pointer:fine){
+ .dark [data-musi-polish][data-musi-layout].auma-system .app-page[data-module-family] :is(.musi-kpi-card,.musi-deal-card,.ref-kpi):hover{border-color:color-mix(in srgb,var(--musi-focus) 38%,var(--musi-card-stroke))!important;transition:border-color .18s ease,background .18s ease}
+}
+[data-musi-polish] .musi-record-actions button{width:28px!important;height:28px!important;min-width:28px!important}
+[data-musi-polish] .musi-client-master-detail .linear-client-table th:last-child,[data-musi-polish] .musi-client-master-detail .linear-client-table td:last-child{width:76px!important;min-width:76px!important}
+[data-musi-polish] .musi-client-row-actions{flex-wrap:nowrap!important}
+[data-musi-polish] .musi-client-detail .musi-client-access{font-size:11px;color:var(--musi-focus);display:block;margin-top:5px;flex-basis:100%}
+[data-musi-polish] .musi-client-detail{scroll-margin-top:65px}
+[data-musi-polish] .musi-kanban-mode{display:flex;gap:5px;align-items:center;flex-wrap:wrap}
+[data-musi-polish] .musi-kanban-mode button{font-size:11px;color:var(--musi-card-muted);border:1px solid var(--musi-card-stroke);border-radius:999px;background:var(--musi-card-bg);padding:5px 12px}
+[data-musi-polish] .musi-kanban-mode button[aria-pressed=true]{color:var(--musi-focus);border-color:color-mix(in srgb,var(--musi-focus) 45%,var(--musi-card-stroke));background:color-mix(in srgb,var(--musi-focus) 9%,var(--musi-card-bg))}
+@media(min-width:1050px){
+ [data-musi-polish][data-musi-layout] .linear-crm-board[data-board-mode=open]{grid-template-columns:repeat(auto-fill,minmax(210px,1fr))}
+ [data-musi-polish][data-musi-layout] .linear-crm-board[data-board-mode=closed]{grid-template-columns:repeat(auto-fill,minmax(240px,1fr))}
+}
+@media(min-width:1151px){
+ [data-musi-polish][data-musi-layout] .linear-crm-board[data-board-mode=open]{grid-template-columns:repeat(4,minmax(0,1fr))}
+ [data-musi-polish][data-musi-layout] .linear-crm-board[data-board-mode=closed]{grid-template-columns:repeat(2,minmax(200px,320px))}
+}

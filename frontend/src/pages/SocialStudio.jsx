@@ -1,3 +1,4 @@
+import {MusiCalendar} from "@/features/premium-workspace/MusiModule";
 import { SocialOperations, ArtworkAction } from "@/features/social-ops/SocialOperations";
 import { SocialChannel, channelLabels } from "@/features/social-ops/SocialChannel";
 import { ArtworkDialog } from "@/features/social-ops/ArtworkDialog";
@@ -40,7 +41,7 @@ function SocialWorkspace(){
  const [draft,setDraft]=useState(""),[generating,setGenerating]=useState(false),[draftAction,setDraftAction]=useState("");
  const [posts,setPosts]=useState([]),[usage,setUsage]=useState([]),[boardLoading,setBoardLoading]=useState(false);
  const [postForm,setPostForm]=useState(blankPost);
- const [view,setView]=useState("overview");
+ const [view,setView]=useState("calendar");
  const [editorOpen,setEditorOpen]=useState(false);
  const [artworkPreview,setArtworkPreview]=useState(null);
  const artworkInput=useRef(null);
@@ -160,15 +161,12 @@ function SocialWorkspace(){
   </nav>
   <div className="social-studio-screen" key={view}>
   {view==="overview"&&(selected?<SocialOperations key={selected} posts={posts} statuses={statuses} loading={boardLoading} error={boardError} clientName={form.client_name} onEdit={editExistingPost} onArtwork={openArtwork}/>:<p className="rounded-lg border border-border bg-card p-4 text-sm text-muted-foreground">{loading?"Carregando clientes…":listError?"Não foi possível carregar a lista de clientes. Use Atualizar para tentar novamente.":"Selecione ou cadastre um cliente para abrir a central editorial."}</p>)}
-  {view==="board"&&<section className="social-studio-view space-y-2"><h2 className="font-semibold">Quadro editorial</h2>{!selected?<p className="text-sm text-muted-foreground">Selecione um cliente.</p>:boardLoading||boardError?<p role="status">{boardLoading?"Carregando quadro…":"Não foi possível carregar o quadro."}</p>:<div className="flex snap-x gap-3 overflow-x-auto pb-3">
-    {statuses.map(([id,label])=><section className="social-studio-surface min-w-[195px] flex-1 rounded-lg border border-border bg-card p-3" key={id}><h3 className="mb-2 text-xs font-semibold">{label} · {posts.filter(post=>post.status===id).length}</h3>
+  {view==="board"&&<section className="social-studio-view space-y-2"><h2 className="font-semibold">Quadro editorial</h2>{!selected?<p className="text-sm text-muted-foreground">Selecione um cliente.</p>:boardLoading||boardError?<p role="status">{boardLoading?"Carregando quadro…":"Não foi possível carregar o quadro."}</p>:<div data-musi-kanban="social" className="flex snap-x gap-3 overflow-x-auto pb-3">
+    {statuses.map(([id,label])=><section data-musi-stage={id} className="social-studio-surface min-w-[195px] flex-1 rounded-lg border border-border bg-card p-3" key={id}><h3 className="mb-2 text-xs font-semibold">{label} · {posts.filter(post=>post.status===id).length}</h3>
       {posts.filter(post=>post.status===id).map(post=><article key={post.id} className="social-studio-item mb-2 rounded-md border border-border bg-background p-2 text-xs"><button type="button" className="mb-1 block w-full text-left font-semibold" onClick={()=>editExistingPost(post)}>{post.title}</button><div className="mb-2 flex flex-wrap items-center gap-2"><SocialChannel channel={post.channel}/><span>{post.format}</span></div><ArtworkAction post={post} onArtwork={openArtwork}/></article>)}
     </section>)}
   </div>}</section>}
-  {view==="calendar"&&<section className="social-studio-view social-studio-surface rounded-lg border border-border bg-card p-4">
-    <h2 className="font-semibold">Calendário editorial</h2><p className="text-xs text-muted-foreground">Datas planejadas para publicação manual.</p>
-    {boardLoading||boardError?<p role="status">{boardLoading?"Carregando calendário…":"Não foi possível carregar o calendário."}</p>:calendar.length?<ul className="mt-3 space-y-2">{calendar.map(post=><li key={post.id} className="social-studio-item flex flex-wrap items-center gap-2 rounded-md border border-border p-2"><button type="button" className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-2 text-left text-xs" onClick={()=>editExistingPost(post)}><span>{post.title}</span><SocialChannel channel={post.channel}/><time dateTime={post.scheduled_at}>{new Date(post.scheduled_at).toLocaleString("pt-BR")}</time></button><ArtworkAction post={post} onArtwork={openArtwork}/></li>)}</ul>:<p className="mt-3 text-sm text-muted-foreground">Nenhum conteúdo com data planejada.</p>}
-  </section>}
+  {view==="calendar"&&(!selected?<p className="musi-empty">Selecione um cliente para abrir o calendário.</p>:<MusiCalendar key={selected} posts={calendar} onEdit={editExistingPost} unavailable={boardLoading||boardError} renderChannel={post=><SocialChannel channel={post.channel}/>} renderArtwork={post=><ArtworkAction post={post} onArtwork={openArtwork}/>}/>)}
   {view==="context"&&<form onSubmit={save} className="social-studio-view social-studio-surface space-y-5 rounded-xl border bg-card p-5">
     <div><label className="mb-2 block text-sm font-semibold">Nome do cliente</label><input required maxLength={140} value={form.client_name} onChange={e=>update("client_name",e.target.value)} className={fieldCls} placeholder="Nome da empresa"/></div>
     <div><h2 className="mb-1 text-lg font-bold">O que a agência já sabe</h2><p className="mb-4 text-xs text-muted-foreground">Seis fontes reais de contexto, preenchidas manualmente. URLs não significam que a plataforma importou dados externos.</p><div className="grid gap-4 md:grid-cols-2">{sources.map(([key,label,type])=><label key={key} className="block"><span className="mb-2 block text-sm font-medium">{label}</span>{type==="textarea"?<textarea rows={4} maxLength={15000} value={form[key]||""} onChange={e=>update(key,e.target.value)} className={fieldCls}/>:<div className="flex gap-2"><input type="url" value={form[key]||""} onChange={e=>update(key,e.target.value)} className={fieldCls} placeholder="https://"/>{form[key]&&<a href={form[key]} target="_blank" rel="noopener noreferrer" aria-label={"Abrir "+label} className="rounded-lg border p-3"><ExternalLink size={16}/></a>}</div>}</label>)}</div></div>

@@ -1,3 +1,4 @@
+import { MusiSegments } from "@/features/premium-workspace/MusiModule";
 import { ActionDialog } from "@/features/google-actions/ActionDialog";
 import SeoMonitor from "@/features/seo-monitor/SeoMonitor";
 import { ModuleOverview, countRows } from "@/features/module-overviews/ModuleOverview";
@@ -37,6 +38,7 @@ export default function SEO(){
  return <div className="rise space-y-6">
   <PageHeader title="SEO" subtitle="Auditoria técnica, desempenho Google e indexação por site e cliente." action={<button onClick={openCreate} className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground"><Plus size={14}/>Novo site</button>}/>
   <ModuleOverview loading={loading} cards={[["Sites monitorados",countRows(items)],["Com auditoria registrada",countRows(items,x=>Boolean(x.technical_audit?.checked_at))],["Sites na busca atual",items.length?filtered.length:null,query?"Filtro de busca aplicado":"Todos os sites cadastrados"]]}><button type="button" aria-haspopup="dialog" className={button} onClick={()=>setSummaryOpen(true)}>Ver resumo técnico</button></ModuleOverview>
+  <MusiSegments title="Cobertura das auditorias técnicas" confirmed={!loading&&!error} rows={[["Com auditoria",items.filter(x=>Boolean(x.technical_audit?.checked_at)).length],["Sem auditoria",items.filter(x=>!x.technical_audit?.checked_at).length]]}/>
   <div id="module-details" className="atr-module-details-anchor" tabIndex={-1} aria-label="Detalhes do módulo"/>
 
   {error&&<div role="alert" className="rounded-lg border border-destructive/40 p-4 text-sm text-destructive">{error}<button onClick={load} className={button+" ml-3"}>Tentar novamente</button></div>}

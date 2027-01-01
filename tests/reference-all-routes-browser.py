@@ -27,7 +27,7 @@ fixture_today=datetime.now(timezone(timedelta(hours=-3))).date()
 fixture_start=(fixture_today-timedelta(days=30)).isoformat();fixture_end=(fixture_today-timedelta(days=1)).isoformat()
 fixture_days=[(fixture_today-timedelta(days=30-i)).isoformat() for i in range(30) if i!=14]
 fixture_ga=[{'date':day,'sessions':5+i%8,'views':11+i%12,'users':3+i%4} for i,day in enumerate(fixture_days)]
-fixture_gsc=[{'date':day,'clicks':i%5,'impressions':21+i%19} for i,day in enumerate(fixture_days)]
+fixture_gsc=[{'date':day,'clicks':i%5,'impressions':21+i%19,'ctr':(i%5)/(21+i%19),'position':5+i%9} for i,day in enumerate(fixture_days)]
 def mock(route):
  req=route.request;u=urlparse(req.url);q=parse_qs(u.query);p=q.get('path',[''])[0]
  if u.path.endswith('/auth-profile'):
@@ -38,8 +38,20 @@ def mock(route):
  if module_fixture and u.path.endswith('/engajar-api'):
   return route.fulfill(status=200,json={'mailboxes':[],'templates':[],'sequences':[],'enrollments':[],'suppression':[],'tasks':[],'attempts':[],'ab':[],'sequence_metrics':[],'capacity':{'global_limit':30,'attempts_today':0,'queued':0,'overdue_tasks':0,'mailboxes':[]},'metrics':{'accepted':3,'delivered':2,'opened':1,'clicked':0,'replied':0,'bounced':0,'opted_out':0,'review':0}})
  if module_fixture and u.path.endswith('/social-studio-api'):
-  if q.get('resource',[''])[0]=='posts':return route.fulfill(status=200,json={'posts':[],'usage':[]})
+  if q.get('resource',[''])[0]=='posts':return route.fulfill(status=200,json={'posts':[{'id':'fixture-post','title':'Post de teste isolado','scheduled_at':fixture_today.isoformat()+'T15:00:00Z','status':'scheduled','channel':'instagram','format':'post','notes':''}],'usage':[]})
   return route.fulfill(status=200,json={'items':[{'id':'fixture-only','client_name':'Cliente sintético · não real','deliverables':{}}]})
+ if module_fixture:
+  record={'tenant_id':scope}
+  fixture_rows={
+   '/clients':[{**record,'id':'fixture-a','name':'Cliente QA A','kind':'company','email':'qa-a@example.invalid','address':{'city':'São Paulo','state':'SP'}},{**record,'id':'fixture-b','name':'Cliente QA B','kind':'person','email':'qa-b@example.invalid'}],
+   '/opportunities':[{**record,'id':'fixture-opp','title':'Oportunidade QA','client':'Cliente QA A','stage':'contato','value':100,'currency':'BRL'}],
+   '/tickets':[{**record,'id':'fixture-ticket-a','subject':'Chamado QA A','client':'Cliente QA A','status':'aberto','priority':'media','description':'Descrição de teste A','created_at':fixture_today.isoformat()+'T10:00:00Z','sla_hours':24},{**record,'id':'fixture-ticket-b','subject':'Chamado QA B','client':'Cliente QA B','status':'andamento','priority':'alta','description':'Descrição de teste B','created_at':fixture_today.isoformat()+'T10:00:00Z','sla_hours':24}],
+   '/ad-accounts':[{**record,'id':'fixture-ad','client_id':'fixture-a','account_name':'Conta QA','platform':'google_ads','status':'active','monthly_budget':123}],
+   '/campaigns':[{**record,'id':'fixture-campaign','client_id':'fixture-a','campaign_name':'Campanha QA','campaign_type':'search','status':'draft','daily_budget':15}],
+   '/finance':[{**record,'id':'fixture-fin','description':'Registro QA','kind':'receber','amount':100,'status':'pendente','due_date':fixture_today.isoformat(),'category':'Geral'}],
+   '/projects':[],'/finance-schedules':[],'/leads':[],'/commercial/proposals':[],'/proposals':[],'/services':[],'/commercial/service-orders':[],'/service-orders':[],'/niches':[],'/growth/seo-sites':[],'/seo-sites':[],'seo-sites':[],'/hosting':[],'/vercel-inventory':[]
+  }
+  if p in fixture_rows:return route.fulfill(status=200,json=fixture_rows[p])
  if chart_fixture and u.path.endswith('/google-insights'):
   mode=q.get('mode',[''])[0]
   if mode=='targets':return route.fulfill(status=200,json={'target':{'ga4_property':'fixture-ga','gsc_property':'fixture-gsc'}})
@@ -56,8 +68,9 @@ out=Path(os.environ.get('REFERENCE_SCREENSHOTS','/tmp/reference-all-routes'));ou
 with sync_playwright() as pw:
  browser=pw.chromium.launch(args=['--no-sandbox'])
  def context(width,auth=True):
-  c=browser.new_context(service_workers='block',viewport={'width':width,'height':930})
+  c=browser.new_context(service_workers='block',timezone_id='America/Sao_Paulo',viewport={'width':width,'height':930})
   if auth:c.add_init_script("sessionStorage.setItem('atr_saas_session',JSON.stringify({access_token:'synthetic-only',expires_at:4102444800}));")
+  if auth:c.add_init_script("sessionStorage.setItem('atr-mr-call-welcome:"+profile_id+":"+scope+":"+role+"','1');")
   c.route('**/mock/**',mock);c.route('**/api/**',mock);c.route('https://**/*',lambda r:r.abort())
   return c
  issues=[]
@@ -76,16 +89,21 @@ with sync_playwright() as pw:
     family=p.locator('.app-page').get_attribute('data-module-family')
     assert family in {'overview','commercial','operations','finance','marketing','intelligence','admin','portal'},(route,family)
     assert (route=='/app')==(family=='overview'),(route,family)
-    if family!='overview':
-     expected={'commercial':'#2563b8','operations':'#087f89','finance':'#087a58','marketing':'#7951c8','intelligence':'#a76b13','admin':'#426a85','portal':'#177ca2'}
-     assert p.locator('.app-page').evaluate('(e)=>getComputedStyle(e).getPropertyValue("--module-accent").trim()')==expected[family],(route,family,'module accent')
-     head=p.locator('.app-page :is(.auma-page-heading,.atr-reference-heading,.project-directory-intro)').first
-     if head.count() and head.is_visible():assert 'gradient' in head.evaluate('(e)=>getComputedStyle(e).backgroundImage'),(route,'module heading')
-     kpi=p.locator('.atr-module-kpi').first
-     if kpi.count() and kpi.is_visible():assert 'gradient' in kpi.evaluate('(e)=>getComputedStyle(e).backgroundImage'),(route,'native KPI')
-     if p.locator('.atr-module-kpi').count()>1:
-      colors=p.locator('.atr-module-kpi').evaluate_all('(els)=>els.map(e=>getComputedStyle(e).borderTopColor)')
-      assert len(set(colors))>1,(route,'legacy KPI colors',colors)
+    assert p.locator('html').evaluate('(e)=>e.classList.contains("dark")'),(route,'dark theme')
+    assert p.locator('[data-musi-layout][data-musi-polish]').count()==1
+    assert p.locator('[data-atr-linear]').evaluate('(e)=>getComputedStyle(e).getPropertyValue("--linear-canvas").trim()') .lower()=='#08090a',(route,'canvas token')
+    assert p.locator('.app-page').evaluate('(e)=>getComputedStyle(e).getPropertyValue("--module-accent").trim()').startswith('#'),(route,'accent')
+    assert p.locator('#workspace-navigation [aria-current="page"],#workspace-navigation [aria-current="location"]').count()<=1,(route,'duplicate selection')
+    if route=="/app":
+     assert p.locator(".atr-reference-home").count()==1
+     assert p.locator(".ref-kpis .ref-kpi").count()==4
+     assert p.locator("#workspace-navigation").evaluate("(e)=>getComputedStyle(e).backgroundImage")=="none", (route,"sidebar must be neutral")
+     assert p.locator(".app-main").evaluate("(e)=>getComputedStyle(e).backgroundImage")=="none", (route,"dashboard must not inherit green gradient")
+     tones=p.locator(".ref-kpis .ref-kpi header span").evaluate_all("(els)=>els.map(e=>getComputedStyle(e).color)")
+     assert len(set(tones))==4,(route,"distinct reference module accents")
+     assert p.locator(".musi-tiles a").count()>=5
+     assert p.locator(".exec-google").count()==0 and p.locator("#central-aquisicao").count()==0
+     assert p.locator(".dashboard-taskbar,.atr-ops-workspace-toolbar").count()==0
     assert p.locator('body').evaluate('(e)=>e.scrollWidth<=innerWidth+1'), 'body overflow'
     assert p.locator('#workspace-content').evaluate('(e)=>e.scrollWidth<=e.clientWidth+2'),'main overflow'
     assert p.get_by_text('Não foi possível carregar esta tela',exact=True).count()==0,'error boundary'
@@ -102,21 +120,33 @@ with sync_playwright() as pw:
  for width in (1440,390):
   c=context(width);p=c.new_page();errs=[];p.on('pageerror',lambda e:errs.append(str(e)))
   p.emulate_media(reduced_motion='reduce' if width==390 else 'no-preference')
-  p.goto(base+'/app');google=p.locator('.exec-google');google.wait_for(timeout=20000)
+  p.goto(base+'/app?secao=google');google=p.locator('.exec-google');google.wait_for(timeout=20000)
   ga=google.locator('article[aria-label="Google Analytics 4"]');gsc=google.locator('article[aria-label="Google Search Console"]')
   ga.locator('.recharts-line-curve').first.wait_for(timeout=20000);gsc.locator('.recharts-line-curve').first.wait_for(timeout=20000)
   assert ga.locator('.recharts-line-curve').count()==2
   assert gsc.locator('.recharts-line-curve').count()==2
   assert ga.get_by_text('29 dias reportados',exact=False).count()==2
   assert ga.locator('.exec-google-totals strong').first.inner_text()==str(sum(r['sessions'] for r in fixture_ga))
-  assert p.locator('.exec-kpi').nth(0).evaluate('(e)=>getComputedStyle(e).borderTopColor')!=p.locator('.exec-kpi').nth(1).evaluate('(e)=>getComputedStyle(e).borderTopColor')
+  assert p.locator('.atr-reference-home,.exec-kpi,#central-aquisicao').count()==0
   if width==390:assert ga.locator('.recharts-surface').first.evaluate('(e)=>getComputedStyle(e).animationName')=='none'
   for view,selector in [('bar','.recharts-rectangle'),('area','.recharts-area-area'),('line','.recharts-line-curve')]:
    google.get_by_label('Visualização dos gráficos Google').select_option(view)
    ga.locator(selector).first.wait_for(timeout=10000)
    assert p.locator('body').evaluate('(e)=>e.scrollWidth<=innerWidth+1')
   assert not errs,errs
-  google.screenshot(path=str(out/f'google-fixture-{width}.png'));c.close()
+  google.screenshot(path=str(out/f'google-fixture-{width}.png'))
+  for route,view in [('/app?secao=desempenho','desempenho'),('/app#central-aquisicao','aquisicao'),('/app?secao=visitantes','visitantes'),('/app?secao=pendencias','pendencias'),('/app?secao=acompanhamento','acompanhamento'),('/app?secao=aplicativos','aplicativos'),('/app?secao=areas','areas')]:
+   p.goto(base+route);p.locator('[data-operation-screen="'+view+'"]').wait_for(timeout=15000)
+   assert p.locator('.atr-reference-home').count()==0
+   if view!='aquisicao':assert p.locator('#central-aquisicao').count()==0
+   if view=='desempenho':
+    p.locator('.exec-kpi').first.wait_for(timeout=15000)
+    assert p.locator('.exec-kpi').nth(0).evaluate('(e)=>getComputedStyle(e).borderTopColor')!=p.locator('.exec-kpi').nth(1).evaluate('(e)=>getComputedStyle(e).borderTopColor')
+   assert p.locator('body').evaluate('(e)=>e.scrollWidth<=innerWidth+1')
+   assert not errs,errs
+  p.goto(base+'/app/super-admin#command-center');p.locator('#command-center').wait_for(timeout=15000)
+  assert not errs,errs
+  c.close()
  chart_fixture=False
  # Open every Engajar and Social Studio view with isolated fixture responses, without submitting actions.
  write_count_before=len(writes)
@@ -138,6 +168,75 @@ with sync_playwright() as pw:
     assert not errs,errs
     if width==1440:p.screenshot(path=str(out/f'{route.rsplit(chr(47),1)[-1]}-tab-{i}-fixture.png'))
    p.close()
+  # Populated, non-production workflows. Click only read-only view controls.
+  for route,marker in [('/app/clientes','musi-client-master-detail'),('/app/crm','musi-real-funnel'),('/app/atendimento','musi-support-inbox'),('/app/campanhas','musi-campaign-library'),('/app/financeiro','module-overview')]:
+   p=c.new_page();errs=[];p.on('pageerror',lambda e:errs.append(str(e)))
+   p.goto(base+route);p.get_by_test_id(marker).wait_for(timeout=20000)
+   if route.endswith('clientes'):
+    p.get_by_role('button',name='Cliente QA B',exact=True).wait_for(timeout=20000)
+    p.get_by_role('button',name='Cliente QA B',exact=True).click()
+    assert 'qa-b@example.invalid' in p.get_by_role('complementary',name='Ficha do cliente').inner_text()
+    p.get_by_test_id('client-fixture-b-more').click()
+    p.get_by_role('menuitem',name='Gerar PDF').wait_for()
+    assert p.get_by_role('menuitem',name='Compartilhar').count()==1
+    p.keyboard.press('Escape')
+    p.evaluate('window.scrollTo(0,0)')
+    if width==1440:
+     assert p.locator('.musi-client-global-filters').bounding_box()['y']<p.get_by_test_id(marker).bounding_box()['y']
+     assert abs(p.locator('.musi-client-master-detail>section').bounding_box()['y']-p.locator('.musi-client-detail').bounding_box()['y'])<5
+   elif route.endswith('crm'):
+    funnel=p.get_by_test_id(marker)
+    funnel.get_by_role('button',name='Contato 1').wait_for(timeout=20000)
+    assert p.locator('[data-musi-kanban="crm"] [data-musi-stage]').count()==4
+    funnel.get_by_role('button',name='Contato 1').click()
+    assert p.locator('[data-musi-kanban="crm"] [data-musi-stage]').count()==1
+    if width==1440:
+     assert p.locator('.musi-deal-card').bounding_box()['width']<360
+     assert p.locator('.musi-deal-head').count()==1
+    p.get_by_role('navigation',name='Etapas do quadro').get_by_role('button',name='Encerradas').click()
+    assert p.locator('[data-musi-kanban="crm"] [data-musi-stage]').count()==2
+    p.get_by_role('navigation',name='Etapas do quadro').get_by_role('button',name='Em andamento').click()
+    assert p.locator('[data-musi-kanban="crm"] [data-musi-stage]').count()==4
+   elif route.endswith('atendimento'):
+    p.get_by_role('button',name=re.compile('Chamado QA B')).wait_for(timeout=20000)
+    p.get_by_role('button',name=re.compile('Chamado QA B')).click()
+    assert p.get_by_text('Descrição de teste B',exact=True).count()==1
+    p.get_by_role('button',name='Kanban',exact=True).click()
+    assert p.locator('[data-musi-kanban="support"]').count()==1
+    p.get_by_role('button',name='Caixa de atendimento',exact=True).click()
+   elif route.endswith('campanhas'):
+    p.get_by_text('Campanha QA',exact=True).wait_for(timeout=20000)
+    p.get_by_role('button',name='Lista',exact=True).click()
+    assert p.locator('table').count()>=1
+    p.get_by_role('button',name='Cartões',exact=True).click()
+   elif route.endswith('financeiro'):
+    p.get_by_role('region',name='Composição por vencimento').wait_for(timeout=20000)
+    assert p.locator('.musi-inline-analysis').count()==1
+    assert p.get_by_role('region',name='Resumo financeiro').count()==1
+    if width==1440:
+     left=p.get_by_role('region',name='Composição por vencimento').bounding_box()
+     right=p.get_by_role('region',name='Resumo financeiro').bounding_box()
+     assert left and right and abs(left['y']-right['y'])<6 and right['x']>left['x']
+     assert p.locator('#finance-ledger').bounding_box()['y']<1000
+   assert p.locator('body').evaluate('(e)=>e.scrollWidth<=innerWidth+1'),(route,width)
+   assert not errs,errs
+   p.screenshot(path=str(out/f'musi-v2-{route.rsplit(chr(47),1)[-1]}-{width}.png'))
+   p.close()
+  p=c.new_page();p.goto(base+'/app/integracoes');nav=p.get_by_role('navigation',name='Áreas de integrações');nav.wait_for(timeout=20000)
+  assert p.locator('#integracao-mercado-pago').count()==0
+  nav.get_by_role('button',name='Configurações da empresa').click()
+  p.locator('#integracao-mercado-pago').wait_for()
+  assert p.locator('#module-details').count()==0
+  nav.get_by_role('button',name='Conexões e provedores').click()
+  assert p.locator('#integracao-mercado-pago').count()==0
+  p.close()
+  p=c.new_page();p.goto(base+'/app/social-studio');p.get_by_test_id('musi-editorial-calendar').wait_for(timeout=20000)
+  p.get_by_text('Post de teste isolado',exact=True).wait_for(timeout=20000)
+  p.get_by_role('button',name='Próximo mês').click()
+  assert p.get_by_text('Post de teste isolado',exact=True).count()==0
+  p.get_by_role('button',name='Mês anterior').click()
+  p.get_by_text('Post de teste isolado',exact=True).wait_for(timeout=20000)
+  p.screenshot(path=str(out/f'musi-v2-calendario-{width}.png'));p.close()
   c.close()
  module_fixture=False
  assert len(writes)==write_count_before,writes[write_count_before:]
