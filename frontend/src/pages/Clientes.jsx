@@ -1,3 +1,4 @@
+import { MusiSegments } from "@/features/premium-workspace/MusiModule";
 import EvidenceBreakdown,{countCategories} from "@/features/premium-workspace/EvidenceBreakdown";
 import { ModuleOverview } from "@/features/module-overviews/ModuleOverview";
 import "@/features/clients/portfolio.css";
@@ -48,6 +49,7 @@ export default function Clientes() {
 function ClientDirectory({user}) {
   const { state } = useLocation();
   const [clientView,setClientView]=useState("cadastros");
+  const [selectedClientId,setSelectedClientId]=useState(null);
   const [items, setItems] = useState([]);
   const [source,setSource]=useState("loading");
   const [linkReviewRows,setLinkReviewRows]=useState({projects:null,seo:null,hosting:null}),[linkReviewLoading,setLinkReviewLoading]=useState(true);
@@ -296,14 +298,16 @@ function ClientDirectory({user}) {
     }
   };
 
+  const previewClient=source==="ready"?(filtered.find(row=>row.id===selectedClientId)||filtered[0]):null;
   return (
     <div className="rise customers-management-page min-w-0 space-y-6" data-testid="clientes-page">
       <PageHeader title="Clientes" subtitle="Carteira de clientes da empresa ativa."/><nav className="atr-local-views" aria-label="Áreas de clientes"><button type="button" onClick={()=>setClientView("cadastros")} aria-current={clientView==="cadastros"?"page":undefined}>Cadastros</button><button type="button" onClick={()=>setClientView("vinculos")} aria-current={clientView==="vinculos"?"page":undefined}>Vínculos e infraestrutura</button></nav><ModuleOverview title="Carteira de clientes" description="Indicadores da empresa ativa. A busca e os filtros atualizam apenas a seleção." actionLabel="Ir para os clientes" loading={source==="loading"}
         cards={[["Clientes cadastrados",metric(metrics.count)],["Com WhatsApp",metric(metrics.whatsapp)],["Sem contato cadastrado",metric(metrics.noContact)],["Resultados da seleção",metric(filtered.length)]]}><EvidenceBreakdown title="Perfil da carteira" description="Tipos de clientes no resultado dos filtros." source="Cadastro de clientes · seleção atual" confirmed={source==="ready"} allowDonut initialView="donut" values={countCategories(filtered,x=>({company:"Pessoa jurídica",person:"Pessoa física",unknown:"Não informado"})[clientKind(x)])}/></ModuleOverview>
 
+      {clientView==="cadastros"&&<MusiSegments title="Composição da carteira" confirmed={source==="ready"} rows={Object.entries(kindLabels).map(([k,label])=>[label,metrics[k]||0])}/>}
       {source==="error"&&<div role="alert" className="rounded-xl border border-destructive/30 p-3 text-sm">Não foi possível confirmar a carteira. <button type="button" onClick={reload} className="text-primary underline">Tentar novamente</button></div>}
       <div className="atr-clients-workspace atr-clients-single-view" data-client-view={clientView}>
-      {clientView==="cadastros"&&<section id="module-details" tabIndex={-1} className="atr-module-details-anchor min-w-0 space-y-4">
+      {clientView==="cadastros"&&<div className="musi-split" data-testid="musi-client-master-detail"><section id="module-details" tabIndex={-1} className="atr-module-details-anchor musi-panel min-w-0 space-y-4">
         <header className="flex flex-wrap items-center justify-between gap-3"><div><h2 ref={resultsHeading} tabIndex={-1} className="text-lg font-bold">Clientes cadastrados</h2>{source==="ready"&&<p className="text-xs text-muted-foreground" aria-live="polite">{filtered.length} de {items.length} na seleção</p>}</div>
           <div className="flex flex-wrap gap-2"><button type="button" onClick={reload} disabled={source==="loading"} className="inline-flex items-center gap-2 rounded-md border border-border px-3 py-2 text-sm disabled:opacity-50"><RefreshCw size={14}/> Atualizar</button>
           {canEdit&&<button type="button" onClick={openCreate} data-testid="new-client-button" className="inline-flex items-center gap-2 rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground"><Plus size={15}/> Novo cliente</button>}</div>
@@ -322,7 +326,7 @@ function ClientDirectory({user}) {
             const location=[item.address?.city,item.address?.state].filter(Boolean).join(" / ");
             const tags=clientTags(item.tags);
             return <tr key={item.id} data-testid={"client-card-"+item.id}><td data-label="Cliente">
-              <div className="flex items-start gap-3"><span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary" aria-hidden="true"><Icon size={17}/></span><div className="min-w-0"><p className="text-xs text-muted-foreground">{kindLabels[kind]}</p><h3 className="text-base font-semibold">{item.name}</h3>{item.legal_name&&item.legal_name!==item.name&&<p className="text-xs text-muted-foreground">{item.legal_name}</p>}</div></div>
+              <div className="flex items-start gap-3"><span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary" aria-hidden="true"><Icon size={17}/></span><div className="min-w-0"><p className="text-xs text-muted-foreground">{kindLabels[kind]}</p><h3 className="text-base font-semibold"><button type="button" className="musi-client-name" aria-pressed={previewClient?.id===item.id} onClick={()=>setSelectedClientId(item.id)}>{item.name}</button></h3>{item.legal_name&&item.legal_name!==item.name&&<p className="text-xs text-muted-foreground">{item.legal_name}</p>}</div></div>
               </td><td data-label="Contato"><div>{item.email||item.whatsapp||item.phone||"Sem contato cadastrado"}{item.email&&(item.whatsapp||item.phone)&&<span className="block">{item.whatsapp||item.phone}</span>}</div></td><td data-label="Localidade e documento"><span>{location||"Não informada"}</span><small className="block text-muted-foreground">{item.tax_id||"Documento não informado"}</small>
               {tags.length>0&&<ul aria-label="Tags" className="mb-3 flex flex-wrap gap-1">{tags.slice(0,4).map((tag,index)=><li key={tag+index} className="rounded-full border border-border px-2 py-1 text-[10px]">{tag}</li>)}{tags.length>4&&<li className="rounded-full border border-border px-2 py-1 text-[10px]">+{tags.length-4} tags</li>}</ul>}
               </td><td data-label="Ações"><div className="flex flex-wrap items-center gap-2">
@@ -341,7 +345,7 @@ function ClientDirectory({user}) {
           </div>
         </nav>}
         </>:<p className="rounded-xl border border-dashed border-border p-8 text-center text-sm text-muted-foreground">{source==="loading"?"Carregando clientes…":source==="error"?"Carteira indisponível.":items.length?"Nenhum cliente corresponde aos filtros.":"Nenhum cliente cadastrado nesta empresa."}</p>}
-      </section>}
+      </section><aside className="musi-panel musi-client-detail" aria-label="Ficha do cliente"><header><h2>Ficha do cliente</h2><span className="musi-caption">Empresa ativa</span></header>{previewClient?<><div className="musi-person"><span className="musi-avatar">{String(previewClient.name||"?").slice(0,2).toUpperCase()}</span><div><h3>{previewClient.name}</h3><p>{kindLabels[clientKind(previewClient)]}</p></div></div><dl className="musi-detail-facts">{[["E-mail",previewClient.email],["Telefone",previewClient.whatsapp||previewClient.phone],["Localidade",[previewClient.address?.city,previewClient.address?.state].filter(Boolean).join(" / ")],["Documento",previewClient.tax_id]].map(([k,v])=><div key={k}><dt>{k}</dt><dd>{v||"Não informado"}</dd></div>)}</dl><div className="musi-inline-actions"><button type="button" className="musi-main-action" onClick={()=>open360(previewClient)}>Abrir visão 360°</button>{canEdit&&<button type="button" onClick={()=>openEdit(previewClient)}>Editar</button>}</div></>:<p className="musi-empty">{source==="ready"?"Selecione um cadastro.":"Carteira não confirmada."}</p>}</aside></div>}
       {clientView==="vinculos"&&<aside className="atr-ops atr-clients-support" aria-label="Dados de apoio da carteira">
           <section className="atr-ops-box" aria-label="Clientes por tipo"><h3 className="mb-1 text-sm font-semibold">Carteira por tipo</h3><small>Distribuição dos cadastros carregados, sem filtros.</small>
             {source==="loading"?<p className="mt-2 text-sm">Carregando carteira…</p>:source==="error"?<p className="mt-2 text-sm">Dados da carteira não confirmados.</p>:!metrics.count?<p className="mt-2 text-sm">Nenhum cliente cadastrado.</p>:<ul className="atr-client-chart">{Object.entries(kindLabels).filter(([key])=>key!=="unknown"||metrics.unknown>0).map(([key,label])=><li key={key}><span>{label}</span><strong>{metrics[key]}</strong><span className="atr-client-track" aria-hidden="true"><i style={{width:metrics[key]/metrics.count*100+"%"}}/></span></li>)}</ul>}

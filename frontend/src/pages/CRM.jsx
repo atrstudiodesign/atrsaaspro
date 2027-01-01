@@ -1,3 +1,4 @@
+import { MusiFunnel } from "@/features/premium-workspace/MusiModule";
 import EvidenceBreakdown from "@/features/premium-workspace/EvidenceBreakdown";
 import {AgencyWorkspace} from "@/features/agency-pilot/AgencyWorkspace";
 import {agencyPilotEnabled} from "@/features/agency-pilot/AgencyPilot";
@@ -86,6 +87,7 @@ function CRMForScope(){
       </section>
     </div>
   </ModuleOverview>
+  {tab==="pipeline"&&<MusiFunnel stages={STAGES.map(stage=>({...stage,count:filteredOpps.filter(o=>o.stage===stage.id).length}))} confirmed={!loading&&sources.pipeline===true} active={phase} onSelect={setPhase}/>}
   {!loading&&Object.values(sources).some(v=>!v)&&<div role="status" className="rounded-lg border border-amber-500/35 p-3 text-sm">Uma ou mais fontes do Comercial não responderam. Números sem confirmação não são mostrados como zero. <button type="button" onClick={load} className="text-primary underline">Tentar novamente</button></div>}
   {focus&&<div aria-label="Origem do follow-up" className="rounded-lg border border-primary/25 p-3 text-sm">Registro vinculado ao follow-up. <button type="button" onClick={()=>{const next=new URLSearchParams(params);next.delete("origem");next.delete("registro");setParams(next,{replace:true});}} className="text-primary underline">Limpar filtro de origem</button></div>}
   <section id="module-details" tabIndex={-1} aria-label="Filtros do Comercial" className="atr-module-details-anchor rounded-xl border border-border bg-card p-3 space-y-3">

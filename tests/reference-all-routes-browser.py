@@ -38,8 +38,20 @@ def mock(route):
  if module_fixture and u.path.endswith('/engajar-api'):
   return route.fulfill(status=200,json={'mailboxes':[],'templates':[],'sequences':[],'enrollments':[],'suppression':[],'tasks':[],'attempts':[],'ab':[],'sequence_metrics':[],'capacity':{'global_limit':30,'attempts_today':0,'queued':0,'overdue_tasks':0,'mailboxes':[]},'metrics':{'accepted':3,'delivered':2,'opened':1,'clicked':0,'replied':0,'bounced':0,'opted_out':0,'review':0}})
  if module_fixture and u.path.endswith('/social-studio-api'):
-  if q.get('resource',[''])[0]=='posts':return route.fulfill(status=200,json={'posts':[],'usage':[]})
+  if q.get('resource',[''])[0]=='posts':return route.fulfill(status=200,json={'posts':[{'id':'fixture-post','title':'Post de teste isolado','scheduled_at':fixture_today.isoformat()+'T15:00:00Z','status':'scheduled','channel':'instagram','format':'post','notes':''}],'usage':[]})
   return route.fulfill(status=200,json={'items':[{'id':'fixture-only','client_name':'Cliente sintético · não real','deliverables':{}}]})
+ if module_fixture:
+  record={'tenant_id':scope}
+  fixture_rows={
+   '/clients':[{**record,'id':'fixture-a','name':'Cliente QA A','kind':'company','email':'qa-a@example.invalid','address':{'city':'São Paulo','state':'SP'}},{**record,'id':'fixture-b','name':'Cliente QA B','kind':'person','email':'qa-b@example.invalid'}],
+   '/opportunities':[{**record,'id':'fixture-opp','title':'Oportunidade QA','client':'Cliente QA A','stage':'contato','value':100,'currency':'BRL'}],
+   '/tickets':[{**record,'id':'fixture-ticket-a','subject':'Chamado QA A','client':'Cliente QA A','status':'aberto','priority':'media','description':'Descrição de teste A','created_at':fixture_today.isoformat()+'T10:00:00Z','sla_hours':24},{**record,'id':'fixture-ticket-b','subject':'Chamado QA B','client':'Cliente QA B','status':'andamento','priority':'alta','description':'Descrição de teste B','created_at':fixture_today.isoformat()+'T10:00:00Z','sla_hours':24}],
+   '/marketing/ad-accounts':[{**record,'id':'fixture-ad','client_id':'fixture-a','account_name':'Conta QA','platform':'google_ads','status':'active','monthly_budget':123}],
+   '/marketing/campaigns':[{**record,'id':'fixture-campaign','client_id':'fixture-a','campaign_name':'Campanha QA','campaign_type':'search','status':'draft','daily_budget':15}],
+   '/finance':[{**record,'id':'fixture-fin','description':'Registro QA','kind':'receber','amount':100,'status':'pendente','due_date':fixture_today.isoformat(),'category':'Geral'}],
+   '/projects':[],'/finance-schedules':[],'/leads':[],'/commercial/proposals':[],'/services':[],'/commercial/service-orders':[],'/niches':[],'/growth/seo-sites':[],'/hosting':[],'/vercel-inventory':[]
+  }
+  if p in fixture_rows:return route.fulfill(status=200,json=fixture_rows[p])
  if chart_fixture and u.path.endswith('/google-insights'):
   mode=q.get('mode',[''])[0]
   if mode=='targets':return route.fulfill(status=200,json={'target':{'ga4_property':'fixture-ga','gsc_property':'fixture-gsc'}})
@@ -156,6 +168,45 @@ with sync_playwright() as pw:
     assert not errs,errs
     if width==1440:p.screenshot(path=str(out/f'{route.rsplit(chr(47),1)[-1]}-tab-{i}-fixture.png'))
    p.close()
+  # Populated, non-production workflows. Click only read-only view controls.
+  for route,marker in [('/app/clientes','musi-client-master-detail'),('/app/crm','musi-real-funnel'),('/app/atendimento','musi-support-inbox'),('/app/campanhas','musi-campaign-library'),('/app/financeiro','module-overview')]:
+   p=c.new_page();errs=[];p.on('pageerror',lambda e:errs.append(str(e)))
+   p.goto(base+route);p.get_by_test_id(marker).wait_for(timeout=20000)
+   if route.endswith('clientes'):
+    p.get_by_role('button',name='Cliente QA B',exact=True).wait_for(timeout=20000)
+    p.get_by_role('button',name='Cliente QA B',exact=True).click()
+    assert 'qa-b@example.invalid' in p.get_by_role('complementary',name='Ficha do cliente').inner_text()
+   elif route.endswith('crm'):
+    funnel=p.get_by_test_id(marker)
+    funnel.get_by_role('button',name='Contato 1').wait_for(timeout=20000)
+    funnel.get_by_role('button',name='Contato 1').click()
+    assert p.locator('[data-musi-kanban="crm"] [data-musi-stage]').count()==1
+   elif route.endswith('atendimento'):
+    p.get_by_role('button',name=re.compile('Chamado QA B')).wait_for(timeout=20000)
+    p.get_by_role('button',name=re.compile('Chamado QA B')).click()
+    assert p.get_by_text('Descrição de teste B',exact=True).count()==1
+    p.get_by_role('button',name='Kanban',exact=True).click()
+    assert p.locator('[data-musi-kanban="support"]').count()==1
+    p.get_by_role('button',name='Caixa de atendimento',exact=True).click()
+   elif route.endswith('campanhas'):
+    p.get_by_text('Campanha QA',exact=True).wait_for(timeout=20000)
+    p.get_by_role('button',name='Lista',exact=True).click()
+    assert p.locator('table').count()>=1
+    p.get_by_role('button',name='Cartões',exact=True).click()
+   elif route.endswith('financeiro'):
+    p.get_by_role('region',name='Composição por vencimento').wait_for(timeout=20000)
+    assert p.locator('.musi-inline-analysis').count()==1
+   assert p.locator('body').evaluate('(e)=>e.scrollWidth<=innerWidth+1'),(route,width)
+   assert not errs,errs
+   p.screenshot(path=str(out/f'musi-v2-{route.rsplit(chr(47),1)[-1]}-{width}.png'))
+   p.close()
+  p=c.new_page();p.goto(base+'/app/social-studio');p.get_by_test_id('musi-editorial-calendar').wait_for(timeout=20000)
+  p.get_by_text('Post de teste isolado',exact=True).wait_for(timeout=20000)
+  p.get_by_role('button',name='Próximo mês').click()
+  assert p.get_by_text('Post de teste isolado',exact=True).count()==0
+  p.get_by_role('button',name='Mês anterior').click()
+  p.get_by_text('Post de teste isolado',exact=True).wait_for(timeout=20000)
+  p.screenshot(path=str(out/f'musi-v2-calendario-{width}.png'));p.close()
   c.close()
  module_fixture=False
  assert len(writes)==write_count_before,writes[write_count_before:]

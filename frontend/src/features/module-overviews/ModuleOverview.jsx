@@ -11,13 +11,13 @@ export function countRows(rows, predicate) {
   return predicate ? rows.filter(predicate).length : rows.length;
 }
 
-export function ModuleOverview({ cards, loading = false, title = "Visão geral do módulo", description = "Resumo dos dados desta tela. Um traço indica que ainda não há dados confirmados.", actionLabel = "Abrir detalhes", target = "module-details", children }) {
+export function ModuleOverview({ cards, loading = false, title = "Visão geral do módulo", description = "Resumo dos dados desta tela. Um traço indica que ainda não há dados confirmados.", actionLabel = "Abrir detalhes", target = "module-details", presentation = "cards", inlineAnalysis = false, children }) {
   const [detailsOpen,setDetailsOpen]=useState(false);
   return (
-    <section className="atr-ops atr-module-overview" aria-label={title} aria-busy={loading || undefined} data-testid="module-overview">
+    <section className="atr-ops atr-module-overview musi-module-metrics" data-musi-metric-layout={presentation} aria-label={title} aria-busy={loading || undefined} data-testid="module-overview">
       <header className="atr-ops-paneltitle">
-        <div><span className="atr-evidence-eyebrow">Indicadores</span><h2>{title}</h2><small>{description}</small></div>
-        <div className="musi-module-overview-actions">{children&&<button type="button" className="atr-ops-link" aria-haspopup="dialog" aria-expanded={detailsOpen} onClick={()=>setDetailsOpen(true)}>Ver análise <BarChart3 size={14} aria-hidden="true"/></button>}{target && <a className="atr-ops-link" href={"#" + target} onClick={(event) => {
+        <div><h2>{title}</h2><small>{description}</small></div>
+        <div className="musi-module-overview-actions">{children&&!inlineAnalysis&&<button type="button" className="atr-ops-link" aria-haspopup="dialog" aria-expanded={detailsOpen} onClick={()=>setDetailsOpen(true)}>Ver análise <BarChart3 size={14} aria-hidden="true"/></button>}{target && <a className="atr-ops-link" href={"#" + target} onClick={(event) => {
           const section = document.getElementById(target);
           if (!section) return;
           event.preventDefault();
@@ -37,6 +37,7 @@ export function ModuleOverview({ cards, loading = false, title = "Visão geral d
           </article>;
         })}
       </div>
+      {inlineAnalysis&&children&&<div className="musi-inline-analysis">{children}</div>}
       {detailsOpen&&<ActionDialog wide className="atr-indicator-dialog" title={title} description={description} onDismiss={()=>setDetailsOpen(false)}>{children}</ActionDialog>}
     </section>
   );

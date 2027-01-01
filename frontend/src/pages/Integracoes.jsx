@@ -61,7 +61,7 @@ function IntegrationWorkspace({user}){
  const available=!loading&&!loadError;
  return <div className="rise space-y-5">
   <PageHeader title="Integrações" subtitle="Confira as conexões da empresa e acesse as configurações de cada provedor." action={<button onClick={load} disabled={loading} className="inline-flex items-center gap-2 rounded-md border border-border px-3 py-2 text-sm font-semibold"><RefreshCw size={14} className={loading?"animate-spin":""}/>Atualizar</button>}/>
-  <ModuleOverview loading={loading} cards={[["Provedores da empresa",available?countRows(data?.growth?.tenant):null],["E-mail da plataforma",available&&data?.email?.configured===true?"Configurado":null],["Conta Google",available&&googleState==="connected"?"Conectada":null]]}/>
+  <ModuleOverview presentation="strip" loading={loading} cards={[["Provedores da empresa",available?countRows(data?.growth?.tenant):null],["E-mail da plataforma",available&&data?.email?.configured===true?"Configurado":null],["Conta Google",available&&googleState==="connected"?"Conectada":null]]}/>
   {loadError&&<p role="alert" className="rounded-xl border border-border bg-card p-3 text-sm">Não consegui confirmar o estado das integrações. Clique em Atualizar para tentar novamente.</p>}
 
   <section id="module-details" tabIndex={-1} aria-labelledby="integration-provider-heading" className="atr-module-details-anchor space-y-3">
