@@ -176,17 +176,27 @@ with sync_playwright() as pw:
     p.get_by_role('button',name='Cliente QA B',exact=True).wait_for(timeout=20000)
     p.get_by_role('button',name='Cliente QA B',exact=True).click()
     assert 'qa-b@example.invalid' in p.get_by_role('complementary',name='Ficha do cliente').inner_text()
+    p.get_by_test_id('client-fixture-b-more').click()
+    p.get_by_role('menuitem',name='Gerar PDF').wait_for()
+    assert p.get_by_role('menuitem',name='Compartilhar').count()==1
+    p.keyboard.press('Escape')
+    p.evaluate('window.scrollTo(0,0)')
     if width==1440:
      assert p.locator('.musi-client-global-filters').bounding_box()['y']<p.get_by_test_id(marker).bounding_box()['y']
      assert abs(p.locator('.musi-client-master-detail>section').bounding_box()['y']-p.locator('.musi-client-detail').bounding_box()['y'])<5
    elif route.endswith('crm'):
     funnel=p.get_by_test_id(marker)
     funnel.get_by_role('button',name='Contato 1').wait_for(timeout=20000)
+    assert p.locator('[data-musi-kanban="crm"] [data-musi-stage]').count()==4
     funnel.get_by_role('button',name='Contato 1').click()
     assert p.locator('[data-musi-kanban="crm"] [data-musi-stage]').count()==1
     if width==1440:
      assert p.locator('.musi-deal-card').bounding_box()['width']<360
      assert p.locator('.musi-deal-head').count()==1
+    p.get_by_role('navigation',name='Etapas do quadro').get_by_role('button',name='Encerradas').click()
+    assert p.locator('[data-musi-kanban="crm"] [data-musi-stage]').count()==2
+    p.get_by_role('navigation',name='Etapas do quadro').get_by_role('button',name='Em andamento').click()
+    assert p.locator('[data-musi-kanban="crm"] [data-musi-stage]').count()==4
    elif route.endswith('atendimento'):
     p.get_by_role('button',name=re.compile('Chamado QA B')).wait_for(timeout=20000)
     p.get_by_role('button',name=re.compile('Chamado QA B')).click()

@@ -154,3 +154,19 @@
 @media(hover:hover) and (pointer:fine){
  .dark [data-musi-polish][data-musi-layout].auma-system .app-page[data-module-family] :is(.musi-kpi-card,.musi-deal-card,.ref-kpi):hover{border-color:color-mix(in srgb,var(--musi-focus) 38%,var(--musi-card-stroke))!important;transition:border-color .18s ease,background .18s ease}
 }
+[data-musi-polish] .musi-record-actions button{width:28px!important;height:28px!important;min-width:28px!important}
+[data-musi-polish] .musi-client-master-detail .linear-client-table th:last-child,[data-musi-polish] .musi-client-master-detail .linear-client-table td:last-child{width:76px!important;min-width:76px!important}
+[data-musi-polish] .musi-client-row-actions{flex-wrap:nowrap!important}
+[data-musi-polish] .musi-client-detail .musi-client-access{font-size:11px;color:var(--musi-focus);display:block;margin-top:5px;flex-basis:100%}
+[data-musi-polish] .musi-client-detail{scroll-margin-top:65px}
+[data-musi-polish] .musi-kanban-mode{display:flex;gap:5px;align-items:center;flex-wrap:wrap}
+[data-musi-polish] .musi-kanban-mode button{font-size:11px;color:var(--musi-card-muted);border:1px solid var(--musi-card-stroke);border-radius:999px;background:var(--musi-card-bg);padding:5px 12px}
+[data-musi-polish] .musi-kanban-mode button[aria-pressed=true]{color:var(--musi-focus);border-color:color-mix(in srgb,var(--musi-focus) 45%,var(--musi-card-stroke));background:color-mix(in srgb,var(--musi-focus) 9%,var(--musi-card-bg))}
+@media(min-width:1050px){
+ [data-musi-polish][data-musi-layout] .linear-crm-board[data-board-mode=open]{grid-template-columns:repeat(auto-fill,minmax(210px,1fr))}
+ [data-musi-polish][data-musi-layout] .linear-crm-board[data-board-mode=closed]{grid-template-columns:repeat(auto-fill,minmax(240px,1fr))}
+}
+@media(min-width:1151px){
+ [data-musi-polish][data-musi-layout] .linear-crm-board[data-board-mode=open]{grid-template-columns:repeat(4,minmax(0,1fr))}
+ [data-musi-polish][data-musi-layout] .linear-crm-board[data-board-mode=closed]{grid-template-columns:repeat(2,minmax(200px,320px))}
+}
