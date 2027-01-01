@@ -115,6 +115,27 @@ with sync_playwright() as pw:
     issues.append((route,width,str(e)));p.screenshot(path=str(out/('issue-'+route.replace('/','_').strip('_')+'-'+str(width)+'.png')));print('ISSUE',route,width,str(e),flush=True)
    finally:p.close()
   c.close()
+ # Verify a custom multi-year interval, invalid dates, and reset on both viewports.
+ for width in (1440,390):
+  c=context(width);p=c.new_page();errs=[];p.on('pageerror',lambda e:errs.append(str(e)))
+  p.goto(base+'/app?secao=desempenho')
+  picker=p.get_by_label('Período do painel executivo');picker.wait_for(timeout=20000)
+  picker.select_option('custom')
+  p.get_by_label('Data inicial',exact=True).fill('2020-01-01')
+  p.get_by_label('Data final',exact=True).fill('2026-12-31')
+  p.get_by_role('button',name='Aplicar período').click()
+  assert p.locator('.exec-period strong').inner_text()=='01/01/2020 a 31/12/2026'
+  p.get_by_label('Data final',exact=True).fill('2019-12-31')
+  assert p.get_by_role('button',name='Aplicar período').is_disabled()
+  assert p.locator('.exec-period strong').inner_text()=='01/01/2020 a 31/12/2026'
+  p.get_by_label('Data final',exact=True).fill('2026-12-31')
+  assert p.locator('body').evaluate('(e)=>e.scrollWidth<=innerWidth+1')
+  assert not errs,errs
+  p.screenshot(path=str(out/f'periodo-personalizado-{width}.png'))
+  p.get_by_role('button',name='Limpar filtros').click()
+  assert picker.input_value()=='30'
+  print('PASS custom period',width,flush=True)
+  c.close()
  # Confirm rendered charts with isolated fixtures, including null gaps and reduced-motion.
  chart_fixture=True
  for width in (1440,390):
