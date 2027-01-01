@@ -15,7 +15,7 @@ const stateColors = {
   neutral: "bg-muted text-muted-foreground",
 };
 
-function StateCard({ title, state, detail, scope, icon: Icon, to, href, action }) {
+function StateCard({ title, state, detail, scope, icon: Icon, to, href, action, onAction }) {
  const [label, tone] = state;
  const actionClass = "inline-flex w-fit max-w-full items-center gap-1.5 rounded-lg border border-border px-3 py-2 text-xs font-semibold text-foreground hover:border-primary/50 hover:text-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary";
  const actionBody = <>{action}<ArrowRight size={13} aria-hidden="true"/></>;
@@ -30,7 +30,7 @@ function StateCard({ title, state, detail, scope, icon: Icon, to, href, action }
    <p className="mb-3 mt-1 break-words text-xs leading-5 text-muted-foreground">{detail}</p>
   </div>
   {to&&<Link className={actionClass} to={to}>{actionBody}</Link>}
-  {href&&<a className={actionClass} href={href}>{actionBody}</a>}
+  {href&&<a className={actionClass} href={href} onClick={onAction?e=>{e.preventDefault();onAction();}:undefined}>{actionBody}</a>}
  </article>;
 }
 
@@ -40,6 +40,11 @@ export default function Integracoes(){
 }
 
 function IntegrationWorkspace({user}){
+ const hashView=()=>window.location.hash==="#integracao-mercado-pago"?"empresa":window.location.hash.startsWith("#integracao-")&&user?.is_super_admin?"plataforma":"providers";
+ const [screen,setScreen]=useState(hashView);
+ useEffect(()=>{const changed=()=>setScreen(hashView());window.addEventListener("hashchange",changed);return()=>window.removeEventListener("hashchange",changed);},[user?.is_super_admin]); // eslint-disable-line react-hooks/exhaustive-deps
+ function openSection(view,anchor){setScreen(view);requestAnimationFrame(()=>requestAnimationFrame(()=>document.getElementById(anchor)?.scrollIntoView({block:"start"})));}
+
  const [data,setData]=useState(null),[loading,setLoading]=useState(true),[loadError,setLoadError]=useState(false),[saving,setSaving]=useState("");
  const [google,setGoogle]=useState({client_id:"",client_secret:"",developer_token:"",project_id:"",redirect_uri:""});
  const [mp,setMp]=useState({public_key:"",access_token:"",webhook_secret:""});
@@ -61,10 +66,11 @@ function IntegrationWorkspace({user}){
  const available=!loading&&!loadError;
  return <div className="rise space-y-5">
   <PageHeader title="Integrações" subtitle="Confira as conexões da empresa e acesse as configurações de cada provedor." action={<button onClick={load} disabled={loading} className="inline-flex items-center gap-2 rounded-md border border-border px-3 py-2 text-sm font-semibold"><RefreshCw size={14} className={loading?"animate-spin":""}/>Atualizar</button>}/>
-  <ModuleOverview presentation="strip" loading={loading} cards={[["Provedores da empresa",available?countRows(data?.growth?.tenant):null],["E-mail da plataforma",available&&data?.email?.configured===true?"Configurado":null],["Conta Google",available&&googleState==="connected"?"Conectada":null]]}/>
+  <nav className="musi-view-toggle" aria-label="Áreas de integrações">{[["providers","Conexões e provedores"],["empresa","Configurações da empresa"],...(user?.is_super_admin?[["plataforma","Configurações da plataforma"]]:[])].map(([id,label])=><button key={id} type="button" aria-pressed={screen===id} onClick={()=>setScreen(id)}>{label}</button>)}</nav>
+  {screen==="providers"&&<ModuleOverview presentation="strip" loading={loading} cards={[["Provedores da empresa",available?countRows(data?.growth?.tenant):null],["E-mail da plataforma",available&&data?.email?.configured===true?"Configurado":null],["Conta Google",available&&googleState==="connected"?"Conectada":null]]}/>}
   {loadError&&<p role="alert" className="rounded-xl border border-border bg-card p-3 text-sm">Não consegui confirmar o estado das integrações. Clique em Atualizar para tentar novamente.</p>}
 
-  <section id="module-details" tabIndex={-1} aria-labelledby="integration-provider-heading" className="atr-module-details-anchor space-y-3">
+  {screen==="providers"&&<section id="module-details" tabIndex={-1} aria-labelledby="integration-provider-heading" className="atr-module-details-anchor space-y-3">
    <div className="flex flex-wrap items-start justify-between gap-3">
     <div><h2 id="integration-provider-heading" className="font-display font-semibold">Conexões e provedores</h2>
     <p className="mt-1 text-xs text-muted-foreground">Veja o que está configurado e o que ainda precisa de atenção.</p></div>
@@ -72,20 +78,20 @@ function IntegrationWorkspace({user}){
    </div>
    <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
     <StateCard title="Google" state={state(googleState)} scope="Empresa ativa" detail="Conexão OAuth e propriedades do Google." icon={Chrome} to="/app/conta-google" action="Abrir Conta Google"/>
-    <StateCard title="Mercado Pago" state={state(mpState)} scope="Empresa ativa" detail="Credenciais de pagamento e assinatura do webhook." icon={CreditCard} href="#integracao-mercado-pago" action="Configurar Mercado Pago"/>
+    <StateCard title="Mercado Pago" state={state(mpState)} scope="Empresa ativa" detail="Credenciais de pagamento e assinatura do webhook." icon={CreditCard} href="#integracao-mercado-pago" onAction={()=>openSection("empresa","integracao-mercado-pago")} action="Configurar Mercado Pago"/>
     <StateCard title="WhatsApp Cloud API" state={state(data?.whatsapp?.status)} scope="Plataforma" detail="Conexão do WhatsApp Business." icon={MessageCircle}/>
     <StateCard title="Asaas" state={state(data?.asaas?.status)} scope="Plataforma" detail={available&&data?.asaas?.environment?`Ambiente: ${data.asaas.environment}`:"Integração de cobranças da plataforma."} icon={CreditCard}/>
-    <StateCard title="Meta Ads" state={state(data?.meta_ads?.status)} scope="Plataforma" detail="Configuração da plataforma para contas de anúncios." icon={Megaphone} href={user?.is_super_admin?"#integracao-meta":undefined} action="Ver configuração da Meta"/>
-    <StateCard title="E-mail transacional" state={state(user?.is_super_admin&&typeof data?.email?.configured==="boolean"?(data.email.configured?"configured":"not_configured"):null)} scope="Plataforma" detail={data?.email?.sending_status==="domain_verified"?"Domínio do remetente verificado; SMTP e webhook separados.":data?.email?.sending_status==="review_required"?"Credencial cadastrada; revalidar domínio do remetente.":"Configuração de envio pelo Resend."} icon={ShieldCheck} href={user?.is_super_admin?"#integracao-email":undefined} action="Configurar e-mail"/>
+    <StateCard title="Meta Ads" state={state(data?.meta_ads?.status)} scope="Plataforma" detail="Configuração da plataforma para contas de anúncios." icon={Megaphone} href={user?.is_super_admin?"#integracao-meta":undefined} onAction={()=>openSection("plataforma","integracao-meta")} action="Ver configuração da Meta"/>
+    <StateCard title="E-mail transacional" state={state(user?.is_super_admin&&typeof data?.email?.configured==="boolean"?(data.email.configured?"configured":"not_configured"):null)} scope="Plataforma" detail={data?.email?.sending_status==="domain_verified"?"Domínio do remetente verificado; SMTP e webhook separados.":data?.email?.sending_status==="review_required"?"Credencial cadastrada; revalidar domínio do remetente.":"Configuração de envio pelo Resend."} icon={ShieldCheck} href={user?.is_super_admin?"#integracao-email":undefined} onAction={()=>openSection("plataforma","integracao-email")} action="Configurar e-mail"/>
    </div>
-  </section>
+  </section>}
 
-  <section id="integracao-mercado-pago" tabIndex={-1} className="scroll-mt-28 rounded-xl border border-border bg-card p-5"><div className="flex items-center gap-2"><CreditCard size={16} className="text-primary"/><div><h2 className="font-display font-semibold">Mercado Pago · somente esta empresa</h2><p className="text-xs text-muted-foreground">Escopo: empresa ativa. Vale só para as cobranças dela; não altera o Mercado Pago da plataforma (Super Admin, mais abaixo).</p></div></div>
+  {screen==="empresa"&&<section id="integracao-mercado-pago" tabIndex={-1} className="scroll-mt-28 rounded-xl border border-border bg-card p-5"><div className="flex items-center gap-2"><CreditCard size={16} className="text-primary"/><div><h2 className="font-display font-semibold">Mercado Pago · somente esta empresa</h2><p className="text-xs text-muted-foreground">Escopo: empresa ativa. Vale só para as cobranças dela; não altera o Mercado Pago da plataforma (Super Admin, mais abaixo).</p></div></div>
    <form onSubmit={saveTenantMp} className="mt-5 grid gap-4 md:grid-cols-2"><Field label="Public Key (empresa)"><input aria-invalid={tenantMpKeyInvalid||undefined} value={tenantMp.public_key} onChange={e=>setTenantMp(x=>({...x,public_key:e.target.value}))} placeholder={tenantMap.mercado_pago?.config?.public_key?"Configurada — deixe vazio para manter":"APP_USR-... ou TEST-..."} className={inputCls}/></Field><Field label="Access Token (empresa)"><input type="password" value={tenantMp.access_token} onChange={e=>setTenantMp(x=>({...x,access_token:e.target.value}))} placeholder={tenantMap.mercado_pago?.credentials_configured?"Configurado — deixe vazio para manter":"APP_USR-..."} className={inputCls}/></Field><Field label="Webhook Secret" span><input type="password" value={tenantMp.webhook_secret} onChange={e=>setTenantMp(x=>({...x,webhook_secret:e.target.value}))} placeholder={tenantMap.mercado_pago?.credentials_configured?"Configurado — deixe vazio para manter":"Chave secreta dos Webhooks"} className={inputCls}/></Field>{tenantMpKeyInvalid&&<p role="alert" className="md:col-span-2 rounded-md border border-amber-500/40 p-3 text-xs text-amber-600 dark:text-amber-300">A Public Key salva/digitada não parece uma chave do Mercado Pago (ex.: contém e-mail). Informe uma chave APP_USR-… ou TEST-… antes de salvar; o valor atual não é exibido.</p>}
    <div className="md:col-span-2 flex justify-end"><button disabled={saving==="tenant-mp"} className="rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground disabled:opacity-50">{saving==="tenant-mp"?"Salvando...":"Salvar Mercado Pago da empresa"}</button></div></form>
-  </section>
+  </section>}
 
-  {user?.is_super_admin&&<section id="integracao-plataforma" className="rounded-xl border border-primary/20 bg-primary/5 p-5"><div className="flex items-center gap-2"><PlugZap size={16} className="text-primary"/><div><h2 className="font-display font-semibold">Credenciais da plataforma · Super Admin</h2><p className="text-xs text-muted-foreground">Estas credenciais habilitam OAuth e integrações para os tenants. Secrets são enviados ao backend e armazenados no Vault.</p></div></div>
+  {screen==="plataforma"&&user?.is_super_admin&&<section id="integracao-plataforma" className="rounded-xl border border-primary/20 bg-primary/5 p-5"><div className="flex items-center gap-2"><PlugZap size={16} className="text-primary"/><div><h2 className="font-display font-semibold">Credenciais da plataforma · Super Admin</h2><p className="text-xs text-muted-foreground">Estas credenciais habilitam OAuth e integrações para os tenants. Secrets são enviados ao backend e armazenados no Vault.</p></div></div>
    <div id="integracao-email" tabIndex={-1} className="mt-5 mb-5 scroll-mt-28 rounded-lg border border-border bg-background p-4 space-y-3">
     <div className="flex items-center justify-between gap-3"><div><p className="font-semibold">E-mail transacional · Resend</p><p className="mt-1 text-xs text-muted-foreground">Disponível somente para Super Admin. A credencial de envio fica no Vault e nunca retorna ao navegador. A configuração não altera o SMTP do Supabase Auth nem ativa envios automáticos.</p></div><span className="rounded-md border px-2 py-1 text-[10px] font-semibold">{data?.email?.configured?"ENVIO CONFIGURADO":data?.email?.api_key_configured?"CREDENCIAL SALVA · REVISAR":"NÃO CONFIGURADO"}</span></div>
     <form onSubmit={saveEmail} className="grid gap-3 md:grid-cols-2">

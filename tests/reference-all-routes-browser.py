@@ -46,10 +46,10 @@ def mock(route):
    '/clients':[{**record,'id':'fixture-a','name':'Cliente QA A','kind':'company','email':'qa-a@example.invalid','address':{'city':'São Paulo','state':'SP'}},{**record,'id':'fixture-b','name':'Cliente QA B','kind':'person','email':'qa-b@example.invalid'}],
    '/opportunities':[{**record,'id':'fixture-opp','title':'Oportunidade QA','client':'Cliente QA A','stage':'contato','value':100,'currency':'BRL'}],
    '/tickets':[{**record,'id':'fixture-ticket-a','subject':'Chamado QA A','client':'Cliente QA A','status':'aberto','priority':'media','description':'Descrição de teste A','created_at':fixture_today.isoformat()+'T10:00:00Z','sla_hours':24},{**record,'id':'fixture-ticket-b','subject':'Chamado QA B','client':'Cliente QA B','status':'andamento','priority':'alta','description':'Descrição de teste B','created_at':fixture_today.isoformat()+'T10:00:00Z','sla_hours':24}],
-   '/marketing/ad-accounts':[{**record,'id':'fixture-ad','client_id':'fixture-a','account_name':'Conta QA','platform':'google_ads','status':'active','monthly_budget':123}],
-   '/marketing/campaigns':[{**record,'id':'fixture-campaign','client_id':'fixture-a','campaign_name':'Campanha QA','campaign_type':'search','status':'draft','daily_budget':15}],
+   '/ad-accounts':[{**record,'id':'fixture-ad','client_id':'fixture-a','account_name':'Conta QA','platform':'google_ads','status':'active','monthly_budget':123}],
+   '/campaigns':[{**record,'id':'fixture-campaign','client_id':'fixture-a','campaign_name':'Campanha QA','campaign_type':'search','status':'draft','daily_budget':15}],
    '/finance':[{**record,'id':'fixture-fin','description':'Registro QA','kind':'receber','amount':100,'status':'pendente','due_date':fixture_today.isoformat(),'category':'Geral'}],
-   '/projects':[],'/finance-schedules':[],'/leads':[],'/commercial/proposals':[],'/services':[],'/commercial/service-orders':[],'/niches':[],'/growth/seo-sites':[],'/hosting':[],'/vercel-inventory':[]
+   '/projects':[],'/finance-schedules':[],'/leads':[],'/commercial/proposals':[],'/proposals':[],'/services':[],'/commercial/service-orders':[],'/service-orders':[],'/niches':[],'/growth/seo-sites':[],'/seo-sites':[],'seo-sites':[],'/hosting':[],'/vercel-inventory':[]
   }
   if p in fixture_rows:return route.fulfill(status=200,json=fixture_rows[p])
  if chart_fixture and u.path.endswith('/google-insights'):
@@ -200,6 +200,14 @@ with sync_playwright() as pw:
    assert not errs,errs
    p.screenshot(path=str(out/f'musi-v2-{route.rsplit(chr(47),1)[-1]}-{width}.png'))
    p.close()
+  p=c.new_page();p.goto(base+'/app/integracoes');nav=p.get_by_role('navigation',name='Áreas de integrações');nav.wait_for(timeout=20000)
+  assert p.locator('#integracao-mercado-pago').count()==0
+  nav.get_by_role('button',name='Configurações da empresa').click()
+  p.locator('#integracao-mercado-pago').wait_for()
+  assert p.locator('#module-details').count()==0
+  nav.get_by_role('button',name='Conexões e provedores').click()
+  assert p.locator('#integracao-mercado-pago').count()==0
+  p.close()
   p=c.new_page();p.goto(base+'/app/social-studio');p.get_by_test_id('musi-editorial-calendar').wait_for(timeout=20000)
   p.get_by_text('Post de teste isolado',exact=True).wait_for(timeout=20000)
   p.get_by_role('button',name='Próximo mês').click()

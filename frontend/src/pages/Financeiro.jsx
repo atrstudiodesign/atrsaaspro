@@ -180,7 +180,7 @@ export default function Financeiro() {
 
       {section==="asaas"&&canReviewAsaas(user)&&<AsaasReconciliationPanel key={user.id+":"+user.tenant_id} user={user}/>}
       {section==="lancamentos" && <>
-      <section id="module-details" tabIndex={-1} className="atr-module-details-anchor rounded-xl border border-border bg-card p-4 space-y-3" aria-labelledby="finance-filter-title">
+      <section id="module-details" tabIndex={-1} className="musi-finance-toolbar atr-module-details-anchor rounded-xl border border-border bg-card p-4 space-y-3" aria-labelledby="finance-filter-title">
         <h2 id="finance-filter-title" className="font-display text-sm font-semibold">Filtrar lançamentos</h2>
         <div className="flex flex-wrap items-center justify-between gap-2"><div className="flex gap-1 rounded-md border border-border bg-background p-0.5">
           {[["receber","Contas a receber"],["pagar","Contas a pagar"]].map(([id,label])=><button type="button" key={id} onClick={()=>setTab(id)} aria-pressed={tab===id} data-testid={`finance-tab-${id}`} className={`rounded px-3 py-2 text-xs font-semibold ${tab===id?"bg-primary/15 text-primary":"text-muted-foreground"}`}>{label}</button>)}

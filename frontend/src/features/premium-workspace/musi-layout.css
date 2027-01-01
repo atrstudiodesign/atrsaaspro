@@ -196,3 +196,42 @@
 [data-musi-layout] [data-musi-screen="financeiro"] #finance-ledger{border-radius:8px!important}
 @media(max-width:1200px){[data-musi-layout] .app-page[data-musi-screen="relatorios-servicos"] .atr-reports-grid,[data-musi-layout] .musi-card-library{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:640px){[data-musi-layout] .app-page[data-musi-screen="relatorios-servicos"] .atr-reports-grid,[data-musi-layout] .musi-card-library{grid-template-columns:minmax(0,1fr)}}
+
+/* Compact final composition after rendering the original reference and actual build. */
+.dark [data-musi-layout].auma-system .app-page[data-module-family]:not([data-module-family="overview"]) .musi-module-metrics{
+ border:0!important;background:transparent!important;box-shadow:none!important;padding:0!important
+}
+[data-musi-layout].auma-system .app-page:not([data-module-family="overview"]) > :is(.rise,.space-y-5,.space-y-3,.social-studio-motion,.atr-site-diagnostic){gap:10px!important}
+[data-musi-layout].auma-system .app-page:not([data-module-family="overview"]) > :is(.rise,.space-y-5,.space-y-3,.social-studio-motion,.atr-site-diagnostic)>*+*{margin-top:0!important;margin-bottom:0!important}
+[data-musi-layout] .app-page:not([data-module-family="overview"])>.rise>.atr-module-details-anchor:empty{display:block;height:0;min-height:0;padding:0;margin:0!important}
+[data-musi-layout].auma-system .app-page:not([data-module-family="overview"]) :is(.auma-page-heading,.atr-reference-heading,.project-directory-intro){padding:12px 0 8px!important}
+[data-musi-layout].auma-system .app-page:not([data-module-family="overview"]) :is(.auma-page-heading,.atr-reference-heading) h1{font-size:22px!important}
+[data-musi-layout] .app-page:not([data-module-family="overview"]) .musi-module-metrics>.atr-ops-paneltitle{gap:8px!important;min-height:26px!important}
+[data-musi-layout] .musi-module-metrics>.atr-ops-paneltitle .musi-module-overview-actions{display:flex;gap:5px;align-items:center;flex-wrap:wrap}
+[data-musi-layout] .app-page:not([data-module-family="overview"]) .musi-module-metrics .atr-evidence-kpi{min-height:88px!important;padding:10px 12px!important}
+.dark [data-musi-layout] .app-page:not([data-module-family="overview"]) .musi-client-filterbar{background:transparent!important;border:0!important;padding:0!important;gap:7px!important}
+[data-musi-layout] .musi-client-filterbar :is(input,select){height:32px!important;padding-top:4px!important;padding-bottom:4px!important;font-size:11px!important}
+[data-musi-layout] .musi-client-filterbar button{min-height:32px!important;padding:5px 7px!important;font-size:11px}
+[data-musi-layout] .musi-client-filterbar label{font-size:10px!important}
+[data-musi-layout] .musi-client-filterbar label input{padding-inline-start:29px!important}
+[data-musi-layout] .musi-client-filterbar label svg{left:8px!important;bottom:8px!important}
+[data-musi-layout] .musi-client-table-wrap td{padding:7px 8px!important}
+[data-musi-layout] .musi-client-detail .musi-detail-facts{margin:8px 0}
+[data-musi-layout] .musi-calendar-grid{grid-auto-rows:minmax(22px,auto)}
+[data-musi-layout] .musi-calendar-grid .musi-calendar-day,[data-musi-layout] .musi-calendar-grid .musi-calendar-blank{height:64px!important;min-height:64px!important}
+[data-musi-layout] .musi-calendar-weekday{padding:4px 0}
+[data-musi-layout] .musi-finance-toolbar{padding:10px!important}
+[data-musi-layout] .musi-finance-toolbar #finance-filter-title{font-size:12px}
+[data-musi-layout] .musi-inline-analysis .atr-evidence-plot{height:100px!important;min-height:100px!important}
+[data-musi-layout] .musi-inline-analysis .atr-evidence-ranking li{padding:3px 0!important}
+[data-musi-layout] .musi-inline-analysis .atr-evidence-empty{min-height:100px!important;padding:8px!important}
+[data-musi-layout] .musi-inline-analysis .atr-evidence-panel-heading{margin-bottom:4px!important}
+[data-musi-layout] .musi-inline-analysis .atr-evidence-panel-heading h3{font-size:14px!important}
+[data-musi-layout] .musi-inline-analysis .atr-evidence-panel-heading p{font-size:11px!important}
+[data-musi-layout] .musi-inline-analysis>.atr-evidence-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+[data-musi-layout] .musi-engajar-overview>.atr-evidence-panel{grid-row:span 2}
+[data-musi-layout] .musi-engajar-overview .atr-evidence-plot{height:150px}
+[data-musi-layout] .musi-engajar-overview .atr-evidence-ranking li{padding:3px 0}
+.dark [data-musi-layout] .app-page[data-musi-screen] :is(.musi-panel,.atr-reference-heading)>.absolute.pointer-events-none{display:none}
+@media(min-width:1250px){[data-musi-layout] .musi-client-filterbar{grid-template-columns:minmax(132px,1.45fr) repeat(3,minmax(82px,1fr)) auto!important}}
+@media(max-width:640px){[data-musi-layout] .musi-calendar-grid .musi-calendar-day,[data-musi-layout] .musi-calendar-grid .musi-calendar-blank{height:43px!important;min-height:43px!important}[data-musi-layout] .musi-inline-analysis>.atr-evidence-grid{grid-template-columns:minmax(0,1fr)}}
