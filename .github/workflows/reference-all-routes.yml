@@ -6,7 +6,7 @@ permissions:
   contents: read
 jobs:
   routes:
-    if: github.head_ref == 'preview/premium-workspace-20261226' || github.head_ref == 'preview/premium-colors-20261226' || github.head_ref == 'preview/premium-modules-20261226' || github.head_ref == 'preview/musi-layout-2026-12-30' || github.head_ref == 'fix/executive-custom-period'
+    if: github.head_ref == 'preview/premium-workspace-20261226' || github.head_ref == 'preview/premium-colors-20261226' || github.head_ref == 'preview/premium-modules-20261226' || github.head_ref == 'preview/musi-layout-2026-12-30' || github.head_ref == 'fix/executive-custom-period' || github.head_ref == 'fix/engajar-existing-mailbox'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:

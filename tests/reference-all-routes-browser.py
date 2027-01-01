@@ -23,7 +23,8 @@ role='owner';admin=True;scope=tenant;profile_id='3137dca3-ea84-4ef8-a78e-f839080
 writes=[]
 chart_fixture=False
 module_fixture=False
-fixture_today=datetime.now(timezone(timedelta(hours=-3))).date()
+fixture_now=datetime.now(timezone(timedelta(hours=-3)))
+fixture_today=fixture_now.date()
 fixture_start=(fixture_today-timedelta(days=30)).isoformat();fixture_end=(fixture_today-timedelta(days=1)).isoformat()
 fixture_days=[(fixture_today-timedelta(days=30-i)).isoformat() for i in range(30) if i!=14]
 fixture_ga=[{'date':day,'sessions':5+i%8,'views':11+i%12,'users':3+i%4} for i,day in enumerate(fixture_days)]
@@ -36,7 +37,7 @@ def mock(route):
   writes.append((req.method,p))
   return route.fulfill(status=405,json={'error':'Nenhuma escrita nesta auditoria'})
  if module_fixture and u.path.endswith('/engajar-api'):
-  return route.fulfill(status=200,json={'mailboxes':[],'templates':[],'sequences':[],'enrollments':[],'suppression':[],'tasks':[],'attempts':[],'ab':[],'sequence_metrics':[],'capacity':{'global_limit':30,'attempts_today':0,'queued':0,'overdue_tasks':0,'mailboxes':[]},'metrics':{'accepted':3,'delivered':2,'opened':1,'clicked':0,'replied':0,'bounced':0,'opted_out':0,'review':0}})
+  return route.fulfill(status=200,json={'mailboxes':[{'id':'fixture-mailbox','sender':'comercial@example.invalid','sender_name':'QA','inbound_domain':'reply.example.invalid','enabled':False,'daily_limit':10,'dns':{'domain_verified':True,'spf':True,'dkim':True,'dmarc':True},'test_address':'fixture-test@reply.example.invalid'}],'templates':[],'sequences':[],'enrollments':[],'suppression':[],'tasks':[],'attempts':[],'ab':[],'sequence_metrics':[],'capacity':{'global_limit':30,'attempts_today':0,'queued':0,'overdue_tasks':0,'mailboxes':[]},'metrics':{'accepted':3,'delivered':2,'opened':1,'clicked':0,'replied':0,'bounced':0,'opted_out':0,'review':0}})
  if module_fixture and u.path.endswith('/social-studio-api'):
   if q.get('resource',[''])[0]=='posts':return route.fulfill(status=200,json={'posts':[{'id':'fixture-post','title':'Post de teste isolado','scheduled_at':fixture_today.isoformat()+'T15:00:00Z','status':'scheduled','channel':'instagram','format':'post','notes':''}],'usage':[]})
   return route.fulfill(status=200,json={'items':[{'id':'fixture-only','client_name':'Cliente sintético · não real','deliverables':{}}]})
@@ -57,7 +58,7 @@ def mock(route):
   if mode=='targets':return route.fulfill(status=200,json={'target':{'ga4_property':'fixture-ga','gsc_property':'fixture-gsc'}})
   if mode=='diagnostics':return route.fulfill(status=200,json={'connected':True,'sources':{'analytics':{'ready':True},'search_console':{'ready':True}}})
   if mode=='history':
-   def snap(source,prop,days,keys):return {'source':source,'property_id':prop,'period_start':fixture_start,'period_end':fixture_end,'synced_at':datetime.now(timezone.utc).isoformat(),'metrics':{'status':'ok','daily':days,**{k:sum(r[k] for r in days) for k in keys}}}
+   def snap(source,prop,days,keys):return {'source':source,'property_id':prop,'period_start':fixture_start,'period_end':fixture_end,'synced_at':fixture_now.astimezone(timezone.utc).isoformat(),'metrics':{'status':'ok','daily':days,**{k:sum(r[k] for r in days) for k in keys}}}
    return route.fulfill(status=200,json={'history':[snap('analytics','fixture-ga',fixture_ga,['sessions','views']),snap('search_console','fixture-gsc',fixture_gsc,['clicks','impressions'])]})
  if u.path.endswith('/agency-access'):
   return route.fulfill(status=200 if admin else 403,json={'allowed':admin,'tenant_id':scope})
@@ -140,6 +141,8 @@ with sync_playwright() as pw:
  chart_fixture=True
  for width in (1440,390):
   c=context(width);p=c.new_page();errs=[];p.on('pageerror',lambda e:errs.append(str(e)))
+  # Keep the chart fixture and browser on the same Brasilia date, even at midnight.
+  p.clock.set_fixed_time(fixture_now)
   p.emulate_media(reduced_motion='reduce' if width==390 else 'no-preference')
   p.goto(base+'/app?secao=google');google=p.locator('.exec-google');google.wait_for(timeout=20000)
   ga=google.locator('article[aria-label="Google Analytics 4"]');gsc=google.locator('article[aria-label="Google Search Console"]')
@@ -188,6 +191,19 @@ with sync_playwright() as pw:
     assert p.get_by_text('Não foi possível carregar esta tela',exact=True).count()==0,(route,i)
     assert not errs,errs
     if width==1440:p.screenshot(path=str(out/f'{route.rsplit(chr(47),1)[-1]}-tab-{i}-fixture.png'))
+   if route.endswith('engajar'):
+    nav.get_by_role('button',name='Caixas conectadas').click()
+    existing=p.get_by_test_id('engajar-existing-mailboxes');existing.wait_for()
+    assert p.get_by_test_id('engajar-new-mailbox').count()==0
+    assert existing.get_by_role('button',name='Liberar caixa').is_disabled()
+    assert existing.get_by_role('button',name='Copiar endereço de teste').is_enabled()
+    existing.get_by_role('button',name='Nova caixa').click()
+    form=p.get_by_test_id('engajar-new-mailbox')
+    form.get_by_label('E-mail remetente').fill('COMERCIAL@example.invalid')
+    assert form.get_by_role('button',name='Conectar e verificar DNS').is_disabled()
+    form.get_by_role('button',name='Usar caixa existente').click()
+    assert p.get_by_test_id('engajar-new-mailbox').count()==0
+    assert len(writes)==write_count_before
    p.close()
   # Populated, non-production workflows. Click only read-only view controls.
   for route,marker in [('/app/clientes','musi-client-master-detail'),('/app/crm','musi-real-funnel'),('/app/atendimento','musi-support-inbox'),('/app/campanhas','musi-campaign-library'),('/app/financeiro','module-overview')]:
