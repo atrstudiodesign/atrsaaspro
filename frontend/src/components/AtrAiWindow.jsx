@@ -794,7 +794,7 @@ export default function AtrAiWindow() {
           {conversation || listening ? "Encerrar conversa" : "Falar com a IA"}
         </button>
         <p className="atr-ai-mic-status" role="status">{micStatus}</p>
-        {localRecognitionOffer && <button type="button" disabled={localRecognitionLoading||listening} onClick={prepareLocalRecognition}>{localRecognitionLoading?"Preparando português…":"Tentar reconhecimento local"}</button>}
+        {localRecognitionOffer && <button type="button" className="atr-ai-local-recognition" disabled={localRecognitionLoading||listening} onClick={prepareLocalRecognition}>{localRecognitionLoading?"Preparando português…":"Tentar reconhecimento local"}</button>}
         {liveTranscript ? <p className="atr-ai-live" aria-live="polite">Ouvi: “{liveTranscript}”</p> : null}
         <div className="atr-ai-core-actions">
           <button type="button" onClick={toggleVoice} disabled={realtimeActive}>

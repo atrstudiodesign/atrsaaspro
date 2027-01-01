@@ -63,10 +63,10 @@
 @media (max-width:860px){
   .atr-ai-overlay{padding:0}
   .atr-ai-panel{width:100vw;height:100dvh;border-radius:0;border:0}
-  .atr-ai-body{grid-template-columns:1fr;grid-template-rows:auto 1fr;overflow-y:auto}
-  .atr-ai-core{border-right:0;border-bottom:1px solid rgba(255,255,255,.08);overflow:visible;padding:16px}
+  .atr-ai-body{display:flex;flex-direction:column;overflow-y:auto}
+  .atr-ai-core{flex:none;border-right:0;border-bottom:1px solid rgba(255,255,255,.08);overflow:visible;padding:16px}
   .atr-ai-core canvas{width:min(230px,58vw)}
-  .atr-ai-side{min-height:46dvh}
+  .atr-ai-side{flex:none;min-height:46dvh;max-height:65dvh}
   .atr-ai-fab{right:12px;bottom:12px}
 }
 
@@ -90,3 +90,6 @@
 .atr-ai-realtime small{color:#aeb4c0}
 .atr-ai-mic:disabled,.atr-ai-core-actions button:disabled{opacity:.45;cursor:not-allowed}
 .atr-ai-compact .atr-ai-realtime{padding:6px;font-size:12px}
+
+.atr-ai-local-recognition{flex:none;max-width:100%;border:1px solid #34d399;background:#123528;color:#d1fae5;min-height:40px;padding:8px 13px;border-radius:9px;font-weight:600;cursor:pointer}
+.atr-ai-local-recognition:disabled{opacity:.45;cursor:not-allowed}
