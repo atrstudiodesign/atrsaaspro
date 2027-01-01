@@ -68,7 +68,7 @@ out=Path(os.environ.get('REFERENCE_SCREENSHOTS','/tmp/reference-all-routes'));ou
 with sync_playwright() as pw:
  browser=pw.chromium.launch(args=['--no-sandbox'])
  def context(width,auth=True):
-  c=browser.new_context(service_workers='block',viewport={'width':width,'height':930})
+  c=browser.new_context(service_workers='block',timezone_id='America/Sao_Paulo',viewport={'width':width,'height':930})
   if auth:c.add_init_script("sessionStorage.setItem('atr_saas_session',JSON.stringify({access_token:'synthetic-only',expires_at:4102444800}));")
   if auth:c.add_init_script("sessionStorage.setItem('atr-mr-call-welcome:"+profile_id+":"+scope+":"+role+"','1');")
   c.route('**/mock/**',mock);c.route('**/api/**',mock);c.route('https://**/*',lambda r:r.abort())
