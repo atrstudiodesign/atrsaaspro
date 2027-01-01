@@ -4,6 +4,7 @@ on:
     branches: [main]
     paths:
       - "frontend/src/components/AppLayout.jsx"
+      - "frontend/src/components/AtrAiWindow.jsx"
       - "frontend/src/pages/MrAtrCall.jsx"
       - "frontend/src/features/assistant/**"
       - "frontend/public/mr-atr-neural/**"

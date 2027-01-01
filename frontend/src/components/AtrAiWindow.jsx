@@ -5,6 +5,7 @@ import { useAuth } from "@/context/AuthContext";
 import { engajarAccess } from "@/features/engajar/access.mjs";
 import { http, requestError } from "@/lib/api";
 import { createNeuralVoice } from "@/features/assistant/neural-voice.mjs";
+import { localVoiceReply } from "@/features/assistant/voice-turn.mjs";
 import { voiceDialogue } from "@/features/assistant/voice-dialogue.mjs";
 import { buildCommand, commandTemplates } from "@/features/assistant/mr-atr.mjs";
 import RealtimeVoicePanel from "@/features/assistant/RealtimeVoicePanel";
@@ -72,6 +73,8 @@ export default function AtrAiWindow() {
   const [liveTranscript, setLiveTranscript] = useState("");
   const [micStatus, setMicStatus] = useState("Toque em Falar e peça a tarefa. Eu ouço, mostro o que entendi e executo.");
   const [voiceOn, setVoiceOn] = useState(false);
+  const [localRecognitionOffer, setLocalRecognitionOffer] = useState(false);
+  const [localRecognitionLoading, setLocalRecognitionLoading] = useState(false);
   const [voiceNote, setVoiceNote] = useState("");
   const [pendingConfirm, setPendingConfirm] = useState(null);
   const [auditing, setAuditing] = useState(false);
@@ -85,7 +88,10 @@ export default function AtrAiWindow() {
   const restartTimer = useRef(null);
   const recognitionDeadline = useRef(null);
   const micRetries = useRef(0);
+  const useLocalRecognition = useRef(false);
+  const localRecognitionSeq = useRef(0);
   const voiceMuted = useRef(false);
+  const voiceStopped = useRef(false);
   const conversationRef = useRef(false);
   const resumeTurn = useRef(null);
   const closeWindowRef = useRef(null);
@@ -97,6 +103,7 @@ export default function AtrAiWindow() {
   const inputRef = useRef(null);
   const neural = useRef(null);
   const neuralBusy = useRef(false);
+  const neuralReady = useRef(false);
   const auditCancel = useRef(false);
   const stateRef = useRef("idle");
   const canvasRef = useRef(null);
@@ -121,7 +128,7 @@ export default function AtrAiWindow() {
       });
     return () => {
       controller.abort();
-      conversationRef.current = false; wantListen.current = false;
+      conversationRef.current = false; wantListen.current = false; localRecognitionSeq.current++; useLocalRecognition.current = false;
       clearTimeout(restartTimer.current); clearTimeout(recognitionDeadline.current); clearTimeout(resumeTimer.current);
       recognition.current?.abort?.(); recognition.current = null;
       neural.current?.close?.(); neural.current = null; neuralBusy.current = false;
@@ -132,6 +139,7 @@ export default function AtrAiWindow() {
 
   useEffect(() => () => {
     wantListen.current = false;
+    localRecognitionSeq.current++;
     clearTimeout(restartTimer.current);
     clearTimeout(recognitionDeadline.current);
     clearTimeout(resumeTimer.current);
@@ -255,19 +263,33 @@ export default function AtrAiWindow() {
     setConversation(false);
   }, []);
 
+  const scheduleResume = useCallback(() => {
+    clearTimeout(resumeTimer.current);
+    if (conversationRef.current) resumeTimer.current = setTimeout(() => resumeTurn.current?.(), 350);
+  }, []);
+
   const speak = useCallback((text) => {
-    if (wantListen.current) return; // microfone aberto: quem fala é o Marcel
-    if (!neural.current || neuralBusy.current) { endConversation(); return; }
+    if (wantListen.current || voiceStopped.current) return; // microfone aberto ou conversa encerrada
+    if (!neural.current || neuralBusy.current) {
+      setPhase("idle");
+      if (!neural.current) {
+        setVoiceNote("Resposta recebida em texto. Para ouvir Alex, toque em Voz neural.");
+        scheduleResume();
+      }
+      return;
+    }
     try {
       neuralBusy.current = true;
+      setPhase("thinking");
+      setMicStatus(neuralReady.current ? "Gerando áudio de resposta…" : "Resposta recebida. Preparando o modelo Alex; o primeiro uso pode demorar.");
       neural.current.speak(String(text).replace(/[*#_]/g, "").slice(0, 1200));
     } catch {
       neuralBusy.current = false;
-      endConversation();
       setVoiceNote("Voz neural ocupada ou indisponível agora. Resposta ficou em texto.");
+      scheduleResume();
       setPhase("idle");
     }
-  }, [setPhase, endConversation]);
+  }, [setPhase, scheduleResume]);
 
   function toggleVoice() {
     if (neural.current) {
@@ -283,30 +305,32 @@ export default function AtrAiWindow() {
       return;
     }
     voiceMuted.current = false;
+    voiceStopped.current = false;
     enableVoice();
   }
 
   function enableVoice() {
     if (neural.current) return;
+    neuralReady.current = false;
     if (!window.confirm("Ativar a voz neural local? No primeiro uso ela baixa cerca de 115 MB do modelo e roda no seu dispositivo. O reconhecimento de fala pode usar o serviço do navegador; não dite senhas.")) { voiceMuted.current = true; return; }
     try {
       neural.current = createNeuralVoice({
         onProgress: (percent) => setVoiceNote(percent === null ? "Voz neural pronta." : `Baixando modelo de voz: ${percent}%`),
-        onReady: () => setVoiceNote("Voz neural pronta. Falo as respostas."),
-        onAudio: () => setPhase("speaking"),
+        onReady: () => { neuralReady.current = true; setVoiceNote("Voz neural pronta. Falo as respostas."); },
+        onAudio: () => { setPhase("speaking"); setMicStatus("Falando. Depois da resposta, o microfone reabre."); },
         onEnd: () => {
           neuralBusy.current = false;
           setPhase("idle");
-          if (conversationRef.current) resumeTimer.current = setTimeout(() => resumeTurn.current?.(), 350);
+          scheduleResume();
         },
         onError: (stage) => {
           neuralBusy.current = false;
-          endConversation();
           neural.current?.close?.();
           neural.current = null;
+          neuralReady.current = false;
           setVoiceOn(false);
-          setVoiceNote(stage === "download" ? "Modelo de voz não terminou de baixar. Sigo em texto." : "Voz neural falhou. Sigo em texto, sem voz robótica.");
-          setPhase("idle");
+          setVoiceNote(stage === "download" ? "Alex não carregou o modelo local. Toque em Voz neural para tentar novamente. A escuta continua." : "Alex não conseguiu reproduzir a resposta. Toque em Voz neural para tentar novamente. A escuta continua.");
+          if (!wantListen.current) { setPhase("idle"); scheduleResume(); }
         },
       });
       setVoiceOn(true);
@@ -404,8 +428,8 @@ export default function AtrAiWindow() {
           : error.message;
       step.fail(detail);
       if (placeholderId) updateMessage(placeholderId, `Não consegui responder agora. Motivo exato: ${detail}. Toque num comando ou peça de novo.`);
-      endConversation();
       setPhase("error");
+      speak("Não consegui consultar o SaaS agora. Pode tentar novamente.");
     } finally {
       clearTimeout(slowNotice);
     }
@@ -418,6 +442,8 @@ export default function AtrAiWindow() {
     const placeholderId = addMessage("ai", "Ouvi. Pensando…");
     const lower = text.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[.!?]+$/, "");
     const reply = (message) => { updateMessage(placeholderId, message); speak(message); };
+    const greeting = localVoiceReply(text);
+    if (greeting && !draftDialog.current) { setPhase("idle"); reply(greeting); return; }
     if (/^(?:fechar|fecha|feche) (?:a )?(?:janela|assistente|ia)(?: da atr)?$/.test(lower)) {
       endConversation(); closeWindowRef.current?.(); return;
     }
@@ -496,7 +522,7 @@ export default function AtrAiWindow() {
     const rec = recognition.current;
     recognition.current = null;
     if (rec) {
-      rec.onresult = rec.onerror = rec.onend = null;
+      rec.onresult = rec.onerror = rec.onend = rec.onnomatch = null;
       try { rec.abort(); } catch { /* already ended */ }
     }
     setListening(false);
@@ -506,7 +532,8 @@ export default function AtrAiWindow() {
       setInput("");
       finalBuffer.current = "";
       interimBuffer.current = "";
-      setMicStatus(`Ouvi: “${final}”. Executando…`);
+      setMicStatus(`Ouvi: “${final}”. Preparando a resposta…`);
+      setPhase("thinking");
       runNow(final.slice(0, 60), () => handleText(final));
     } else if (text) {
       endConversation();
@@ -525,10 +552,11 @@ export default function AtrAiWindow() {
     const retry = (reason) => {
       if (!owns()) return;
       recognition.current = null;
-      rec.onresult = rec.onerror = rec.onend = null;
+      rec.onresult = rec.onerror = rec.onend = rec.onnomatch = null;
       try { rec.abort(); } catch {}
       if (++micRetries.current > 2) {
         stopListening(false);
+        if (reason === "network" && !useLocalRecognition.current && typeof Recognition.available === "function" && typeof Recognition.install === "function") setLocalRecognitionOffer(true);
         setMicStatus(reason === "network" ? "O serviço de reconhecimento perdeu a conexão. Toque em Falar para tentar novamente." : "Não ouvi sua fala. Confira o microfone e tente novamente.");
         return;
       }
@@ -540,6 +568,7 @@ export default function AtrAiWindow() {
       }, 350);
     };
     rec.lang = "pt-BR";
+    if (useLocalRecognition.current && "processLocally" in rec) rec.processLocally = true;
     rec.continuous = false;
     rec.interimResults = true;
     rec.maxAlternatives = 1;
@@ -576,6 +605,7 @@ export default function AtrAiWindow() {
       addMessage("ai", detail);
       inputRef.current?.focus?.();
     };
+    rec.onnomatch = () => { if (owns() && !micTranscript()) retry("silence"); };
     rec.onend = () => {
       if (!owns()) return;
       if (micTranscript()) { stopListening(Boolean(finalBuffer.current && !interimBuffer.current)); return; }
@@ -584,21 +614,51 @@ export default function AtrAiWindow() {
     rec.start();
   }
 
+  async function prepareLocalRecognition() {
+    const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!Recognition || typeof Recognition.available !== "function" || typeof Recognition.install !== "function") return;
+    if (!window.confirm("Ativar o reconhecimento de português no dispositivo? O navegador pode baixar um pacote de idioma. Não há cobrança de API.")) return;
+    const ticket=++localRecognitionSeq.current;
+    setLocalRecognitionLoading(true); setMicStatus("Verificando reconhecimento local de português…");
+    const options={langs:["pt-BR"],processLocally:true};
+    try {
+      const availability=await Recognition.available(options);
+      if(ticket!==localRecognitionSeq.current)return;
+      let ready=availability==="available";
+      if(availability==="downloadable"||availability==="downloading"){
+        setMicStatus("Preparando pacote de português do navegador…");
+        ready=await Recognition.install(options);
+      }
+      if(ticket!==localRecognitionSeq.current)return;
+      if(!ready){setMicStatus("Reconhecimento local de português não disponível neste navegador. Confira Chrome ou Edge e as permissões.");return;}
+      useLocalRecognition.current=true;setLocalRecognitionOffer(false);
+      setMicStatus("Reconhecimento local pronto. Toque em Falar com a IA.");
+    }catch{if(ticket===localRecognitionSeq.current)setMicStatus("Não foi possível ativar o reconhecimento local. Confira as permissões do navegador.");}
+    finally{if(ticket===localRecognitionSeq.current)setLocalRecognitionLoading(false);}
+  }
+
   function toggleMic() {
     if (conversationRef.current || wantListen.current) {
+      voiceStopped.current = true;
       endConversation();
       if (wantListen.current) stopListening(false);
+      if (neuralBusy.current) {
+        neural.current?.close?.(); neural.current = null; neuralBusy.current = false;
+        neuralReady.current = false; setVoiceOn(false);
+      }
+      setPhase("idle"); setMicStatus("Conversa encerrada.");
       return;
     }
     if (neuralBusy.current) { setMicStatus("Aguarde a resposta ou toque em Silenciar."); return; }
+    voiceStopped.current = false;
     if (!voiceMuted.current && !neural.current) enableVoice();
-    conversationRef.current = Boolean(neural.current);
+    conversationRef.current = true;
     setConversation(conversationRef.current);
     startMicTurn();
   }
 
   function startMicTurn() {
-    if (wantListen.current || neuralBusy.current) return;
+    if (wantListen.current || neuralBusy.current || stateRef.current === "confirming") return;
     const Recognition = window.SpeechRecognition || window.webkitSpeechRecognition;
     if (!Recognition) {
       endConversation();
@@ -672,6 +732,8 @@ export default function AtrAiWindow() {
   }
 
   function closeWindow() {
+    localRecognitionSeq.current++; setLocalRecognitionLoading(false);
+    voiceStopped.current = true;
     endConversation();
     if (wantListen.current) stopListening(false);
     neural.current?.close?.(); neural.current = null;
@@ -731,6 +793,7 @@ export default function AtrAiWindow() {
           {conversation || listening ? "Encerrar conversa" : "Falar com a IA"}
         </button>
         <p className="atr-ai-mic-status" role="status">{micStatus}</p>
+        {localRecognitionOffer && <button type="button" disabled={localRecognitionLoading||listening} onClick={prepareLocalRecognition}>{localRecognitionLoading?"Preparando português…":"Tentar reconhecimento local"}</button>}
         {liveTranscript ? <p className="atr-ai-live" aria-live="polite">Ouvi: “{liveTranscript}”</p> : null}
         <div className="atr-ai-core-actions">
           <button type="button" onClick={toggleVoice} disabled={realtimeActive}>

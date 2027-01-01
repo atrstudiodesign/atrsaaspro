@@ -59,8 +59,12 @@ with sync_playwright() as pw:
               window.__recognition=null;
               window.__say=phrase=>{const rec=window.__recognition;if(!rec)return false;rec.onresult?.({results:[Object.assign([{transcript:phrase}],{isFinal:true})]});return true;};
               window.__silence=()=>window.__recognition?.onerror?.({error:"no-speech"});
+              window.__networkError=()=>window.__recognition?.onerror?.({error:"network"});
               window.__interim=phrase=>window.__recognition?.onresult?.({results:[Object.assign([{transcript:phrase}],{isFinal:false})]});
               window.SpeechRecognition=class {
+                processLocally=false;
+                static available(){return Promise.resolve("downloadable")}
+                static install(){return Promise.resolve(true)}
                 start(){window.__voiceStarts++;window.__recognition=this;}
                 stop(){window.__recognition=null;this.onend?.();}
                 abort(){window.__recognition=null;}
@@ -68,7 +72,7 @@ with sync_playwright() as pw:
               window.__neuralWorkers=0;
               window.__neuralClosed=0;
               window.Worker=class {
-                constructor(url){if(url!=="/mr-atr-neural/engine.mjs")throw new Error("unexpected worker");window.__neuralWorkers++}
+                constructor(url){if(url!=="/mr-atr-neural/engine.mjs")throw new Error("unexpected worker");window.__neuralWorkers++;window.__neuralWorker=this}
                 postMessage(m){if(m.type==="prepare"){window.__prepared=true;setTimeout(()=>this.onmessage?.({data:{type:"ready"}}),500);return}if(m.type!=="speak")throw new Error("unexpected message");setTimeout(()=>{if(this.closed)return;this.onmessage?.({data:{type:"ready"}});this.onmessage?.({data:{type:"audio",audio:new Float32Array(240),sampleRate:24000}});this.onmessage?.({data:{type:"done"}})},20)}
                 terminate(){this.closed=true;window.__neuralClosed++}
               };
@@ -181,15 +185,20 @@ with sync_playwright() as pw:
                 page.once("dialog",lambda dialog:dialog.accept())
                 panel.get_by_role("button",name="Falar com a IA").click()
                 page.wait_for_function("window.__prepared && window.__voiceStarts===1")
+                # A microphone check answers locally before any SaaS/AI request.
+                assert page.evaluate("window.__say('Oi, Músi!')")
+                panel.get_by_text("Olá, Marcel. Estou ouvindo. O que você precisa no SaaS?",exact=True).wait_for()
+                page.wait_for_function("window.__voiceStarts>=2")
+                assert not assistant_posts
                 page.evaluate("window.__interim('resumo executivo')")
                 assert not assistant_posts
                 with page.expect_response(lambda r:"path=chat" in r.url and r.request.method=="POST"):
                     assert page.evaluate("window.__say('resumo executivo')")
-                page.wait_for_function("window.__voiceStarts>=2")
+                page.wait_for_function("window.__voiceStarts>=3")
                 assert len(assistant_posts)==1 and assistant_posts[0]["confirmed"] is False
                 assert page.evaluate("window.__say('abre o financeiro')")
                 page.wait_for_url("**/app/financeiro")
-                page.wait_for_function("window.__voiceStarts>=3")
+                page.wait_for_function("window.__voiceStarts>=4")
                 assert page.locator(".atr-ai-compact").count()==1
                 assert page.evaluate("window.__say('crie uma tarefa chamada revisar site')")
                 panel.get_by_role("button",name="Sim, executar").wait_for()
@@ -197,6 +206,33 @@ with sync_playwright() as pw:
                 panel.get_by_role("button",name="Não",exact=True).click()
                 panel.get_by_role("button",name="Fechar IA da ATR").click()
                 assert page.evaluate("window.__recognition===null && window.__neuralClosed===1")
+                assert len(assistant_posts)==1
+                # Neural download failures do not abandon a confirmed recognition session.
+                page.get_by_role("button",name="Abrir IA da ATR").click()
+                panel=page.get_by_role("complementary",name="IA da ATR, janela grande sobre o SaaS")
+                page.once("dialog",lambda dialog:dialog.accept())
+                panel.get_by_role("button",name="Falar com a IA").click()
+                page.wait_for_function("window.__recognition!==null")
+                page.evaluate("window.__neuralWorker.onmessage({data:{type:'error',stage:'download'}})")
+                assert page.evaluate("window.__say('Você tá me ouvindo?')")
+                panel.get_by_text("Sim, Marcel. Recebi sua voz. Pode falar.",exact=True).wait_for()
+                page.wait_for_function("window.__recognition!==null")
+                assert len(assistant_posts)==1
+                # Network errors remain explicit; local speech package is opt-in.
+                for _ in range(3):
+                    page.wait_for_function("window.__recognition!==null")
+                    page.evaluate("window.__networkError()")
+                    page.wait_for_timeout(450)
+                local=panel.get_by_role("button",name="Tentar reconhecimento local")
+                local.wait_for()
+                page.once("dialog",lambda dialog:dialog.accept())
+                local.click()
+                panel.get_by_text("Reconhecimento local pronto. Toque em Falar com a IA.",exact=True).wait_for()
+                page.once("dialog",lambda dialog:dialog.dismiss())
+                panel.get_by_role("button",name="Falar com a IA").click()
+                page.wait_for_function("window.__recognition?.processLocally === true")
+                panel.get_by_role("button",name="Encerrar conversa").click()
+                panel.get_by_role("button",name="Fechar IA da ATR").click()
                 assert len(assistant_posts)==1
 
             else:
