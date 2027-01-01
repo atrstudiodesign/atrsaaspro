@@ -36,7 +36,7 @@ def mock(route):
   writes.append((req.method,p))
   return route.fulfill(status=405,json={'error':'Nenhuma escrita nesta auditoria'})
  if module_fixture and u.path.endswith('/engajar-api'):
-  return route.fulfill(status=200,json={'mailboxes':[],'templates':[],'sequences':[],'enrollments':[],'suppression':[],'tasks':[],'attempts':[],'ab':[],'sequence_metrics':[],'capacity':{'global_limit':30,'attempts_today':0,'queued':0,'overdue_tasks':0,'mailboxes':[]},'metrics':{'accepted':3,'delivered':2,'opened':1,'clicked':0,'replied':0,'bounced':0,'opted_out':0,'review':0}})
+  return route.fulfill(status=200,json={'mailboxes':[{'id':'fixture-mailbox','sender':'comercial@example.invalid','sender_name':'QA','inbound_domain':'reply.example.invalid','enabled':False,'daily_limit':10,'dns':{'domain_verified':True,'spf':True,'dkim':True,'dmarc':True},'test_address':'fixture-test@reply.example.invalid'}],'templates':[],'sequences':[],'enrollments':[],'suppression':[],'tasks':[],'attempts':[],'ab':[],'sequence_metrics':[],'capacity':{'global_limit':30,'attempts_today':0,'queued':0,'overdue_tasks':0,'mailboxes':[]},'metrics':{'accepted':3,'delivered':2,'opened':1,'clicked':0,'replied':0,'bounced':0,'opted_out':0,'review':0}})
  if module_fixture and u.path.endswith('/social-studio-api'):
   if q.get('resource',[''])[0]=='posts':return route.fulfill(status=200,json={'posts':[{'id':'fixture-post','title':'Post de teste isolado','scheduled_at':fixture_today.isoformat()+'T15:00:00Z','status':'scheduled','channel':'instagram','format':'post','notes':''}],'usage':[]})
   return route.fulfill(status=200,json={'items':[{'id':'fixture-only','client_name':'Cliente sintético · não real','deliverables':{}}]})
@@ -188,6 +188,19 @@ with sync_playwright() as pw:
     assert p.get_by_text('Não foi possível carregar esta tela',exact=True).count()==0,(route,i)
     assert not errs,errs
     if width==1440:p.screenshot(path=str(out/f'{route.rsplit(chr(47),1)[-1]}-tab-{i}-fixture.png'))
+   if route.endswith('engajar'):
+    nav.get_by_role('button',name='Caixas conectadas').click()
+    existing=p.get_by_test_id('engajar-existing-mailboxes');existing.wait_for()
+    assert p.get_by_test_id('engajar-new-mailbox').count()==0
+    assert existing.get_by_role('button',name='Liberar caixa').is_disabled()
+    assert existing.get_by_role('button',name='Copiar endereço de teste').is_enabled()
+    existing.get_by_role('button',name='Nova caixa').click()
+    form=p.get_by_test_id('engajar-new-mailbox')
+    form.get_by_label('E-mail remetente').fill('COMERCIAL@example.invalid')
+    assert form.get_by_role('button',name='Conectar e verificar DNS').is_disabled()
+    form.get_by_role('button',name='Usar caixa existente').click()
+    assert p.get_by_test_id('engajar-new-mailbox').count()==0
+    assert len(writes)==write_count_before
    p.close()
   # Populated, non-production workflows. Click only read-only view controls.
   for route,marker in [('/app/clientes','musi-client-master-detail'),('/app/crm','musi-real-funnel'),('/app/atendimento','musi-support-inbox'),('/app/campanhas','musi-campaign-library'),('/app/financeiro','module-overview')]:
