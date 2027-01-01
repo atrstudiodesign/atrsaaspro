@@ -4,6 +4,7 @@ import {useAuth} from "@/context/AuthContext";
 import {engajarAccess} from "@/features/engajar/access.mjs";
 import {http} from "@/lib/api";
 import {createNeuralVoice} from "@/features/assistant/neural-voice.mjs";
+import {localVoiceReply} from "@/features/assistant/voice-turn.mjs";
 import {voiceDialogue} from "@/features/assistant/voice-dialogue.mjs";
 import "@/features/assistant/mr-atr-call.css";
 
@@ -63,7 +64,7 @@ export default function MrAtrCall({embedded=false}){
     if(!results.length||!results.at(-1).isFinal)return;
     const phrase=results.filter(x=>x.isFinal).map(x=>x[0]?.transcript||"").join(" ").trim();
     if(!phrase)return;
-    release();r.silence=0;r.networkRetries=0;setMessage("");
+    release();r.silence=0;r.networkRetries=0;setMessage("Entendi: “"+phrase+"”");
     // A final transcription is authoritative; Chrome can delay or omit onend.
     handleSpeech(r,epoch,phrase);
    };
@@ -88,6 +89,8 @@ export default function MrAtrCall({embedded=false}){
  }
  async function handleSpeech(r,epoch,phrase){
   if(!current(r,epoch))return;
+  const local=!r.pending&&localVoiceReply(phrase);
+  if(local){speak(r,epoch,local);return;}
   const next=voiceDialogue(r.pending,phrase);r.pending=next.state;
   if(next.kind==="end"){finish();return;}
   if(next.kind==="say"){speak(r,epoch,next.text);return;}
@@ -99,7 +102,7 @@ export default function MrAtrCall({embedded=false}){
    if(!current(r,epoch))return;
    if(!data?.thread_id||typeof data?.message?.content!=="string")throw new Error("unconfirmed");
    r.threadId=data.thread_id;r.abort=null;r.write=false;speak(r,epoch,data.message.content);
-  }catch{if(current(r,epoch))finish("Não consegui confirmar a resposta do SaaS. Ligue novamente.");}
+  }catch{if(current(r,epoch)){if(r.write){finish("Não consegui confirmar a ação do SaaS. Confira o registro antes de repetir.");return;}r.abort=null;setMessage("Consulta temporariamente indisponível. Pode tentar de novo.");speak(r,epoch,"Não consegui consultar o SaaS agora. Pode tentar novamente.");}}
  }
  function start(){
   if(!allowed||runtime.current.active||!supported)return;

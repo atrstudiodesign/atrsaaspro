@@ -40,3 +40,9 @@ test("Alex streams a short first phrase without dropping the rest",()=>{
  assert.equal(chunks.join(" "),text);
  assert.ok(chunks.slice(1).every(c=>c.length<=120));
 });
+
+import {localVoiceReply} from "../frontend/src/features/assistant/voice-turn.mjs";
+test("local greeting and mic check respond instantly without any paid provider",()=>{
+ for(const phrase of ["Oi, Músi!","Olá","Você tá me ouvindo?","Muse, está me ouvindo?","Alô","Teste de microfone"])assert.ok(localVoiceReply(phrase),phrase);
+ for(const phrase of ["Crie uma tarefa","Oi, preciso abrir o financeiro","Você está me ouvindo? Crie uma cobrança","analise meu financeiro"])assert.equal(localVoiceReply(phrase),null,phrase);
+});
