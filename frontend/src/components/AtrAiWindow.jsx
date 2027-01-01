@@ -111,6 +111,7 @@ export default function AtrAiWindow() {
   const seq = useRef(0);
 
   const setPhase = useCallback((next) => { stateRef.current = next; setState(next); }, []);
+  const invalidateLocalRecognition = useCallback(() => { localRecognitionSeq.current++; }, []);
 
   useEffect(() => {
     if (!owner) { setAccess("denied"); return undefined; }
@@ -128,18 +129,18 @@ export default function AtrAiWindow() {
       });
     return () => {
       controller.abort();
-      conversationRef.current = false; wantListen.current = false; localRecognitionSeq.current++; useLocalRecognition.current = false;
+      conversationRef.current = false; wantListen.current = false; invalidateLocalRecognition(); useLocalRecognition.current = false;
       clearTimeout(restartTimer.current); clearTimeout(recognitionDeadline.current); clearTimeout(resumeTimer.current);
       recognition.current?.abort?.(); recognition.current = null;
       neural.current?.close?.(); neural.current = null; neuralBusy.current = false;
       threadId.current = null; draftDialog.current = null; auditCancel.current = true;
       setOpen(false); setCompact(false); setConversation(false); setListening(false); setVoiceOn(false); setPendingConfirm(null); setMessages([]);
     };
-  }, [owner, user?.tenant_id]);
+  }, [owner, user?.tenant_id, invalidateLocalRecognition]);
 
   useEffect(() => () => {
     wantListen.current = false;
-    localRecognitionSeq.current++;
+    invalidateLocalRecognition();
     clearTimeout(restartTimer.current);
     clearTimeout(recognitionDeadline.current);
     clearTimeout(resumeTimer.current);
@@ -147,7 +148,7 @@ export default function AtrAiWindow() {
     highlight.current?.removeAttribute("data-atr-ai-highlight");
     recognition.current?.abort?.();
     neural.current?.close?.();
-  }, []);
+  }, [invalidateLocalRecognition]);
 
   useEffect(() => {
     const log = logRef.current;
@@ -433,7 +434,7 @@ export default function AtrAiWindow() {
     } finally {
       clearTimeout(slowNotice);
     }
-  }, [addMessage, addStep, setPhase, speak, updateMessage, endConversation]);
+  }, [addMessage, addStep, setPhase, speak, updateMessage]);
 
   const handleText = useCallback(async (raw) => {
     const text = String(raw || "").trim();
