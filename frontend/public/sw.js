@@ -1,5 +1,5 @@
-const CACHE_NAME = "atr-saas-shell-v1";
-const SHELL = ["/", "/manifest.json", "/atrstudio-logo.png"];
+const CACHE_NAME = "atr-saas-shell-v2";
+const SHELL = ["/", "/manifest.json", "/brands/atrsaaspro/app-icon-512.png", "/brands/atrsaaspro/favicon.svg", "/brands/atrsaaspro/logo-dark.svg"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(SHELL)).catch(() => undefined));

@@ -1,6 +1,6 @@
 {
-  "name": "ATR SAAS — Plataforma de Operações Empresariais",
-  "short_name": "ATR SAAS",
+  "name": "ATR SaaS Pro — Plataforma de Operações Empresariais",
+  "short_name": "ATR SaaS Pro",
   "description": "CRM, projetos, tarefas, atendimento, estoque e financeiro conectados em um único fluxo.",
   "start_url": "/app",
   "scope": "/",
@@ -9,18 +9,39 @@
   "background_color": "#020403",
   "theme_color": "#00C853",
   "lang": "pt-BR",
-  "categories": ["business", "productivity"],
+  "categories": [
+    "business",
+    "productivity"
+  ],
   "icons": [
     {
-      "src": "/atrstudio-logo.png",
+      "src": "/brands/atrsaaspro/app-icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/brands/atrsaaspro/app-icon-512.png",
       "sizes": "512x512",
       "type": "image/png",
       "purpose": "any"
     }
   ],
   "shortcuts": [
-    { "name": "Dashboard", "short_name": "Dashboard", "url": "/app" },
-    { "name": "Tarefas", "short_name": "Tarefas", "url": "/app/tarefas" },
-    { "name": "Atendimento", "short_name": "Atendimento", "url": "/app/atendimento" }
+    {
+      "name": "Dashboard",
+      "short_name": "Dashboard",
+      "url": "/app"
+    },
+    {
+      "name": "Tarefas",
+      "short_name": "Tarefas",
+      "url": "/app/tarefas"
+    },
+    {
+      "name": "Atendimento",
+      "short_name": "Atendimento",
+      "url": "/app/atendimento"
+    }
   ]
 }

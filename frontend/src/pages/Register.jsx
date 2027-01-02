@@ -31,7 +31,7 @@ export default function Register() {
   };
 
   return <div className="flex min-h-screen items-center justify-center bg-background px-4 py-10 grid-bg"><form onSubmit={submit} data-testid="register-form" className="rise w-full max-w-md rounded-xl border border-border bg-card p-8">
-    <Link to="/" className="inline-block"><AtrLogo /></Link>
+    <Link to="/" className="inline-block"><AtrLogo variant="auto" /></Link>
     <h1 className="mt-8 font-display text-3xl font-bold tracking-tight">Criar empresa</h1>
     <p className="mt-2 text-sm text-muted-foreground">Escolha sua operação. O ATR SAAS libera ferramentas específicas do nicho e mantém cada empresa totalmente isolada.</p>
     <label className="mt-7 block text-xs font-medium text-muted-foreground">Seu nome</label><input autoComplete="name" data-testid="register-name-input" value={form.name} onChange={set("name")} required className={field}/>
