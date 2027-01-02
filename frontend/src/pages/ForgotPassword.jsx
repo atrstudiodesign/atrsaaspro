@@ -35,7 +35,7 @@ export default function ForgotPassword() {
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4 py-8 grid-bg">
       <form onSubmit={submit} className="rise w-full max-w-md rounded-xl border border-border bg-card p-5 sm:p-8" data-testid="forgot-password-form">
-        <Link to="/" className="inline-block"><AtrLogo /></Link>
+        <Link to="/" className="inline-block"><AtrLogo variant="auto" /></Link>
         <h1 className="mt-8 font-display text-2xl font-bold tracking-tight sm:text-3xl">Recuperar senha</h1>
         <p className="mt-2 text-sm text-muted-foreground">Informe seu e-mail. Se ele estiver cadastrado, enviaremos um link seguro para criar uma nova senha.</p>
 
